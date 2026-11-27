@@ -1,0 +1,7 @@
+{
+  "id": "class_swordmaster",
+  "name": "소드마스터",
+  "level": 50,
+  "baseStats": { "attack": 1000 },
+  "skills": ["skill_basic_attack", "skill_sword_wave", "skill_whirlwind"]
+}

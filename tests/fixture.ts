@@ -1,0 +1,144 @@
+// 단위 테스트용 작은 데이터. 실제 data/*.json과 무관합니다.
+import type { ItemDef, RawGameData } from '../src/core/data/types';
+
+const setPiece = (slot: string): ItemDef => ({
+  id: `item_set_${slot}`,
+  name: `세트 ${slot}`,
+  slotType: slot,
+  setId: 'set_test',
+  modifiers: [{ kind: 'stat', scope: 'global', stat: 'attack', op: 'flat', value: 10 }],
+});
+
+export function makeFixture(): RawGameData {
+  return {
+    tags: [
+      { id: 'melee', name: '근접' },
+      { id: 'projectile', name: '투사체' },
+      { id: 'fire', name: '화염' },
+    ],
+    slots: {
+      groups: [
+        { id: 'armor', name: '방어구', setTiers: [2, 3, 4] },
+        { id: 'accessory', name: '장신구', setTiers: [2] },
+        { id: 'weapon', name: '무기', setTiers: [] },
+        { id: 'subweapon', name: '보조무기', setTiers: [] },
+      ],
+      slots: [
+        { id: 'helmet', name: '투구', slotType: 'helmet', group: 'armor' },
+        { id: 'chest', name: '갑옷', slotType: 'chest', group: 'armor' },
+        { id: 'gloves', name: '장갑', slotType: 'gloves', group: 'armor' },
+        { id: 'boots', name: '신발', slotType: 'boots', group: 'armor' },
+        { id: 'ring_1', name: '반지 1', slotType: 'ring', group: 'accessory' },
+        { id: 'ring_2', name: '반지 2', slotType: 'ring', group: 'accessory' },
+        { id: 'weapon', name: '무기', slotType: 'weapon', group: 'weapon' },
+        { id: 'subweapon', name: '보조무기', slotType: 'subweapon', group: 'subweapon' },
+      ],
+    },
+    skills: [
+      {
+        id: 'skill_basic',
+        name: '기본',
+        tags: ['melee'],
+        base: { damage: 1, hitCount: 1, cooldown: 0, castTime: 1, areaScale: 1, crowdTargets: 1 },
+      },
+      {
+        id: 'skill_bolt',
+        name: '볼트',
+        tags: ['projectile', 'fire'],
+        base: { damage: 2, hitCount: 1, cooldown: 4, castTime: 1, areaScale: 1, crowdTargets: 1 },
+      },
+    ],
+    items: [
+      setPiece('helmet'),
+      setPiece('chest'),
+      setPiece('gloves'),
+      setPiece('boots'),
+      {
+        id: 'item_ring_fire',
+        name: '화염 반지',
+        slotType: 'ring',
+        modifiers: [{ kind: 'stat', scope: 'tag', target: 'fire', stat: 'damage', op: 'percent', value: 0.5 }],
+      },
+      {
+        id: 'item_ring_global',
+        name: '범용 반지',
+        slotType: 'ring',
+        modifiers: [{ kind: 'stat', scope: 'global', stat: 'damage', op: 'percent', value: 0.5 }],
+      },
+      {
+        id: 'item_split_staff',
+        name: '분열 지팡이',
+        slotType: 'weapon',
+        direction: { skillId: 'skill_bolt', dir: 'a' },
+        modifiers: [
+          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'split', params: { count: 3, focus: 0.5 } },
+        ],
+      },
+      {
+        id: 'item_split_orb',
+        name: '분열 보주',
+        slotType: 'subweapon',
+        direction: { skillId: 'skill_bolt', dir: 'a' },
+        modifiers: [
+          { kind: 'behaviorParam', scope: 'skill', target: 'skill_bolt', behavior: 'split', param: 'count', op: 'flat', value: 1 },
+        ],
+      },
+      {
+        id: 'item_echo_staff',
+        name: '잔상 지팡이',
+        slotType: 'weapon',
+        direction: { skillId: 'skill_bolt', dir: 'b' },
+        modifiers: [
+          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'echo', params: { repeats: 1, damageRatio: 0.5 } },
+        ],
+      },
+      {
+        id: 'item_echo_orb',
+        name: '잔상 보주',
+        slotType: 'subweapon',
+        direction: { skillId: 'skill_bolt', dir: 'b' },
+        modifiers: [
+          { kind: 'stat', scope: 'skill', target: 'skill_bolt', stat: 'damage', op: 'percent', value: 0.2, condition: { hasBehavior: 'echo' } },
+        ],
+      },
+    ],
+    sets: [
+      {
+        id: 'set_test',
+        name: '테스트 세트',
+        group: 'armor',
+        focus: { scope: 'skill', target: 'skill_bolt' },
+        tiers: {
+          '2': [{ kind: 'stat', scope: 'skill', target: 'skill_bolt', stat: 'damage', op: 'percent', value: 1 }],
+          '3': [{ kind: 'stat', scope: 'skill', target: 'skill_bolt', stat: 'cooldown', op: 'percent', value: 1 }],
+          '4': [
+            // 마지막 단계: 눈에 보이는 형태 변화 필수
+            { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'mark', params: { damageRatio: 0.5 } },
+            { kind: 'behaviorParam', scope: 'skill', target: 'skill_bolt', behavior: 'split', param: 'count', op: 'flat', value: 2 },
+            {
+              kind: 'stat',
+              scope: 'skill',
+              target: 'skill_bolt',
+              stat: 'hitCount',
+              op: 'flat',
+              value: 1,
+              condition: { hasBehavior: 'split' },
+            },
+          ],
+        },
+      },
+    ],
+    classDef: { id: 'class_test', name: '테스트', level: 50, baseStats: { attack: 100 }, skills: ['skill_basic', 'skill_bolt'] },
+    scenarios: { combatPowerScenario: 'single', scenarios: [{ id: 'single', name: '단일', targets: 1 }] },
+    balance: {
+      tolerances: { directionPairSpread: 0.05, mixedRatioMin: 0.8, mixedRatioMax: 0.95, damagePercentSpread: 0.2 },
+      roles: [{ id: 'single', name: '단일 특화', primaryScenario: 'single' }],
+      roleTargets: [],
+      stepGainRanges: {},
+      builds: [],
+      finalBuilds: [],
+      directionGroups: [],
+      progressions: [],
+    },
+  };
+}

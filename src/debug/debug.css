@@ -1,0 +1,94 @@
+/* 디버그 패널 스타일 (프로토타입용, 최소한) */
+body {
+  margin: 0;
+  background: #11141b;
+  color: #d8dde8;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+}
+#layout {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  align-items: flex-start;
+}
+#game {
+  flex: none;
+}
+#debug-panel {
+  flex: 1;
+  min-width: 420px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+section {
+  background: #1a1e28;
+  border: 1px solid #2a3040;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+h2,
+h3,
+h4 {
+  margin: 4px 0 6px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: left;
+  padding: 2px 6px;
+  border-bottom: 1px solid #262c3a;
+}
+select,
+button {
+  background: #232938;
+  color: inherit;
+  border: 1px solid #3a4256;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.muted {
+  color: #7c869c;
+}
+.big {
+  font-size: 20px;
+  color: #ffd27a;
+}
+.changed td:last-child {
+  color: #8fe0a0;
+  font-weight: bold;
+}
+.inactive {
+  opacity: 0.45;
+}
+.on {
+  color: #8fe0a0;
+  font-weight: bold;
+}
+.off {
+  color: #5a6378;
+}
+.pass {
+  color: #8fe0a0;
+}
+.fail {
+  color: #ff8a8a;
+}
+.checks {
+  padding-left: 16px;
+}
+.error {
+  color: #ff8a8a;
+  white-space: pre-wrap;
+}
+.focus {
+  color: #9ec5ff;
+  font-size: 12px;
+}
+h5 {
+  margin: 8px 0 4px;
+}

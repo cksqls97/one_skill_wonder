@@ -1,0 +1,19 @@
+{
+  "groups": [
+    { "id": "armor", "name": "방어구", "setTiers": [2, 3, 4] },
+    { "id": "accessory", "name": "장신구", "setTiers": [2, 3] },
+    { "id": "weapon", "name": "무기", "setTiers": [] },
+    { "id": "subweapon", "name": "보조무기", "setTiers": [] }
+  ],
+  "slots": [
+    { "id": "helmet", "name": "투구", "slotType": "helmet", "group": "armor" },
+    { "id": "chest", "name": "갑옷", "slotType": "chest", "group": "armor" },
+    { "id": "gloves", "name": "장갑", "slotType": "gloves", "group": "armor" },
+    { "id": "boots", "name": "신발", "slotType": "boots", "group": "armor" },
+    { "id": "necklace", "name": "목걸이", "slotType": "necklace", "group": "accessory" },
+    { "id": "ring", "name": "반지", "slotType": "ring", "group": "accessory" },
+    { "id": "earring", "name": "귀걸이", "slotType": "earring", "group": "accessory" },
+    { "id": "weapon", "name": "무기", "slotType": "weapon", "group": "weapon" },
+    { "id": "subweapon", "name": "보조무기", "slotType": "subweapon", "group": "subweapon" }
+  ]
+}

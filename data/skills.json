@@ -1,0 +1,52 @@
+[
+  {
+    "id": "skill_basic_attack",
+    "name": "기본 베기",
+    "tags": [
+      "melee",
+      "slash",
+      "basic"
+    ],
+    "base": {
+      "damage": 1,
+      "hitCount": 1,
+      "cooldown": 0,
+      "castTime": 0.6,
+      "areaScale": 1,
+      "crowdTargets": 1.5
+    }
+  },
+  {
+    "id": "skill_sword_wave",
+    "name": "검기 날리기",
+    "tags": [
+      "projectile",
+      "slash"
+    ],
+    "base": {
+      "damage": 4,
+      "hitCount": 1,
+      "cooldown": 3,
+      "castTime": 0.5,
+      "areaScale": 1,
+      "crowdTargets": 1
+    }
+  },
+  {
+    "id": "skill_whirlwind",
+    "name": "회오리 베기",
+    "tags": [
+      "area",
+      "melee",
+      "slash"
+    ],
+    "base": {
+      "damage": 1.2,
+      "hitCount": 5,
+      "cooldown": 6,
+      "castTime": 1.2,
+      "areaScale": 1,
+      "crowdTargets": 3
+    }
+  }
+]

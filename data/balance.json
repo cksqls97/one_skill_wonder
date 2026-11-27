@@ -1,0 +1,352 @@
+{
+  "tolerances": {
+    "directionPairSpread": 0.05,
+    "mixedRatioMin": 0.8,
+    "mixedRatioMax": 0.95,
+    "damagePercentSpread": 0.2
+  },
+  "roles": [
+    {
+      "id": "single",
+      "name": "단일 특화",
+      "primaryScenario": "single"
+    },
+    {
+      "id": "area",
+      "name": "광역 특화",
+      "primaryScenario": "crowd"
+    }
+  ],
+  "roleTargets": [
+    {
+      "scenario": "single",
+      "reference": "single",
+      "ratios": {
+        "single": 1,
+        "area": 0.8
+      },
+      "tolerance": 0.05
+    },
+    {
+      "scenario": "crowd",
+      "reference": "area",
+      "ratios": {
+        "area": 1,
+        "single": 0.8
+      },
+      "tolerance": 0.1
+    }
+  ],
+  "stepGainRanges": {
+    "set2": [
+      0.05,
+      0.2
+    ],
+    "set3": [
+      0.1,
+      0.25
+    ],
+    "set4": [
+      0.5,
+      0.8
+    ],
+    "accessory_set2": [
+      0.03,
+      0.15
+    ],
+    "accessory_set3": [
+      0.15,
+      0.35
+    ]
+  },
+  "builds": [
+    {
+      "id": "build_wave_singles",
+      "name": "검기 날리기: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_wave_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_wave_split_sword",
+        "subweapon": "item_wave_split_sheath"
+      }
+    },
+    {
+      "id": "build_wave_set1",
+      "name": "검기 날리기: 방어구 세트 1피스",
+      "extends": "build_wave_singles",
+      "loadout": {
+        "helmet": "item_gale_wave_helmet"
+      }
+    },
+    {
+      "id": "build_wave_set2",
+      "name": "검기 날리기: 방어구 세트 2피스",
+      "extends": "build_wave_singles",
+      "loadout": {
+        "helmet": "item_gale_wave_helmet",
+        "chest": "item_gale_wave_chest"
+      }
+    },
+    {
+      "id": "build_wave_set3",
+      "name": "검기 날리기: 방어구 세트 3피스",
+      "extends": "build_wave_set2",
+      "loadout": {
+        "gloves": "item_gale_wave_gloves"
+      }
+    },
+    {
+      "id": "build_wave_set4",
+      "name": "검기 날리기: 방어구 세트 4피스",
+      "extends": "build_wave_set3",
+      "loadout": {
+        "boots": "item_gale_wave_boots"
+      }
+    },
+    {
+      "id": "build_wave_acc2",
+      "name": "검기 날리기: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_wave_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_wave_final_aa",
+      "name": "검기 날리기: 완성 a/a",
+      "extends": "build_wave_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_wave_final_bb",
+      "name": "검기 날리기: 완성 b/b",
+      "extends": "build_wave_final_aa",
+      "loadout": {
+        "weapon": "item_wave_zone_sword",
+        "subweapon": "item_wave_zone_sheath"
+      }
+    },
+    {
+      "id": "build_wave_final_ab",
+      "name": "검기 날리기: 완성 a/b",
+      "extends": "build_wave_final_aa",
+      "loadout": {
+        "weapon": "item_wave_split_sword",
+        "subweapon": "item_wave_zone_sheath"
+      }
+    },
+    {
+      "id": "build_wave_final_ba",
+      "name": "검기 날리기: 완성 b/a",
+      "extends": "build_wave_final_aa",
+      "loadout": {
+        "weapon": "item_wave_zone_sword",
+        "subweapon": "item_wave_split_sheath"
+      }
+    },
+    {
+      "id": "build_whirl_singles",
+      "name": "회오리 베기: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_whirl_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_whirl_gale_blade",
+        "subweapon": "item_whirl_gale_sheath"
+      }
+    },
+    {
+      "id": "build_whirl_set1",
+      "name": "회오리 베기: 방어구 세트 1피스",
+      "extends": "build_whirl_singles",
+      "loadout": {
+        "helmet": "item_storm_whirl_helmet"
+      }
+    },
+    {
+      "id": "build_whirl_set2",
+      "name": "회오리 베기: 방어구 세트 2피스",
+      "extends": "build_whirl_singles",
+      "loadout": {
+        "helmet": "item_storm_whirl_helmet",
+        "chest": "item_storm_whirl_chest"
+      }
+    },
+    {
+      "id": "build_whirl_set3",
+      "name": "회오리 베기: 방어구 세트 3피스",
+      "extends": "build_whirl_set2",
+      "loadout": {
+        "gloves": "item_storm_whirl_gloves"
+      }
+    },
+    {
+      "id": "build_whirl_set4",
+      "name": "회오리 베기: 방어구 세트 4피스",
+      "extends": "build_whirl_set3",
+      "loadout": {
+        "boots": "item_storm_whirl_boots"
+      }
+    },
+    {
+      "id": "build_whirl_acc2",
+      "name": "회오리 베기: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_whirl_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_whirl_final_aa",
+      "name": "회오리 베기: 완성 a/a",
+      "extends": "build_whirl_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_whirl_final_bb",
+      "name": "회오리 베기: 완성 b/b",
+      "extends": "build_whirl_final_aa",
+      "loadout": {
+        "weapon": "item_whirl_storm_blade",
+        "subweapon": "item_whirl_storm_sheath"
+      }
+    },
+    {
+      "id": "build_whirl_final_ab",
+      "name": "회오리 베기: 완성 a/b",
+      "extends": "build_whirl_final_aa",
+      "loadout": {
+        "weapon": "item_whirl_gale_blade",
+        "subweapon": "item_whirl_storm_sheath"
+      }
+    },
+    {
+      "id": "build_whirl_final_ba",
+      "name": "회오리 베기: 완성 b/a",
+      "extends": "build_whirl_final_aa",
+      "loadout": {
+        "weapon": "item_whirl_storm_blade",
+        "subweapon": "item_whirl_gale_sheath"
+      }
+    }
+  ],
+  "finalBuilds": [
+    {
+      "build": "build_wave_final_aa",
+      "skillId": "skill_sword_wave",
+      "role": "single"
+    },
+    {
+      "build": "build_wave_final_bb",
+      "skillId": "skill_sword_wave",
+      "role": "single"
+    },
+    {
+      "build": "build_whirl_final_aa",
+      "skillId": "skill_whirlwind",
+      "role": "area"
+    },
+    {
+      "build": "build_whirl_final_bb",
+      "skillId": "skill_whirlwind",
+      "role": "area"
+    }
+  ],
+  "directionGroups": [
+    {
+      "skillId": "skill_sword_wave",
+      "aa": "build_wave_final_aa",
+      "bb": "build_wave_final_bb",
+      "ab": "build_wave_final_ab",
+      "ba": "build_wave_final_ba"
+    },
+    {
+      "skillId": "skill_whirlwind",
+      "aa": "build_whirl_final_aa",
+      "bb": "build_whirl_final_bb",
+      "ab": "build_whirl_final_ab",
+      "ba": "build_whirl_final_ba"
+    }
+  ],
+  "progressions": [
+    {
+      "name": "검기 날리기 성장 경로",
+      "role": "single",
+      "steps": [
+        {
+          "build": "build_wave_set1"
+        },
+        {
+          "build": "build_wave_singles"
+        },
+        {
+          "build": "build_wave_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_wave_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_wave_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_wave_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_wave_final_aa",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "회오리 베기 성장 경로",
+      "role": "area",
+      "steps": [
+        {
+          "build": "build_whirl_set1"
+        },
+        {
+          "build": "build_whirl_singles"
+        },
+        {
+          "build": "build_whirl_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_whirl_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_whirl_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_whirl_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_whirl_final_aa",
+          "gain": "accessory_set3"
+        }
+      ]
+    }
+  ]
+}

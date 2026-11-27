@@ -1,0 +1,7 @@
+{
+  "combatPowerScenario": "single",
+  "scenarios": [
+    { "id": "single", "name": "단일 대상", "targets": 1 },
+    { "id": "crowd", "name": "다수 대상 (5)", "targets": 5 }
+  ]
+}
