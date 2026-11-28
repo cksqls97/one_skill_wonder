@@ -213,24 +213,22 @@ function renderTuningReport(data: GameData, t: TuningReport): string {
     .map((s) => `<tr><td>${esc(s.name)}</td>${scenarios.map((sc) => `<td>${int(s.spamDps[sc.id]!)}</td>`).join('')}</tr>`)
     .join('');
 
-  // 상황마다 기준 역할 평균 대비 비율도 함께 표시
-  const refMean = (scenarioId: string) => {
-    const target = data.raw.balance.roleTargets.find((r) => r.scenario === scenarioId);
-    const refs = t.finals.filter((f) => f.role === target?.reference);
-    return refs.length ? refs.reduce((sum, f) => sum + f.dps[scenarioId]!, 0) / refs.length : undefined;
-  };
-  const means = Object.fromEntries(scenarios.map((s) => [s.id, refMean(s.id)]));
-  const finalRows = t.finals
-    .map((f) => {
-      const cells = scenarios
-        .map((sc) => {
-          const mean = means[sc.id];
-          const ratio = mean ? ` <small class="muted">(${num((f.dps[sc.id]! / mean) * 100, 0)}%)</small>` : '';
-          return `<td>${int(f.dps[sc.id]!)}${ratio}</td>`;
-        })
-        .join('');
-      return `<tr><td>${esc(f.name)}</td><td>${esc(roleName(f.role))}</td>${cells}<td>+${num(f.damagePercentSum * 100, 0)}%</td></tr>`;
-    })
+  // 스킬별 세팅: 상황마다 그 상황 기준값(유리한 역할의 유리한 세팅 평균) 대비 비율도 표시
+  const setupLabels = { aa: '보스 세팅 (a/a)', bb: '파밍 세팅 (b/b)', ab: '섞음 a/b', ba: '섞음 b/a' } as const;
+  const finalRows = t.setups
+    .flatMap((s) =>
+      (['aa', 'bb', 'ab', 'ba'] as const).map((k) => {
+        const cells = scenarios
+          .map((sc) => {
+            const ref = t.references[sc.id];
+            const ratio = ref ? ` <small class="muted">(${num((s.dps[k][sc.id]! / ref) * 100, 0)}%)</small>` : '';
+            return `<td>${int(s.dps[k][sc.id]!)}${ratio}</td>`;
+          })
+          .join('');
+        const dmg = k === 'aa' || k === 'bb' ? `+${num(s.damagePercentSum[k] * 100, 0)}%` : '';
+        return `<tr><td>${esc(s.name)}</td><td>${esc(roleName(s.role))}</td><td>${setupLabels[k]}</td>${cells}<td>${dmg}</td></tr>`;
+      }),
+    )
     .join('');
 
   const progressionTables = t.progressions
@@ -253,7 +251,7 @@ function renderTuningReport(data: GameData, t: TuningReport): string {
   return `<h4>튜닝 보고서</h4>
     <h5>스킬 기본 DPS <small class="muted">(장비 없이 그 스킬만 쿨타임마다 사용)</small></h5>
     <table><tr><th>스킬</th>${scenarioHead}</tr>${skillRows}</table>
-    <h5>완성 빌드 <small class="muted">(괄호: 그 상황 기준 역할 평균 대비)</small></h5>
-    <table><tr><th>빌드</th><th>역할</th>${scenarioHead}<th>피해 % 합</th></tr>${finalRows}</table>
+    <h5>스킬별 세팅 <small class="muted">(괄호: 그 상황 기준값 대비. 보스전 = 단일 스킬 보스 세팅 평균, 파밍 = 광역 스킬 파밍 세팅 평균)</small></h5>
+    <table><tr><th>스킬</th><th>역할</th><th>세팅</th>${scenarioHead}<th>피해 % 합</th></tr>${finalRows}</table>
     ${progressionTables}`;
 }

@@ -63,6 +63,10 @@ export interface SandboxConfig {
     cloneSpinInterval: number;
     echoDelay: number;
     markDelay: number;
+    /** 집속: 추가 적중 사이 간격(초) */
+    focusHitInterval: number;
+    /** 회귀 잔상: 갈래가 끝난 뒤 되돌아오기 시작하는 시간(초). 집속 추가 적중이 끝난 뒤여야 함 */
+    returnDelay: number;
   };
   colors: Record<string, string>;
 }

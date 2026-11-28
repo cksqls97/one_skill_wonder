@@ -6,87 +6,102 @@ import { makeFixture } from './fixture';
 
 /**
  * 검증 규칙 자체가 맞게 판정하는지 작은 데이터로 확인합니다.
- * fixture 기준 전투력 (단일 대상):
- *   장비 없음 125 = 볼트 0.25회 × 200 + 기본 0.75초 × 100
- *   화염 반지 150 = 볼트 0.25회 × 300 + 기본 75
- *   세트 2피스 210 = 공격력 120, 볼트 0.25회 × 480 + 기본 0.75초 × 120
+ * fixture 볼트 스킬: a = 분열 지팡이 + 분열 보주, b = 잔상 지팡이 + 잔상 보주.
+ * 기준값을 실제 계산값에 맞추면 통과, 크게 벗어나게 하면 실패하는지를 봅니다.
  */
-function withBalance(edit: (raw: RawGameData) => void) {
+function withBalance(edit: (raw: RawGameData) => void = () => {}) {
   const raw = makeFixture();
   raw.balance.builds = [
+    { id: 'b_aa', name: 'a/a', loadout: { weapon: 'item_split_staff', subweapon: 'item_split_orb' } },
+    { id: 'b_bb', name: 'b/b', loadout: { weapon: 'item_echo_staff', subweapon: 'item_echo_orb' } },
+    { id: 'b_ab', name: 'a/b', loadout: { weapon: 'item_split_staff', subweapon: 'item_echo_orb' } },
+    { id: 'b_ba', name: 'b/a', loadout: { weapon: 'item_echo_staff', subweapon: 'item_split_orb' } },
     { id: 'b_bare', name: '맨몸', loadout: {} },
-    { id: 'b_ring', name: '화염 반지', loadout: { ring_1: 'item_ring_fire' } },
     { id: 'b_set2', name: '세트 2피스', loadout: { helmet: 'item_set_helmet', chest: 'item_set_chest' } },
   ];
-  raw.balance.roles.push({ id: 'area', name: '광역 특화', primaryScenario: 'single' });
+  raw.balance.skills = [{ skillId: 'skill_bolt', role: 'single', aa: 'b_aa', bb: 'b_bb', ab: 'b_ab', ba: 'b_ba' }];
   edit(raw);
   return runBalanceChecks(loadGameData(raw));
 }
 
-describe('역할별 목표 비율', () => {
-  const setup = (ratio: number, tolerance: number) =>
-    withBalance((raw) => {
-      raw.balance.finalBuilds = [
-        { build: 'b_set2', skillId: 'skill_bolt', role: 'single' },
-        { build: 'b_ring', skillId: 'skill_bolt', role: 'area' },
-      ];
-      raw.balance.roleTargets = [{ scenario: 'single', reference: 'single', ratios: { single: 1, area: ratio }, tolerance }];
-    });
-  const areaCheck = (r: ReturnType<typeof setup>) => r.checks.find((c) => c.name.includes('화염 반지'))!;
+const base = withBalance();
+const bolt = base.tuning.setups[0]!;
+const find = (r: ReturnType<typeof withBalance>, prefix: string) => r.checks.find((c) => c.name.startsWith(prefix))!;
 
-  it('목표 비율 안이면 통과', () => {
-    // 화염 반지 150 / 세트 2피스 210 = 71.4%
-    const r = setup(0.7, 0.05);
-    expect(r.tuning.finals[1]!.dps.single).toBeCloseTo(150);
-    expect(areaCheck(r).pass).toBe(true);
+describe('세팅 간 차이', () => {
+  const actual = bolt.dps.bb.single! / bolt.dps.aa.single!;
+
+  it('보스전에서 파밍 세팅 ÷ 보스 세팅이 허용 범위 안이면 통과', () => {
+    const r = withBalance((raw) => (raw.balance.setupRules.crossRatio = { boss: [actual - 0.01, actual + 0.01], farm: [0, 1] }));
+    expect(find(r, '세팅 간 차이 (단일)').pass).toBe(true);
   });
 
-  it('목표 비율에서 벗어나면 실패', () => {
-    expect(areaCheck(setup(0.85, 0.05)).pass).toBe(false);
+  it('허용 범위를 벗어나면 실패', () => {
+    const r = withBalance((raw) => (raw.balance.setupRules.crossRatio = { boss: [actual + 0.1, actual + 0.3], farm: [0, 1] }));
+    expect(find(r, '세팅 간 차이 (단일)').pass).toBe(false);
   });
 });
 
-describe('단계별 증가폭', () => {
-  const setup = (range: [number, number]) =>
+describe('스킬 간 균형과 역할 기울기', () => {
+  // 같은 빌드를 역할만 다르게 두 번 넣음: 기준(단일 역할 평균)과 실제값이 같아짐
+  const twoRoles = (tilt: number) =>
     withBalance((raw) => {
-      raw.balance.stepGainRanges = { set2: range };
-      raw.balance.progressions = [
-        { name: '경로', role: 'single', steps: [{ build: 'b_bare' }, { build: 'b_set2', gain: 'set2' }] },
-      ];
+      raw.balance.skills.push({ ...raw.balance.skills[0]!, role: 'area' });
+      raw.balance.setupRules.roleTilt = tilt;
     });
-  const gainCheck = (r: ReturnType<typeof setup>) => r.checks.find((c) => c.name.startsWith('단계 증가폭'))!;
+  const areaBossCheck = (r: ReturnType<typeof withBalance>) =>
+    r.checks.filter((c) => c.name.startsWith('스킬 간 균형 (단일)'))[1]!;
 
-  it('증가폭이 범위 안이면 통과', () => {
-    // 125 → 210 = +68%
-    const r = setup([0.6, 0.8]);
-    expect(r.tuning.progressions[0]!.steps[1]!.gain).toBeCloseTo(0.68);
-    expect(gainCheck(r).pass).toBe(true);
+  it('불리한 역할 스킬은 기준 × (1 - 기울기)가 목표: 기울기 0이면 같은 빌드라 통과', () => {
+    expect(areaBossCheck(twoRoles(0)).pass).toBe(true);
   });
 
-  it('증가폭이 범위를 넘으면 실패', () => {
-    expect(gainCheck(setup([0.05, 0.2])).pass).toBe(false);
+  it('기울기 30%면 같은 빌드(100%)는 목표 70% ± 10%를 벗어나 실패', () => {
+    expect(areaBossCheck(twoRoles(0.3)).pass).toBe(false);
   });
+});
 
-  it('순서가 거꾸로면 성장 순서 실패', () => {
-    const r = withBalance((raw) => {
-      raw.balance.progressions = [{ name: '경로', role: 'single', steps: [{ build: 'b_set2' }, { build: 'b_bare' }] }];
-    });
-    expect(r.checks.find((c) => c.name.startsWith('성장 순서'))!.pass).toBe(false);
+describe('섞은 조합', () => {
+  // a/b는 같은 무기(a)를 쓴 a/a와 비교
+  const ratio = bolt.dps.ab.single! / bolt.dps.aa.single!;
+
+  it('같은 무기를 쓴 맞춘 조합 대비 비율이 범위 안이면 통과, 밖이면 실패', () => {
+    const pass = withBalance((raw) => (raw.balance.setupRules.mixedRatio = [ratio - 0.01, ratio + 0.01]));
+    expect(find(pass, '섞은 조합 (단일): 볼트 a/b').pass).toBe(true);
+    const fail = withBalance((raw) => (raw.balance.setupRules.mixedRatio = [ratio + 0.05, ratio + 0.2]));
+    expect(find(fail, '섞은 조합 (단일): 볼트 a/b').pass).toBe(false);
   });
 });
 
 describe('피해 % 합 편차', () => {
-  it('완성 빌드 간 % 합 차이가 크면 실패', () => {
-    // 세트 2피스: 볼트 피해 +100%, 화염 반지: +50% → (1+1.0)/(평균 1.75) = +14%, (1+0.5)/1.75 = -14%
-    const r = withBalance((raw) => {
-      raw.balance.tolerances.damagePercentSpread = 0.1;
-      raw.balance.finalBuilds = [
-        { build: 'b_set2', skillId: 'skill_bolt', role: 'single' },
-        { build: 'b_ring', skillId: 'skill_bolt', role: 'single' },
-      ];
+  // 보스 세팅: 피해 % 0, 파밍 세팅: 잔상 보주의 조건부 +20% → 평균 1.1 대비 ±9.1%
+  it('허용 범위가 좁으면 실패, 넓으면 통과', () => {
+    const tight = withBalance((raw) => (raw.balance.tolerances.damagePercentSpread = 0.05));
+    expect(tight.checks.filter((c) => c.name.startsWith('피해 % 합')).some((c) => !c.pass)).toBe(true);
+    const loose = withBalance((raw) => (raw.balance.tolerances.damagePercentSpread = 0.1));
+    expect(loose.checks.filter((c) => c.name.startsWith('피해 % 합')).every((c) => c.pass)).toBe(true);
+  });
+});
+
+describe('단계별 증가폭과 성장 순서', () => {
+  /** fixture 전투력: 맨몸 125, 세트 2피스 210 (공격력 120, 볼트 계수 4) → +68% */
+  const setup = (range: [number, number], steps = [{ build: 'b_bare' }, { build: 'b_set2', gain: 'set2' }]) =>
+    withBalance((raw) => {
+      raw.balance.stepGainRanges = { set2: range };
+      raw.balance.progressions = [{ name: '경로', role: 'single', steps }];
     });
-    const spread = r.checks.filter((c) => c.name.startsWith('피해 % 합 편차'));
-    expect(spread).toHaveLength(2);
-    expect(spread.every((c) => !c.pass)).toBe(true);
+
+  it('증가폭이 범위 안이면 통과', () => {
+    const r = setup([0.6, 0.8]);
+    expect(r.tuning.progressions[0]!.steps[1]!.gain).toBeCloseTo(0.68);
+    expect(find(r, '단계 증가폭').pass).toBe(true);
+  });
+
+  it('증가폭이 범위를 넘으면 실패', () => {
+    expect(find(setup([0.05, 0.2]), '단계 증가폭').pass).toBe(false);
+  });
+
+  it('순서가 거꾸로면 성장 순서 실패', () => {
+    expect(find(setup([0, 1], [{ build: 'b_set2' }, { build: 'b_bare' }]), '성장 순서').pass).toBe(false);
   });
 });

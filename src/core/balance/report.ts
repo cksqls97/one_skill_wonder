@@ -2,7 +2,7 @@ import { damagePerCast, evaluate, type Evaluation } from '../combat/evaluate';
 import { emptyLoadout, resolveBuild, type GameData } from '../data/gameData';
 
 /**
- * 튜닝 보고서: 스킬별 기본 DPS, 완성 빌드의 상황별 전투력, 성장 단계별 증가폭.
+ * 튜닝 보고서: 스킬별 기본 DPS, 스킬별 세팅(보스 a/a, 파밍 b/b, 섞은 조합)의 상황별 DPS, 성장 단계별 증가폭.
  * 밸런스 검증(checks.ts)과 디버그 패널이 같은 계산 결과를 씁니다.
  */
 
@@ -13,15 +13,17 @@ export interface SkillBaseRow {
   spamDps: Record<string, number>;
 }
 
-export interface FinalBuildRow {
-  build: string;
-  name: string;
+export type SetupKind = 'aa' | 'bb' | 'ab' | 'ba';
+
+export interface SetupRow {
   skillId: string;
+  name: string;
   role: string;
-  /** 상황 ID → 로테이션 DPS */
-  dps: Record<string, number>;
-  /** 주력 스킬의 활성 피해 % 합 */
-  damagePercentSum: number;
+  /** 세팅 종류 → 상황 ID → 로테이션 DPS */
+  dps: Record<SetupKind, Record<string, number>>;
+  builds: Record<SetupKind, string>;
+  /** 보스/파밍 세팅의 주력 스킬 피해 % 합 */
+  damagePercentSum: { aa: number; bb: number };
 }
 
 export interface ProgressionStepRow {
@@ -43,7 +45,12 @@ export interface ProgressionRow {
 
 export interface TuningReport {
   skills: SkillBaseRow[];
-  finals: FinalBuildRow[];
+  setups: SetupRow[];
+  /**
+   * 상황별 기준값: 보스전은 "유리한 역할 스킬들의 보스 세팅(a/a) 평균",
+   * 파밍은 "유리한 역할 스킬들의 파밍 세팅(b/b) 평균"
+   */
+  references: Record<string, number>;
   progressions: ProgressionRow[];
 }
 
@@ -62,6 +69,16 @@ export function createBuildEvaluator(data: GameData): (buildId: string) => Evalu
 export const scenarioDps = (ev: Evaluation, scenarioId: string): number =>
   ev.scenarios.find((s) => s.scenario.id === scenarioId)!.rotation.dps;
 
+function damagePercentOf(ev: Evaluation, skillId: string): number {
+  let sum = 0;
+  for (const a of ev.skills.find((s) => s.skillId === skillId)!.applied) {
+    if (a.active && a.def.kind === 'stat' && a.def.stat === 'damage' && a.def.op === 'percent') sum += a.def.value;
+  }
+  return sum;
+}
+
+const SETUPS: SetupKind[] = ['aa', 'bb', 'ab', 'ba'];
+
 export function buildTuningReport(data: GameData, evalBuild = createBuildEvaluator(data)): TuningReport {
   const { balance, scenarios } = data.raw;
   const buildName = (id: string) => balance.builds.find((b) => b.id === id)?.name ?? id;
@@ -77,24 +94,29 @@ export function buildTuningReport(data: GameData, evalBuild = createBuildEvaluat
     return { skillId: s.skillId, name: s.name, spamDps };
   });
 
-  const finals = balance.finalBuilds.map((f): FinalBuildRow => {
-    const ev = evalBuild(f.build);
-    const main = ev.skills.find((s) => s.skillId === f.skillId)!;
-    let damagePercentSum = 0;
-    for (const a of main.applied) {
-      if (a.active && a.def.kind === 'stat' && a.def.stat === 'damage' && a.def.op === 'percent') {
-        damagePercentSum += a.def.value;
-      }
-    }
+  const setups = balance.skills.map((sk): SetupRow => {
+    const dps = Object.fromEntries(
+      SETUPS.map((k) => [k, Object.fromEntries(scenarios.scenarios.map((sc) => [sc.id, scenarioDps(evalBuild(sk[k]), sc.id)]))]),
+    ) as SetupRow['dps'];
     return {
-      build: f.build,
-      name: buildName(f.build),
-      skillId: f.skillId,
-      role: f.role,
-      dps: Object.fromEntries(scenarios.scenarios.map((sc) => [sc.id, scenarioDps(ev, sc.id)])),
-      damagePercentSum,
+      skillId: sk.skillId,
+      name: data.skills.get(sk.skillId)?.name ?? sk.skillId,
+      role: sk.role,
+      dps,
+      builds: { aa: sk.aa, bb: sk.bb, ab: sk.ab, ba: sk.ba },
+      damagePercentSum: {
+        aa: damagePercentOf(evalBuild(sk.aa), sk.skillId),
+        bb: damagePercentOf(evalBuild(sk.bb), sk.skillId),
+      },
     };
   });
+
+  const { boss, farm } = balance.setupRules;
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const references: Record<string, number> = {
+    [boss.scenario]: mean(setups.filter((s) => s.role === boss.role).map((s) => s.dps.aa[boss.scenario]!)),
+    [farm.scenario]: mean(setups.filter((s) => s.role === farm.role).map((s) => s.dps.bb[farm.scenario]!)),
+  };
 
   const progressions = balance.progressions.map((p): ProgressionRow => {
     const scenario = roles.get(p.role)!.primaryScenario;
@@ -115,5 +137,5 @@ export function buildTuningReport(data: GameData, evalBuild = createBuildEvaluat
     return { name: p.name, role: p.role, scenario, steps };
   });
 
-  return { skills, finals, progressions };
+  return { skills, setups, references, progressions };
 }

@@ -10,6 +10,16 @@ import { DelayedAction, Flash, type Effect, type SimEnemy, type Vec, type Visual
  * 형태 변화는 behaviors.ts의 독립 컴포넌트가 훅으로 끼어듭니다. 스킬별 분기는 없습니다.
  */
 
+/** 부채꼴/회전 타격 1회 (형태 변화가 대상과 피해를 바꿀 수 있음) */
+export interface AreaHit {
+  /** 타격 중심 (플레이어 위치, 분신이면 분신 위치) */
+  origin: Vec;
+  radius: number;
+  targets: SimEnemy[];
+  damage: number;
+  visual: Visual;
+}
+
 export interface CastOptions {
   /** 피해 배율 (잔상 재시전은 1보다 작음) */
   damageScale: number;
@@ -114,6 +124,33 @@ class CastTracker implements Effect {
   }
 }
 
+/**
+ * 부채꼴/회전 타격 1회. 시전 본체와 잔상 분신이 같은 처리를 씁니다.
+ * 형태 변화(modifyAreaHit)가 맞힐 대상과 피해를 바꿀 수 있습니다 (예: 응축은 한 대상에게 모음).
+ */
+export function performAreaHit(ctx: CastContext, origin: Vec, damageScale: number, source: string): void {
+  const rt = ctx.def.runtime;
+  if (rt.kind !== 'arc' && rt.kind !== 'spin') return;
+  const w = ctx.world;
+  const radius = rt.radius * ctx.areaScale;
+  const color = ctx.config.colors[source] ?? ctx.config.colors.base ?? '#ffffff';
+  const spread = rt.kind === 'arc' ? (rt.angleDeg * Math.PI) / 180 : 0;
+  const hit: AreaHit = {
+    origin,
+    radius,
+    targets: rt.kind === 'arc' ? w.enemiesInCone(origin.x, origin.y, radius, ctx.aimAngle, spread) : w.enemiesInCircle(origin.x, origin.y, radius),
+    damage: ctx.hitDamage * damageScale,
+    visual:
+      rt.kind === 'arc'
+        ? { shape: 'cone', x: origin.x, y: origin.y, radius, angle: ctx.aimAngle, spread, color, alpha: 0.45 }
+        : { shape: 'circle', x: origin.x, y: origin.y, radius, color, alpha: 0.3 },
+  };
+  for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].modifyAreaHit?.(ctx, b.params, hit);
+  const pulse = ctx.newPulse();
+  for (const e of hit.targets) ctx.deal(e, hit.damage, source, pulse);
+  ctx.flash(hit.visual);
+}
+
 export function executeCast(
   world: World,
   def: SkillDef,
@@ -129,26 +166,11 @@ export function executeCast(
   const rt = def.runtime;
   const hits = Math.max(1, Math.round(skill.stats.hitCount));
   const interval = skill.stats.castTime / hits;
-  const color = world.config.colors.base ?? '#ffffff';
-
   if (rt.kind === 'arc' || rt.kind === 'spin') {
     const radius = rt.radius * ctx.areaScale;
     for (let i = 0; i < hits; i++) {
       ctx.spawn(
-        new DelayedAction(i * interval, (w) => {
-          const p = w.player;
-          const targets =
-            rt.kind === 'arc'
-              ? w.enemiesInCone(p.x, p.y, radius, aimAngle, (rt.angleDeg * Math.PI) / 180)
-              : w.enemiesInCircle(p.x, p.y, radius);
-          const pulse = ctx.newPulse();
-          for (const e of targets) ctx.deal(e, ctx.hitDamage, 'hit', pulse);
-          ctx.flash(
-            rt.kind === 'arc'
-              ? { shape: 'cone', x: p.x, y: p.y, radius, angle: aimAngle, spread: (rt.angleDeg * Math.PI) / 180, color, alpha: 0.45 }
-              : { shape: 'circle', x: p.x, y: p.y, radius, color, alpha: 0.3 },
-          );
-        }),
+        new DelayedAction(i * interval, (w) => performAreaHit(ctx, { x: w.player.x, y: w.player.y }, 1, 'hit')),
       );
     }
     // 마지막 타격 직후 끝 위치: 회전은 플레이어 위치, 부채꼴은 앞쪽 중간
@@ -183,6 +205,8 @@ export class Projectile implements Effect {
   private x: number;
   private y: number;
   private travelled = 0;
+  /** 이 투사체(갈래)가 적에게 준 직접 피해 (집속 추가분 포함) — 회귀 잔상이 이만큼 다시 벰 */
+  readonly dealtByEnemy = new Map<number, number>();
   constructor(
     private readonly ctx: CastContext,
     private readonly from: Vec,
@@ -204,16 +228,30 @@ export class Projectile implements Effect {
     this.travelled += step;
     const target = world.aliveEnemies().find((e) => Math.hypot(e.x - this.x, e.y - this.y) <= e.radius + this.radius);
     if (target) {
-      for (let i = 0; i < this.hits; i++) this.ctx.deal(target, this.ctx.hitDamage, 'hit', this.ctx.newPulse());
+      for (let i = 0; i < this.hits; i++) {
+        this.ctx.deal(target, this.ctx.hitDamage, 'hit', this.ctx.newPulse());
+        this.credit(target.id, this.ctx.hitDamage);
+      }
+      if (this.primary) {
+        for (const b of this.ctx.activeBehaviors()) {
+          RUNTIME_BEHAVIORS[b.type].onPrimaryHit?.(this.ctx, b.params, target, (amount) => this.credit(target.id, amount));
+        }
+      }
       this.finish();
     } else if (this.travelled >= this.range) {
       this.finish();
     }
   }
 
+  credit(enemyId: number, amount: number): void {
+    this.dealtByEnemy.set(enemyId, (this.dealtByEnemy.get(enemyId) ?? 0) + amount);
+  }
+
   private finish(): void {
     this.done = true;
-    if (this.primary) this.ctx.deliveryEnd({ x: this.x, y: this.y, from: this.from });
+    const end = { x: this.x, y: this.y, from: this.from };
+    for (const b of this.ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onProjectileEnd?.(this.ctx, b.params, end, this.dealtByEnemy);
+    if (this.primary) this.ctx.deliveryEnd(end);
   }
 
   visuals(): Visual[] {

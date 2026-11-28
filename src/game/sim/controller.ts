@@ -55,13 +55,31 @@ export class SkillController {
     return true;
   }
 
-  /** 자동 로테이션: 그 상황의 최적 우선순위대로 준비된 스킬을 가장 가까운 적에게 사용 */
+  /**
+   * 자동 로테이션: 그 상황의 최적 우선순위대로 준비된 스킬을 가장 가까운 적에게 사용.
+   * 하위 스킬을 쓰면 곧 준비될 상위 스킬이 늦어지는데, 그 손해(늦어지는 시간 × 상위 스킬 초당 피해)가
+   * 하위 스킬 1회 피해보다 크면 쓰지 않고 기다림 (잘하는 플레이어처럼 주력 스킬을 늦추지 않음).
+   */
   autoCast(world: World): void {
+    if (this.isCasting(world)) return;
     const target = world.nearestEnemy(world.player.x, world.player.y);
     if (!target) return;
     const aim = Math.atan2(target.y - world.player.y, target.x - world.player.x);
-    for (const id of this.priorities.get(world.mode.scenario) ?? []) {
-      if (this.tryCast(world, id, aim)) return;
+    const priority = this.priorities.get(world.mode.scenario) ?? [];
+    const dpc = this.evaluation?.scenarios.find((s) => s.scenario.id === world.mode.scenario)?.damagePerCast ?? {};
+    for (const [i, id] of priority.entries()) {
+      if (!this.canCast(world, id)) continue;
+      const castTime = this.skills.get(id)!.result.stats.castTime;
+      const delayLoss = priority.slice(0, i).reduce((loss, h) => {
+        const delay = castTime - this.cooldownLeft(world, h);
+        if (delay <= 0) return loss;
+        const hs = this.skills.get(h)!.result.stats;
+        const hRate = (dpc[h] ?? 0) / Math.max(hs.cooldown, hs.castTime);
+        return loss + delay * hRate;
+      }, 0);
+      if (delayLoss > (dpc[id] ?? 0)) return;
+      this.tryCast(world, id, aim);
+      return;
     }
   }
 

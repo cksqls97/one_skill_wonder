@@ -80,19 +80,47 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
 
   it('회귀 잔상: 돌아오며 같은 적을 한 번 더 벤다', () => {
     const world = makeWorld('single', 120);
-    const s = skillWith('skill_sword_wave', [{ type: 'return_strike', params: { damageRatio: 2, extraTargets: 0 } }]);
+    const s = skillWith('skill_sword_wave', [{ type: 'return_strike', params: { damageRatio: 2 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 2);
     expect(damageBy(world, 'return_strike')).toBeCloseTo(ATTACK * s.def.base.damage * 2);
   });
 
-  it('잔상 분신: 회전 수 × 시전 피해 × 비율', () => {
+  it('잔상 분신: 같은 회전을 반복 → 회전 수 × 시전 피해 × 비율', () => {
     const world = makeWorld();
-    const s = skillWith('skill_whirlwind', [{ type: 'afterimage', params: { spins: 3, damageRatio: 0.5, cloneTargets: 3 } }]);
+    const s = skillWith('skill_whirlwind', [{ type: 'afterimage', params: { spins: 3, damageRatio: 0.5 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 4);
     const castDamage = ATTACK * s.def.base.damage * s.def.base.hitCount;
     expect(damageBy(world, 'afterimage')).toBeCloseTo(castDamage * 0.5 * 3);
+  });
+
+  it('집속 + 회귀 잔상: 잔상이 집속 추가 적중까지 포함한 그 갈래의 피해를 비율만큼 다시 벤다', () => {
+    const world = makeWorld('single', 120);
+    const s = skillWith('skill_sword_wave', [
+      { type: 'focus_strike', params: { extraHits: 2, damageRatio: 0.5 } },
+      { type: 'return_strike', params: { damageRatio: 1 } },
+    ]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    const castDamage = ATTACK * s.def.base.damage;
+    // 갈래가 준 피해 = 직접 1회 + 집속 2회 × 0.5 = castDamage × 2 → 회귀가 그만큼 다시 벰
+    expect(damageBy(world, 'return_strike')).toBeCloseTo(castDamage * 2);
+  });
+
+  it('응축 + 잔상 분신: 분신이 응축된 일격(한 대상, 배율 적용)을 그대로 반복한다', () => {
+    const world = makeWorld('single', 40);
+    const s = skillWith('skill_whirlwind', [
+      { type: 'condense', params: { damageRatio: 2, reach: 1.5 } },
+      { type: 'afterimage', params: { spins: 1, damageRatio: 0.5 } },
+    ]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 4);
+    const castDamage = ATTACK * s.def.base.damage * s.def.base.hitCount;
+    const events = world.drainDamageEvents();
+    const sum = (src: string) => events.filter((d) => d.source === src).reduce((a, d) => a + d.amount, 0);
+    expect(sum('hit')).toBeCloseTo(castDamage * 2);
+    expect(sum('afterimage')).toBeCloseTo(castDamage * 2 * 0.5);
   });
 
   it('폭풍 방출: 끝 위치 주변 적에게 시전 피해 × 비율', () => {

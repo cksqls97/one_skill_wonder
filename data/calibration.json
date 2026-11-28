@@ -1,61 +1,86 @@
 {
   "seconds": 60,
   "warmup": 8,
-  "tolerance": { "absolute": 0.25, "relative": 0.1 },
+  "tolerance": {
+    "absolute": 0.25,
+    "relative": 0.1
+  },
   "entries": [
     {
       "name": "기본 베기: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd", "build": null, "skillId": "skill_basic_attack",
-      "measure": { "type": "targetsPerPulse", "source": "hit" },
-      "param": { "type": "skillBase", "skillId": "skill_basic_attack", "stat": "crowdTargets" }
+      "mode": "crowd",
+      "build": null,
+      "skillId": "skill_basic_attack",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "skillBase",
+        "skillId": "skill_basic_attack",
+        "stat": "crowdTargets"
+      }
     },
     {
       "name": "검기 날리기: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd", "build": null, "skillId": "skill_sword_wave",
-      "measure": { "type": "targetsPerPulse", "source": "hit" },
-      "param": { "type": "skillBase", "skillId": "skill_sword_wave", "stat": "crowdTargets" }
+      "mode": "crowd",
+      "build": null,
+      "skillId": "skill_sword_wave",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "skillBase",
+        "skillId": "skill_sword_wave",
+        "stat": "crowdTargets"
+      }
     },
     {
       "name": "회오리 베기: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd", "build": null, "skillId": "skill_whirlwind",
-      "measure": { "type": "targetsPerPulse", "source": "hit" },
-      "param": { "type": "skillBase", "skillId": "skill_whirlwind", "stat": "crowdTargets" }
-    },
-    {
-      "name": "검기 잔류검: 장판 틱당 적 수",
-      "mode": "crowd", "build": "build_wave_final_bb", "skillId": "skill_sword_wave",
-      "measure": { "type": "targetsPerPulse", "source": "ground_zone" },
-      "param": { "type": "behavior", "owner": "item_wave_zone_sword", "behavior": "ground_zone", "param": "zoneTargets" }
-    },
-    {
-      "name": "검기 방어구 4피스: 회귀 잔상 추가 적 수",
-      "mode": "crowd", "build": "build_wave_final_aa", "skillId": "skill_sword_wave",
-      "measure": { "type": "returnExtraTargets" },
-      "param": { "type": "behavior", "owner": "set_gale_wave_armor", "behavior": "return_strike", "param": "extraTargets" }
+      "mode": "crowd",
+      "build": null,
+      "skillId": "skill_whirlwind",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "skillBase",
+        "skillId": "skill_whirlwind",
+        "stat": "crowdTargets"
+      }
     },
     {
       "name": "검기 분열검: 단일 대상 추가 갈래 적중률",
-      "mode": "single", "build": "build_wave_final_aa", "skillId": "skill_sword_wave",
-      "measure": { "type": "splitFocus" },
-      "param": { "type": "behavior", "owner": "item_wave_split_sword", "behavior": "split", "param": "focus" }
+      "mode": "single",
+      "build": "build_wave_final_bb",
+      "skillId": "skill_sword_wave",
+      "measure": {
+        "type": "splitFocus"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_wave_split_sword",
+        "behavior": "split",
+        "param": "focus"
+      }
     },
     {
       "name": "회오리 칼바람 대검: 장판 틱당 적 수",
-      "mode": "crowd", "build": "build_whirl_final_aa", "skillId": "skill_whirlwind",
-      "measure": { "type": "targetsPerPulse", "source": "ground_zone" },
-      "param": { "type": "behavior", "owner": "item_whirl_gale_blade", "behavior": "ground_zone", "param": "zoneTargets" }
-    },
-    {
-      "name": "회오리 방어구 4피스: 잔상 분신 회전당 적 수",
-      "mode": "crowd", "build": "build_whirl_final_aa", "skillId": "skill_whirlwind",
-      "measure": { "type": "targetsPerPulse", "source": "afterimage" },
-      "param": { "type": "behavior", "owner": "set_storm_whirl_armor", "behavior": "afterimage", "param": "cloneTargets" }
-    },
-    {
-      "name": "회오리 폭풍검: 폭풍 방출당 적 수",
-      "mode": "crowd", "build": "build_whirl_final_bb", "skillId": "skill_whirlwind",
-      "measure": { "type": "targetsPerPulse", "source": "nova" },
-      "param": { "type": "behavior", "owner": "item_whirl_storm_blade", "behavior": "nova", "param": "burstTargets" }
+      "mode": "crowd",
+      "build": "build_whirl_final_bb",
+      "skillId": "skill_whirlwind",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "ground_zone"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_whirl_gale_blade",
+        "behavior": "ground_zone",
+        "param": "zoneTargets"
+      }
     }
   ]
 }

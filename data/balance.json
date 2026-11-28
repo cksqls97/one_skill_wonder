@@ -1,8 +1,5 @@
 {
   "tolerances": {
-    "directionPairSpread": 0.05,
-    "mixedRatioMin": 0.8,
-    "mixedRatioMax": 0.95,
     "damagePercentSpread": 0.2
   },
   "roles": [
@@ -17,42 +14,44 @@
       "primaryScenario": "crowd"
     }
   ],
-  "roleTargets": [
-    {
+  "setupRules": {
+    "boss": {
       "scenario": "single",
-      "reference": "single",
-      "ratios": {
-        "single": 1,
-        "area": 0.8
-      },
-      "tolerance": 0.05
+      "role": "single"
     },
-    {
+    "farm": {
       "scenario": "crowd",
-      "reference": "area",
-      "ratios": {
-        "area": 1,
-        "single": 0.8
-      },
-      "tolerance": 0.1,
-      "buildRange": [
-        0.55,
-        0.95
+      "role": "area"
+    },
+    "crossRatio": {
+      "boss": [
+        0.75,
+        0.85
+      ],
+      "farm": [
+        0.4,
+        0.8
       ]
-    }
-  ],
+    },
+    "skillSpread": 0.1,
+    "roleTilt": 0.1,
+    "mixedRatio": [
+      0.8,
+      0.95
+    ]
+  },
   "stepGainRanges": {
     "set2": [
       0.05,
       0.2
     ],
     "set3": [
-      0.1,
-      0.25
+      0.5,
+      1.6
     ],
     "set4": [
       0.5,
-      0.8
+      2
     ],
     "accessory_set2": [
       0.03,
@@ -75,8 +74,8 @@
         "necklace": "item_keen_necklace",
         "ring": "item_wave_ring",
         "earring": "item_focus_earring",
-        "weapon": "item_wave_split_sword",
-        "subweapon": "item_wave_split_sheath"
+        "weapon": "item_wave_focus_sword",
+        "subweapon": "item_wave_focus_sheath"
       }
     },
     {
@@ -122,38 +121,47 @@
       }
     },
     {
-      "id": "build_wave_final_aa",
-      "name": "검기 날리기: 완성 a/a",
+      "id": "build_wave_final",
+      "name": "검기 날리기: 완성 (성장 경로 무기)",
       "extends": "build_wave_acc2",
       "loadout": {
         "ring": "item_blade_dance_ring"
       }
     },
     {
-      "id": "build_wave_final_bb",
-      "name": "검기 날리기: 완성 b/b",
-      "extends": "build_wave_final_aa",
+      "id": "build_wave_final_aa",
+      "name": "검기 날리기: 보스 세팅 a/a",
+      "extends": "build_wave_final",
       "loadout": {
-        "weapon": "item_wave_zone_sword",
-        "subweapon": "item_wave_zone_sheath"
+        "weapon": "item_wave_focus_sword",
+        "subweapon": "item_wave_focus_sheath"
+      }
+    },
+    {
+      "id": "build_wave_final_bb",
+      "name": "검기 날리기: 파밍 세팅 b/b",
+      "extends": "build_wave_final",
+      "loadout": {
+        "weapon": "item_wave_split_sword",
+        "subweapon": "item_wave_split_sheath"
       }
     },
     {
       "id": "build_wave_final_ab",
-      "name": "검기 날리기: 완성 a/b",
-      "extends": "build_wave_final_aa",
+      "name": "검기 날리기: 섞음 a/b",
+      "extends": "build_wave_final",
       "loadout": {
-        "weapon": "item_wave_split_sword",
-        "subweapon": "item_wave_zone_sheath"
+        "weapon": "item_wave_focus_sword",
+        "subweapon": "item_wave_split_sheath"
       }
     },
     {
       "id": "build_wave_final_ba",
-      "name": "검기 날리기: 완성 b/a",
-      "extends": "build_wave_final_aa",
+      "name": "검기 날리기: 섞음 b/a",
+      "extends": "build_wave_final",
       "loadout": {
-        "weapon": "item_wave_zone_sword",
-        "subweapon": "item_wave_split_sheath"
+        "weapon": "item_wave_split_sword",
+        "subweapon": "item_wave_focus_sheath"
       }
     },
     {
@@ -214,66 +222,54 @@
       }
     },
     {
-      "id": "build_whirl_final_aa",
-      "name": "회오리 베기: 완성 a/a",
+      "id": "build_whirl_final",
+      "name": "회오리 베기: 완성 (성장 경로 무기)",
       "extends": "build_whirl_acc2",
       "loadout": {
         "ring": "item_blade_dance_ring"
       }
     },
     {
-      "id": "build_whirl_final_bb",
-      "name": "회오리 베기: 완성 b/b",
-      "extends": "build_whirl_final_aa",
+      "id": "build_whirl_final_aa",
+      "name": "회오리 베기: 보스 세팅 a/a",
+      "extends": "build_whirl_final",
       "loadout": {
-        "weapon": "item_whirl_storm_blade",
-        "subweapon": "item_whirl_storm_sheath"
+        "weapon": "item_whirl_condense_blade",
+        "subweapon": "item_whirl_condense_sheath"
+      }
+    },
+    {
+      "id": "build_whirl_final_bb",
+      "name": "회오리 베기: 파밍 세팅 b/b",
+      "extends": "build_whirl_final",
+      "loadout": {
+        "weapon": "item_whirl_gale_blade",
+        "subweapon": "item_whirl_gale_sheath"
       }
     },
     {
       "id": "build_whirl_final_ab",
-      "name": "회오리 베기: 완성 a/b",
-      "extends": "build_whirl_final_aa",
+      "name": "회오리 베기: 섞음 a/b",
+      "extends": "build_whirl_final",
       "loadout": {
-        "weapon": "item_whirl_gale_blade",
-        "subweapon": "item_whirl_storm_sheath"
+        "weapon": "item_whirl_condense_blade",
+        "subweapon": "item_whirl_gale_sheath"
       }
     },
     {
       "id": "build_whirl_final_ba",
-      "name": "회오리 베기: 완성 b/a",
-      "extends": "build_whirl_final_aa",
+      "name": "회오리 베기: 섞음 b/a",
+      "extends": "build_whirl_final",
       "loadout": {
-        "weapon": "item_whirl_storm_blade",
-        "subweapon": "item_whirl_gale_sheath"
+        "weapon": "item_whirl_gale_blade",
+        "subweapon": "item_whirl_condense_sheath"
       }
     }
   ],
-  "finalBuilds": [
-    {
-      "build": "build_wave_final_aa",
-      "skillId": "skill_sword_wave",
-      "role": "single"
-    },
-    {
-      "build": "build_wave_final_bb",
-      "skillId": "skill_sword_wave",
-      "role": "single"
-    },
-    {
-      "build": "build_whirl_final_aa",
-      "skillId": "skill_whirlwind",
-      "role": "area"
-    },
-    {
-      "build": "build_whirl_final_bb",
-      "skillId": "skill_whirlwind",
-      "role": "area"
-    }
-  ],
-  "directionGroups": [
+  "skills": [
     {
       "skillId": "skill_sword_wave",
+      "role": "single",
       "aa": "build_wave_final_aa",
       "bb": "build_wave_final_bb",
       "ab": "build_wave_final_ab",
@@ -281,6 +277,7 @@
     },
     {
       "skillId": "skill_whirlwind",
+      "role": "area",
       "aa": "build_whirl_final_aa",
       "bb": "build_whirl_final_bb",
       "ab": "build_whirl_final_ab",
@@ -315,7 +312,7 @@
           "gain": "accessory_set2"
         },
         {
-          "build": "build_wave_final_aa",
+          "build": "build_wave_final",
           "gain": "accessory_set3"
         }
       ]
@@ -347,7 +344,7 @@
           "gain": "accessory_set2"
         },
         {
-          "build": "build_whirl_final_aa",
+          "build": "build_whirl_final",
           "gain": "accessory_set3"
         }
       ]

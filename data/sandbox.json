@@ -65,14 +65,14 @@
         {
           "name": "근접",
           "count": 3,
-          "hp": 1000000,
+          "hp": 5000000,
           "radius": 18,
           "stopDistance": 36
         },
         {
           "name": "원거리",
           "count": 2,
-          "hp": 1000000,
+          "hp": 5000000,
           "radius": 16,
           "stopDistance": 170
         }
@@ -89,7 +89,9 @@
     "novaRadius": 120,
     "cloneSpinInterval": 0.4,
     "echoDelay": 0.35,
-    "markDelay": 0.2
+    "markDelay": 0.2,
+    "focusHitInterval": 0.08,
+    "returnDelay": 0.35
   },
   "colors": {
     "player": "#e8ecf4",
@@ -101,6 +103,8 @@
     "return_strike": "#6fffd0",
     "afterimage": "#a0c4ff",
     "mark": "#ff5c8a",
-    "echo": "#d0d0ff"
+    "echo": "#d0d0ff",
+    "condense": "#b967ff",
+    "focus_strike": "#05d9e8"
   }
 }

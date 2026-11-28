@@ -73,7 +73,7 @@ export function makeFixture(): RawGameData {
         slotType: 'weapon',
         direction: { skillId: 'skill_bolt', dir: 'a' },
         modifiers: [
-          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'split', params: { count: 3, focus: 0.5 } },
+          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'split', params: { count: 3, focus: 0.5, spreadDeg: 14 } },
         ],
       },
       {
@@ -131,15 +131,30 @@ export function makeFixture(): RawGameData {
       },
     ],
     classDef: { id: 'class_test', name: '테스트', level: 50, baseStats: { attack: 100 }, skills: ['skill_basic', 'skill_bolt'] },
-    scenarios: { combatPowerScenario: 'single', scenarios: [{ id: 'single', name: '단일', targets: 1 }] },
+    scenarios: {
+      combatPowerScenario: 'single',
+      scenarios: [
+        { id: 'single', name: '단일', targets: 1 },
+        { id: 'crowd', name: '다수', targets: 5 },
+      ],
+    },
     balance: {
-      tolerances: { directionPairSpread: 0.05, mixedRatioMin: 0.8, mixedRatioMax: 0.95, damagePercentSpread: 0.2 },
-      roles: [{ id: 'single', name: '단일 특화', primaryScenario: 'single' }],
-      roleTargets: [],
+      tolerances: { damagePercentSpread: 0.2 },
+      roles: [
+        { id: 'single', name: '단일 특화', primaryScenario: 'single' },
+        { id: 'area', name: '광역 특화', primaryScenario: 'crowd' },
+      ],
+      setupRules: {
+        boss: { scenario: 'single', role: 'single' },
+        farm: { scenario: 'crowd', role: 'area' },
+        crossRatio: { boss: [0.75, 0.85], farm: [0.4, 0.8] },
+        skillSpread: 0.1,
+        roleTilt: 0.1,
+        mixedRatio: [0.8, 0.95],
+      },
       stepGainRanges: {},
       builds: [],
-      finalBuilds: [],
-      directionGroups: [],
+      skills: [],
       progressions: [],
     },
   };

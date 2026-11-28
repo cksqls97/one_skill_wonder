@@ -25,7 +25,7 @@
           "target": "skill_sword_wave",
           "stat": "cooldown",
           "op": "percent",
-          "value": 0.3
+          "value": 1.7
         }
       ],
       "4": [
@@ -35,8 +35,7 @@
           "target": "skill_sword_wave",
           "behavior": "return_strike",
           "params": {
-            "damageRatio": 2.2,
-            "extraTargets": 0
+            "damageRatio": 2
           }
         }
       ]
@@ -68,7 +67,7 @@
           "target": "skill_whirlwind",
           "stat": "cooldown",
           "op": "percent",
-          "value": 0.3
+          "value": 1.8
         }
       ],
       "4": [
@@ -79,8 +78,7 @@
           "behavior": "afterimage",
           "params": {
             "spins": 3,
-            "damageRatio": 0.75,
-            "cloneTargets": 3
+            "damageRatio": 1.08
           }
         }
       ]

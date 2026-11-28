@@ -64,14 +64,14 @@ describe('시전 1회 피해와 형태 변화', () => {
     expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(2400);
   });
 
-  it('회귀 잔상은 분열 갈래와 무관하게 검기 하나만 되돌아오며, 직접 타격만 반복한다', () => {
+  it('회귀 잔상은 갈래마다 돌아와 이번 시전의 직접 피해(갈래 포함)에 비율만큼 곱해지고, 장판은 반복하지 않는다', () => {
     const raw = makeFixture();
     raw.items.push({
       id: 'item_test_ring',
       name: '시험 반지',
       slotType: 'ring',
       modifiers: [
-        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'return_strike', params: { damageRatio: 2, extraTargets: 1 } },
+        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'return_strike', params: { damageRatio: 2 } },
         {
           kind: 'behavior',
           scope: 'skill',
@@ -84,28 +84,28 @@ describe('시전 1회 피해와 형태 변화', () => {
     const d = loadGameData(raw);
     const loadout = equip(d, equip(d, emptyLoadout(d), 'ring_1', 'item_test_ring'), 'weapon', 'item_split_staff');
     const bolt = evaluate(d, loadout).skills.find((s) => s.skillId === 'skill_bolt')!;
-    // 단일: 직접 200×(1+2×0.5) = 400, 장판 200×1틱 = 200, 회귀 200×2×1명 = 400 → 1000
-    expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(1000);
-    // 5명: 직접 200×3갈래 = 600, 장판 200, 회귀 200×2×(본래 1명 + 1명) = 800 → 1600
-    expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(1600);
+    // 단일: 직접 200×(1+2×0.5) = 400, 장판 200×1틱 = 200, 회귀 400×2 = 800 → 1400
+    expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(1400);
+    // 5명: 직접 200×3갈래 = 600, 장판 200, 회귀 600×2 = 1200 → 2000
+    expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(2000);
   });
 
-  it('잔상 분신은 분신 범위 안 적에게 직접 타격을 회전 횟수만큼 반복한다', () => {
+  it('잔상 분신은 이번 시전의 직접 타격을 회전 횟수만큼 그대로 반복한다', () => {
     const raw = makeFixture();
     raw.items.push({
       id: 'item_test_ring',
       name: '시험 반지',
       slotType: 'ring',
       modifiers: [
-        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'afterimage', params: { spins: 3, damageRatio: 0.5, cloneTargets: 2 } },
+        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'afterimage', params: { spins: 3, damageRatio: 0.5 } },
       ],
     });
     const d = loadGameData(raw);
     const bolt = evaluate(d, equip(d, emptyLoadout(d), 'ring_1', 'item_test_ring')).skills.find((s) => s.skillId === 'skill_bolt')!;
-    // 단일: 200 + 200×0.5×3회×1명 = 500
+    // 단일: 200 + 200×0.5×3회 = 500
     expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(500);
-    // 5명: 직접 200×1명 + 200×0.5×3회×2명 = 800
-    expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(800);
+    // 5명: 볼트는 1명만 맞히므로 같음 (분신은 원래 타격을 그대로 반복)
+    expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(500);
   });
 
   it('전투력은 기준 상황의 로테이션 DPS다', () => {

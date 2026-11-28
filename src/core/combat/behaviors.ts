@@ -3,7 +3,7 @@ import type { BehaviorType } from '../data/types';
 /**
  * 형태 변화 컴포넌트의 DPS 기대값 계산.
  * 각 형태 변화는 서로 독립이며, 스킬 코드 안에 분기로 넣지 않습니다.
- * (실제 전투 화면에서의 동작은 M2에서 game/behaviors에 따로 만듭니다.)
+ * (실제 전투에서의 동작은 game/sim/behaviors.ts에 같은 이름으로 따로 있습니다.)
  */
 
 /** 시전 1회 피해 계산에 쓰는 누적값 */
@@ -22,8 +22,15 @@ export interface CastAccumulator {
   targetsPerHit: number;
   /** 시전 1회 전체 피해에 곱하는 배율 */
   castMultiplier: number;
-  /** 타격과 별개로 시전 1회마다 추가되는 피해 */
+  /** 직접 타격에 붙는 추가 피해 (집속처럼 같은 적에게 더 꽂히는 것). 회귀 잔상, 잔상 분신이 함께 반복함 */
+  directExtra: number;
+  /** 타격과 별개로 시전 1회마다 추가되는 피해 (장판, 방출 등. 반복되지 않음) */
   extraPerCast: number;
+}
+
+/** 이번 시전의 직접 피해 합계 (모든 대상, 집속 추가분 포함) */
+export function directTotal(acc: CastAccumulator): number {
+  return acc.castDamage * acc.targetsPerHit + acc.directExtra;
 }
 
 export interface BehaviorComponent {
@@ -34,11 +41,23 @@ export interface BehaviorComponent {
 }
 
 export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
+  condense: {
+    name: '응축',
+    params: {
+      damageRatio: '응축된 타격의 피해 배율 (한 대상에게만 들어감)',
+      reach: '실제 전투에서 응축 타격이 닿는 거리 (스킬 범위 대비 배율). DPS 기대값에는 쓰지 않음',
+    },
+    apply(acc, p) {
+      // 범위 공격을 한 점으로 모음: 맞는 적은 하나, 대신 그 적에게 배율만큼 강하게
+      acc.targetsPerHit = Math.min(acc.targets, 1) * (p.damageRatio ?? 1);
+    },
+  },
   split: {
     name: '분열',
     params: {
       count: '갈래 수',
       focus: '단일 대상일 때 추가 갈래가 같은 적에게 맞는 비율 (0~1)',
+      spreadDeg: '실제 전투에서 갈래 사이 각도(도). 넓을수록 보스에게는 덜 맞고 군집에는 더 퍼짐. DPS 기대값에는 쓰지 않고 focus를 보정할 때 기준이 됨',
     },
     apply(acc, p) {
       const count = p.count ?? 1;
@@ -47,6 +66,17 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       } else {
         acc.targetsPerHit = Math.min(acc.targets, acc.targetsPerHit * count);
       }
+    },
+  },
+  focus_strike: {
+    name: '집속',
+    params: {
+      extraHits: '처음 맞은 적에게 추가로 연속 적중하는 횟수',
+      damageRatio: '추가 적중 1회의 피해 (시전 1회 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      // 처음 맞은 적 하나에게만 추가 적중 (직접 피해로 취급)
+      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (p.extraHits ?? 0);
     },
   },
   ground_zone: {
@@ -78,27 +108,22 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
   return_strike: {
     name: '회귀 잔상',
     params: {
-      damageRatio: '되돌아오는 잔상의 피해 (직접 타격 대비)',
-      extraTargets: '다수 대상 상황에서 돌아오는 길에 추가로 쓸고 가는 적 수',
+      damageRatio: '되돌아오는 잔상의 피해 (그 갈래가 준 직접 피해 대비)',
     },
     apply(acc, p) {
-      // 되돌아오는 잔상은 검기 하나: 분열 갈래와 무관하게 스킬 본래 범위 + 돌아오며 쓸고 가는 적 수
-      // 직접 타격만 다시 일으킴 (장판, 방출은 반복하지 않음)
-      const returnTargets = Math.min(acc.targets, acc.areaTargets + (p.extraTargets ?? 0));
-      acc.extraPerCast += acc.castDamage * (p.damageRatio ?? 0) * returnTargets;
+      // 갈래마다 잔상이 돌아와, 그 갈래가 준 직접 피해(집속 포함)의 비율만큼 다시 벰 → 시전의 직접 피해에 곱해짐
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0);
     },
   },
   afterimage: {
     name: '잔상 분신',
     params: {
-      spins: '분신이 제자리에서 추가로 회전하는 횟수',
-      damageRatio: '회전 1회 피해 (시전 1회 직접 피해 대비)',
-      cloneTargets: '다수 대상 상황에서 분신 범위 안에 머무는 적 수 (범위 1.0 기준)',
+      spins: '분신이 같은 회전을 반복하는 횟수',
+      damageRatio: '반복 1회의 피해 (이번 시전의 직접 피해 대비)',
     },
     apply(acc, p) {
-      // 설치형: 그 자리에 머무는 적만 맞음. 직접 타격만 반복
-      const inClone = Math.min(acc.targets, (p.cloneTargets ?? 1) * acc.areaScale);
-      acc.extraPerCast += acc.castDamage * (p.damageRatio ?? 0) * (p.spins ?? 0) * inClone;
+      // 분신이 이번 시전의 직접 타격(응축이면 응축된 일격, 넓은 회전이면 넓은 회전)을 그대로 반복 → 곱해짐
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0) * (p.spins ?? 0);
     },
   },
   mark: {
@@ -124,9 +149,11 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
 };
 
 /** 형태 변화 적용 순서 (고정) */
-// 맞히는 적 수(split)와 추가 피해(ground_zone, nova, return_strike, afterimage)를 먼저 정하고, mark와 echo는 시전 전체에 곱해집니다.
+// 맞히는 적 수(condense, split)와 추가 피해(focus_strike,(ground_zone, nova, return_strike, afterimage)를 먼저 정하고, mark와 echo는 시전 전체에 곱해집니다.
 export const BEHAVIOR_ORDER: BehaviorType[] = [
+  'condense',
   'split',
+  'focus_strike',
   'ground_zone',
   'nova',
   'return_strike',

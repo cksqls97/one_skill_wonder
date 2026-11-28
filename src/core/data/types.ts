@@ -19,7 +19,9 @@ export type StatId = CharacterStatId | SkillStatId;
 
 /** 형태 변화 종류. 각 종류는 독립 컴포넌트로 구현됩니다. */
 export type BehaviorType =
+  | 'condense'
   | 'split'
+  | 'focus_strike'
   | 'mark'
   | 'ground_zone'
   | 'nova'
@@ -164,7 +166,7 @@ export interface BuildDef {
   loadout: Loadout;
 }
 
-/** 빌드 역할 (예: 단일 특화, 광역 특화) */
+/** 스킬 역할 (단일 특화, 광역 특화) */
 export interface BalanceRoleDef {
   id: string;
   name: string;
@@ -172,27 +174,41 @@ export interface BalanceRoleDef {
   primaryScenario: string;
 }
 
-/** 상황별 역할 목표: 기준 역할의 완성 빌드 평균 대비 각 역할의 목표 비율 */
-export interface RoleTargetDef {
-  scenario: string;
-  reference: string;
-  /** 역할 ID → 목표 비율 (기준 역할은 1.0) */
-  ratios: Record<string, number>;
-  /** 목표 비율에서 허용하는 오차 (비율 기준, 0.05 = ±5%) */
-  tolerance: number;
+/**
+ * 세팅 단위 밸런스 규칙.
+ * 스킬마다 보스 세팅(a/a, 단일화)과 파밍 세팅(b/b, 광역화)을 따로 맞춰 쓰는 구조를 검증합니다.
+ */
+export interface SetupRulesDef {
+  /** 보스전 상황 ID와 그 상황에서 유리한 역할 */
+  boss: { scenario: string; role: string };
+  /** 파밍(군집) 상황 ID와 그 상황에서 유리한 역할 */
+  farm: { scenario: string; role: string };
   /**
-   * 있으면 "역할 평균"이 목표 ± 오차 안이면 되고, 각 빌드는 [최소, 최대] 비율 안이면 됩니다.
-   * (방향별 특화 허용: 같은 역할 안에서 a는 보스 특화, b는 군집 겸용처럼 갈라질 수 있음)
-   * 없으면 빌드마다 목표 ± 오차를 확인합니다.
+   * 같은 스킬의 세팅 간 차이 허용 범위 [최소, 최대]:
+   * boss = 보스전에서 파밍 세팅 ÷ 보스 세팅, farm = 군집에서 보스 세팅 ÷ 파밍 세팅
    */
-  buildRange?: [number, number];
+  crossRatio: { boss: [number, number]; farm: [number, number] };
+  /** 스킬 간: 같은 상황에서 유리한 세팅끼리 기준 대비 허용 편차 (0.1 = ±10%) */
+  skillSpread: number;
+  /** 역할 기울기: 그 상황에서 불리한 역할 스킬의 세팅 = 유리한 역할 기준 × (1 - roleTilt) */
+  roleTilt: number;
+  /**
+   * 섞은 조합 ÷ 같은 무기를 쓴 맞춘 조합 (a/b ÷ a/a, b/a ÷ b/b)의 허용 범위 [최소, 최대], 모든 상황에서.
+   * "보조무기를 무기에 맞추면 확실히 좋지만, 안 맞아도 쓸 만하다"
+   */
+  mixedRatio: [number, number];
 }
 
-export interface FinalBuildDef {
-  build: string;
-  /** 이 빌드의 주력 스킬 */
+/** 스킬 하나의 비교 빌드 묶음 */
+export interface SkillSetupDef {
   skillId: string;
   role: string;
+  /** 보스 세팅 (a 무기 + a 보조무기) */
+  aa: string;
+  /** 파밍 세팅 (b 무기 + b 보조무기) */
+  bb: string;
+  ab: string;
+  ba: string;
 }
 
 export interface ProgressionStepDef {
@@ -203,21 +219,15 @@ export interface ProgressionStepDef {
 
 export interface BalanceFile {
   tolerances: {
-    /** a/a와 b/b, a/b와 b/a 사이 허용 차이 비율 */
-    directionPairSpread: number;
-    /** 섞은 조합 ÷ 맞춘 조합의 허용 범위 */
-    mixedRatioMin: number;
-    mixedRatioMax: number;
     /** 완성 빌드 주력 스킬의 (1 + 피해 % 합)이 평균에서 벗어날 수 있는 비율 */
     damagePercentSpread: number;
   };
   roles: BalanceRoleDef[];
-  roleTargets: RoleTargetDef[];
+  setupRules: SetupRulesDef;
   /** 단계 이름 → 직전 단계 대비 전투력 증가 비율 [최소, 최대] */
   stepGainRanges: Record<string, [number, number]>;
   builds: BuildDef[];
-  finalBuilds: FinalBuildDef[];
-  directionGroups: { skillId: string; aa: string; bb: string; ab: string; ba: string }[];
+  skills: SkillSetupDef[];
   /** 앞에서 뒤로 갈수록 전투력이 반드시 올라가야 하는 빌드 순서 */
   progressions: { name: string; role: string; steps: ProgressionStepDef[] }[];
 }

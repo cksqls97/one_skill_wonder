@@ -208,22 +208,19 @@ export function validateGameData(raw: RawGameData): string[] {
   for (const role of raw.balance.roles) {
     if (!scenarioIds.has(role.primaryScenario)) err(`역할 ${role.id}: 알 수 없는 상황 ${role.primaryScenario}`);
   }
-  for (const t of raw.balance.roleTargets) {
-    const where = `roleTargets(${t.scenario})`;
-    if (!scenarioIds.has(t.scenario)) err(`${where}: 알 수 없는 상황`);
-    if (!roleIds.has(t.reference)) err(`${where}: 알 수 없는 기준 역할 ${t.reference}`);
-    if (t.ratios[t.reference] !== 1) err(`${where}: 기준 역할의 비율은 1이어야 함`);
-    for (const r of Object.keys(t.ratios)) if (!roleIds.has(r)) err(`${where}: 알 수 없는 역할 ${r}`);
-    if (t.buildRange && !(t.buildRange.length === 2 && t.buildRange[0] <= t.buildRange[1])) err(`${where}: buildRange는 [최소, 최대] 형식이어야 함`);
+  const rules = raw.balance.setupRules;
+  for (const side of [rules.boss, rules.farm]) {
+    if (!scenarioIds.has(side.scenario)) err(`setupRules: 알 수 없는 상황 ${side.scenario}`);
+    if (!roleIds.has(side.role)) err(`setupRules: 알 수 없는 역할 ${side.role}`);
   }
-  for (const f of raw.balance.finalBuilds) {
-    checkBuildRef('finalBuilds', f.build);
-    if (!skills.has(f.skillId)) err(`finalBuilds ${f.build}: 알 수 없는 스킬 ${f.skillId}`);
-    if (!roleIds.has(f.role)) err(`finalBuilds ${f.build}: 알 수 없는 역할 ${f.role}`);
-  }
-  for (const g of raw.balance.directionGroups) {
-    if (!skills.has(g.skillId)) err(`directionGroups: 알 수 없는 스킬 ${g.skillId}`);
-    [g.aa, g.bb, g.ab, g.ba].forEach((id) => checkBuildRef(`directionGroups ${g.skillId}`, id));
+  if (rules.boss.scenario === rules.farm.scenario) err('setupRules: 보스와 파밍 상황이 같음');
+  for (const [k, r] of Object.entries(rules.crossRatio)) if (!(r.length === 2 && r[0] <= r[1])) err(`setupRules.crossRatio.${k}는 [최소, 최대] 형식이어야 함`);
+  if (!(rules.mixedRatio.length === 2 && rules.mixedRatio[0] <= rules.mixedRatio[1])) err('setupRules.mixedRatio는 [최소, 최대] 형식이어야 함');
+  if (!(rules.roleTilt >= 0 && rules.roleTilt < 1)) err('setupRules.roleTilt는 0 이상 1 미만');
+  for (const s of raw.balance.skills) {
+    if (!skills.has(s.skillId)) err(`balance.skills: 알 수 없는 스킬 ${s.skillId}`);
+    if (!roleIds.has(s.role)) err(`balance.skills ${s.skillId}: 알 수 없는 역할 ${s.role}`);
+    [s.aa, s.bb, s.ab, s.ba].forEach((id) => checkBuildRef(`balance.skills ${s.skillId}`, id));
   }
   for (const [key, range] of Object.entries(raw.balance.stepGainRanges)) {
     if (!(range.length === 2 && range[0] <= range[1])) err(`stepGainRanges.${key}: [최소, 최대] 형식이어야 함`);

@@ -1,5 +1,5 @@
 import type { BehaviorType } from '../../core/data/types';
-import type { CastContext } from './cast';
+import { performAreaHit, type AreaHit, type CastContext } from './cast';
 import { DelayedAction, type Effect, type SimEnemy, type Vec, type Visual, type World } from './world';
 
 /**
@@ -17,6 +17,12 @@ export interface RuntimeBehavior {
   onStart?(ctx: CastContext, p: Record<string, number>): void;
   /** 투사체 방향 목록 수정 */
   projectileAngles?(ctx: CastContext, p: Record<string, number>, angles: number[]): number[];
+  /** 부채꼴/회전 타격 1회의 대상과 피해 수정 */
+  modifyAreaHit?(ctx: CastContext, p: Record<string, number>, hit: AreaHit): void;
+  /** 주 투사체가 적에게 맞았을 때. credit: 이 투사체가 준 피해로 기록 (회귀 잔상이 다시 벰) */
+  onPrimaryHit?(ctx: CastContext, p: Record<string, number>, target: SimEnemy, credit: (amount: number) => void): void;
+  /** 투사체(갈래) 하나가 끝났을 때. dealtByEnemy: 그 갈래가 적마다 준 직접 피해 */
+  onProjectileEnd?(ctx: CastContext, p: Record<string, number>, end: DeliveryEnd, dealtByEnemy: ReadonlyMap<number, number>): void;
   /** 주 동작(주 투사체, 마지막 회전/베기)이 끝난 위치 */
   onDeliveryEnd?(ctx: CastContext, p: Record<string, number>, end: DeliveryEnd): void;
   /** 이 시전의 모든 하위 효과(장판, 분신 등)가 끝났을 때 */
@@ -79,7 +85,9 @@ class ReturnBlade implements Effect {
     start: Vec,
     private readonly speed: number,
     private readonly radius: number,
-    private readonly damage: number,
+    /** 적 ID → 이 갈래가 그 적에게 준 직접 피해 */
+    private readonly dealtByEnemy: ReadonlyMap<number, number>,
+    private readonly ratio: number,
     private readonly maxTravel: number,
   ) {
     this.x = start.x;
@@ -105,10 +113,10 @@ class ReturnBlade implements Effect {
   }
   private hitOverlapping(world: World): void {
     for (const e of world.aliveEnemies()) {
-      if (this.hit.has(e.id)) continue;
+      if (this.hit.has(e.id) || !this.dealtByEnemy.has(e.id)) continue;
       if (Math.hypot(e.x - this.x, e.y - this.y) <= e.radius + this.radius) {
         this.hit.add(e.id);
-        this.ctx.deal(e, this.damage, 'return_strike', this.pulse);
+        this.ctx.deal(e, this.dealtByEnemy.get(e.id)! * this.ratio, 'return_strike', this.pulse);
       }
     }
   }
@@ -118,11 +126,47 @@ class ReturnBlade implements Effect {
 }
 
 export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
+  condense: {
+    // 회전/부채꼴 범위를 한 점으로 모음: 사거리(범위 × reach) 안에서 조준 방향에 가장 가까운 적 하나만, 배율만큼 강하게
+    modifyAreaHit(ctx, p, hit) {
+      const center = hit.origin;
+      const reach = hit.radius * (p.reach ?? 1);
+      const candidates = ctx.world.enemiesInCircle(center.x, center.y, reach);
+      if (candidates.length === 0) {
+        hit.targets = [];
+      } else {
+        const aimX = center.x + Math.cos(ctx.aimAngle) * reach * 0.5;
+        const aimY = center.y + Math.sin(ctx.aimAngle) * reach * 0.5;
+        const target = candidates.reduce((best, e) =>
+          Math.hypot(e.x - aimX, e.y - aimY) < Math.hypot(best.x - aimX, best.y - aimY) ? e : best,
+        );
+        hit.targets = [target];
+        hit.visual = { shape: 'line', x1: center.x, y1: center.y, x2: target.x, y2: target.y, width: 6, color: color(ctx, 'condense'), alpha: 0.8 };
+      }
+      hit.damage *= p.damageRatio ?? 1;
+    },
+  },
+  focus_strike: {
+    // 주 투사체가 처음 맞은 적에게 짧은 간격으로 추가 적중
+    onPrimaryHit(ctx, p, target, credit) {
+      const hits = Math.round(p.extraHits ?? 0);
+      for (let i = 1; i <= hits; i++) {
+        ctx.spawn(
+          new DelayedAction(i * ctx.config.effects.focusHitInterval, () => {
+            const amount = ctx.castDamage * (p.damageRatio ?? 0);
+            if (target.alive) credit(amount);
+            ctx.deal(target, amount, 'focus_strike', ctx.newPulse());
+            ctx.flash({ shape: 'circle', x: target.x, y: target.y, radius: target.radius * 1.3, color: color(ctx, 'focus_strike'), alpha: 0.6 }, 0.12);
+          }),
+        );
+      }
+    },
+  },
   split: {
     // 조준 방향을 중심으로 갈래 수만큼 부채꼴로 퍼짐. 첫 번째가 주 투사체
     projectileAngles(ctx, p, angles) {
       const count = Math.max(1, Math.round(p.count ?? 1));
-      const spread = (ctx.config.effects.splitSpreadDeg * Math.PI) / 180;
+      const spread = ((p.spreadDeg ?? ctx.config.effects.splitSpreadDeg) * Math.PI) / 180;
       const base = angles[0] ?? 0;
       const offsets = [0];
       for (let k = 1; offsets.length < count; k++) {
@@ -152,22 +196,37 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   },
 
   return_strike: {
-    // 투사체 스킬에서만 의미가 있음 (출발점이 있을 때)
-    onDeliveryEnd(ctx, p, end) {
-      if (!end.from || ctx.def.runtime.kind !== 'projectile') return;
+    // 투사체 갈래마다 잠시 뒤 잔상이 되돌아와, 그 갈래가 준 피해(집속 추가분 포함)의 비율만큼 다시 벰
+    onProjectileEnd(ctx, p, end, dealtByEnemy) {
       const rt = ctx.def.runtime;
-      ctx.spawn(new ReturnBlade(ctx, end, rt.speed, rt.radius * ctx.areaScale, ctx.castDamage * (p.damageRatio ?? 0), rt.range * 2));
+      if (rt.kind !== 'projectile') return;
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.returnDelay, () =>
+          ctx.spawn(new ReturnBlade(ctx, end, rt.speed, rt.radius * ctx.areaScale, dealtByEnemy, p.damageRatio ?? 0, rt.range * 2)),
+        ),
+      );
     },
   },
 
   afterimage: {
+    // 회전/부채꼴 스킬에서만 의미가 있음: 분신이 끝 위치에서 같은 타격(응축 등 형태 변화 포함)을 반복
     onDeliveryEnd(ctx, p, end) {
       const rt = ctx.def.runtime;
-      const radius = (rt.kind === 'projectile' ? ctx.config.effects.zoneRadius : rt.radius) * ctx.areaScale;
+      if (rt.kind !== 'arc' && rt.kind !== 'spin') return;
       const spins = Math.round(p.spins ?? 0);
-      ctx.spawn(
-        new PulseArea(ctx, { x: end.x, y: end.y }, radius, ctx.config.effects.cloneSpinInterval, spins, ctx.castDamage * (p.damageRatio ?? 0), 'afterimage'),
-      );
+      const hits = Math.max(1, Math.round(ctx.skill.stats.hitCount));
+      const pos = { x: end.x, y: end.y };
+      for (let s = 1; s <= spins; s++) {
+        // 회전 1회 = 원래 시전의 타수만큼 타격
+        for (let h = 0; h < hits; h++) {
+          ctx.spawn(
+            new DelayedAction(s * ctx.config.effects.cloneSpinInterval + (h * ctx.config.effects.cloneSpinInterval) / hits, () =>
+              performAreaHit(ctx, pos, p.damageRatio ?? 0, 'afterimage'),
+            ),
+          );
+        }
+      }
+      ctx.flash({ shape: 'circle', x: pos.x, y: pos.y, radius: rt.radius * ctx.areaScale, color: color(ctx, 'afterimage'), alpha: 0.4, outline: true }, spins * ctx.config.effects.cloneSpinInterval);
     },
   },
 
