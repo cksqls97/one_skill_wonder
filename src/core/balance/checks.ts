@@ -41,17 +41,41 @@ export function runBalanceChecks(data: GameData): BalanceReport {
     const refs = tuning.finals.filter((f) => f.role === target.reference);
     if (refs.length === 0) continue;
     const refMean = refs.reduce((sum, f) => sum + f.dps[target.scenario]!, 0) / refs.length;
-    for (const f of tuning.finals) {
-      const expected = target.ratios[f.role];
-      if (expected === undefined) continue;
-      const actual = f.dps[target.scenario]! / refMean;
+    const ratioOf = (f: (typeof tuning.finals)[number]) => f.dps[target.scenario]! / refMean;
+    const prefix = `${scenarioName(target.scenario)} 역할 목표`;
+    for (const [role, expected] of Object.entries(target.ratios)) {
+      const builds = tuning.finals.filter((f) => f.role === role);
+      if (builds.length === 0) continue;
+      // 기준 역할이거나 buildRange가 없으면 빌드마다 목표 ± 오차
+      if (!target.buildRange || role === target.reference) {
+        for (const f of builds) {
+          const actual = ratioOf(f);
+          checks.push({
+            name: `${prefix}: ${f.name}`,
+            pass: Math.abs(actual / expected - 1) <= target.tolerance,
+            detail:
+              `${fmt(f.dps[target.scenario]!)} = ${roleName(target.reference)} 평균의 ${pct(actual)} ` +
+              `(목표 ${pct(expected)} ± ${pct(target.tolerance)})`,
+          });
+        }
+        continue;
+      }
+      // 방향별 특화 허용: 역할 평균은 목표 ± 오차, 각 빌드는 허용 범위 안
+      const mean = builds.reduce((sum, f) => sum + ratioOf(f), 0) / builds.length;
       checks.push({
-        name: `${scenarioName(target.scenario)} 역할 목표: ${f.name}`,
-        pass: Math.abs(actual / expected - 1) <= target.tolerance,
-        detail:
-          `${fmt(f.dps[target.scenario]!)} = ${roleName(target.reference)} 평균의 ${pct(actual)} ` +
-          `(목표 ${pct(expected)} ± ${pct(target.tolerance)})`,
+        name: `${prefix}: ${roleName(role)} 평균`,
+        pass: Math.abs(mean / expected - 1) <= target.tolerance,
+        detail: `${roleName(role)} 완성 빌드 평균 = ${roleName(target.reference)} 평균의 ${pct(mean)} (목표 ${pct(expected)} ± ${pct(target.tolerance)})`,
       });
+      const [min, max] = target.buildRange;
+      for (const f of builds) {
+        const actual = ratioOf(f);
+        checks.push({
+          name: `${prefix}: ${f.name} (허용 범위)`,
+          pass: actual >= min && actual <= max,
+          detail: `${fmt(f.dps[target.scenario]!)} = ${roleName(target.reference)} 평균의 ${pct(actual)} (허용 ${pct(min)} ~ ${pct(max)})`,
+        });
+      }
     }
   }
 

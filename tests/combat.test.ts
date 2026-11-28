@@ -77,7 +77,7 @@ describe('시전 1회 피해와 형태 변화', () => {
           scope: 'skill',
           target: 'skill_bolt',
           behavior: 'ground_zone',
-          params: { duration: 1, tickInterval: 1, tickDamageRatio: 1, zoneTargets: 1 },
+          params: { duration: 1, tickInterval: 1, tickDamageRatio: 1, zoneTargets: 1, radius: 70 },
         },
       ],
     });

@@ -1,6 +1,6 @@
 import { BEHAVIORS } from '../combat/behaviors';
 import { SKILL_STAT_IDS, STAT_RULES } from '../modifiers/statRules';
-import type { BehaviorType, ItemDef, ModifierDef, RawGameData, SetDef, StatId } from './types';
+import type { BehaviorType, ItemDef, ModifierDef, RawGameData, SetDef, SkillDef, StatId } from './types';
 
 /**
  * 데이터 검증. 문제가 있으면 사람이 읽을 수 있는 오류 목록을 돌려줍니다.
@@ -52,6 +52,18 @@ export function validateGameData(raw: RawGameData): string[] {
     if (!(skill.base.castTime > 0)) err(`스킬 ${skill.id}: castTime은 0보다 커야 함`);
     if (skill.base.cooldown < 0) err(`스킬 ${skill.id}: cooldown은 음수일 수 없음`);
     if (skill.base.crowdTargets < 1) err(`스킬 ${skill.id}: crowdTargets는 1 이상이어야 함`);
+    const rt = skill.runtime as SkillDef['runtime'] | undefined;
+    const positive = (v: unknown) => typeof v === 'number' && v > 0;
+    if (!rt) err(`스킬 ${skill.id}: runtime(실제 동작 정의)이 없음`);
+    else if (rt.kind === 'arc') {
+      if (!positive(rt.radius) || !positive(rt.angleDeg)) err(`스킬 ${skill.id}: arc에는 radius, angleDeg(> 0)가 필요함`);
+    } else if (rt.kind === 'spin') {
+      if (!positive(rt.radius)) err(`스킬 ${skill.id}: spin에는 radius(> 0)가 필요함`);
+    } else if (rt.kind === 'projectile') {
+      if (!positive(rt.speed) || !positive(rt.range) || !positive(rt.radius)) {
+        err(`스킬 ${skill.id}: projectile에는 speed, range, radius(> 0)가 필요함`);
+      }
+    } else err(`스킬 ${skill.id}: 알 수 없는 runtime.kind ${(rt as { kind: string }).kind}`);
   }
 
   // 수정자
@@ -202,6 +214,7 @@ export function validateGameData(raw: RawGameData): string[] {
     if (!roleIds.has(t.reference)) err(`${where}: 알 수 없는 기준 역할 ${t.reference}`);
     if (t.ratios[t.reference] !== 1) err(`${where}: 기준 역할의 비율은 1이어야 함`);
     for (const r of Object.keys(t.ratios)) if (!roleIds.has(r)) err(`${where}: 알 수 없는 역할 ${r}`);
+    if (t.buildRange && !(t.buildRange.length === 2 && t.buildRange[0] <= t.buildRange[1])) err(`${where}: buildRange는 [최소, 최대] 형식이어야 함`);
   }
   for (const f of raw.balance.finalBuilds) {
     checkBuildRef('finalBuilds', f.build);

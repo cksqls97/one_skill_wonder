@@ -40,12 +40,14 @@ export function makeFixture(): RawGameData {
         name: '기본',
         tags: ['melee'],
         base: { damage: 1, hitCount: 1, cooldown: 0, castTime: 1, areaScale: 1, crowdTargets: 1 },
+        runtime: { kind: 'arc', radius: 80, angleDeg: 120 },
       },
       {
         id: 'skill_bolt',
         name: '볼트',
         tags: ['projectile', 'fire'],
         base: { damage: 2, hitCount: 1, cooldown: 4, castTime: 1, areaScale: 1, crowdTargets: 1 },
+        runtime: { kind: 'projectile', speed: 600, range: 500, radius: 12 },
       },
     ],
     items: [

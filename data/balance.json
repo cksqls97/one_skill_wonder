@@ -34,7 +34,11 @@
         "area": 1,
         "single": 0.8
       },
-      "tolerance": 0.1
+      "tolerance": 0.1,
+      "buildRange": [
+        0.55,
+        0.95
+      ]
     }
   ],
   "stepGainRanges": {

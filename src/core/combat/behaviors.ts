@@ -56,6 +56,7 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       tickInterval: '피해 간격(초)',
       tickDamageRatio: '틱당 피해 (시전 1회 직접 피해 대비)',
       zoneTargets: '다수 대상 상황에서 장판 안에 있는 적 수 (범위 1.0 기준)',
+      radius: '실제 전투에서의 장판 반지름 (px, 범위 배율 적용). DPS 기대값에는 쓰지 않고 zoneTargets를 보정할 때 기준이 됨',
     },
     apply(acc, p) {
       const ticks = Math.floor((p.duration ?? 0) / (p.tickInterval ?? 1));

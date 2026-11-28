@@ -58,12 +58,14 @@ function sourceLabel(a: AppliedModifier): string {
   return a.source.type === 'item' ? a.source.name : `${a.source.name} ${a.source.tier}피스`;
 }
 
-export function mountDebugPanel(root: HTMLElement, data: GameData): void {
+/** onEvaluate: 장비가 바뀌어 다시 계산할 때마다 호출 (게임 화면에 최종 수치 전달) */
+export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: (ev: Evaluation) => void): void {
   let loadout: Loadout = emptyLoadout(data);
   let balanceHtml = '<p class="muted">버튼을 누르면 data/balance.json 기준으로 검증합니다.</p>';
 
   const render = () => {
     const ev = evaluate(data, loadout);
+    onEvaluate?.(ev);
     root.innerHTML = [
       '<h2>디버그 패널</h2>',
       renderPresets(data),

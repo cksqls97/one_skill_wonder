@@ -1,0 +1,106 @@
+{
+  "arena": {
+    "width": 800,
+    "height": 600
+  },
+  "player": {
+    "radius": 16,
+    "speed": 220
+  },
+  "enemy": {
+    "baseSpeed": 40,
+    "catchUpMultiplier": 2.5,
+    "separation": 40,
+    "keepDistanceBand": 0.85
+  },
+  "controls": {
+    "move": {
+      "up": "UP",
+      "down": "DOWN",
+      "left": "LEFT",
+      "right": "RIGHT"
+    },
+    "aimMode": "facing",
+    "slotKeys": [
+      "Q",
+      "W",
+      "E",
+      "A",
+      "S",
+      "D"
+    ],
+    "skillKeys": {
+      "skill_basic_attack": "A",
+      "skill_sword_wave": "S",
+      "skill_whirlwind": "D"
+    },
+    "autoRotation": "T",
+    "toggleEnemyMovement": "M",
+    "resetMeter": "R",
+    "modeKeys": [
+      "ONE",
+      "TWO"
+    ]
+  },
+  "modes": [
+    {
+      "id": "single",
+      "name": "보스 1마리",
+      "scenario": "single",
+      "groups": [
+        {
+          "name": "보스",
+          "count": 1,
+          "hp": 5000000,
+          "radius": 30,
+          "stopDistance": 50
+        }
+      ]
+    },
+    {
+      "id": "crowd",
+      "name": "군집 5마리 (근접 3 + 원거리 2)",
+      "scenario": "crowd",
+      "groups": [
+        {
+          "name": "근접",
+          "count": 3,
+          "hp": 1000000,
+          "radius": 18,
+          "stopDistance": 36
+        },
+        {
+          "name": "원거리",
+          "count": 2,
+          "hp": 1000000,
+          "radius": 16,
+          "stopDistance": 170
+        }
+      ]
+    }
+  ],
+  "spawnDistance": 220,
+  "crowdSpread": 50,
+  "respawnDelay": 1.5,
+  "dpsWindow": 10,
+  "effects": {
+    "splitSpreadDeg": 14,
+    "zoneRadius": 70,
+    "novaRadius": 120,
+    "cloneSpinInterval": 0.4,
+    "echoDelay": 0.35,
+    "markDelay": 0.2
+  },
+  "colors": {
+    "player": "#e8ecf4",
+    "enemy": "#c7615a",
+    "base": "#9fb3d1",
+    "split": "#7fd1ff",
+    "ground_zone": "#ffb347",
+    "nova": "#b78cff",
+    "return_strike": "#6fffd0",
+    "afterimage": "#a0c4ff",
+    "mark": "#ff5c8a",
+    "echo": "#d0d0ff"
+  }
+}

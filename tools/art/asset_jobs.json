@@ -1,0 +1,1120 @@
+{
+  "_comment": "에셋 생성 작업 목록. 번호는 docs/ASSET_TRACKER.md와 같습니다. 프롬프트 원문은 docs/ART_PROMPTS.md를 따릅니다.",
+  "style": "STYLE RULES (apply to every image):\n- Genre: cyberpunk, neon-lit night city. Original design, not based on any existing game or franchise.\n- Art: crisp pixel art, top-down 3/4 view (camera looking down at about 45 degrees), like a classic 16-bit action RPG.\n- Hard pixel edges only: no anti-aliasing, no blur, no gradients, no soft shadows, no dithering noise.\n- 1-pixel dark outline (#0b0d17) around characters and objects.\n- Use ONLY this palette (17 colors):\n  #0b0d17 #141a2e #1f2a44 #2e3b5e #8b93b0 #f2f5ff\n  #05d9e8 #00ffd5 #7a04eb #b967ff #ff2a6d #ff6ec7\n  #ffd319 #ff9e3d #ff3b3b #3d2c1e #d9a07a\n- Lighting: dark base colors with bright neon accents that look like they glow.\n- Background: flat solid #00FF00 (chroma key), nothing else. No floor, no shadow on the background, no text, no watermark.\n- Pixel grid: every art pixel is drawn as an exact square block of the size I specify, aligned to a perfect grid.",
+  "templates": {
+    "player_anim": "Use the first attached image as the exact character reference. Keep the same design, proportions and colors.\nThe second attached image is only a pose reference for the motion; do not copy its layout, labels or size.\n\nCreate a sprite strip: {animation} animation, facing {direction}.\n{frames} frames in a single horizontal row, left to right in playback order.\nEach frame is a 64x64 pixel sprite (character about 54 pixels tall, same size as the reference), each art pixel drawn as a 4x4 block (256x256 per frame),\nframes placed edge to edge with no gaps. The character's feet stay at the same position in every frame.\nThe character faces {direction} in EVERY frame, including the attack frames (do not turn sideways).\n{motion}\n\nIMPORTANT: This image contains ONLY this one animation strip, as large as possible across the full image width.\nDo not combine it with other animations. No titles, labels, frame numbers, headers, panels or borders.",
+    "enemy": "Match the art style of the attached image (same pixel scale, outline and palette), but a different character. Do not draw the player.\n\nEnemy: {enemy}\nCreate a sprite strip facing {direction}: {strip}.\nAll frames in a single horizontal row, left to right in playback order. The enemy faces {direction} in EVERY frame.\nEach frame {size}x{size} pixels, each art pixel a {block}x{block} block, frames edge to edge with no gaps. Feet stay at the same position in every frame.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
+    "ui": "Match the art style of the attached image (same palette and outline), but draw UI elements only, no characters.\n\nCreate pixel art UI elements for a cyberpunk action game HUD. No text, no letters, no numbers anywhere.\nArrange them on one sheet with the #00FF00 background, elements separated by at least 32 pixels. Each art pixel is a 4x4 block.\n1. Skill slot frame, 32x32 pixels: dark (#141a2e) square with a thin cyan (#05d9e8) neon border, empty center. 3 states side by side: normal, ready (brighter glow), disabled (grey #2e3b5e border).\n2. Health bar frame, 96x10 pixels: empty dark bar with angular cyberpunk end caps. Plus a separate fill strip 92x6 in red (#ff3b3b).\n3. Panel 9-slice, 48x48 pixels: dark translucent-looking panel with cut corners and a thin magenta (#ff2a6d) edge, designed to stretch.\n4. Small enemy health bar, 24x4 pixels, frame only.",
+    "enemy_ref": "The FIRST attached image shows this exact enemy. Use the first character in it as the design reference: keep the same design, face/head, hair or helmet, colors, weapon and proportions.\nThe SECOND attached image is an art style reference only (pixel scale, outline, palette). Do not draw that character.\n\nEnemy: {enemy}\nCreate a sprite strip facing {direction}: {strip}.\nAll frames in a single horizontal row, left to right in playback order. The enemy faces {direction} in EVERY frame.\nEach frame {size}x{size} pixels, each art pixel a {block}x{block} block, frames edge to edge with no gaps. Feet stay at the same position in every frame.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
+    "icon": "Match the palette and pixel style of the attached image, but draw a skill icon only (no character from the image).\n\nCreate a skill icon, 32x32 pixels, each art pixel an 8x8 block (256x256 total).\nSkill: \"{title}\" - {desc}.\nMain color: {color}. Dark background inside the icon (#141a2e), no frame, no text.\nA single bold, readable symbol that shows the motion of the skill.\n\nIMPORTANT: Only this one icon, centered, large. No titles, labels or borders.",
+    "effect": "Match the palette and pixel style of the attached image, but draw a visual effect only (no character).\n\nCreate a visual effect sprite strip. Effect: {desc}.\nMain color {color}, bright core #f2f5ff, it should look like glowing neon energy.\n{frames} frames in one row, left to right in playback order, each frame {size}x{size} pixels, each art pixel a {block}x{block} block, no gaps.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders."
+  },
+  "motions": {
+    "idle": {
+      "frames": 4,
+      "motion": "Subtle breathing loop, coat edge sways slightly, katana held low, blade glow pulses."
+    },
+    "run": {
+      "frames": 6,
+      "motion": "Running loop, katana held back in one hand, coat trailing behind."
+    },
+    "slash": {
+      "frames": 4,
+      "motion": "Quick horizontal katana slash: wind-up, swing, follow-through, recover. A thin cyan arc trail on frames 2-3."
+    },
+    "cast": {
+      "frames": 4,
+      "motion": "Sword swing that launches an energy wave in the facing direction: wind-up, release, hold, recover. The energy wave stays small, only a launch flash near the blade."
+    },
+    "spin": {
+      "frames": 4,
+      "motion": "Full 360-degree spinning slash, one quarter turn per frame, violet (#b967ff) motion trail."
+    },
+    "hurt": {
+      "frames": 2,
+      "motion": "Recoil backward, visor flickers."
+    },
+    "iaido": {
+      "frames": 4,
+      "motion": "Iaido quick-draw strike: frame 1 low crouched stance, katana held back, gold (#ffd319) energy gathering on the blade; frame 2 explosive straight slash forward leaving a single thin gold line; frame 3 follow-through; frame 4 recover to stance."
+    },
+    "dash": {
+      "frames": 4,
+      "motion": "Lightning-fast forward dash attack: frame 1 lean forward, frames 2-3 body stretched in a lunge with mint (#00ffd5) speed streaks and faint afterimages behind, katana held forward low, frame 4 skid to a stop."
+    },
+    "thrust": {
+      "frames": 4,
+      "motion": "Rapid repeated forward stabs with the katana: each frame a stab at a slightly different height, short orange (#ff9e3d) motion lines at the blade tip."
+    },
+    "summon": {
+      "frames": 4,
+      "motion": "Summoning floating blades: frame 1 raise the katana upward, frame 2 pink (#ff6ec7) glow gathers, frame 3 several small glowing pink blades appear and float around the body, frame 4 lower the katana, blades still floating."
+    }
+  },
+  "directions": {
+    "down": "down (toward camera)",
+    "up": "up (away from camera)",
+    "right": "right"
+  },
+  "jobs": [
+    {
+      "id": "101",
+      "name": "player_idle_down",
+      "template": "player_anim",
+      "motion": "idle",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "102",
+      "name": "player_idle_up",
+      "template": "player_anim",
+      "motion": "idle",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "103",
+      "name": "player_idle_right",
+      "template": "player_anim",
+      "motion": "idle",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "104",
+      "name": "player_run_down",
+      "template": "player_anim",
+      "motion": "run",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "105",
+      "name": "player_run_up",
+      "template": "player_anim",
+      "motion": "run",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "106",
+      "name": "player_run_right",
+      "template": "player_anim",
+      "motion": "run",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "107",
+      "name": "player_slash_down",
+      "template": "player_anim",
+      "motion": "slash",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "108",
+      "name": "player_slash_up",
+      "template": "player_anim",
+      "motion": "slash",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "109",
+      "name": "player_slash_right",
+      "template": "player_anim",
+      "motion": "slash",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "110",
+      "name": "player_cast_down",
+      "template": "player_anim",
+      "motion": "cast",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ],
+      "motionText": "Front view, facing the camera. The character thrusts the katana straight toward the camera (toward the bottom of the image), the blade foreshortened and pointing at the viewer: wind-up (sword raised overhead), thrust down toward the viewer, hold, recover. The small cyan launch flash appears BELOW the character, near the bottom of the frame, NOT to the left or right. Arms and blade stay in front of the body."
+    },
+    {
+      "id": "111",
+      "name": "player_cast_up",
+      "template": "player_anim",
+      "motion": "cast",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "112",
+      "name": "player_cast_right",
+      "template": "player_anim",
+      "motion": "cast",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "113",
+      "name": "player_spin_down",
+      "template": "player_anim",
+      "motion": "spin",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "114",
+      "name": "player_spin_up",
+      "template": "player_anim",
+      "motion": "spin",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "115",
+      "name": "player_spin_right",
+      "template": "player_anim",
+      "motion": "spin",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "116",
+      "name": "player_hurt_down",
+      "template": "player_anim",
+      "motion": "hurt",
+      "direction": "down",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "117",
+      "name": "player_hurt_up",
+      "template": "player_anim",
+      "motion": "hurt",
+      "direction": "up",
+      "refs": [
+        "001",
+        "090"
+      ]
+    },
+    {
+      "id": "118",
+      "name": "player_hurt_right",
+      "template": "player_anim",
+      "motion": "hurt",
+      "direction": "right",
+      "refs": [
+        "001",
+        "090"
+      ],
+      "motionText": "Pure side view facing right, the same side profile as the third (right-facing) view in the first reference image, NOT a three-quarter or front view. Frame 1: hit, the body recoils backward to the left, visor flickers. Frame 2: still recoiling, knees bent, katana low."
+    },
+    {
+      "id": "119",
+      "name": "player_iaido_down",
+      "template": "player_anim",
+      "motion": "iaido",
+      "direction": "down",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "120",
+      "name": "player_iaido_up",
+      "template": "player_anim",
+      "motion": "iaido",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "121",
+      "name": "player_iaido_right",
+      "template": "player_anim",
+      "motion": "iaido",
+      "direction": "right",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "122",
+      "name": "player_dash_down",
+      "template": "player_anim",
+      "motion": "dash",
+      "direction": "down",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "123",
+      "name": "player_dash_up",
+      "template": "player_anim",
+      "motion": "dash",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "124",
+      "name": "player_dash_right",
+      "template": "player_anim",
+      "motion": "dash",
+      "direction": "right",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "125",
+      "name": "player_thrust_down",
+      "template": "player_anim",
+      "motion": "thrust",
+      "direction": "down",
+      "refs": [
+        "001"
+      ],
+      "motionText": "Front view, facing the camera. Rapid repeated stabs straight toward the camera (toward the bottom of the image): the katana is foreshortened and points at the viewer, the orange (#ff9e3d) stab sparks appear BELOW the character near the bottom of the frame, NOT to the left or right. Each frame a stab at a slightly different spot."
+    },
+    {
+      "id": "126",
+      "name": "player_thrust_up",
+      "template": "player_anim",
+      "motion": "thrust",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "127",
+      "name": "player_thrust_right",
+      "template": "player_anim",
+      "motion": "thrust",
+      "direction": "right",
+      "refs": [
+        "001"
+      ],
+      "motionText": "Pure side view facing right, the same side profile as the third (right-facing) view in the reference image, NOT a front or three-quarter view (only one side of the visor is visible). Rapid repeated stabs to the right, each frame a stab at a slightly different height, short orange (#ff9e3d) motion lines at the blade tip."
+    },
+    {
+      "id": "128",
+      "name": "player_summon_down",
+      "template": "player_anim",
+      "motion": "summon",
+      "direction": "down",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "129",
+      "name": "player_summon_up",
+      "template": "player_anim",
+      "motion": "summon",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "130",
+      "name": "player_summon_right",
+      "template": "player_anim",
+      "motion": "summon",
+      "direction": "right",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "201",
+      "name": "enemy_melee_idle_walk_down",
+      "template": "enemy",
+      "direction": "down",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "202",
+      "name": "enemy_melee_attack_down",
+      "template": "enemy_ref",
+      "direction": "down",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "attack swinging the stun baton (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "201",
+        "001"
+      ]
+    },
+    {
+      "id": "203",
+      "name": "enemy_melee_idle_walk_up",
+      "template": "enemy",
+      "direction": "up",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "204",
+      "name": "enemy_melee_attack_up",
+      "template": "enemy_ref",
+      "direction": "up",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "BACK VIEW: we see the enemy from behind, the back of the hood and back of the body; the face and visor are NOT visible. Attack swinging the stun baton forward (away from the camera), 3 frames",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "201",
+        "001"
+      ]
+    },
+    {
+      "id": "205",
+      "name": "enemy_melee_idle_walk_right",
+      "template": "enemy",
+      "direction": "right",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "206",
+      "name": "enemy_melee_attack_right",
+      "template": "enemy",
+      "direction": "right",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "attack swinging the stun baton (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "211",
+      "name": "enemy_ranged_idle_walk_down",
+      "template": "enemy",
+      "direction": "down",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "212",
+      "name": "enemy_ranged_shoot_down",
+      "template": "enemy",
+      "direction": "down",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "aim-and-shoot (3 frames, muzzle flash #ffd319 on frame 2)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "213",
+      "name": "enemy_ranged_idle_walk_up",
+      "template": "enemy",
+      "direction": "up",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "214",
+      "name": "enemy_ranged_shoot_up",
+      "template": "enemy_ref",
+      "direction": "up",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "aim-and-shoot (3 frames, muzzle flash #ffd319 on frame 2)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "211",
+        "001"
+      ]
+    },
+    {
+      "id": "215",
+      "name": "enemy_ranged_idle_walk_right",
+      "template": "enemy_ref",
+      "direction": "right",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view: the body, head and rifle all point to the right side of the image. Idle (2 frames) then walk to the right (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "211",
+        "001"
+      ]
+    },
+    {
+      "id": "216",
+      "name": "enemy_ranged_shoot_right",
+      "template": "enemy_ref",
+      "direction": "right",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "aim-and-shoot (3 frames, muzzle flash #ffd319 on frame 2)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "211",
+        "001"
+      ]
+    },
+    {
+      "id": "221",
+      "name": "enemy_boss_idle_walk_down",
+      "template": "enemy",
+      "direction": "down",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "222",
+      "name": "enemy_boss_slash_down",
+      "template": "enemy",
+      "direction": "down",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "heavy slash with the energy blade (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "223",
+      "name": "enemy_boss_idle_walk_up",
+      "template": "enemy",
+      "direction": "up",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "224",
+      "name": "enemy_boss_slash_up",
+      "template": "enemy",
+      "direction": "up",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "heavy slash with the energy blade (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "225",
+      "name": "enemy_boss_idle_walk_right",
+      "template": "enemy",
+      "direction": "right",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "226",
+      "name": "enemy_boss_slash_right",
+      "template": "enemy",
+      "direction": "right",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "heavy slash with the energy blade (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "401",
+      "name": "ui_hud_sheet",
+      "template": "ui",
+      "vars": {},
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "501",
+      "name": "skill_wave_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Sword Wave",
+        "desc": "a crescent energy blade flying forward",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "502",
+      "name": "fx_wave_projectile",
+      "template": "effect",
+      "vars": {
+        "desc": "a crescent-shaped cyan energy blade flying to the right, slight flicker",
+        "color": "#05d9e8 (cyan)",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "503",
+      "name": "fx_wave_focus_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a compressed thin cyan blade striking the same point again and again, stacked hit sparks at one point on the right",
+        "color": "#05d9e8 (cyan)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "504",
+      "name": "fx_wave_split_b",
+      "template": "effect",
+      "vars": {
+        "desc": "one crescent energy blade splitting into three smaller blades fanning out to the right",
+        "color": "#05d9e8 (cyan)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "505",
+      "name": "fx_wave_return_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "a translucent ghostly afterimage of the crescent blade flying back to the left, fragmented",
+        "color": "#05d9e8 (cyan)",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "511",
+      "name": "skill_cyclone_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Cyclone Slash",
+        "desc": "a ring of blade arcs spinning around a center point",
+        "color": "#b967ff (violet)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "512",
+      "name": "fx_cyclone_spin",
+      "template": "effect",
+      "vars": {
+        "desc": "a full circular slash ring around an empty center, rotating, seen from above at 45 degrees",
+        "color": "#b967ff (violet)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "513",
+      "name": "fx_cyclone_condense_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a spinning violet vortex compressed into a drill point aimed to the right, grinding",
+        "color": "#b967ff (violet)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "514",
+      "name": "fx_cyclone_galezone_b",
+      "template": "effect",
+      "vars": {
+        "desc": "swirling violet wind blades on the ground in a circle, seen from above at 45 degrees, looping",
+        "color": "#b967ff (violet)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "515",
+      "name": "fx_cyclone_clone_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "a translucent ghost silhouette of a swordsman spinning in place, flickering violet",
+        "color": "#b967ff (violet)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "521",
+      "name": "skill_iaido_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Iai Flash",
+        "desc": "a single straight flash slash cutting across",
+        "color": "#ffd319 (gold)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "522",
+      "name": "fx_iaido_flash",
+      "template": "effect",
+      "vars": {
+        "desc": "a single straight horizontal gold slash line flashing across the frame from left to right",
+        "color": "#ffd319 (gold)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "523",
+      "name": "fx_iaido_cross_a",
+      "template": "effect",
+      "vars": {
+        "desc": "two gold slash lines crossing into a bright X shape",
+        "color": "#ffd319 (gold)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "524",
+      "name": "fx_iaido_rift_b",
+      "template": "effect",
+      "vars": {
+        "desc": "fan-shaped cracks in space spreading to the right, glowing gold, then bursting with light",
+        "color": "#ffd319 (gold)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "525",
+      "name": "fx_iaido_flurry_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "many thin gold and white slash lines rapidly crisscrossing around a single point, frozen-time effect",
+        "color": "#ffd319 (gold)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "531",
+      "name": "skill_dash_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Neon Dash",
+        "desc": "a fast streak with a blade tip, moving forward",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "532",
+      "name": "fx_dash_streak",
+      "template": "effect",
+      "vars": {
+        "desc": "a horizontal mint speed streak with fading afterimages, moving to the right",
+        "color": "#00ffd5 (mint)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "533",
+      "name": "fx_dash_pursuit_a",
+      "template": "effect",
+      "vars": {
+        "desc": "mint zigzag dash streaks crisscrossing one central point several times",
+        "color": "#00ffd5 (mint)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "534",
+      "name": "fx_dash_trail_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a lingering mint neon trail line on the ground, crackling, seen from above at 45 degrees, looping",
+        "color": "#00ffd5 (mint)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "535",
+      "name": "fx_dash_parallel_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "three parallel translucent mint swordsman silhouettes dashing side by side to the right",
+        "color": "#00ffd5 (mint)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "541",
+      "name": "skill_barrage_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Piercing Barrage",
+        "desc": "several sharp thrust lines converging forward",
+        "color": "#ff9e3d (orange)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "542",
+      "name": "fx_barrage_stab",
+      "template": "effect",
+      "vars": {
+        "desc": "rapid orange thrust lines and sparks pointing to the right",
+        "color": "#ff9e3d (orange)",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "543",
+      "name": "fx_barrage_implode_a",
+      "template": "effect",
+      "vars": {
+        "desc": "orange energy gathering into one point then exploding from inside",
+        "color": "#ff9e3d (orange)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "544",
+      "name": "fx_barrage_pierce_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a long orange energy needle piercing through to the right",
+        "color": "#ff9e3d (orange)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "545",
+      "name": "fx_barrage_finisher_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "a cone-shaped orange shockwave blasting to the right",
+        "color": "#ff9e3d (orange)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "551",
+      "name": "skill_orbit_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Orbit Blades",
+        "desc": "small blades orbiting in a circle",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "552",
+      "name": "fx_orbit_blade",
+      "template": "effect",
+      "vars": {
+        "desc": "a single small glowing pink floating blade, slowly rotating",
+        "color": "#ff6ec7 (pink)",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "553",
+      "name": "fx_orbit_volley_a",
+      "template": "effect",
+      "vars": {
+        "desc": "several pink blades shooting toward one point and sticking into it",
+        "color": "#ff6ec7 (pink)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "554",
+      "name": "fx_orbit_widen_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a wide ring of pink blades orbiting a center, seen from above at 45 degrees",
+        "color": "#ff6ec7 (pink)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "555",
+      "name": "fx_orbit_rain_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "pink blades falling from above and exploding on the ground",
+        "color": "#ff6ec7 (pink)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "591",
+      "name": "fx_mark_burst",
+      "template": "effect",
+      "vars": {
+        "desc": "a small X-shaped slash mark that flashes and bursts",
+        "color": "#ff6ec7 (pink)",
+        "frames": "5",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    }
+  ]
+}

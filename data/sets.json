@@ -36,7 +36,7 @@
           "behavior": "return_strike",
           "params": {
             "damageRatio": 2.2,
-            "extraTargets": 0.5
+            "extraTargets": 0
           }
         }
       ]

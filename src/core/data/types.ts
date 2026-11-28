@@ -86,11 +86,23 @@ export interface SlotsFile {
   slots: SlotDef[];
 }
 
+/**
+ * 실제 전투에서의 스킬 동작 (거리 단위는 픽셀, 범위 배율 areaScale이 곱해짐).
+ * - arc: 플레이어 앞 부채꼴 (근접 베기)
+ * - spin: 플레이어 주변 원형 (회전 베기)
+ * - projectile: 조준 방향으로 날아가 처음 맞은 적에게 적중
+ */
+export type SkillRuntimeDef =
+  | { kind: 'arc'; radius: number; angleDeg: number }
+  | { kind: 'spin'; radius: number }
+  | { kind: 'projectile'; speed: number; range: number; radius: number };
+
 export interface SkillDef {
   id: string;
   name: string;
   tags: string[];
   base: Record<SkillStatId, number>;
+  runtime: SkillRuntimeDef;
 }
 
 export interface ItemDef {
@@ -168,6 +180,12 @@ export interface RoleTargetDef {
   ratios: Record<string, number>;
   /** 목표 비율에서 허용하는 오차 (비율 기준, 0.05 = ±5%) */
   tolerance: number;
+  /**
+   * 있으면 "역할 평균"이 목표 ± 오차 안이면 되고, 각 빌드는 [최소, 최대] 비율 안이면 됩니다.
+   * (방향별 특화 허용: 같은 역할 안에서 a는 보스 특화, b는 군집 겸용처럼 갈라질 수 있음)
+   * 없으면 빌드마다 목표 ± 오차를 확인합니다.
+   */
+  buildRange?: [number, number];
 }
 
 export interface FinalBuildDef {
