@@ -13,6 +13,8 @@ export interface EnemyGroup {
   radius: number;
   /** 플레이어와 이 거리까지 다가와 멈춤 (근접은 가깝게, 원거리는 멀리) */
   stopDistance: number;
+  /** 화면에서 쓸 적 종류 (data/visuals.json의 enemies.sprites 키) */
+  sprite: string;
 }
 
 export interface SandboxMode {
@@ -67,6 +69,26 @@ export interface SandboxConfig {
     focusHitInterval: number;
     /** 회귀 잔상: 갈래가 끝난 뒤 되돌아오기 시작하는 시간(초). 집속 추가 적중이 끝난 뒤여야 함 */
     returnDelay: number;
+    /** 이중 일섬, 집중 천공: 마지막 타격 뒤 추가 일격까지(초) */
+    followUpDelay: number;
+    /** 정지 난무, 피니시 폭쇄: 마지막 타격 뒤 반복 시작까지(초). followUpDelay보다 길어야 추가 일격까지 반복함 */
+    repeatDelay: number;
+    /** 정지 난무: 잔상 베기 사이 간격(초) */
+    flurryInterval: number;
+    /** 공간 균열: 퍼진 뒤 터지기까지(초) */
+    riftDelay: number;
+    /** 관통: 꿰뚫는 선의 폭(px) */
+    pierceWidth: number;
+    /** 추적 돌진: 왕복 사이 간격(초) */
+    pursuitInterval: number;
+    /** 병진 분신: 돌진이 끝난 뒤 분신이 베기까지(초). 추적 돌진 왕복이 모두 끝난 뒤여야 함 */
+    parallelDelay: number;
+    /** 병진 분신: 본체 경로에서 옆으로 떨어진 거리(px) */
+    parallelOffset: number;
+    /** 부유검: 비검이 도는 속도(라디안/초, 그리기용) */
+    orbitSpin: number;
+    /** 타격 연출 기본 표시 시간(초, 그리기용) */
+    flashTime: number;
   };
   colors: Record<string, string>;
 }
@@ -101,6 +123,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
     if (!m.groups?.length) errors.push(`sandbox.modes.${m.id}.groups가 비어 있음`);
     for (const g of m.groups ?? []) {
       for (const k of ['count', 'hp', 'radius', 'stopDistance'] as const) positive(`modes.${m.id}.${g.name}.${k}`, g[k]);
+      if (typeof g.sprite !== 'string' || !g.sprite) errors.push(`sandbox.modes.${m.id}.${g.name}.sprite가 없음`);
     }
   }
   return errors;

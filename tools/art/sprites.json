@@ -1,0 +1,63 @@
+{
+  "_comment": "assets/raw 원본을 게임용 스프라이트 시트로 바꾸는 후처리 설정. node tools/art/process.mjs 로 실행하면 public/assets/sprites/ 에 시트와 manifest.json이 생깁니다. 대상 목록과 프레임 수는 asset_jobs.json에서 가져오고, 여기에는 크기 기준과 예외만 둡니다.",
+  "output": "public/assets/sprites",
+  "characters": {
+    "_comment": "frame: 프레임 한 칸 크기(도트), height: 캐릭터 키(도트, 시트마다 프레임 높이의 중앙값을 이 높이로 맞춤), baseline: 발이 놓이는 y (프레임 아래에서 위로 몇 도트)",
+    "player": {
+      "frame": 64,
+      "height": 46,
+      "baseline": 4
+    },
+    "melee": {
+      "frame": 64,
+      "height": 44,
+      "baseline": 4
+    },
+    "ranged": {
+      "frame": 64,
+      "height": 44,
+      "baseline": 4
+    },
+    "boss": {
+      "frame": 128,
+      "height": 92,
+      "baseline": 6
+    }
+  },
+  "heightOverrides": {
+    "214": 58,
+    "_comment": "자세 때문에 프레임 높이 중앙값이 몸 키와 다른 시트 (값 = 그 시트의 목표 높이)"
+  },
+  "effects": {
+    "_comment": "fill: 프레임 칸 대비 내용이 차지하는 최대 비율",
+    "fill": 0.94
+  },
+  "icon": {
+    "size": 32
+  },
+  "tiles": {
+    "id": "301",
+    "key": "tiles_street",
+    "columns": 8,
+    "rows": 4,
+    "size": 32,
+    "inset": 0.035
+  },
+  "ui": {
+    "id": "401",
+    "_comment": "덩어리를 위에서 아래, 왼쪽에서 오른쪽 순서로 이름을 붙임. scale은 원본 대비 축소 비율의 기준이 되는 부품과 목표 폭",
+    "parts": [
+      "slot_ready",
+      "slot_active",
+      "slot_cooldown",
+      "bar_frame",
+      "bar_fill",
+      "panel",
+      "enemy_bar_frame"
+    ],
+    "reference": {
+      "part": "panel",
+      "width": 48
+    }
+  }
+}

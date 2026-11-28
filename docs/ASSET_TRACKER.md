@@ -2,6 +2,7 @@
 
 픽셀 아트 에셋을 번호로 관리합니다. 프롬프트는 [ART_PROMPTS.md](ART_PROMPTS.md)의 해당 항목을 씁니다.
 받은 원본은 `assets/raw/{번호}_{이름}.png`로 저장합니다(예: `assets/raw/101_player_idle_down.png`).
+**게임 적용 (M3):** 82개 모두 `node tools/art/process.mjs`로 후처리해 게임에 적용했습니다. 이펙트 비고의 "게임에 입힌 뒤 최종 확인"은 실제 화면에서 크기와 방향을 보며 `data/visuals.json`으로 조정합니다.
 
 ## 상태 표시
 | 표시 | 뜻 |

@@ -21,7 +21,19 @@ export type StatId = CharacterStatId | SkillStatId;
 export type BehaviorType =
   | 'condense'
   | 'split'
+  | 'pierce'
   | 'focus_strike'
+  | 'cross_slash'
+  | 'implode'
+  | 'rift'
+  | 'flurry'
+  | 'finisher'
+  | 'pursuit'
+  | 'trail'
+  | 'parallel'
+  | 'volley'
+  | 'widen'
+  | 'blade_rain'
   | 'mark'
   | 'ground_zone'
   | 'nova'
@@ -93,10 +105,16 @@ export interface SlotsFile {
  * - arc: 플레이어 앞 부채꼴 (근접 베기)
  * - spin: 플레이어 주변 원형 (회전 베기)
  * - projectile: 조준 방향으로 날아가 처음 맞은 적에게 적중
+ * - line: 기를 모은 뒤(시전 시간 × chargeRatio) 조준 방향 일직선을 순간 베기, 선 위의 적 모두
+ * - dash: 조준 방향으로 distance만큼 돌진하며(시전 시간 × dashRatio 동안 이동) 경로 폭 width 안의 적 모두를 벰
+ * - orbit: 비검을 소환해 duration초 동안 플레이어 주변 radius를 돌며, 타수만큼 나누어 주변 적을 벰 (시전 뒤에도 계속됨)
  */
 export type SkillRuntimeDef =
   | { kind: 'arc'; radius: number; angleDeg: number }
   | { kind: 'spin'; radius: number }
+  | { kind: 'line'; length: number; width: number; chargeRatio: number }
+  | { kind: 'dash'; distance: number; width: number; dashRatio: number }
+  | { kind: 'orbit'; radius: number; duration: number; blades: number }
   | { kind: 'projectile'; speed: number; range: number; radius: number };
 
 export interface SkillDef {

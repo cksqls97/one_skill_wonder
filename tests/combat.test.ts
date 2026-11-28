@@ -3,6 +3,9 @@ import { damagePerCast, evaluate } from '../src/core/combat/evaluate';
 import { computeRotation } from '../src/core/combat/rotation';
 import { emptyLoadout, loadGameData } from '../src/core/data/gameData';
 import { equip } from '../src/core/items/loadout';
+import { rawGameData } from '../src/core/data/rawData';
+import type { BehaviorType } from '../src/core/data/types';
+import type { SkillResult } from '../src/core/modifiers/pipeline';
 import { makeFixture } from './fixture';
 
 describe('최적 로테이션', () => {
@@ -112,5 +115,98 @@ describe('시전 1회 피해와 형태 변화', () => {
     const e = evaluate(data, emptyLoadout(data));
     // 볼트: 0.25회/초 × 200 = 50, 남는 0.75초 × 기본 100 = 75
     expect(e.combatPower).toBeCloseTo(125);
+  });
+});
+
+describe('2단계 형태 변화 기대값 (발도 일섬, 천공 연격)', () => {
+  const data = loadGameData(rawGameData);
+  const ATTACK = 100;
+  /** 실제 스킬 정의 + 원하는 형태 변화만 붙인 결과 */
+  function withBehaviors(skillId: string, behaviors: { type: BehaviorType; params: Record<string, number> }[]): SkillResult {
+    const def = data.skills.get(skillId)!;
+    return { skillId, name: def.name, base: { ...def.base }, stats: { ...def.base }, behaviors: behaviors.map((b) => ({ ...b, sources: ['test'] })), applied: [] };
+  }
+  const cast = (skillId: string) => {
+    const b = data.skills.get(skillId)!.base;
+    return ATTACK * b.damage * b.hitCount;
+  };
+
+  it('이중 일섬과 집중 천공은 한 대상에게 시전 피해 × 비율을 더한다 (적 수와 무관)', () => {
+    const cross = withBehaviors('skill_iaido', [{ type: 'cross_slash', params: { damageRatio: 0.5 } }]);
+    expect(damagePerCast(cross, ATTACK, 1)).toBeCloseTo(cast('skill_iaido') * 1.5);
+    const crowdBase = cast('skill_iaido') * data.skills.get('skill_iaido')!.base.crowdTargets;
+    expect(damagePerCast(cross, ATTACK, 5)).toBeCloseTo(crowdBase + cast('skill_iaido') * 0.5);
+    const implode = withBehaviors('skill_barrage', [{ type: 'implode', params: { damageRatio: 0.4 } }]);
+    expect(damagePerCast(implode, ATTACK, 1)).toBeCloseTo(cast('skill_barrage') * 1.4);
+  });
+
+  it('관통은 다수 대상에서만 적을 더 맞히고, 피해 증가는 단일 대상에도 적용된다', () => {
+    const pierce = withBehaviors('skill_barrage', [{ type: 'pierce', params: { extraTargets: 1, length: 180, angleDeg: 34, damageBonus: 0.2 } }]);
+    expect(damagePerCast(pierce, ATTACK, 1)).toBeCloseTo(cast('skill_barrage') * 1.2);
+    expect(damagePerCast(pierce, ATTACK, 5)).toBeCloseTo(cast('skill_barrage') * 2 * 1.2);
+  });
+
+  it('공간 균열은 시전 피해 × 비율을 균열 범위 안 적 수만큼 더한다', () => {
+    const rift = withBehaviors('skill_iaido', [{ type: 'rift', params: { damageRatio: 0.5, riftTargets: 3, radius: 160, angleDeg: 110 } }]);
+    const base5 = cast('skill_iaido') * data.skills.get('skill_iaido')!.base.crowdTargets;
+    expect(damagePerCast(rift, ATTACK, 5)).toBeCloseTo(base5 + cast('skill_iaido') * 0.5 * 3);
+    expect(damagePerCast(rift, ATTACK, 1)).toBeCloseTo(cast('skill_iaido') * 1.5);
+  });
+
+  it('정지 난무와 피니시 폭쇄는 직접 피해(이중 일섬 포함)에 곱해진다', () => {
+    const flurry = withBehaviors('skill_iaido', [
+      { type: 'cross_slash', params: { damageRatio: 0.5 } },
+      { type: 'flurry', params: { slashes: 3, damageRatio: 0.2 } },
+    ]);
+    expect(damagePerCast(flurry, ATTACK, 1)).toBeCloseTo(cast('skill_iaido') * 1.5 * (1 + 3 * 0.2));
+    const finisher = withBehaviors('skill_barrage', [{ type: 'finisher', params: { damageRatio: 0.9 } }]);
+    expect(damagePerCast(finisher, ATTACK, 1)).toBeCloseTo(cast('skill_barrage') * 1.9);
+  });
+});
+
+describe('3단계 형태 변화 기대값 (섬광 돌진, 부유검)', () => {
+  const data = loadGameData(rawGameData);
+  const ATTACK = 100;
+  function withBehaviors(skillId: string, behaviors: { type: BehaviorType; params: Record<string, number> }[]): SkillResult {
+    const def = data.skills.get(skillId)!;
+    return { skillId, name: def.name, base: { ...def.base }, stats: { ...def.base }, behaviors: behaviors.map((b) => ({ ...b, sources: ['test'] })), applied: [] };
+  }
+  const cast = (skillId: string) => {
+    const b = data.skills.get(skillId)!.base;
+    return ATTACK * b.damage * b.hitCount;
+  };
+  const crowd = (skillId: string) => Math.min(5, data.skills.get(skillId)!.base.crowdTargets);
+
+  it('추적 돌진은 한 대상에게 왕복 횟수 × 비율을 더하고, 병진 분신은 그 직접 피해까지 곱한다', () => {
+    const pursuit = withBehaviors('skill_flash_dash', [{ type: 'pursuit', params: { passes: 3, damageRatio: 0.4 } }]);
+    expect(damagePerCast(pursuit, ATTACK, 1)).toBeCloseTo(cast('skill_flash_dash') * (1 + 1.2));
+    expect(damagePerCast(pursuit, ATTACK, 5)).toBeCloseTo(cast('skill_flash_dash') * (crowd('skill_flash_dash') + 1.2));
+    const both = withBehaviors('skill_flash_dash', [
+      { type: 'pursuit', params: { passes: 3, damageRatio: 0.4 } },
+      { type: 'parallel', params: { clones: 2, damageRatio: 0.5 } },
+    ]);
+    expect(damagePerCast(both, ATTACK, 1)).toBeCloseTo(cast('skill_flash_dash') * 2.2 * (1 + 2 * 0.5));
+  });
+
+  it('잔광 궤적은 틱 수 × 비율을 궤적 위 적 수만큼 더하고, 병진 분신은 궤적을 반복하지 않는다', () => {
+    const trail = { type: 'trail' as const, params: { duration: 3, tickInterval: 0.5, tickDamageRatio: 0.2, trailTargets: 2.6, width: 40 } };
+    const s = withBehaviors('skill_flash_dash', [trail]);
+    expect(damagePerCast(s, ATTACK, 5)).toBeCloseTo(cast('skill_flash_dash') * (crowd('skill_flash_dash') + 6 * 0.2 * 2.6));
+    const withClones = withBehaviors('skill_flash_dash', [trail, { type: 'parallel', params: { clones: 2, damageRatio: 0.5 } }]);
+    expect(damagePerCast(withClones, ATTACK, 1)).toBeCloseTo(cast('skill_flash_dash') * (1 * 2 + 6 * 0.2));
+  });
+
+  it('집중 사출은 비검을 한 대상에게 모으고, 궤도 확장은 다수 대상에서 적을 더 맞히며 피해가 늘어난다', () => {
+    const volley = withBehaviors('skill_orbit_blades', [{ type: 'volley', params: { damageRatio: 2, reach: 2 } }]);
+    expect(damagePerCast(volley, ATTACK, 5)).toBeCloseTo(cast('skill_orbit_blades') * 2);
+    expect(damagePerCast(volley, ATTACK, 1)).toBeCloseTo(cast('skill_orbit_blades') * 2);
+    const widen = withBehaviors('skill_orbit_blades', [{ type: 'widen', params: { extraTargets: 1, speedBonus: 0.5, radiusScale: 1.5 } }]);
+    expect(damagePerCast(widen, ATTACK, 1)).toBeCloseTo(cast('skill_orbit_blades') * 1.5);
+    expect(damagePerCast(widen, ATTACK, 5)).toBeCloseTo(cast('skill_orbit_blades') * Math.min(5, crowd('skill_orbit_blades') + 1) * 1.5);
+  });
+
+  it('검우 낙하는 이번 시전의 직접 피해에 비율만큼 더한다', () => {
+    const rain = withBehaviors('skill_orbit_blades', [{ type: 'blade_rain', params: { damageRatio: 1.5 } }]);
+    expect(damagePerCast(rain, ATTACK, 5)).toBeCloseTo(cast('skill_orbit_blades') * crowd('skill_orbit_blades') * 2.5);
   });
 });

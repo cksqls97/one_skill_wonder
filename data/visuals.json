@@ -1,0 +1,239 @@
+{
+  "view": {
+    "width": 640,
+    "height": 360
+  },
+  "fxFps": 14,
+  "player": {
+    "prefix": "player",
+    "idleFps": 6,
+    "runFps": 10,
+    "skillMotions": {
+      "skill_basic_attack": "slash",
+      "skill_sword_wave": "cast",
+      "skill_whirlwind": "spin",
+      "skill_iaido": "iaido",
+      "skill_flash_dash": "dash",
+      "skill_barrage": "thrust",
+      "skill_orbit_blades": "summon"
+    }
+  },
+  "enemies": {
+    "walkFps": 8,
+    "idleFps": 3,
+    "sprites": {
+      "boss": "enemy_boss",
+      "melee": "enemy_melee",
+      "ranged": "enemy_ranged"
+    }
+  },
+  "shadow": {
+    "alpha": 0.35,
+    "widthRatio": 1.4,
+    "heightRatio": 0.45
+  },
+  "fx": {
+    "skill_sword_wave": {
+      "sheet": "fx_wave_projectile",
+      "mode": "loop",
+      "scale": 2.6,
+      "alpha": 0.9
+    },
+    "skill_whirlwind": {
+      "sheet": "fx_cyclone_spin",
+      "mode": "once",
+      "scale": 1.1,
+      "layer": "ground",
+      "alpha": 0.6
+    },
+    "skill_iaido": {
+      "sheet": "fx_iaido_flash",
+      "mode": "once",
+      "scale": 1.1,
+      "layer": "ground",
+      "alpha": 0.85
+    },
+    "skill_barrage": {
+      "sheet": "fx_barrage_stab",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "skill_flash_dash": {
+      "sheet": "fx_dash_streak",
+      "mode": "once",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.8
+    },
+    "orbit_blade": {
+      "sheet": "fx_orbit_blade",
+      "mode": "loop",
+      "scale": 1.6,
+      "alpha": 0.9
+    },
+    "focus_strike": {
+      "sheet": "fx_wave_focus_a",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "return_strike": {
+      "sheet": "fx_wave_return_4pc",
+      "mode": "loop",
+      "scale": 2.6,
+      "alpha": 0.9
+    },
+    "condense": {
+      "sheet": "fx_cyclone_condense_a",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "ground_zone": {
+      "sheet": "fx_cyclone_galezone_b",
+      "mode": "loop",
+      "scale": 1.1,
+      "layer": "ground",
+      "alpha": 0.6
+    },
+    "afterimage": {
+      "sheet": "fx_cyclone_spin",
+      "mode": "once",
+      "scale": 1.1,
+      "layer": "ground",
+      "alpha": 0.6
+    },
+    "afterimage_clone": {
+      "sheet": "fx_cyclone_clone_4pc",
+      "mode": "once",
+      "scale": 0.3,
+      "alpha": 0.75
+    },
+    "cross_slash": {
+      "sheet": "fx_iaido_cross_a",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.9
+    },
+    "rift": {
+      "sheet": "fx_iaido_rift_b",
+      "mode": "once",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.6
+    },
+    "flurry": {
+      "sheet": "fx_iaido_flurry_4pc",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.9
+    },
+    "implode": {
+      "sheet": "fx_barrage_implode_a",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.9
+    },
+    "pierce": {
+      "sheet": "fx_barrage_pierce_b",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "finisher": {
+      "sheet": "fx_barrage_finisher_4pc",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "pursuit": {
+      "sheet": "fx_dash_pursuit_a",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.9
+    },
+    "trail": {
+      "sheet": "fx_dash_trail_b",
+      "mode": "loop",
+      "scale": 1,
+      "rotationDeg": 35,
+      "layer": "ground",
+      "alpha": 0.6
+    },
+    "parallel": {
+      "sheet": "fx_dash_parallel_4pc",
+      "mode": "once",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.7
+    },
+    "volley": {
+      "sheet": "fx_orbit_volley_a",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.9
+    },
+    "widen": {
+      "sheet": "fx_orbit_widen_b",
+      "mode": "loop",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.4
+    },
+    "blade_rain": {
+      "sheet": "fx_orbit_rain_4pc",
+      "mode": "once",
+      "scale": 0.9,
+      "alpha": 0.9
+    },
+    "mark": {
+      "sheet": "fx_mark_burst",
+      "mode": "once",
+      "scale": 0.6,
+      "alpha": 0.9
+    }
+  },
+  "hidden": [
+    "skill_orbit_blades"
+  ],
+  "icons": {
+    "skill_sword_wave": "skill_wave_icon",
+    "skill_whirlwind": "skill_cyclone_icon",
+    "skill_iaido": "skill_iaido_icon",
+    "skill_flash_dash": "skill_dash_icon",
+    "skill_barrage": "skill_barrage_icon",
+    "skill_orbit_blades": "skill_orbit_icon"
+  },
+  "floor": {
+    "sheet": "tiles_street",
+    "base": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "decals": [
+      4,
+      6,
+      16,
+      17,
+      18,
+      20
+    ],
+    "decalChance": 0.05,
+    "seed": 7
+  },
+  "hud": {
+    "slotGap": 4,
+    "bottomMargin": 6,
+    "fontSize": 9,
+    "bossBarTop": 6
+  },
+  "arena": {
+    "cameraMargin": 320,
+    "borderColor": "#05d9e8",
+    "borderWidth": 2,
+    "borderAlpha": 0.7
+  }
+}

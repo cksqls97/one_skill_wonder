@@ -5,7 +5,8 @@
     "tags": [
       "melee",
       "slash",
-      "basic"
+      "basic",
+      "blade"
     ],
     "base": {
       "damage": 1,
@@ -26,10 +27,11 @@
     "name": "검기 날리기",
     "tags": [
       "projectile",
-      "slash"
+      "slash",
+      "blade"
     ],
     "base": {
-      "damage": 4,
+      "damage": 2.04,
       "hitCount": 1,
       "cooldown": 3,
       "castTime": 0.5,
@@ -49,10 +51,11 @@
     "tags": [
       "area",
       "melee",
-      "slash"
+      "slash",
+      "blade"
     ],
     "base": {
-      "damage": 1.22,
+      "damage": 1.15,
       "hitCount": 5,
       "cooldown": 6,
       "castTime": 1.2,
@@ -62,6 +65,98 @@
     "runtime": {
       "kind": "spin",
       "radius": 110
+    }
+  },
+  {
+    "id": "skill_iaido",
+    "name": "발도 일섬",
+    "tags": [
+      "line",
+      "slash",
+      "melee",
+      "blade"
+    ],
+    "base": {
+      "damage": 14.7,
+      "hitCount": 1,
+      "cooldown": 8,
+      "castTime": 0.9,
+      "areaScale": 1,
+      "crowdTargets": 1
+    },
+    "runtime": {
+      "kind": "line",
+      "length": 200,
+      "width": 24,
+      "chargeRatio": 0.6
+    }
+  },
+  {
+    "id": "skill_barrage",
+    "name": "천공 연격",
+    "tags": [
+      "thrust",
+      "melee",
+      "blade"
+    ],
+    "base": {
+      "damage": 1.29,
+      "hitCount": 8,
+      "cooldown": 5,
+      "castTime": 1,
+      "areaScale": 1,
+      "crowdTargets": 1
+    },
+    "runtime": {
+      "kind": "arc",
+      "radius": 100,
+      "angleDeg": 30
+    }
+  },
+  {
+    "id": "skill_flash_dash",
+    "name": "섬광 돌진",
+    "tags": [
+      "dash",
+      "slash",
+      "melee",
+      "blade"
+    ],
+    "base": {
+      "damage": 6.43,
+      "hitCount": 1,
+      "cooldown": 6,
+      "castTime": 0.5,
+      "areaScale": 1,
+      "crowdTargets": 3
+    },
+    "runtime": {
+      "kind": "dash",
+      "distance": 180,
+      "width": 50,
+      "dashRatio": 0.5
+    }
+  },
+  {
+    "id": "skill_orbit_blades",
+    "name": "부유검",
+    "tags": [
+      "summon",
+      "blade"
+    ],
+    "base": {
+      "damage": 0.77,
+      "hitCount": 10,
+      "cooldown": 10,
+      "castTime": 0.4,
+      "areaScale": 1,
+      "crowdTargets": 3
+    },
+    "runtime": {
+      "kind": "orbit",
+      "radius": 70,
+      "duration": 5,
+      "blades": 4
     }
   }
 ]

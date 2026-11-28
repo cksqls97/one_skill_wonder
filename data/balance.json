@@ -264,6 +264,410 @@
         "weapon": "item_whirl_gale_blade",
         "subweapon": "item_whirl_condense_sheath"
       }
+    },
+    {
+      "id": "build_iaido_singles",
+      "name": "발도 일섬: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_iaido_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_iaido_twin_blade",
+        "subweapon": "item_iaido_twin_sheath"
+      }
+    },
+    {
+      "id": "build_iaido_set1",
+      "name": "발도 일섬: 방어구 세트 1피스",
+      "extends": "build_iaido_singles",
+      "loadout": {
+        "helmet": "item_moon_iaido_helmet"
+      }
+    },
+    {
+      "id": "build_iaido_set2",
+      "name": "발도 일섬: 방어구 세트 2피스",
+      "extends": "build_iaido_singles",
+      "loadout": {
+        "helmet": "item_moon_iaido_helmet",
+        "chest": "item_moon_iaido_chest"
+      }
+    },
+    {
+      "id": "build_iaido_set3",
+      "name": "발도 일섬: 방어구 세트 3피스",
+      "extends": "build_iaido_set2",
+      "loadout": {
+        "gloves": "item_moon_iaido_gloves"
+      }
+    },
+    {
+      "id": "build_iaido_set4",
+      "name": "발도 일섬: 방어구 세트 4피스",
+      "extends": "build_iaido_set3",
+      "loadout": {
+        "boots": "item_moon_iaido_boots"
+      }
+    },
+    {
+      "id": "build_iaido_acc2",
+      "name": "발도 일섬: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_iaido_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_iaido_final",
+      "name": "발도 일섬: 완성 (성장 경로 무기)",
+      "extends": "build_iaido_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_iaido_final_aa",
+      "name": "발도 일섬: 보스 세팅 a/a",
+      "extends": "build_iaido_final",
+      "loadout": {
+        "weapon": "item_iaido_twin_blade",
+        "subweapon": "item_iaido_twin_sheath"
+      }
+    },
+    {
+      "id": "build_iaido_final_bb",
+      "name": "발도 일섬: 파밍 세팅 b/b",
+      "extends": "build_iaido_final",
+      "loadout": {
+        "weapon": "item_iaido_rift_blade",
+        "subweapon": "item_iaido_rift_sheath"
+      }
+    },
+    {
+      "id": "build_iaido_final_ab",
+      "name": "발도 일섬: 섞음 a/b",
+      "extends": "build_iaido_final",
+      "loadout": {
+        "weapon": "item_iaido_twin_blade",
+        "subweapon": "item_iaido_rift_sheath"
+      }
+    },
+    {
+      "id": "build_iaido_final_ba",
+      "name": "발도 일섬: 섞음 b/a",
+      "extends": "build_iaido_final",
+      "loadout": {
+        "weapon": "item_iaido_rift_blade",
+        "subweapon": "item_iaido_twin_sheath"
+      }
+    },
+    {
+      "id": "build_barrage_singles",
+      "name": "천공 연격: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_barrage_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_barrage_implode_sword",
+        "subweapon": "item_barrage_implode_sheath"
+      }
+    },
+    {
+      "id": "build_barrage_set1",
+      "name": "천공 연격: 방어구 세트 1피스",
+      "extends": "build_barrage_singles",
+      "loadout": {
+        "helmet": "item_burst_barrage_helmet"
+      }
+    },
+    {
+      "id": "build_barrage_set2",
+      "name": "천공 연격: 방어구 세트 2피스",
+      "extends": "build_barrage_singles",
+      "loadout": {
+        "helmet": "item_burst_barrage_helmet",
+        "chest": "item_burst_barrage_chest"
+      }
+    },
+    {
+      "id": "build_barrage_set3",
+      "name": "천공 연격: 방어구 세트 3피스",
+      "extends": "build_barrage_set2",
+      "loadout": {
+        "gloves": "item_burst_barrage_gloves"
+      }
+    },
+    {
+      "id": "build_barrage_set4",
+      "name": "천공 연격: 방어구 세트 4피스",
+      "extends": "build_barrage_set3",
+      "loadout": {
+        "boots": "item_burst_barrage_boots"
+      }
+    },
+    {
+      "id": "build_barrage_acc2",
+      "name": "천공 연격: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_barrage_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_barrage_final",
+      "name": "천공 연격: 완성 (성장 경로 무기)",
+      "extends": "build_barrage_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_barrage_final_aa",
+      "name": "천공 연격: 보스 세팅 a/a",
+      "extends": "build_barrage_final",
+      "loadout": {
+        "weapon": "item_barrage_implode_sword",
+        "subweapon": "item_barrage_implode_sheath"
+      }
+    },
+    {
+      "id": "build_barrage_final_bb",
+      "name": "천공 연격: 파밍 세팅 b/b",
+      "extends": "build_barrage_final",
+      "loadout": {
+        "weapon": "item_barrage_pierce_sword",
+        "subweapon": "item_barrage_pierce_sheath"
+      }
+    },
+    {
+      "id": "build_barrage_final_ab",
+      "name": "천공 연격: 섞음 a/b",
+      "extends": "build_barrage_final",
+      "loadout": {
+        "weapon": "item_barrage_implode_sword",
+        "subweapon": "item_barrage_pierce_sheath"
+      }
+    },
+    {
+      "id": "build_barrage_final_ba",
+      "name": "천공 연격: 섞음 b/a",
+      "extends": "build_barrage_final",
+      "loadout": {
+        "weapon": "item_barrage_pierce_sword",
+        "subweapon": "item_barrage_implode_sheath"
+      }
+    },
+    {
+      "id": "build_dash_singles",
+      "name": "섬광 돌진: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_dash_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_dash_trail_blade",
+        "subweapon": "item_dash_trail_sheath"
+      }
+    },
+    {
+      "id": "build_dash_set1",
+      "name": "섬광 돌진: 방어구 세트 1피스",
+      "extends": "build_dash_singles",
+      "loadout": {
+        "helmet": "item_flash_dash_helmet"
+      }
+    },
+    {
+      "id": "build_dash_set2",
+      "name": "섬광 돌진: 방어구 세트 2피스",
+      "extends": "build_dash_singles",
+      "loadout": {
+        "helmet": "item_flash_dash_helmet",
+        "chest": "item_flash_dash_chest"
+      }
+    },
+    {
+      "id": "build_dash_set3",
+      "name": "섬광 돌진: 방어구 세트 3피스",
+      "extends": "build_dash_set2",
+      "loadout": {
+        "gloves": "item_flash_dash_gloves"
+      }
+    },
+    {
+      "id": "build_dash_set4",
+      "name": "섬광 돌진: 방어구 세트 4피스",
+      "extends": "build_dash_set3",
+      "loadout": {
+        "boots": "item_flash_dash_boots"
+      }
+    },
+    {
+      "id": "build_dash_acc2",
+      "name": "섬광 돌진: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_dash_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_dash_final",
+      "name": "섬광 돌진: 완성 (성장 경로 무기)",
+      "extends": "build_dash_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_dash_final_aa",
+      "name": "섬광 돌진: 보스 세팅 a/a",
+      "extends": "build_dash_final",
+      "loadout": {
+        "weapon": "item_dash_pursuit_blade",
+        "subweapon": "item_dash_pursuit_sheath"
+      }
+    },
+    {
+      "id": "build_dash_final_bb",
+      "name": "섬광 돌진: 파밍 세팅 b/b",
+      "extends": "build_dash_final",
+      "loadout": {
+        "weapon": "item_dash_trail_blade",
+        "subweapon": "item_dash_trail_sheath"
+      }
+    },
+    {
+      "id": "build_dash_final_ab",
+      "name": "섬광 돌진: 섞음 a/b",
+      "extends": "build_dash_final",
+      "loadout": {
+        "weapon": "item_dash_pursuit_blade",
+        "subweapon": "item_dash_trail_sheath"
+      }
+    },
+    {
+      "id": "build_dash_final_ba",
+      "name": "섬광 돌진: 섞음 b/a",
+      "extends": "build_dash_final",
+      "loadout": {
+        "weapon": "item_dash_trail_blade",
+        "subweapon": "item_dash_pursuit_sheath"
+      }
+    },
+    {
+      "id": "build_orbit_singles",
+      "name": "부유검: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_orbit_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_orbit_widen_sword",
+        "subweapon": "item_orbit_widen_sheath"
+      }
+    },
+    {
+      "id": "build_orbit_set1",
+      "name": "부유검: 방어구 세트 1피스",
+      "extends": "build_orbit_singles",
+      "loadout": {
+        "helmet": "item_orbit_blade_helmet"
+      }
+    },
+    {
+      "id": "build_orbit_set2",
+      "name": "부유검: 방어구 세트 2피스",
+      "extends": "build_orbit_singles",
+      "loadout": {
+        "helmet": "item_orbit_blade_helmet",
+        "chest": "item_orbit_blade_chest"
+      }
+    },
+    {
+      "id": "build_orbit_set3",
+      "name": "부유검: 방어구 세트 3피스",
+      "extends": "build_orbit_set2",
+      "loadout": {
+        "gloves": "item_orbit_blade_gloves"
+      }
+    },
+    {
+      "id": "build_orbit_set4",
+      "name": "부유검: 방어구 세트 4피스",
+      "extends": "build_orbit_set3",
+      "loadout": {
+        "boots": "item_orbit_blade_boots"
+      }
+    },
+    {
+      "id": "build_orbit_acc2",
+      "name": "부유검: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_orbit_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_orbit_final",
+      "name": "부유검: 완성 (성장 경로 무기)",
+      "extends": "build_orbit_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_orbit_final_aa",
+      "name": "부유검: 보스 세팅 a/a",
+      "extends": "build_orbit_final",
+      "loadout": {
+        "weapon": "item_orbit_volley_sword",
+        "subweapon": "item_orbit_volley_sheath"
+      }
+    },
+    {
+      "id": "build_orbit_final_bb",
+      "name": "부유검: 파밍 세팅 b/b",
+      "extends": "build_orbit_final",
+      "loadout": {
+        "weapon": "item_orbit_widen_sword",
+        "subweapon": "item_orbit_widen_sheath"
+      }
+    },
+    {
+      "id": "build_orbit_final_ab",
+      "name": "부유검: 섞음 a/b",
+      "extends": "build_orbit_final",
+      "loadout": {
+        "weapon": "item_orbit_volley_sword",
+        "subweapon": "item_orbit_widen_sheath"
+      }
+    },
+    {
+      "id": "build_orbit_final_ba",
+      "name": "부유검: 섞음 b/a",
+      "extends": "build_orbit_final",
+      "loadout": {
+        "weapon": "item_orbit_widen_sword",
+        "subweapon": "item_orbit_volley_sheath"
+      }
     }
   ],
   "skills": [
@@ -282,6 +686,38 @@
       "bb": "build_whirl_final_bb",
       "ab": "build_whirl_final_ab",
       "ba": "build_whirl_final_ba"
+    },
+    {
+      "skillId": "skill_iaido",
+      "role": "single",
+      "aa": "build_iaido_final_aa",
+      "bb": "build_iaido_final_bb",
+      "ab": "build_iaido_final_ab",
+      "ba": "build_iaido_final_ba"
+    },
+    {
+      "skillId": "skill_barrage",
+      "role": "single",
+      "aa": "build_barrage_final_aa",
+      "bb": "build_barrage_final_bb",
+      "ab": "build_barrage_final_ab",
+      "ba": "build_barrage_final_ba"
+    },
+    {
+      "skillId": "skill_flash_dash",
+      "role": "area",
+      "aa": "build_dash_final_aa",
+      "bb": "build_dash_final_bb",
+      "ab": "build_dash_final_ab",
+      "ba": "build_dash_final_ba"
+    },
+    {
+      "skillId": "skill_orbit_blades",
+      "role": "area",
+      "aa": "build_orbit_final_aa",
+      "bb": "build_orbit_final_bb",
+      "ab": "build_orbit_final_ab",
+      "ba": "build_orbit_final_ba"
     }
   ],
   "progressions": [
@@ -345,6 +781,134 @@
         },
         {
           "build": "build_whirl_final",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "발도 일섬 성장 경로",
+      "role": "single",
+      "steps": [
+        {
+          "build": "build_iaido_set1"
+        },
+        {
+          "build": "build_iaido_singles"
+        },
+        {
+          "build": "build_iaido_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_iaido_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_iaido_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_iaido_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_iaido_final",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "천공 연격 성장 경로",
+      "role": "single",
+      "steps": [
+        {
+          "build": "build_barrage_set1"
+        },
+        {
+          "build": "build_barrage_singles"
+        },
+        {
+          "build": "build_barrage_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_barrage_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_barrage_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_barrage_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_barrage_final",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "섬광 돌진 성장 경로",
+      "role": "area",
+      "steps": [
+        {
+          "build": "build_dash_set1"
+        },
+        {
+          "build": "build_dash_singles"
+        },
+        {
+          "build": "build_dash_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_dash_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_dash_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_dash_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_dash_final",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "부유검 성장 경로",
+      "role": "area",
+      "steps": [
+        {
+          "build": "build_orbit_set1"
+        },
+        {
+          "build": "build_orbit_singles"
+        },
+        {
+          "build": "build_orbit_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_orbit_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_orbit_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_orbit_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_orbit_final",
           "gain": "accessory_set3"
         }
       ]

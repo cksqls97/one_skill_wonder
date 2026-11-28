@@ -13,7 +13,7 @@ describe('장비 특화 구분자', () => {
   });
 
   it('태그 계열 세트는 "태그 이름 계열"로 안내한다', () => {
-    expect(setFocusLabel(data, data.sets.get('set_blade_dance_acc')!)).toBe('베기 계열');
+    expect(setFocusLabel(data, data.sets.get('set_blade_dance_acc')!)).toBe('검술 계열');
   });
 
   it('무기는 스킬과 방향을, 단일 장비는 구분자 없이 안내한다', () => {

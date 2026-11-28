@@ -12,6 +12,8 @@ export interface Vec {
 
 export interface SimEnemy {
   id: number;
+  /** 화면에서 쓸 적 종류 (샌드박스 적 그룹의 sprite) */
+  kind: string;
   x: number;
   y: number;
   radius: number;
@@ -41,11 +43,18 @@ export interface DamageMeta {
   pulseId: number;
 }
 
-/** 그리기용 도형 */
-export type Visual =
-  | { shape: 'circle'; x: number; y: number; radius: number; color: string; alpha: number; outline?: boolean }
-  | { shape: 'cone'; x: number; y: number; radius: number; angle: number; spread: number; color: string; alpha: number }
-  | { shape: 'line'; x1: number; y1: number; x2: number; y2: number; width: number; color: string; alpha: number };
+/**
+ * 그리기용 도형. 화면은 key에 대응하는 스프라이트가 있으면 스프라이트로, 없으면 도형으로 그립니다.
+ * - key: 이펙트 이름 (스킬 ID 또는 형태 변화 종류 등, 스프라이트 대응은 data/visuals.json)
+ * - t: 한 번 재생하는 연출의 진행도 (0~1), age: 계속 남는 효과의 경과 시간(초, 반복 재생용)
+ */
+export type VisualInfo = { key?: string; t?: number; age?: number };
+export type Visual = VisualInfo &
+  (
+    | { shape: 'circle'; x: number; y: number; radius: number; color: string; alpha: number; outline?: boolean; angle?: number }
+    | { shape: 'cone'; x: number; y: number; radius: number; angle: number; spread: number; color: string; alpha: number }
+    | { shape: 'line'; x1: number; y1: number; x2: number; y2: number; width: number; color: string; alpha: number }
+  );
 
 /** 시간에 따라 진행되는 효과 (투사체, 장판, 분신, 예약된 타격 등) */
 export interface Effect {
@@ -89,7 +98,8 @@ export class Flash implements Effect {
     if (this.age >= this.ttl) this.done = true;
   }
   visuals(): Visual[] {
-    return [{ ...this.visual, alpha: this.visual.alpha * (1 - this.age / this.ttl) }];
+    const t = Math.min(1, this.age / this.ttl);
+    return [{ ...this.visual, alpha: this.visual.alpha * (1 - t), t }];
   }
 }
 
@@ -105,6 +115,8 @@ export class World {
   effects: Effect[] = [];
   /** facing: 바라보는 방향(라디안, 마지막 이동 방향). 처음엔 적이 나타나는 오른쪽 */
   player: Vec & { radius: number; moving: boolean; facing: number };
+  /** 돌진 중이면 속도와 끝나는 시각. 돌진 중에는 입력 이동을 무시하고 적과 부딪히지 않음 */
+  private dash: { vx: number; vy: number; until: number } | null = null;
   /** 적 이동 켜기/끄기 */
   enemyMovement = true;
   mode: SandboxMode;
@@ -156,6 +168,7 @@ export class World {
         const r = total > 1 ? this.config.crowdSpread : 0;
         return {
           id: this.nextEnemyId++,
+          kind: g.sprite,
           x: cx + Math.cos(angle) * r,
           y: cy + Math.sin(angle) * r,
           radius: g.radius,
@@ -181,7 +194,41 @@ export class World {
     this.pruneLog();
   }
 
+  /** 돌진 시작: (dx, dy)만큼 seconds초 동안 이동 */
+  startDash(dx: number, dy: number, seconds: number): void {
+    this.dash = { vx: dx / seconds, vy: dy / seconds, until: this.time + seconds };
+  }
+
+  isDashing(): boolean {
+    return this.dash !== null;
+  }
+
+  /** (x, y)에서 각도 angle로 최대 distance만큼 갈 때 경기장 안에 머무는 실제 이동량 */
+  clampTravel(x: number, y: number, angle: number, distance: number): Vec {
+    const r = this.player.radius;
+    const { width, height } = this.config.arena;
+    const cx = Math.cos(angle);
+    const cy = Math.sin(angle);
+    let t = distance;
+    if (cx > 0) t = Math.min(t, (width - r - x) / cx);
+    if (cx < 0) t = Math.min(t, (r - x) / cx);
+    if (cy > 0) t = Math.min(t, (height - r - y) / cy);
+    if (cy < 0) t = Math.min(t, (r - y) / cy);
+    t = Math.max(0, t);
+    return { x: cx * t, y: cy * t };
+  }
+
   private movePlayer(dt: number, input: PlayerInput): void {
+    if (this.dash) {
+      // 프레임 경계에서 끝 시각을 넘지 않게 남은 시간만큼만 이동
+      const step = Math.min(dt, this.dash.until - (this.time - dt));
+      this.player.moving = true;
+      const { radius } = this.config.player;
+      this.player.x = clamp(this.player.x + this.dash.vx * step, radius, this.config.arena.width - radius);
+      this.player.y = clamp(this.player.y + this.dash.vy * step, radius, this.config.arena.height - radius);
+      if (this.time >= this.dash.until - 1e-9) this.dash = null;
+      return;
+    }
     const len = Math.hypot(input.moveX, input.moveY);
     this.player.moving = len > 0;
     if (len === 0) return;
@@ -232,7 +279,8 @@ export class World {
         }
       }
     }
-    // 적은 플레이어 몸과 겹칠 수 없음
+    // 적은 플레이어 몸과 겹칠 수 없음 (돌진 중에는 통과)
+    if (this.dash) return;
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
       const dx = enemy.x - this.player.x;
@@ -299,6 +347,17 @@ export class World {
       const diff = Math.abs(normalizeAngle(Math.atan2(e.y - y, e.x - x) - angle));
       // 적 반지름만큼 각도 여유
       return diff <= spread / 2 + Math.asin(Math.min(1, e.radius / dist));
+    });
+  }
+
+  /** 선분 (x1,y1)-(x2,y2)에서 halfWidth + 적 반지름 안에 있는 적 */
+  enemiesOnSegment(x1: number, y1: number, x2: number, y2: number, halfWidth: number): SimEnemy[] {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len2 = dx * dx + dy * dy || 1;
+    return this.aliveEnemies().filter((e) => {
+      const t = Math.max(0, Math.min(1, ((e.x - x1) * dx + (e.y - y1) * dy) / len2));
+      return Math.hypot(e.x - (x1 + t * dx), e.y - (y1 + t * dy)) <= halfWidth + e.radius;
     });
   }
 

@@ -1,0 +1,1144 @@
+{
+  "enemy_boss_idle_walk_down": {
+    "file": "enemy_boss_idle_walk_down.png",
+    "source": "221",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.1966
+  },
+  "enemy_boss_idle_walk_right": {
+    "file": "enemy_boss_idle_walk_right.png",
+    "source": "225",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.2421
+  },
+  "enemy_boss_idle_walk_up": {
+    "file": "enemy_boss_idle_walk_up.png",
+    "source": "223",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.2022
+  },
+  "enemy_boss_slash_down": {
+    "file": "enemy_boss_slash_down.png",
+    "source": "222",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.162
+  },
+  "enemy_boss_slash_right": {
+    "file": "enemy_boss_slash_right.png",
+    "source": "226",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.1544
+  },
+  "enemy_boss_slash_up": {
+    "file": "enemy_boss_slash_up.png",
+    "source": "224",
+    "kind": "character",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "sourceScale": 0.1486
+  },
+  "enemy_melee_attack_down": {
+    "file": "enemy_melee_attack_down.png",
+    "source": "202",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0779
+  },
+  "enemy_melee_attack_right": {
+    "file": "enemy_melee_attack_right.png",
+    "source": "206",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0837
+  },
+  "enemy_melee_attack_up": {
+    "file": "enemy_melee_attack_up.png",
+    "source": "204",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0733
+  },
+  "enemy_melee_idle_walk_down": {
+    "file": "enemy_melee_idle_walk_down.png",
+    "source": "201",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1019
+  },
+  "enemy_melee_idle_walk_right": {
+    "file": "enemy_melee_idle_walk_right.png",
+    "source": "205",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1071
+  },
+  "enemy_melee_idle_walk_up": {
+    "file": "enemy_melee_idle_walk_up.png",
+    "source": "203",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1009
+  },
+  "enemy_ranged_idle_walk_down": {
+    "file": "enemy_ranged_idle_walk_down.png",
+    "source": "211",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0896
+  },
+  "enemy_ranged_idle_walk_right": {
+    "file": "enemy_ranged_idle_walk_right.png",
+    "source": "215",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.088
+  },
+  "enemy_ranged_idle_walk_up": {
+    "file": "enemy_ranged_idle_walk_up.png",
+    "source": "213",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0961
+  },
+  "enemy_ranged_shoot_down": {
+    "file": "enemy_ranged_shoot_down.png",
+    "source": "212",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0649
+  },
+  "enemy_ranged_shoot_right": {
+    "file": "enemy_ranged_shoot_right.png",
+    "source": "216",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0763
+  },
+  "enemy_ranged_shoot_up": {
+    "file": "enemy_ranged_shoot_up.png",
+    "source": "214",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0906
+  },
+  "fx_barrage_finisher_4pc": {
+    "file": "fx_barrage_finisher_4pc.png",
+    "source": "545",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.137
+  },
+  "fx_barrage_implode_a": {
+    "file": "fx_barrage_implode_a.png",
+    "source": "543",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1666
+  },
+  "fx_barrage_pierce_b": {
+    "file": "fx_barrage_pierce_b.png",
+    "source": "544",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1108
+  },
+  "fx_barrage_stab": {
+    "file": "fx_barrage_stab.png",
+    "source": "542",
+    "kind": "effect",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 4,
+    "sourceScale": 0.0577
+  },
+  "fx_cyclone_clone_4pc": {
+    "file": "fx_cyclone_clone_4pc.png",
+    "source": "515",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1206
+  },
+  "fx_cyclone_condense_a": {
+    "file": "fx_cyclone_condense_a.png",
+    "source": "513",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.1465
+  },
+  "fx_cyclone_galezone_b": {
+    "file": "fx_cyclone_galezone_b.png",
+    "source": "514",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1739
+  },
+  "fx_cyclone_spin": {
+    "file": "fx_cyclone_spin.png",
+    "source": "512",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1182
+  },
+  "fx_dash_parallel_4pc": {
+    "file": "fx_dash_parallel_4pc.png",
+    "source": "535",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1139
+  },
+  "fx_dash_pursuit_a": {
+    "file": "fx_dash_pursuit_a.png",
+    "source": "533",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.1439
+  },
+  "fx_dash_streak": {
+    "file": "fx_dash_streak.png",
+    "source": "532",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1166
+  },
+  "fx_dash_trail_b": {
+    "file": "fx_dash_trail_b.png",
+    "source": "534",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1985
+  },
+  "fx_iaido_cross_a": {
+    "file": "fx_iaido_cross_a.png",
+    "source": "523",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.1331
+  },
+  "fx_iaido_flash": {
+    "file": "fx_iaido_flash.png",
+    "source": "522",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1137
+  },
+  "fx_iaido_flurry_4pc": {
+    "file": "fx_iaido_flurry_4pc.png",
+    "source": "525",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1699
+  },
+  "fx_iaido_rift_b": {
+    "file": "fx_iaido_rift_b.png",
+    "source": "524",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1551
+  },
+  "fx_mark_burst": {
+    "file": "fx_mark_burst.png",
+    "source": "591",
+    "kind": "effect",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 5,
+    "sourceScale": 0.0869
+  },
+  "fx_orbit_blade": {
+    "file": "fx_orbit_blade.png",
+    "source": "552",
+    "kind": "effect",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 4,
+    "sourceScale": 0.0811
+  },
+  "fx_orbit_rain_4pc": {
+    "file": "fx_orbit_rain_4pc.png",
+    "source": "555",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "sourceScale": 0.1251
+  },
+  "fx_orbit_volley_a": {
+    "file": "fx_orbit_volley_a.png",
+    "source": "553",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.1393
+  },
+  "fx_orbit_widen_b": {
+    "file": "fx_orbit_widen_b.png",
+    "source": "554",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1173
+  },
+  "fx_wave_focus_a": {
+    "file": "fx_wave_focus_a.png",
+    "source": "503",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 5,
+    "sourceScale": 0.1355
+  },
+  "fx_wave_projectile": {
+    "file": "fx_wave_projectile.png",
+    "source": "502",
+    "kind": "effect",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 4,
+    "sourceScale": 0.0667
+  },
+  "fx_wave_return_4pc": {
+    "file": "fx_wave_return_4pc.png",
+    "source": "505",
+    "kind": "effect",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 4,
+    "sourceScale": 0.0613
+  },
+  "fx_wave_split_b": {
+    "file": "fx_wave_split_b.png",
+    "source": "504",
+    "kind": "effect",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "sourceScale": 0.1052
+  },
+  "player_cast_down": {
+    "file": "player_cast_down.png",
+    "source": "110",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "cast": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0749
+  },
+  "player_cast_right": {
+    "file": "player_cast_right.png",
+    "source": "112",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "cast": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1024
+  },
+  "player_cast_up": {
+    "file": "player_cast_up.png",
+    "source": "111",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "cast": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0885
+  },
+  "player_dash_down": {
+    "file": "player_dash_down.png",
+    "source": "122",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "dash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.092
+  },
+  "player_dash_right": {
+    "file": "player_dash_right.png",
+    "source": "124",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "dash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1106
+  },
+  "player_dash_up": {
+    "file": "player_dash_up.png",
+    "source": "123",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "dash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0819
+  },
+  "player_hurt_down": {
+    "file": "player_hurt_down.png",
+    "source": "116",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 2,
+    "anims": {
+      "hurt": [
+        0,
+        1
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0605
+  },
+  "player_hurt_right": {
+    "file": "player_hurt_right.png",
+    "source": "118",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 2,
+    "anims": {
+      "hurt": [
+        0,
+        1
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0622
+  },
+  "player_hurt_up": {
+    "file": "player_hurt_up.png",
+    "source": "117",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 2,
+    "anims": {
+      "hurt": [
+        0,
+        1
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0687
+  },
+  "player_iaido_down": {
+    "file": "player_iaido_down.png",
+    "source": "119",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "iaido": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0964
+  },
+  "player_iaido_right": {
+    "file": "player_iaido_right.png",
+    "source": "121",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "iaido": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1
+  },
+  "player_iaido_up": {
+    "file": "player_iaido_up.png",
+    "source": "120",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "iaido": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0975
+  },
+  "player_idle_down": {
+    "file": "player_idle_down.png",
+    "source": "101",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "idle": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0792
+  },
+  "player_idle_right": {
+    "file": "player_idle_right.png",
+    "source": "103",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "idle": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0759
+  },
+  "player_idle_up": {
+    "file": "player_idle_up.png",
+    "source": "102",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "idle": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0981
+  },
+  "player_run_down": {
+    "file": "player_run_down.png",
+    "source": "104",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "run": [
+        0,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1179
+  },
+  "player_run_right": {
+    "file": "player_run_right.png",
+    "source": "106",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "run": [
+        0,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1285
+  },
+  "player_run_up": {
+    "file": "player_run_up.png",
+    "source": "105",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 6,
+    "anims": {
+      "run": [
+        0,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1165
+  },
+  "player_slash_down": {
+    "file": "player_slash_down.png",
+    "source": "107",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "slash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0968
+  },
+  "player_slash_right": {
+    "file": "player_slash_right.png",
+    "source": "109",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "slash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1103
+  },
+  "player_slash_up": {
+    "file": "player_slash_up.png",
+    "source": "108",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "slash": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1062
+  },
+  "player_spin_down": {
+    "file": "player_spin_down.png",
+    "source": "113",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "spin": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1144
+  },
+  "player_spin_right": {
+    "file": "player_spin_right.png",
+    "source": "115",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "spin": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.106
+  },
+  "player_spin_up": {
+    "file": "player_spin_up.png",
+    "source": "114",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "spin": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.1067
+  },
+  "player_summon_down": {
+    "file": "player_summon_down.png",
+    "source": "128",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "summon": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0792
+  },
+  "player_summon_right": {
+    "file": "player_summon_right.png",
+    "source": "130",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "summon": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0753
+  },
+  "player_summon_up": {
+    "file": "player_summon_up.png",
+    "source": "129",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "summon": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0852
+  },
+  "player_thrust_down": {
+    "file": "player_thrust_down.png",
+    "source": "125",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "thrust": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.073
+  },
+  "player_thrust_right": {
+    "file": "player_thrust_right.png",
+    "source": "127",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "thrust": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.0767
+  },
+  "player_thrust_up": {
+    "file": "player_thrust_up.png",
+    "source": "126",
+    "kind": "character",
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frames": 4,
+    "anims": {
+      "thrust": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.9375,
+    "sourceScale": 0.076
+  },
+  "skill_barrage_icon": {
+    "file": "skill_barrage_icon.png",
+    "source": "541",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "skill_cyclone_icon": {
+    "file": "skill_cyclone_icon.png",
+    "source": "511",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "skill_dash_icon": {
+    "file": "skill_dash_icon.png",
+    "source": "531",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "skill_iaido_icon": {
+    "file": "skill_iaido_icon.png",
+    "source": "521",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "skill_orbit_icon": {
+    "file": "skill_orbit_icon.png",
+    "source": "551",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "skill_wave_icon": {
+    "file": "skill_wave_icon.png",
+    "source": "501",
+    "kind": "icon",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 1
+  },
+  "tiles_street": {
+    "file": "tiles_street.png",
+    "source": "301",
+    "kind": "tiles",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 32,
+    "columns": 8
+  },
+  "ui_bar_fill": {
+    "file": "ui_bar_fill.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 138,
+    "frameHeight": 8,
+    "frames": 1
+  },
+  "ui_bar_frame": {
+    "file": "ui_bar_frame.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 146,
+    "frameHeight": 15,
+    "frames": 1
+  },
+  "ui_enemy_bar_frame": {
+    "file": "ui_enemy_bar_frame.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 35,
+    "frameHeight": 10,
+    "frames": 1
+  },
+  "ui_panel": {
+    "file": "ui_panel.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 48,
+    "frameHeight": 49,
+    "frames": 1
+  },
+  "ui_slot_active": {
+    "file": "ui_slot_active.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 37,
+    "frameHeight": 37,
+    "frames": 1
+  },
+  "ui_slot_cooldown": {
+    "file": "ui_slot_cooldown.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 35,
+    "frameHeight": 35,
+    "frames": 1
+  },
+  "ui_slot_ready": {
+    "file": "ui_slot_ready.png",
+    "source": "401",
+    "kind": "ui",
+    "frameWidth": 35,
+    "frameHeight": 35,
+    "frames": 1
+  }
+}

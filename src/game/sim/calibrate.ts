@@ -9,7 +9,7 @@ import { World, type DamageEvent } from './world';
 /**
  * 이론 가정값 보정.
  * core의 DPS 계산은 "다수 대상에서 몇 마리가 맞는가" 같은 가정값을 데이터로 갖고 있습니다.
- * 이 도구는 샌드박스(예상 던전 배치)에서 자동 로테이션을 돌려 실제로 몇 마리가 맞는지 재고,
+ * 이 도구는 샌드박스(예상 던전 배치)에서 그 스킬만 자동으로 써서 실제로 몇 마리가 맞는지 재고,
  * 데이터의 가정값과 비교합니다.
  */
 
@@ -19,7 +19,9 @@ export type CalibrationMeasure =
   /** 회귀 잔상이 직접 타격보다 몇 마리 더 맞히는지 */
   | { type: 'returnExtraTargets' }
   /** 단일 대상에서 분열의 추가 갈래가 같은 적에게 맞는 비율 */
-  | { type: 'splitFocus' };
+  | { type: 'splitFocus' }
+  /** 피해 묶음당 적 수에서 스킬 기본 다수 대상 수(crowdTargets)를 뺀 값 (관통이 더 맞히는 적 수) */
+  | { type: 'extraTargetsOverBase'; source: string };
 
 export type CalibrationParam =
   | { type: 'skillBase'; skillId: string; stat: 'crowdTargets' }
@@ -29,6 +31,8 @@ export interface CalibrationEntry {
   name: string;
   mode: string;
   build: string | null;
+  /** 빌드에서 빼고 잴 부위 (예: 무기 형태 변화 없이 기본 범위를 잴 때) */
+  unequip?: string[];
   skillId: string;
   measure: CalibrationMeasure;
   param: CalibrationParam;
@@ -54,12 +58,24 @@ export const calibrationFile = raw as CalibrationFile;
 
 const DT = 1 / 60;
 
-/** 자동 로테이션으로 일정 시간 싸우며 모든 피해 기록을 모음 */
-export function recordCombat(data: GameData, config: SandboxConfig, mode: string, build: string | null, warmup: number, seconds: number) {
+/** 자동 로테이션으로 일정 시간 싸우며 모든 피해 기록을 모음. only를 주면 그 스킬만 씀 */
+export function recordCombat(
+  data: GameData,
+  config: SandboxConfig,
+  mode: string,
+  build: string | null,
+  warmup: number,
+  seconds: number,
+  unequip: string[] = [],
+  only?: string[],
+) {
   const world = new World(config, mode);
   const controller = new SkillController(data);
-  const ev = evaluate(data, build ? resolveBuild(data, build) : emptyLoadout(data));
+  const loadout = build ? resolveBuild(data, build) : emptyLoadout(data);
+  for (const slot of unequip) loadout[slot] = null;
+  const ev = evaluate(data, loadout);
   controller.setEvaluation(ev);
+  if (only) controller.restrictTo(only);
   const idle = { moveX: 0, moveY: 0 };
   // 적이 다가와 자리 잡을 때까지 대기
   for (let t = 0; t < warmup; t += DT) world.update(DT, idle);
@@ -97,13 +113,18 @@ function currentValue(data: GameData, p: CalibrationParam): number {
 
 export function runCalibration(data: GameData, config: SandboxConfig, file: CalibrationFile = calibrationFile): CalibrationResult[] {
   return file.entries.map((entry): CalibrationResult => {
-    const { events, evaluation } = recordCombat(data, config, entry.mode, entry.build, file.warmup, file.seconds);
+    // 측정하는 스킬만 써서 다른 스킬(특히 돌진)이 배치를 바꾸지 않게 함
+    const { events, evaluation } = recordCombat(data, config, entry.mode, entry.build, file.warmup, file.seconds, entry.unequip, [entry.skillId]);
     const skill = evaluation.skills.find((s) => s.skillId === entry.skillId)!;
     let measured = 0;
     let samples = 0;
     const m = entry.measure;
     if (m.type === 'targetsPerPulse') {
       ({ avg: measured, samples } = targetsPerPulse(events, entry.skillId, m.source));
+    } else if (m.type === 'extraTargetsOverBase') {
+      const r = targetsPerPulse(events, entry.skillId, m.source);
+      measured = r.avg - data.skills.get(entry.skillId)!.base.crowdTargets;
+      samples = r.samples;
     } else if (m.type === 'returnExtraTargets') {
       const ret = targetsPerPulse(events, entry.skillId, 'return_strike');
       const direct = targetsPerPulse(events, entry.skillId, 'hit');

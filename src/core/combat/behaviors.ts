@@ -68,6 +68,37 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       }
     },
   },
+  pierce: {
+    name: '관통',
+    params: {
+      extraTargets: '다수 대상 상황에서 타격 1회가 추가로 꿰뚫는 적 수',
+      length: '실제 전투에서 찌르기가 뻗는 길이 (px, 범위 배율 적용). DPS 기대값에는 쓰지 않고 extraTargets를 보정할 때 기준이 됨',
+      angleDeg: '실제 전투에서 뻗는 부채꼴 각도 (도). DPS 기대값에는 쓰지 않음',
+      damageBonus: '꿰뚫는 찌르기의 피해 증가 (타격 피해 대비, 단일 대상에도 적용)',
+    },
+    apply(acc, p) {
+      acc.targetsPerHit = Math.min(acc.targets, acc.targetsPerHit + (acc.targets > 1 ? (p.extraTargets ?? 0) : 0));
+      acc.targetsPerHit *= 1 + (p.damageBonus ?? 0);
+    },
+  },
+  cross_slash: {
+    name: '이중 일섬',
+    params: {
+      damageRatio: '두 번째 베기의 피해 (시전 1회 직접 피해 대비, 가장 많이 맞은 적 하나)',
+    },
+    apply(acc, p) {
+      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0);
+    },
+  },
+  implode: {
+    name: '집중 천공',
+    params: {
+      damageRatio: '대상 안 폭발 피해 (시전 1회 직접 피해 대비, 가장 많이 맞은 적 하나)',
+    },
+    apply(acc, p) {
+      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0);
+    },
+  },
   focus_strike: {
     name: '집속',
     params: {
@@ -105,6 +136,86 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       acc.extraPerCast += acc.castDamage * (p.damageRatio ?? 0) * inBurst;
     },
   },
+  rift: {
+    name: '공간 균열',
+    params: {
+      damageRatio: '균열 폭발 피해 (시전 1회 직접 피해 대비, 범위 안 적마다)',
+      riftTargets: '다수 대상 상황에서 균열 범위 안에 있는 적 수 (범위 1.0 기준)',
+      radius: '실제 전투에서 균열 부채꼴 반지름 (px). DPS 기대값에는 쓰지 않음',
+      angleDeg: '실제 전투에서 균열 부채꼴 각도 (도). DPS 기대값에는 쓰지 않음',
+    },
+    apply(acc, p) {
+      acc.extraPerCast += acc.castDamage * (p.damageRatio ?? 0) * Math.min(acc.targets, (p.riftTargets ?? 1) * acc.areaScale);
+    },
+  },
+  flurry: {
+    name: '정지 난무',
+    params: {
+      slashes: '잔상 베기 횟수',
+      damageRatio: '잔상 베기 1회 피해 (그 적이 이번 시전에 받은 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      // 시간이 멈춘 동안 맞은 적마다 받은 직접 피해를 반복 → 곱해짐
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0) * (p.slashes ?? 0);
+    },
+  },
+  finisher: {
+    name: '피니시 폭쇄',
+    params: {
+      damageRatio: '원뿔 충격파 피해 (그 적이 이번 시전에 받은 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0);
+    },
+  },
+  pursuit: {
+    name: '추적 돌진',
+    params: {
+      passes: '돌진 뒤 가장 많이 맞은 적 하나를 왕복하며 꿰뚫는 횟수',
+      damageRatio: '왕복 1회의 피해 (시전 1회 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (p.passes ?? 0);
+    },
+  },
+  trail: {
+    name: '잔광 궤적',
+    params: {
+      duration: '궤적 지속 시간(초)',
+      tickInterval: '피해 간격(초)',
+      tickDamageRatio: '틱당 피해 (시전 1회 직접 피해 대비)',
+      trailTargets: '다수 대상 상황에서 궤적 위에 있는 적 수 (범위 1.0 기준)',
+      width: '실제 전투에서의 궤적 폭 (px, 범위 배율 적용). DPS 기대값에는 쓰지 않고 trailTargets를 보정할 때 기준이 됨',
+    },
+    apply(acc, p) {
+      const ticks = Math.floor((p.duration ?? 0) / (p.tickInterval ?? 1));
+      const onTrail = Math.min(acc.targets, (p.trailTargets ?? 1) * acc.areaScale);
+      acc.extraPerCast += acc.castDamage * (p.tickDamageRatio ?? 0) * ticks * onTrail;
+    },
+  },
+  volley: {
+    name: '집중 사출',
+    params: {
+      damageRatio: '한 대상에게 모인 비검 타격의 피해 배율 (한 대상에게만 들어감)',
+      reach: '실제 전투에서 비검이 날아가 꽂히는 거리 (궤도 반지름 대비 배율). DPS 기대값에는 쓰지 않음',
+    },
+    apply(acc, p) {
+      // 비검이 궤도를 돌지 않고 한 대상에게 연속으로 꽂힘
+      acc.targetsPerHit = Math.min(acc.targets, 1) * (p.damageRatio ?? 1);
+    },
+  },
+  widen: {
+    name: '궤도 확장',
+    params: {
+      extraTargets: '다수 대상 상황에서 넓어진 궤도가 추가로 맞히는 적 수',
+      speedBonus: '빨라진 궤도의 피해 증가 (타격 피해 대비, 단일 대상에도 적용)',
+      radiusScale: '실제 전투에서의 궤도 반지름 배율. DPS 기대값에는 쓰지 않고 extraTargets를 보정할 때 기준이 됨',
+    },
+    apply(acc, p) {
+      acc.targetsPerHit = Math.min(acc.targets, acc.targetsPerHit + (acc.targets > 1 ? (p.extraTargets ?? 0) : 0));
+      acc.targetsPerHit *= 1 + (p.speedBonus ?? 0);
+    },
+  },
   return_strike: {
     name: '회귀 잔상',
     params: {
@@ -124,6 +235,26 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     apply(acc, p) {
       // 분신이 이번 시전의 직접 타격(응축이면 응축된 일격, 넓은 회전이면 넓은 회전)을 그대로 반복 → 곱해짐
       acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0) * (p.spins ?? 0);
+    },
+  },
+  parallel: {
+    name: '병진 분신',
+    params: {
+      clones: '함께 돌진하는 분신 수',
+      damageRatio: '분신 하나의 피해 (그 적이 이번 시전에 받은 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      // 분신이 본체와 나란히 돌진해 본체가 준 직접 피해(추적 왕복 포함)를 비율만큼 반복 → 곱해짐
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0) * (p.clones ?? 0);
+    },
+  },
+  blade_rain: {
+    name: '검우 낙하',
+    params: {
+      damageRatio: '낙하 폭발 피해 (그 적이 이번 시전에 받은 직접 피해 대비)',
+    },
+    apply(acc, p) {
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0);
     },
   },
   mark: {
@@ -153,11 +284,23 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
 export const BEHAVIOR_ORDER: BehaviorType[] = [
   'condense',
   'split',
+  'pierce',
+  'volley',
+  'widen',
   'focus_strike',
+  'cross_slash',
+  'implode',
+  'pursuit',
   'ground_zone',
+  'trail',
   'nova',
+  'rift',
   'return_strike',
   'afterimage',
+  'flurry',
+  'finisher',
+  'parallel',
+  'blade_rain',
   'mark',
   'echo',
 ];

@@ -17,6 +17,9 @@ export class SkillController {
   /** 기준 상황별 최적 로테이션 우선순위 (효율 높은 순, 실제로 쓰는 스킬만) */
   private priorities = new Map<string, string[]>();
   evaluation: Evaluation | null = null;
+  /** 마지막으로 시작한 시전 (화면이 캐릭터 동작을 재생할 때 씀) */
+  lastCast: { castNo: number; skillId: string; at: number; castTime: number; aim: number } | null = null;
+  private castNo = 0;
 
   constructor(private readonly data: GameData) {}
 
@@ -27,6 +30,11 @@ export class SkillController {
     this.priorities = new Map(
       ev.scenarios.map((sc) => [sc.scenario.id, sc.rotation.usage.filter((u) => u.castsPerSecond > 0).map((u) => u.skillId)]),
     );
+  }
+
+  /** 자동 로테이션이 쓸 스킬을 제한 (보정 측정에서 다른 스킬이 배치를 흔들지 않게) */
+  restrictTo(skillIds: string[]): void {
+    for (const [scenario, ids] of this.priorities) this.priorities.set(scenario, ids.filter((id) => skillIds.includes(id)));
   }
 
   skillIds(): string[] {
@@ -52,6 +60,7 @@ export class SkillController {
     this.castLockUntil = world.time + s.result.stats.castTime;
     this.cooldownUntil.set(skillId, world.time + s.result.stats.cooldown);
     executeCast(world, s.def, s.result, this.attack, world.player, aimAngle);
+    this.lastCast = { castNo: ++this.castNo, skillId, at: world.time, castTime: s.result.stats.castTime, aim: aimAngle };
     return true;
   }
 

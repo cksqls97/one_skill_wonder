@@ -27,12 +27,17 @@
       "E",
       "A",
       "S",
-      "D"
+      "D",
+      "X"
     ],
     "skillKeys": {
-      "skill_basic_attack": "A",
+      "skill_iaido": "Q",
+      "skill_barrage": "W",
+      "skill_orbit_blades": "E",
+      "skill_flash_dash": "A",
       "skill_sword_wave": "S",
-      "skill_whirlwind": "D"
+      "skill_whirlwind": "D",
+      "skill_basic_attack": "X"
     },
     "autoRotation": "T",
     "toggleEnemyMovement": "M",
@@ -53,7 +58,8 @@
           "count": 1,
           "hp": 5000000,
           "radius": 30,
-          "stopDistance": 50
+          "stopDistance": 50,
+          "sprite": "boss"
         }
       ]
     },
@@ -67,14 +73,16 @@
           "count": 3,
           "hp": 5000000,
           "radius": 18,
-          "stopDistance": 36
+          "stopDistance": 36,
+          "sprite": "melee"
         },
         {
           "name": "원거리",
           "count": 2,
           "hp": 5000000,
           "radius": 16,
-          "stopDistance": 170
+          "stopDistance": 170,
+          "sprite": "ranged"
         }
       ]
     }
@@ -91,7 +99,17 @@
     "echoDelay": 0.35,
     "markDelay": 0.2,
     "focusHitInterval": 0.08,
-    "returnDelay": 0.35
+    "returnDelay": 0.35,
+    "followUpDelay": 0.15,
+    "repeatDelay": 0.3,
+    "flurryInterval": 0.06,
+    "riftDelay": 0.5,
+    "pierceWidth": 16,
+    "pursuitInterval": 0.1,
+    "parallelDelay": 0.6,
+    "parallelOffset": 28,
+    "orbitSpin": 6,
+    "flashTime": 0.3
   },
   "colors": {
     "player": "#e8ecf4",
@@ -105,6 +123,20 @@
     "mark": "#ff5c8a",
     "echo": "#d0d0ff",
     "condense": "#b967ff",
-    "focus_strike": "#05d9e8"
+    "focus_strike": "#05d9e8",
+    "line_charge": "#ffd319",
+    "cross_slash": "#ffd319",
+    "rift": "#ffd319",
+    "flurry": "#f2f5ff",
+    "implode": "#ff9e3d",
+    "pierce": "#ff9e3d",
+    "finisher": "#ff9e3d",
+    "dash_streak": "#5cffc8",
+    "pursuit": "#5cffc8",
+    "trail": "#5cffc8",
+    "parallel": "#a8ffe4",
+    "orbit": "#ff6ad5",
+    "volley": "#ff6ad5",
+    "blade_rain": "#ff6ad5"
   }
 }

@@ -3,5 +3,10 @@
   { "id": "slash", "name": "베기" },
   { "id": "basic", "name": "기본 공격" },
   { "id": "projectile", "name": "투사체" },
-  { "id": "area", "name": "범위" }
+  { "id": "area", "name": "범위" },
+  { "id": "blade", "name": "검술" },
+  { "id": "line", "name": "일섬" },
+  { "id": "thrust", "name": "찌르기" },
+  { "id": "dash", "name": "돌진" },
+  { "id": "summon", "name": "소환" }
 ]

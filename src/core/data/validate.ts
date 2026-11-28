@@ -59,6 +59,14 @@ export function validateGameData(raw: RawGameData): string[] {
       if (!positive(rt.radius) || !positive(rt.angleDeg)) err(`스킬 ${skill.id}: arc에는 radius, angleDeg(> 0)가 필요함`);
     } else if (rt.kind === 'spin') {
       if (!positive(rt.radius)) err(`스킬 ${skill.id}: spin에는 radius(> 0)가 필요함`);
+    } else if (rt.kind === 'line') {
+      if (!positive(rt.length) || !positive(rt.width)) err(`스킬 ${skill.id}: line에는 length, width(> 0)가 필요함`);
+      if (!(rt.chargeRatio >= 0 && rt.chargeRatio < 1)) err(`스킬 ${skill.id}: line의 chargeRatio는 0 이상 1 미만`);
+    } else if (rt.kind === 'dash') {
+      if (!positive(rt.distance) || !positive(rt.width)) err(`스킬 ${skill.id}: dash에는 distance, width(> 0)가 필요함`);
+      if (!(rt.dashRatio > 0 && rt.dashRatio <= 1)) err(`스킬 ${skill.id}: dash의 dashRatio는 0 초과 1 이하`);
+    } else if (rt.kind === 'orbit') {
+      if (!positive(rt.radius) || !positive(rt.duration) || !positive(rt.blades)) err(`스킬 ${skill.id}: orbit에는 radius, duration, blades(> 0)가 필요함`);
     } else if (rt.kind === 'projectile') {
       if (!positive(rt.speed) || !positive(rt.range) || !positive(rt.radius)) {
         err(`스킬 ${skill.id}: projectile에는 speed, range, radius(> 0)가 필요함`);

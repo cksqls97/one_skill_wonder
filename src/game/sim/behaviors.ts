@@ -52,7 +52,7 @@ class PulseArea implements Effect {
       const pulse = this.ctx.newPulse();
       for (const e of world.enemiesInCircle(this.pos.x, this.pos.y, this.radius)) this.ctx.deal(e, this.damage, this.source, pulse);
       if (this.source === 'afterimage') {
-        this.ctx.flash({ shape: 'circle', ...this.pos, radius: this.radius, color: color(this.ctx, this.source), alpha: 0.35 });
+        this.ctx.flash({ shape: 'circle', ...this.pos, radius: this.radius, color: color(this.ctx, this.source), alpha: 0.35, key: 'afterimage_spin' });
       }
     }
     if (this.fired >= this.pulses) this.done = true;
@@ -66,6 +66,8 @@ class PulseArea implements Effect {
         color: color(this.ctx, this.source),
         alpha: this.source === 'ground_zone' ? 0.18 : 0.5,
         outline: this.source === 'afterimage',
+        key: this.source,
+        age: this.elapsed,
       },
     ];
   }
@@ -94,7 +96,10 @@ class ReturnBlade implements Effect {
     this.y = start.y;
     this.pulse = ctx.newPulse();
   }
+  private age = 0;
+  private heading = 0;
   update(dt: number, world: World): void {
+    this.age += dt;
     // 출발점(검기가 멈춘 자리)에서 겹친 적도 베도록 이동 전후 모두 판정
     this.hitOverlapping(world);
     const p = world.player;
@@ -106,6 +111,7 @@ class ReturnBlade implements Effect {
       this.done = true;
       return;
     }
+    this.heading = Math.atan2(dy, dx);
     this.x += (dx / dist) * step;
     this.y += (dy / dist) * step;
     this.travelled += step;
@@ -121,7 +127,36 @@ class ReturnBlade implements Effect {
     }
   }
   visuals(): Visual[] {
-    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, 'return_strike'), alpha: 0.8 }];
+    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, 'return_strike'), alpha: 0.8, angle: this.heading, key: 'return_strike', age: this.age }];
+  }
+}
+
+/** 일정 간격으로 선분 위의 적을 때리는 설치형 효과 (잔광 궤적) */
+class PulseSegment implements Effect {
+  done = false;
+  private elapsed = 0;
+  private fired = 0;
+  constructor(
+    private readonly ctx: CastContext,
+    private readonly a: Vec,
+    private readonly b: Vec,
+    private readonly width: number,
+    private readonly interval: number,
+    private readonly pulses: number,
+    private readonly damage: number,
+    private readonly source: string,
+  ) {}
+  update(dt: number, world: World): void {
+    this.elapsed += dt;
+    while (this.fired < this.pulses && this.elapsed >= (this.fired + 1) * this.interval) {
+      this.fired++;
+      const pulse = this.ctx.newPulse();
+      for (const e of world.enemiesOnSegment(this.a.x, this.a.y, this.b.x, this.b.y, this.width / 2)) this.ctx.deal(e, this.damage, this.source, pulse);
+    }
+    if (this.fired >= this.pulses) this.done = true;
+  }
+  visuals(): Visual[] {
+    return [{ shape: 'line', x1: this.a.x, y1: this.a.y, x2: this.b.x, y2: this.b.y, width: this.width, color: color(this.ctx, this.source), alpha: 0.3, key: this.source, age: this.elapsed }];
   }
 }
 
@@ -141,7 +176,7 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
           Math.hypot(e.x - aimX, e.y - aimY) < Math.hypot(best.x - aimX, best.y - aimY) ? e : best,
         );
         hit.targets = [target];
-        hit.visual = { shape: 'line', x1: center.x, y1: center.y, x2: target.x, y2: target.y, width: 6, color: color(ctx, 'condense'), alpha: 0.8 };
+        hit.visual = { shape: 'line', x1: center.x, y1: center.y, x2: target.x, y2: target.y, width: 6, color: color(ctx, 'condense'), alpha: 0.8, key: 'condense' };
       }
       hit.damage *= p.damageRatio ?? 1;
     },
@@ -156,10 +191,194 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
             const amount = ctx.castDamage * (p.damageRatio ?? 0);
             if (target.alive) credit(amount);
             ctx.deal(target, amount, 'focus_strike', ctx.newPulse());
-            ctx.flash({ shape: 'circle', x: target.x, y: target.y, radius: target.radius * 1.3, color: color(ctx, 'focus_strike'), alpha: 0.6 }, 0.12);
+            ctx.flash({ shape: 'circle', x: target.x, y: target.y, radius: target.radius * 1.3, color: color(ctx, 'focus_strike'), alpha: 0.6, key: 'focus_strike' }, 0.12);
           }),
         );
       }
+    },
+  },
+  pierce: {
+    // 찌르기가 전방 부채꼴로 길게 뻗어 그 안의 적을 모두 꿰뚫음
+    modifyAreaHit(ctx, p, hit) {
+      const length = (p.length ?? hit.radius) * ctx.areaScale;
+      const spread = ((p.angleDeg ?? 30) * Math.PI) / 180;
+      const o = hit.origin;
+      const cone = ctx.world.enemiesInCone(o.x, o.y, length, ctx.aimAngle, spread);
+      hit.targets = [...new Set([...hit.targets, ...cone])];
+      hit.damage *= 1 + (p.damageBonus ?? 0);
+      hit.visual = { shape: 'cone', x: o.x, y: o.y, radius: length, angle: ctx.aimAngle, spread, color: color(ctx, 'pierce'), alpha: 0.4, key: 'pierce' };
+    },
+  },
+  cross_slash: {
+    // 가장 많이 맞은 적에게 반대 방향으로 한 번 더 베어 X자
+    onDeliveryEnd(ctx, p) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.followUpDelay, () => {
+          const t = ctx.primaryTarget();
+          if (!t) return;
+          ctx.deal(t, ctx.castDamage * (p.damageRatio ?? 0), 'cross_slash', ctx.newPulse());
+          ctx.flash({ shape: 'circle', x: t.x, y: t.y, radius: t.radius * 2, color: color(ctx, 'cross_slash'), alpha: 0.9, key: 'cross_slash' }, 0.3);
+        }),
+      );
+    },
+  },
+  implode: {
+    // 가장 많이 맞은 적 안에서 폭발
+    onDeliveryEnd(ctx, p) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.followUpDelay, () => {
+          const t = ctx.primaryTarget();
+          if (!t) return;
+          ctx.deal(t, ctx.castDamage * (p.damageRatio ?? 0), 'implode', ctx.newPulse());
+          ctx.flash({ shape: 'circle', x: t.x, y: t.y, radius: t.radius * 1.8, color: color(ctx, 'implode'), alpha: 0.7, key: 'implode' }, 0.4);
+        }),
+      );
+    },
+  },
+  rift: {
+    // 전방 부채꼴로 균열이 퍼졌다가 잠시 뒤 폭발
+    onDeliveryEnd(ctx, p) {
+      const o = { x: ctx.world.player.x, y: ctx.world.player.y };
+      const radius = (p.radius ?? 100) * ctx.areaScale;
+      const spread = ((p.angleDeg ?? 60) * Math.PI) / 180;
+      const visual: Visual = { shape: 'cone', x: o.x, y: o.y, radius, angle: ctx.aimAngle, spread, color: color(ctx, 'rift'), alpha: 0.25 };
+      ctx.flash(visual, ctx.config.effects.riftDelay);
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.riftDelay, (w) => {
+          const pulse = ctx.newPulse();
+          for (const e of w.enemiesInCone(o.x, o.y, radius, ctx.aimAngle, spread)) ctx.deal(e, ctx.castDamage * (p.damageRatio ?? 0), 'rift', pulse);
+          ctx.flash({ ...visual, alpha: 0.7, key: 'rift' }, 0.4);
+        }),
+      );
+    },
+  },
+  flurry: {
+    // 시간이 멈춘 동안, 이번 시전에 맞은 적마다 받은 직접 피해를 잔상 베기로 여러 번 반복
+    onDeliveryEnd(ctx, p) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.repeatDelay, (w) => {
+          const snapshot = [...ctx.directByEnemy];
+          const slashes = Math.round(p.slashes ?? 0);
+          for (let s = 0; s < slashes; s++) {
+            ctx.spawn(
+              new DelayedAction(s * ctx.config.effects.flurryInterval, () => {
+                for (const [id, dmg] of snapshot) {
+                  const e = w.enemies.find((x) => x.id === id);
+                  if (!e?.alive) continue;
+                  ctx.deal(e, dmg * (p.damageRatio ?? 0), 'flurry', ctx.newPulse());
+                  if (s === 0) ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 2, color: color(ctx, 'flurry'), alpha: 0.9, key: 'flurry' }, slashes * ctx.config.effects.flurryInterval + 0.2);
+                }
+              }),
+            );
+          }
+        }),
+      );
+    },
+  },
+  finisher: {
+    // 마지막 찌르기가 원뿔 충격파로 폭발: 이번 시전에 맞은 적마다 받은 직접 피해의 비율
+    onDeliveryEnd(ctx, p) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.repeatDelay, (w) => {
+          const pl = w.player;
+          ctx.flash({ shape: 'cone', x: pl.x, y: pl.y, radius: 140 * ctx.areaScale, angle: ctx.aimAngle, spread: Math.PI / 3, color: color(ctx, 'finisher'), alpha: 0.6, key: 'finisher' }, 0.35);
+          const pulse = ctx.newPulse();
+          for (const [id, dmg] of [...ctx.directByEnemy]) {
+            const e = w.enemies.find((x) => x.id === id);
+            if (e?.alive) ctx.deal(e, dmg * (p.damageRatio ?? 0), 'finisher', pulse);
+          }
+        }),
+      );
+    },
+  },
+  pursuit: {
+    // 돌진이 끝나면 가장 많이 맞은 적 하나를 잔상이 왕복하며 여러 번 꿰뚫음
+    onDeliveryEnd(ctx, p) {
+      const passes = Math.round(p.passes ?? 0);
+      for (let i = 0; i < passes; i++) {
+        ctx.spawn(
+          new DelayedAction(ctx.config.effects.followUpDelay + i * ctx.config.effects.pursuitInterval, () => {
+            const t = ctx.primaryTarget();
+            if (!t) return;
+            ctx.deal(t, ctx.castDamage * (p.damageRatio ?? 0), 'pursuit', ctx.newPulse());
+            // 대상 위에서 교차하는 왕복 베기 (첫 왕복에 한 번 재생)
+            if (i === 0) ctx.flash({ shape: 'circle', x: t.x, y: t.y, radius: t.radius * 2, color: color(ctx, 'pursuit'), alpha: 0.9, key: 'pursuit' }, passes * ctx.config.effects.pursuitInterval + 0.15);
+          }),
+        );
+      }
+    },
+  },
+  trail: {
+    // 돌진 경로에 잔광이 남아 일정 간격으로 그 위의 적을 벰
+    onDeliveryEnd(ctx, p, end) {
+      const from = ctx.dashPath?.from ?? end.from;
+      if (!from) return;
+      const interval = p.tickInterval ?? 1;
+      const ticks = Math.floor((p.duration ?? 0) / interval);
+      const width = (p.width ?? 40) * ctx.areaScale;
+      ctx.spawn(new PulseSegment(ctx, { x: from.x, y: from.y }, { x: end.x, y: end.y }, width, interval, ticks, ctx.castDamage * (p.tickDamageRatio ?? 0), 'trail'));
+    },
+  },
+  parallel: {
+    // 양옆 분신이 나란히 돌진: 본체가 준 직접 피해(추적 왕복 포함)를 분신마다 비율만큼 반복
+    onDeliveryEnd(ctx, p, end) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.parallelDelay, (w) => {
+          const from = ctx.dashPath?.from ?? end.from ?? end;
+          const ang = Math.atan2(end.y - from.y, end.x - from.x) + Math.PI / 2;
+          const clones = Math.round(p.clones ?? 0);
+          for (let k = 0; k < clones; k++) {
+            const off = ctx.config.effects.parallelOffset * (k % 2 === 0 ? 1 : -1) * (Math.floor(k / 2) + 1);
+            const ox = Math.cos(ang) * off;
+            const oy = Math.sin(ang) * off;
+            ctx.flash({ shape: 'line', x1: from.x + ox, y1: from.y + oy, x2: end.x + ox, y2: end.y + oy, width: 6, color: color(ctx, 'parallel'), alpha: 0.8, key: 'parallel' }, 0.35);
+          }
+          const pulse = ctx.newPulse();
+          for (const [id, dmg] of [...ctx.directByEnemy]) {
+            const e = w.enemies.find((x) => x.id === id);
+            if (e?.alive) ctx.deal(e, dmg * (p.damageRatio ?? 0) * clones, 'parallel', pulse);
+          }
+        }),
+      );
+    },
+  },
+  volley: {
+    // 비검이 궤도를 돌지 않고, 사거리 안에서 가장 가까운 적 하나에게 연속으로 꽂힘
+    modifyAreaHit(ctx, p, hit) {
+      const reach = hit.radius * (p.reach ?? 1);
+      const target = ctx.world.nearestEnemy(hit.origin.x, hit.origin.y);
+      if (!target || Math.hypot(target.x - hit.origin.x, target.y - hit.origin.y) > reach + target.radius) {
+        hit.targets = [];
+        return;
+      }
+      hit.targets = [target];
+      hit.damage *= p.damageRatio ?? 1;
+      hit.visual = { shape: 'circle', x: target.x, y: target.y, radius: target.radius * 1.6, color: color(ctx, 'volley'), alpha: 0.85, key: 'volley' };
+    },
+  },
+  widen: {
+    // 궤도가 넓어지고(반지름 배율) 빨라짐(피해 증가)
+    onStart(ctx, p) {
+      ctx.orbitRadiusScale = p.radiusScale ?? 1;
+    },
+    modifyAreaHit(_ctx, p, hit) {
+      hit.damage *= 1 + (p.speedBonus ?? 0);
+    },
+  },
+  blade_rain: {
+    // 부유검이 끝나면 비검이 맞은 적 위로 떨어지며 폭발: 그 적이 받은 직접 피해의 비율
+    onDeliveryEnd(ctx, p) {
+      ctx.spawn(
+        new DelayedAction(ctx.config.effects.repeatDelay, (w) => {
+          const pulse = ctx.newPulse();
+          for (const [id, dmg] of [...ctx.directByEnemy]) {
+            const e = w.enemies.find((x) => x.id === id);
+            if (!e?.alive) continue;
+            ctx.deal(e, dmg * (p.damageRatio ?? 0), 'blade_rain', pulse);
+            ctx.flash({ shape: 'circle', x: e.x, y: e.y - e.radius, radius: e.radius * 2, color: color(ctx, 'blade_rain'), alpha: 0.9, key: 'blade_rain' }, 0.45);
+          }
+        }),
+      );
     },
   },
   split: {
@@ -226,7 +445,7 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
           );
         }
       }
-      ctx.flash({ shape: 'circle', x: pos.x, y: pos.y, radius: rt.radius * ctx.areaScale, color: color(ctx, 'afterimage'), alpha: 0.4, outline: true }, spins * ctx.config.effects.cloneSpinInterval);
+      ctx.flash({ shape: 'circle', x: pos.x, y: pos.y, radius: rt.radius * ctx.areaScale, color: color(ctx, 'afterimage'), alpha: 0.4, outline: true, key: 'afterimage_clone' }, spins * ctx.config.effects.cloneSpinInterval);
     },
   },
 
@@ -242,7 +461,7 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
             const enemy: SimEnemy | undefined = w.enemies.find((e) => e.id === id);
             if (!enemy?.alive) continue;
             ctx.deal(enemy, dmg * (p.damageRatio ?? 0), 'mark', pulse);
-            ctx.flash({ shape: 'circle', x: enemy.x, y: enemy.y, radius: enemy.radius * 1.6, color: color(ctx, 'mark'), alpha: 0.6 }, 0.25);
+            ctx.flash({ shape: 'circle', x: enemy.x, y: enemy.y, radius: enemy.radius * 1.6, color: color(ctx, 'mark'), alpha: 0.6, key: 'mark' }, 0.35);
           }
         }),
       );

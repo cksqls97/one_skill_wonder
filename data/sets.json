@@ -15,7 +15,7 @@
           "target": "projectile",
           "stat": "damage",
           "op": "percent",
-          "value": 0.35
+          "value": 0.99
         }
       ],
       "3": [
@@ -25,7 +25,7 @@
           "target": "skill_sword_wave",
           "stat": "cooldown",
           "op": "percent",
-          "value": 1.7
+          "value": 4.69
         }
       ],
       "4": [
@@ -35,7 +35,7 @@
           "target": "skill_sword_wave",
           "behavior": "return_strike",
           "params": {
-            "damageRatio": 2
+            "damageRatio": 2.02
           }
         }
       ]
@@ -57,7 +57,7 @@
           "target": "area",
           "stat": "damage",
           "op": "percent",
-          "value": 0.35
+          "value": 0.48
         }
       ],
       "3": [
@@ -67,7 +67,7 @@
           "target": "skill_whirlwind",
           "stat": "cooldown",
           "op": "percent",
-          "value": 1.8
+          "value": 1.92
         }
       ],
       "4": [
@@ -78,7 +78,7 @@
           "behavior": "afterimage",
           "params": {
             "spins": 3,
-            "damageRatio": 1.08
+            "damageRatio": 1.82
           }
         }
       ]
@@ -90,14 +90,14 @@
     "group": "accessory",
     "focus": {
       "scope": "tag",
-      "target": "slash"
+      "target": "blade"
     },
     "tiers": {
       "2": [
         {
           "kind": "stat",
           "scope": "tag",
-          "target": "slash",
+          "target": "blade",
           "stat": "damage",
           "op": "percent",
           "value": 0.25
@@ -105,7 +105,7 @@
         {
           "kind": "stat",
           "scope": "tag",
-          "target": "slash",
+          "target": "blade",
           "stat": "castTime",
           "op": "percent",
           "value": 0.15
@@ -115,10 +115,180 @@
         {
           "kind": "behavior",
           "scope": "tag",
-          "target": "slash",
+          "target": "blade",
           "behavior": "mark",
           "params": {
             "damageRatio": 0.3
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_moon_iaido_armor",
+    "name": "월광 발도 방어구",
+    "group": "armor",
+    "focus": {
+      "scope": "skill",
+      "target": "skill_iaido"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "line",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.82
+        }
+      ],
+      "3": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_iaido",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 2
+        }
+      ],
+      "4": [
+        {
+          "kind": "behavior",
+          "scope": "skill",
+          "target": "skill_iaido",
+          "behavior": "flurry",
+          "params": {
+            "slashes": 3,
+            "damageRatio": 0.83
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_burst_barrage_armor",
+    "name": "폭쇄 천공 방어구",
+    "group": "armor",
+    "focus": {
+      "scope": "skill",
+      "target": "skill_barrage"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "thrust",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.73
+        }
+      ],
+      "3": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_barrage",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 3.5
+        }
+      ],
+      "4": [
+        {
+          "kind": "behavior",
+          "scope": "skill",
+          "target": "skill_barrage",
+          "behavior": "finisher",
+          "params": {
+            "damageRatio": 2.09
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_flash_dash_armor",
+    "name": "섬광 질주 방어구",
+    "group": "armor",
+    "focus": {
+      "scope": "skill",
+      "target": "skill_flash_dash"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "dash",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.56
+        }
+      ],
+      "3": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_flash_dash",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 2.57
+        }
+      ],
+      "4": [
+        {
+          "kind": "behavior",
+          "scope": "skill",
+          "target": "skill_flash_dash",
+          "behavior": "parallel",
+          "params": {
+            "clones": 2,
+            "damageRatio": 1.52
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_orbit_blade_armor",
+    "name": "비검 궤도 방어구",
+    "group": "armor",
+    "focus": {
+      "scope": "skill",
+      "target": "skill_orbit_blades"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "summon",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.82
+        }
+      ],
+      "3": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_orbit_blades",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 4.17
+        }
+      ],
+      "4": [
+        {
+          "kind": "behavior",
+          "scope": "skill",
+          "target": "skill_orbit_blades",
+          "behavior": "blade_rain",
+          "params": {
+            "damageRatio": 2.56
           }
         }
       ]

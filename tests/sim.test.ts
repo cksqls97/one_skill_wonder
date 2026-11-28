@@ -143,9 +143,10 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     const events = world.drainDamageEvents();
     const dealt = events.filter((d) => d.source !== 'mark').reduce((sum, d) => sum + d.amount, 0);
     const mark = events.filter((d) => d.source === 'mark').reduce((sum, d) => sum + d.amount, 0);
-    // 직접 4000 + 장판 4000×0.5×2틱 = 8000
-    expect(dealt).toBeCloseTo(8000);
-    expect(mark).toBeCloseTo(8000 * 0.3);
+    // 직접 피해 + 장판 (직접 피해 × 0.5 × 2틱) = 직접 피해 × 2
+    const castDamage = ATTACK * s.def.base.damage * s.def.base.hitCount;
+    expect(dealt).toBeCloseTo(castDamage * 2);
+    expect(mark).toBeCloseTo(castDamage * 2 * 0.3);
   });
 
   it('잔상: 잠시 뒤 같은 시전을 비율만큼 반복하고, 잔상이 다시 잔상을 만들지 않는다', () => {
@@ -165,6 +166,166 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     const hits = world.drainDamageEvents().length;
     expect(hits).toBeGreaterThanOrEqual(1);
     expect(hits).toBeLessThanOrEqual(3);
+  });
+
+  const castOf = (skillId: string) => {
+    const b = data.skills.get(skillId)!.base;
+    return ATTACK * b.damage * b.hitCount;
+  };
+
+  it('발도 일섬: 기를 모은 뒤 일직선 위의 적을 벤다', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_iaido', []);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 2);
+    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_iaido'));
+  });
+
+  it('이중 일섬 / 집중 천공: 가장 많이 맞은 적에게 시전 피해 × 비율', () => {
+    for (const [skillId, type] of [['skill_iaido', 'cross_slash'], ['skill_barrage', 'implode']] as const) {
+      const world = makeWorld();
+      const s = skillWith(skillId, [{ type, params: { damageRatio: 0.7 } }]);
+      executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+      run(world, 3);
+      expect(damageBy(world, type)).toBeCloseTo(castOf(skillId) * 0.7);
+    }
+  });
+
+  it('공간 균열: 잠시 뒤 부채꼴 안의 적에게 시전 피해 × 비율', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_iaido', [{ type: 'rift', params: { damageRatio: 0.5, riftTargets: 3, radius: 160, angleDeg: 110 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    expect(damageBy(world, 'rift')).toBeCloseTo(castOf('skill_iaido') * 0.5);
+  });
+
+  it('정지 난무: 맞은 적이 받은 직접 피해를 잔상 베기 횟수만큼 비율로 반복', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_iaido', [{ type: 'flurry', params: { slashes: 3, damageRatio: 0.2 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 4);
+    expect(damageBy(world, 'flurry')).toBeCloseTo(castOf('skill_iaido') * 3 * 0.2);
+  });
+
+  it('피니시 폭쇄: 시전이 끝나면 맞은 적이 받은 직접 피해 × 비율', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_barrage', [{ type: 'finisher', params: { damageRatio: 0.9 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    expect(damageBy(world, 'finisher')).toBeCloseTo(castOf('skill_barrage') * 0.9);
+  });
+
+  it('관통: 찌르기가 길게 뻗어 뒤쪽 적까지 맞히고 피해가 늘어난다', () => {
+    const world = makeWorld('crowd');
+    // 앞(40)과 뒤(150)에 한 마리씩, 나머지는 멀리
+    world.enemies.forEach((e, i) => {
+      e.x = world.player.x + (i === 0 ? 40 : i === 1 ? 150 : 0);
+      e.y = world.player.y + (i < 2 ? 0 : 1000);
+    });
+    const plain = skillWith('skill_barrage', []);
+    executeCast(world, plain.def, plain.result, ATTACK, world.player, 0);
+    run(world, 2);
+    const plainHit = new Set(world.drainDamageEvents().map((d) => d.enemyId));
+    expect(plainHit.size).toBe(1);
+    const s = skillWith('skill_barrage', [{ type: 'pierce', params: { extraTargets: 1, length: 180, angleDeg: 34, damageBonus: 0.2 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 2);
+    const events = world.drainDamageEvents();
+    expect(new Set(events.map((d) => d.enemyId)).size).toBe(2);
+    expect(events.reduce((sum, d) => sum + d.amount, 0)).toBeCloseTo(castOf('skill_barrage') * 2 * 1.2);
+  });
+
+  it('섬광 돌진: 조준 방향으로 이동하며 경로 위의 적을 베고, 적을 밀지 않고 통과한다', () => {
+    const world = makeWorld('single', 80);
+    const s = skillWith('skill_flash_dash', []);
+    const rt = s.def.runtime as { kind: 'dash'; distance: number };
+    const startX = world.player.x;
+    const enemyX = world.enemies[0]!.x;
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 1);
+    expect(world.player.x).toBeCloseTo(startX + rt.distance, 0);
+    expect(world.enemies[0]!.x).toBeCloseTo(enemyX);
+    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_flash_dash'));
+  });
+
+  it('섬광 돌진: 경기장 끝에서는 끝까지만 이동한다', () => {
+    const world = makeWorld('single', 30);
+    world.player.x = sandboxConfig.arena.width - 60;
+    const s = skillWith('skill_flash_dash', []);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 1);
+    expect(world.player.x).toBeCloseTo(sandboxConfig.arena.width - sandboxConfig.player.radius, 0);
+  });
+
+  it('추적 돌진 / 병진 분신: 왕복 횟수 × 비율, 분신은 직접 피해(왕복 포함) × 비율 × 분신 수', () => {
+    const world = makeWorld('single', 80);
+    const s = skillWith('skill_flash_dash', [
+      { type: 'pursuit', params: { passes: 3, damageRatio: 0.4 } },
+      { type: 'parallel', params: { clones: 2, damageRatio: 0.5 } },
+    ]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    const events = world.drainDamageEvents();
+    const by = (src: string) => events.filter((e) => e.source === src).reduce((sum, e) => sum + e.amount, 0);
+    const c = castOf('skill_flash_dash');
+    expect(by('pursuit')).toBeCloseTo(c * 1.2);
+    expect(by('parallel')).toBeCloseTo(c * 2.2 * 0.5 * 2);
+  });
+
+  it('잔광 궤적: 경로 위에 남은 적이 틱마다 시전 피해 × 비율을 받는다', () => {
+    const world = makeWorld('single', 80);
+    const s = skillWith('skill_flash_dash', [{ type: 'trail', params: { duration: 3, tickInterval: 0.5, tickDamageRatio: 0.2, trailTargets: 2.6, width: 40 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 5);
+    expect(damageBy(world, 'trail')).toBeCloseTo(castOf('skill_flash_dash') * 0.2 * 6);
+  });
+
+  it('부유검: 지속 시간 동안 타수만큼 나누어 주변 적을 베고, 시전 시간 뒤에도 계속된다', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_orbit_blades', []);
+    const rt = s.def.runtime as { kind: 'orbit'; duration: number };
+    const ctx = executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, s.def.base.castTime + 0.05);
+    expect(ctx.completed).toBe(false);
+    run(world, rt.duration);
+    expect(ctx.completed).toBe(true);
+    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_orbit_blades'));
+  });
+
+  it('집중 사출: 비검이 가장 가까운 적 하나에게만 배율만큼 꽂힌다', () => {
+    const world = makeWorld('crowd', 40);
+    world.enemies.forEach((e, i) => {
+      e.x = world.player.x + 40 + i * 20;
+      e.y = world.player.y;
+    });
+    const s = skillWith('skill_orbit_blades', [{ type: 'volley', params: { damageRatio: 2, reach: 2 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 6);
+    const events = world.drainDamageEvents();
+    expect(new Set(events.map((e) => e.enemyId)).size).toBe(1);
+    expect(events.reduce((sum, e) => sum + e.amount, 0)).toBeCloseTo(castOf('skill_orbit_blades') * 2);
+  });
+
+  it('궤도 확장: 넓어진 궤도가 원래 범위 밖 적까지 맞히고 피해가 늘어난다', () => {
+    const rt = data.skills.get('skill_orbit_blades')!.runtime as { kind: 'orbit'; radius: number };
+    // 원래 궤도 밖, 1.5배 궤도 안
+    const world = makeWorld('single', rt.radius + 40);
+    const plain = skillWith('skill_orbit_blades', []);
+    executeCast(world, plain.def, plain.result, ATTACK, world.player, 0);
+    run(world, 6);
+    expect(damageBy(world, 'hit')).toBe(0);
+    const s = skillWith('skill_orbit_blades', [{ type: 'widen', params: { extraTargets: 1, speedBonus: 0.5, radiusScale: 1.5 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 6);
+    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_orbit_blades') * 1.5);
+  });
+
+  it('검우 낙하: 부유검이 끝나면 맞은 적이 받은 직접 피해 × 비율', () => {
+    const world = makeWorld();
+    const s = skillWith('skill_orbit_blades', [{ type: 'blade_rain', params: { damageRatio: 1.5 } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 7);
+    expect(damageBy(world, 'blade_rain')).toBeCloseTo(castOf('skill_orbit_blades') * 1.5);
   });
 });
 
@@ -207,13 +368,17 @@ describe('플레이어 이동 시 적 추격', () => {
   });
 });
 
-describe('실측 DPS vs 이론 전투력 (자동 로테이션, 멈춘 보스)', () => {
+describe('실측 DPS vs 이론 전투력 (자동 로테이션, 따라오는 보스)', () => {
   /**
    * 실제 플레이에서는 쿨타임이 돌아와도 다른 스킬 시전이 끝날 때까지 기다리는 시간이 생기므로
    * 실측은 이론보다 약간 낮습니다. 형태 변화가 없는 경우 그 차이가 작아야 모델이 믿을 만합니다.
+   * 섬광 돌진이 보스를 지나쳐 가므로, 던전처럼 보스가 플레이어를 따라옵니다.
    */
   function measure(buildId: string | null, seconds = 60) {
-    const world = makeWorld('single', 40);
+    const world = new World(sandboxConfig, 'single');
+    // 보스가 다가와 자리 잡을 때까지 대기
+    run(world, 3);
+    world.resetMeter();
     const controller = new SkillController(data);
     const ev = evaluate(data, buildId ? resolveBuild(data, buildId) : emptyLoadout(data));
     controller.setEvaluation(ev);
