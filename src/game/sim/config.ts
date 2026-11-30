@@ -15,15 +15,49 @@ export interface EnemyGroup {
   stopDistance: number;
   /** 화면에서 쓸 적 종류 (data/visuals.json의 enemies.sprites 키) */
   sprite: string;
+  /** 움직임 패턴 (없으면 다가와 멈춤). 실전 보스처럼 가만히 있지 않게 함 */
+  movement?: EnemyMovementDef;
+}
+
+/**
+ * 적 움직임 패턴: 플레이어 둘레를 돌며 거리를 바꿈.
+ * distances는 모두 스킬 사거리 안이어야 함 (서 있는 플레이어도 계속 때릴 수 있게)
+ */
+export interface EnemyMovementDef {
+  /** 플레이어 둘레를 도는 속도 (px/초) */
+  orbitSpeed: number;
+  /** 도는 방향을 바꾸는 간격 (초) */
+  reverseEvery: number;
+  /** 플레이어와 두려는 거리를 distanceEvery초마다 차례로 바꿈 (px) */
+  distances: number[];
+  distanceEvery: number;
+}
+
+/**
+ * 측정용 플레이어 이동 (실전처럼 이동하며 때리기). 보정 측정, 이동/정지 DPS 비교, 화면의 자동 이동 키가 씀.
+ * moveTime초 동안 가장 가까운 적의 옆으로(돌 때마다 방향 반대) 움직이고 pauseTime초 멈춤을 반복.
+ * 적과의 거리가 keepDistance 범위를 벗어나면 옆걸음에 다가가기/물러나기를 섞음
+ */
+export interface CombatMovementDef {
+  moveTime: number;
+  pauseTime: number;
+  keepDistance: number[];
+  /** 다가가기/물러나기를 섞을 때 옆걸음에서 꺾는 각도 (도) */
+  turnDeg: number;
 }
 
 export interface SandboxMode {
   id: string;
   name: string;
-  /** core 전투력 계산의 상황 ID (이론 DPS 비교용) */
+  /** core 전투력 계산의 상황 ID (이론 DPS 비교, 자동 로테이션 우선순위) */
   scenario: string;
+  /** false면 이론 DPS와 비교하지 않고 보스/잡몹 피해를 따로 표시 (보스와 군집을 함께 두는 배치) */
+  theory?: boolean;
   groups: EnemyGroup[];
 }
+
+/** 자동 조준 방식 (controls.aimAssist) */
+export type AimAssistDef = { type: 'strongest' } | { type: 'cluster'; radius: number };
 
 export interface SandboxConfig {
   arena: { width: number; height: number };
@@ -37,19 +71,37 @@ export interface SandboxConfig {
     separation: number;
     /** 원하는 거리 × 이 비율보다 가까우면 물러남 (0~1) */
     keepDistanceBand: number;
+    /** 원하는 거리보다 이만큼(px) 넘게 멀면 플레이어가 멈춰 있어도 빨리 따라붙음 */
+    catchUpGap: number;
   };
+  combatMovement: CombatMovementDef;
   /** 키 이름은 Phaser 키 코드 이름 (UP, Q, ONE 등) */
   controls: {
     move: { up: string; down: string; left: string; right: string };
     /** facing: 캐릭터가 바라보는 방향(마지막 이동 방향)으로 조준, pointer: 마우스 위치로 조준 */
     aimMode: 'facing' | 'pointer';
+    /**
+     * 장착 무기 방향별 자동 조준 (aimMode보다 우선, 화면 안의 적만, 무기가 없으면 꺼짐).
+     * strongest: 가장 강한 적 (보스 세팅), cluster: radius 안에 적이 가장 많이 모인 무리의 중심 (파밍 세팅)
+     */
+    aimAssist: Record<'a' | 'b', AimAssistDef>;
     /** 스킬 슬롯 키 (HUD에 빈 슬롯도 표시) */
     slotKeys: string[];
     /** 스킬 ID → 슬롯 키 */
     skillKeys: Record<string, string>;
     autoRotation: string;
+    /** 자동 이동 켜기/끄기 (combatMovement, 이동하며 싸우는 플레이를 흉내) */
+    autoMove: string;
+    /** 궁극기 키 (slotKeys에 포함, skillKeys에는 쓰지 않음) */
+    ultimateKey: string;
+    /** 시전 중에 새로 누른 스킬 키는 시전이 끝날 때까지 기억했다가 바로 이어서 씀. 시전이 끝난 뒤에도 못 쓰면(쿨타임) 이 시간(초) 뒤에 버림 (한 키를 누르고 있어도 다른 키 입력이 묻히지 않게) */
+    inputBuffer: number;
     toggleEnemyMovement: string;
     resetMeter: string;
+    /** 피해 숫자 단위 바꾸기 (숫자 전체 ↔ K·M·B) */
+    toggleNumberFormat: string;
+    /** 이펙트 투명도 단계 바꾸기 (data/visuals.json fxOpacity.levels) */
+    toggleFxOpacity: string;
     /** modes 순서대로 대응 */
     modeKeys: string[];
   };
@@ -58,11 +110,12 @@ export interface SandboxConfig {
   crowdSpread: number;
   respawnDelay: number;
   dpsWindow: number;
+  /** 실시간 DPS 구간(초). HUD가 dpsWindow 평균과 따로 표시 */
+  dpsRealtimeWindow: number;
   effects: {
-    splitSpreadDeg: number;
-    zoneRadius: number;
     novaRadius: number;
-    cloneSpinInterval: number;
+    /** 잔상 분신: 본체 타격 뒤 분신이 같은 타격을 반복하는 간격(초). 회전 수 × 이 값이 본체 타격 간격보다 짧아야 리듬이 섞이지 않음 */
+    cloneLag: number;
     echoDelay: number;
     markDelay: number;
     /** 집속: 추가 적중 사이 간격(초) */
@@ -73,15 +126,25 @@ export interface SandboxConfig {
     followUpDelay: number;
     /** 정지 난무, 피니시 폭쇄: 마지막 타격 뒤 반복 시작까지(초). followUpDelay보다 길어야 추가 일격까지 반복함 */
     repeatDelay: number;
+    /** 검우 낙하: 부유검이 끝난 뒤 비검이 떨어져 폭발하기까지(초) */
+    rainDelay: number;
     /** 정지 난무: 잔상 베기 사이 간격(초) */
     flurryInterval: number;
-    /** 공간 균열: 퍼진 뒤 터지기까지(초) */
-    riftDelay: number;
-    /** 관통: 꿰뚫는 선의 폭(px) */
-    pierceWidth: number;
-    /** 추적 돌진: 왕복 사이 간격(초) */
-    pursuitInterval: number;
-    /** 병진 분신: 돌진이 끝난 뒤 분신이 베기까지(초). 추적 돌진 왕복이 모두 끝난 뒤여야 함 */
+    /** 관통 난무: 대상을 지나며 베는 간격(초) */
+    rushInterval: number;
+    /** 관통 난무: 베기 하나가 번쩍이는 시간(초, 그리기용) */
+    rushSlashTime: number;
+    /** 연쇄 분신(점멸 연참): 대상을 하나씩 점멸해 베는 간격(초) */
+    chainInterval: number;
+    /** 점멸 연참: 대상 몸 바깥에서 나타나는 거리(px, 그리기용) */
+    blinkOffset: number;
+    /** 점멸 연참: 베기 한 번이 보이는 시간(초, 그리기용) */
+    blinkTime: number;
+    /** 점멸 연참 중 캐릭터 투명도 (그리기용) */
+    blinkPlayerAlpha: number;
+    /** 병진 분신의 치명 일격(한 대상에 고정된 돌진일 때)이 보이는 시간(초, 그리기용) */
+    lethalTime: number;
+    /** 병진 분신: 본체 직접 타격(관통 난무, 점멸 연참)이 모두 끝난 뒤 분신이 베기까지(초) */
     parallelDelay: number;
     /** 병진 분신: 본체 경로에서 옆으로 떨어진 거리(px) */
     parallelOffset: number;
@@ -89,6 +152,18 @@ export interface SandboxConfig {
     orbitSpin: number;
     /** 타격 연출 기본 표시 시간(초, 그리기용) */
     flashTime: number;
+    /** 검진 포위: 비검이 도는 고리와 대상 몸 사이 간격 (px) */
+    encircleGap: number;
+    /** 검진 포위: 타격 간격 중 비검이 찔러 들어가고(끝부분) 빠지는(앞부분) 비율 */
+    encircleDart: number;
+    /** 검진 포위: 비검이 플레이어에게서 사출되어 대상 둘레에 자리 잡기까지(초). 첫 타격 간격보다 짧아야 함 */
+    encircleLaunch: number;
+    /** 검진 포위: 비검 수가 바뀔 때 새 n등분 자리로 옮겨 가는 빠르기 (초당 비율) */
+    encircleReflow: number;
+    /** 부유검: 비검이 대상에게 날아가 꽂혔다 궤도로 돌아오기까지(초, 그리기용) */
+    orbitDart: number;
+    /** 연격: 기본 베기 뒤 추가 베기 사이 간격(초) */
+    comboInterval: number;
   };
   colors: Record<string, string>;
 }
@@ -102,20 +177,39 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   positive('arena.height', c.arena?.height);
   positive('player.radius', c.player?.radius);
   positive('player.speed', c.player?.speed);
-  for (const k of ['baseSpeed', 'catchUpMultiplier', 'separation', 'keepDistanceBand'] as const) positive(`enemy.${k}`, c.enemy?.[k]);
+  for (const k of ['baseSpeed', 'catchUpMultiplier', 'separation', 'keepDistanceBand', 'catchUpGap'] as const) positive(`enemy.${k}`, c.enemy?.[k]);
+  const cm = c.combatMovement;
+  positive('combatMovement.moveTime', cm?.moveTime);
+  positive('combatMovement.pauseTime', cm?.pauseTime);
+  positive('combatMovement.turnDeg', cm?.turnDeg);
+  if (!(cm?.keepDistance?.length === 2 && cm.keepDistance[0]! > 0 && cm.keepDistance[0]! < cm.keepDistance[1]!)) errors.push('sandbox.combatMovement.keepDistance는 [가까운 거리, 먼 거리]');
   for (const k of Object.keys(c.effects ?? {}) as (keyof SandboxConfig['effects'])[]) positive(`effects.${k}`, c.effects[k]);
   positive('spawnDistance', c.spawnDistance);
   positive('respawnDelay', c.respawnDelay);
   positive('dpsWindow', c.dpsWindow);
+  positive('controls.inputBuffer', c.controls?.inputBuffer);
+  positive('dpsRealtimeWindow', c.dpsRealtimeWindow);
+  if (c.dpsRealtimeWindow > c.dpsWindow) errors.push('sandbox.dpsRealtimeWindow는 dpsWindow 이하');
   const ctl = c.controls;
   if (ctl.aimMode !== 'facing' && ctl.aimMode !== 'pointer') errors.push('sandbox.controls.aimMode는 facing 또는 pointer');
+  for (const dir of ['a', 'b'] as const) {
+    const a = ctl.aimAssist?.[dir];
+    if (!a) errors.push(`sandbox.controls.aimAssist.${dir} 없음`);
+    else if (a.type === 'cluster') {
+      if (!(a.radius > 0)) errors.push(`sandbox.controls.aimAssist.${dir}.radius는 0보다 커야 함`);
+    } else if (a.type !== 'strongest') errors.push(`sandbox.controls.aimAssist.${dir}.type은 strongest 또는 cluster`);
+  }
+  if (!ctl.slotKeys.includes(ctl.ultimateKey)) errors.push(`sandbox.controls.ultimateKey(${ctl.ultimateKey})가 slotKeys에 없음`);
+  if (Object.values(ctl.skillKeys ?? {}).includes(ctl.ultimateKey)) errors.push('sandbox.controls: 궁극기 키에 스킬이 묶여 있음');
   for (const [skillId, key] of Object.entries(ctl.skillKeys ?? {})) {
     if (!ctl.slotKeys.includes(key)) errors.push(`sandbox.controls.skillKeys.${skillId}: 슬롯 키(${ctl.slotKeys.join(', ')})가 아닌 ${key}`);
   }
   const bound = Object.values(ctl.skillKeys ?? {});
   if (new Set(bound).size !== bound.length) errors.push('sandbox.controls.skillKeys: 같은 키에 스킬이 둘 이상 묶여 있음');
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
-  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.toggleEnemyMovement, ctl.resetMeter, ...ctl.modeKeys];
+  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ...ctl.modeKeys];
+  if (typeof ctl.toggleNumberFormat !== 'string' || !ctl.toggleNumberFormat) errors.push('sandbox.controls.toggleNumberFormat가 없음');
+  if (typeof ctl.toggleFxOpacity !== 'string' || !ctl.toggleFxOpacity) errors.push('sandbox.controls.toggleFxOpacity가 없음');
   const dup = all.filter((k, i) => all.indexOf(k) !== i);
   if (dup.length > 0) errors.push(`sandbox.controls: 키가 겹침 (${[...new Set(dup)].join(', ')})`);
   if (!c.modes?.length) errors.push('sandbox.modes가 비어 있음');
@@ -124,6 +218,11 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
     for (const g of m.groups ?? []) {
       for (const k of ['count', 'hp', 'radius', 'stopDistance'] as const) positive(`modes.${m.id}.${g.name}.${k}`, g[k]);
       if (typeof g.sprite !== 'string' || !g.sprite) errors.push(`sandbox.modes.${m.id}.${g.name}.sprite가 없음`);
+      if (g.movement) {
+        const mv = g.movement;
+        for (const k of ['orbitSpeed', 'reverseEvery', 'distanceEvery'] as const) positive(`modes.${m.id}.${g.name}.movement.${k}`, mv[k]);
+        if (!mv.distances?.length || mv.distances.some((d) => !(d > 0))) errors.push(`sandbox.modes.${m.id}.${g.name}.movement.distances는 0보다 큰 거리 목록`);
+      }
     }
   }
   return errors;

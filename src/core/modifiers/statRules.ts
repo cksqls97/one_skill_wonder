@@ -18,7 +18,7 @@ export const STAT_RULES: Record<StatId, StatRule> = {
   cooldown: { owner: 'skill', ops: ['percent'], percentMode: 'speed' },
   castTime: { owner: 'skill', ops: ['percent'], percentMode: 'speed' },
   areaScale: { owner: 'skill', ops: ['percent'], percentMode: 'increase' },
-  crowdTargets: { owner: 'skill', ops: ['flat'], percentMode: 'increase' },
+  maxTargets: { owner: 'skill', ops: ['flat'], percentMode: 'increase' },
 };
 
 export const SKILL_STAT_IDS = Object.keys(STAT_RULES).filter(

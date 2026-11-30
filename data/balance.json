@@ -10,7 +10,7 @@
     },
     {
       "id": "area",
-      "name": "광역 특화",
+      "name": "다수기 특화",
       "primaryScenario": "crowd"
     }
   ],
@@ -38,6 +38,15 @@
     "mixedRatio": [
       0.8,
       0.95
+    ],
+    "mainShare": {
+      "spam": 0.99,
+      "burstDamage": 0.5,
+      "burstTime": 0.35
+    },
+    "burstCooldown": [
+      6,
+      8
     ]
   },
   "stepGainRanges": {
@@ -234,8 +243,8 @@
       "name": "회오리 베기: 보스 세팅 a/a",
       "extends": "build_whirl_final",
       "loadout": {
-        "weapon": "item_whirl_condense_blade",
-        "subweapon": "item_whirl_condense_sheath"
+        "weapon": "item_whirl_dance_blade",
+        "subweapon": "item_whirl_dance_sheath"
       }
     },
     {
@@ -252,7 +261,7 @@
       "name": "회오리 베기: 섞음 a/b",
       "extends": "build_whirl_final",
       "loadout": {
-        "weapon": "item_whirl_condense_blade",
+        "weapon": "item_whirl_dance_blade",
         "subweapon": "item_whirl_gale_sheath"
       }
     },
@@ -262,7 +271,7 @@
       "extends": "build_whirl_final",
       "loadout": {
         "weapon": "item_whirl_gale_blade",
-        "subweapon": "item_whirl_condense_sheath"
+        "subweapon": "item_whirl_dance_sheath"
       }
     },
     {
@@ -344,8 +353,8 @@
       "name": "발도 일섬: 파밍 세팅 b/b",
       "extends": "build_iaido_final",
       "loadout": {
-        "weapon": "item_iaido_rift_blade",
-        "subweapon": "item_iaido_rift_sheath"
+        "weapon": "item_iaido_multi_blade",
+        "subweapon": "item_iaido_multi_sheath"
       }
     },
     {
@@ -354,7 +363,7 @@
       "extends": "build_iaido_final",
       "loadout": {
         "weapon": "item_iaido_twin_blade",
-        "subweapon": "item_iaido_rift_sheath"
+        "subweapon": "item_iaido_multi_sheath"
       }
     },
     {
@@ -362,7 +371,7 @@
       "name": "발도 일섬: 섞음 b/a",
       "extends": "build_iaido_final",
       "loadout": {
-        "weapon": "item_iaido_rift_blade",
+        "weapon": "item_iaido_multi_blade",
         "subweapon": "item_iaido_twin_sheath"
       }
     },
@@ -445,8 +454,8 @@
       "name": "천공 연격: 파밍 세팅 b/b",
       "extends": "build_barrage_final",
       "loadout": {
-        "weapon": "item_barrage_pierce_sword",
-        "subweapon": "item_barrage_pierce_sheath"
+        "weapon": "item_barrage_scatter_sword",
+        "subweapon": "item_barrage_scatter_sheath"
       }
     },
     {
@@ -455,7 +464,7 @@
       "extends": "build_barrage_final",
       "loadout": {
         "weapon": "item_barrage_implode_sword",
-        "subweapon": "item_barrage_pierce_sheath"
+        "subweapon": "item_barrage_scatter_sheath"
       }
     },
     {
@@ -463,7 +472,7 @@
       "name": "천공 연격: 섞음 b/a",
       "extends": "build_barrage_final",
       "loadout": {
-        "weapon": "item_barrage_pierce_sword",
+        "weapon": "item_barrage_scatter_sword",
         "subweapon": "item_barrage_implode_sheath"
       }
     },
@@ -478,8 +487,8 @@
         "necklace": "item_keen_necklace",
         "ring": "item_dash_ring",
         "earring": "item_focus_earring",
-        "weapon": "item_dash_trail_blade",
-        "subweapon": "item_dash_trail_sheath"
+        "weapon": "item_dash_chain_blade",
+        "subweapon": "item_dash_chain_sheath"
       }
     },
     {
@@ -537,8 +546,8 @@
       "name": "섬광 돌진: 보스 세팅 a/a",
       "extends": "build_dash_final",
       "loadout": {
-        "weapon": "item_dash_pursuit_blade",
-        "subweapon": "item_dash_pursuit_sheath"
+        "weapon": "item_dash_rush_blade",
+        "subweapon": "item_dash_rush_sheath"
       }
     },
     {
@@ -546,8 +555,8 @@
       "name": "섬광 돌진: 파밍 세팅 b/b",
       "extends": "build_dash_final",
       "loadout": {
-        "weapon": "item_dash_trail_blade",
-        "subweapon": "item_dash_trail_sheath"
+        "weapon": "item_dash_chain_blade",
+        "subweapon": "item_dash_chain_sheath"
       }
     },
     {
@@ -555,8 +564,8 @@
       "name": "섬광 돌진: 섞음 a/b",
       "extends": "build_dash_final",
       "loadout": {
-        "weapon": "item_dash_pursuit_blade",
-        "subweapon": "item_dash_trail_sheath"
+        "weapon": "item_dash_rush_blade",
+        "subweapon": "item_dash_chain_sheath"
       }
     },
     {
@@ -564,8 +573,8 @@
       "name": "섬광 돌진: 섞음 b/a",
       "extends": "build_dash_final",
       "loadout": {
-        "weapon": "item_dash_trail_blade",
-        "subweapon": "item_dash_pursuit_sheath"
+        "weapon": "item_dash_chain_blade",
+        "subweapon": "item_dash_rush_sheath"
       }
     },
     {
@@ -579,8 +588,8 @@
         "necklace": "item_keen_necklace",
         "ring": "item_orbit_ring",
         "earring": "item_focus_earring",
-        "weapon": "item_orbit_widen_sword",
-        "subweapon": "item_orbit_widen_sheath"
+        "weapon": "item_orbit_swarm_sword",
+        "subweapon": "item_orbit_swarm_sheath"
       }
     },
     {
@@ -638,8 +647,8 @@
       "name": "부유검: 보스 세팅 a/a",
       "extends": "build_orbit_final",
       "loadout": {
-        "weapon": "item_orbit_volley_sword",
-        "subweapon": "item_orbit_volley_sheath"
+        "weapon": "item_orbit_encircle_sword",
+        "subweapon": "item_orbit_encircle_sheath"
       }
     },
     {
@@ -647,8 +656,8 @@
       "name": "부유검: 파밍 세팅 b/b",
       "extends": "build_orbit_final",
       "loadout": {
-        "weapon": "item_orbit_widen_sword",
-        "subweapon": "item_orbit_widen_sheath"
+        "weapon": "item_orbit_swarm_sword",
+        "subweapon": "item_orbit_swarm_sheath"
       }
     },
     {
@@ -656,8 +665,8 @@
       "name": "부유검: 섞음 a/b",
       "extends": "build_orbit_final",
       "loadout": {
-        "weapon": "item_orbit_volley_sword",
-        "subweapon": "item_orbit_widen_sheath"
+        "weapon": "item_orbit_encircle_sword",
+        "subweapon": "item_orbit_swarm_sheath"
       }
     },
     {
@@ -665,8 +674,109 @@
       "name": "부유검: 섞음 b/a",
       "extends": "build_orbit_final",
       "loadout": {
-        "weapon": "item_orbit_widen_sword",
-        "subweapon": "item_orbit_volley_sheath"
+        "weapon": "item_orbit_swarm_sword",
+        "subweapon": "item_orbit_encircle_sheath"
+      }
+    },
+    {
+      "id": "build_basic_singles",
+      "name": "기본 베기: 단일 장비만",
+      "loadout": {
+        "helmet": "item_swordsman_helmet",
+        "chest": "item_steel_chest",
+        "gloves": "item_marksman_gloves",
+        "boots": "item_spinning_boots",
+        "necklace": "item_keen_necklace",
+        "ring": "item_basic_ring",
+        "earring": "item_focus_earring",
+        "weapon": "item_basic_sweep_blade",
+        "subweapon": "item_basic_sweep_sheath"
+      }
+    },
+    {
+      "id": "build_basic_set1",
+      "name": "기본 베기: 방어구 세트 1피스",
+      "extends": "build_basic_singles",
+      "loadout": {
+        "helmet": "item_endless_cut_helmet"
+      }
+    },
+    {
+      "id": "build_basic_set2",
+      "name": "기본 베기: 방어구 세트 2피스",
+      "extends": "build_basic_singles",
+      "loadout": {
+        "helmet": "item_endless_cut_helmet",
+        "chest": "item_endless_cut_chest"
+      }
+    },
+    {
+      "id": "build_basic_set3",
+      "name": "기본 베기: 방어구 세트 3피스",
+      "extends": "build_basic_set2",
+      "loadout": {
+        "gloves": "item_endless_cut_gloves"
+      }
+    },
+    {
+      "id": "build_basic_set4",
+      "name": "기본 베기: 방어구 세트 4피스",
+      "extends": "build_basic_set3",
+      "loadout": {
+        "boots": "item_endless_cut_boots"
+      }
+    },
+    {
+      "id": "build_basic_acc2",
+      "name": "기본 베기: 방어구 4 + 장신구 세트 2피스",
+      "extends": "build_basic_set4",
+      "loadout": {
+        "necklace": "item_blade_dance_necklace",
+        "earring": "item_blade_dance_earring"
+      }
+    },
+    {
+      "id": "build_basic_final",
+      "name": "기본 베기: 완성 (성장 경로 무기)",
+      "extends": "build_basic_acc2",
+      "loadout": {
+        "ring": "item_blade_dance_ring"
+      }
+    },
+    {
+      "id": "build_basic_final_aa",
+      "name": "기본 베기: 보스 세팅 a/a",
+      "extends": "build_basic_final",
+      "loadout": {
+        "weapon": "item_basic_combo_blade",
+        "subweapon": "item_basic_combo_sheath"
+      }
+    },
+    {
+      "id": "build_basic_final_bb",
+      "name": "기본 베기: 파밍 세팅 b/b",
+      "extends": "build_basic_final",
+      "loadout": {
+        "weapon": "item_basic_sweep_blade",
+        "subweapon": "item_basic_sweep_sheath"
+      }
+    },
+    {
+      "id": "build_basic_final_ab",
+      "name": "기본 베기: 섞음 a/b",
+      "extends": "build_basic_final",
+      "loadout": {
+        "weapon": "item_basic_combo_blade",
+        "subweapon": "item_basic_sweep_sheath"
+      }
+    },
+    {
+      "id": "build_basic_final_ba",
+      "name": "기본 베기: 섞음 b/a",
+      "extends": "build_basic_final",
+      "loadout": {
+        "weapon": "item_basic_sweep_blade",
+        "subweapon": "item_basic_combo_sheath"
       }
     }
   ],
@@ -693,7 +803,10 @@
       "aa": "build_iaido_final_aa",
       "bb": "build_iaido_final_bb",
       "ab": "build_iaido_final_ab",
-      "ba": "build_iaido_final_ba"
+      "ba": "build_iaido_final_ba",
+      "burst": [
+        "aa"
+      ]
     },
     {
       "skillId": "skill_barrage",
@@ -701,7 +814,10 @@
       "aa": "build_barrage_final_aa",
       "bb": "build_barrage_final_bb",
       "ab": "build_barrage_final_ab",
-      "ba": "build_barrage_final_ba"
+      "ba": "build_barrage_final_ba",
+      "burst": [
+        "aa"
+      ]
     },
     {
       "skillId": "skill_flash_dash",
@@ -718,6 +834,14 @@
       "bb": "build_orbit_final_bb",
       "ab": "build_orbit_final_ab",
       "ba": "build_orbit_final_ba"
+    },
+    {
+      "skillId": "skill_basic_attack",
+      "role": "area",
+      "aa": "build_basic_final_aa",
+      "bb": "build_basic_final_bb",
+      "ab": "build_basic_final_ab",
+      "ba": "build_basic_final_ba"
     }
   ],
   "progressions": [
@@ -909,6 +1033,38 @@
         },
         {
           "build": "build_orbit_final",
+          "gain": "accessory_set3"
+        }
+      ]
+    },
+    {
+      "name": "기본 베기 성장 경로",
+      "role": "area",
+      "steps": [
+        {
+          "build": "build_basic_set1"
+        },
+        {
+          "build": "build_basic_singles"
+        },
+        {
+          "build": "build_basic_set2",
+          "gain": "set2"
+        },
+        {
+          "build": "build_basic_set3",
+          "gain": "set3"
+        },
+        {
+          "build": "build_basic_set4",
+          "gain": "set4"
+        },
+        {
+          "build": "build_basic_acc2",
+          "gain": "accessory_set2"
+        },
+        {
+          "build": "build_basic_final",
           "gain": "accessory_set3"
         }
       ]

@@ -1,13 +1,14 @@
 {
   "_comment": "에셋 생성 작업 목록. 번호는 docs/ASSET_TRACKER.md와 같습니다. 프롬프트 원문은 docs/ART_PROMPTS.md를 따릅니다.",
-  "style": "STYLE RULES (apply to every image):\n- Genre: cyberpunk, neon-lit night city. Original design, not based on any existing game or franchise.\n- Art: crisp pixel art, top-down 3/4 view (camera looking down at about 45 degrees), like a classic 16-bit action RPG.\n- Hard pixel edges only: no anti-aliasing, no blur, no gradients, no soft shadows, no dithering noise.\n- 1-pixel dark outline (#0b0d17) around characters and objects.\n- Use ONLY this palette (17 colors):\n  #0b0d17 #141a2e #1f2a44 #2e3b5e #8b93b0 #f2f5ff\n  #05d9e8 #00ffd5 #7a04eb #b967ff #ff2a6d #ff6ec7\n  #ffd319 #ff9e3d #ff3b3b #3d2c1e #d9a07a\n- Lighting: dark base colors with bright neon accents that look like they glow.\n- Background: flat solid #00FF00 (chroma key), nothing else. No floor, no shadow on the background, no text, no watermark.\n- Pixel grid: every art pixel is drawn as an exact square block of the size I specify, aligned to a perfect grid.",
+  "style": "STYLE RULES (apply to every image):\n- Genre: cyberpunk, neon-lit night city. Original design, not based on any existing game or franchise.\n- Art: crisp pixel art, top-down 3/4 view (camera looking down at about 45 degrees), like a classic 16-bit action RPG.\n- Hard pixel edges only: no anti-aliasing, no blur, no smooth gradients, no soft shadows, no random noise. Deliberate pixel-art dithering (ordered/checkerboard patterns in shading transitions, like classic 16-bit games) is welcome; use it sparingly and cleanly.\n- 1-pixel dark outline (#0b0d17) around characters and objects.\n- Use ONLY this palette (17 colors):\n  #0b0d17 #141a2e #1f2a44 #2e3b5e #8b93b0 #f2f5ff\n  #05d9e8 #00ffd5 #7a04eb #b967ff #ff2a6d #ff6ec7\n  #ffd319 #ff9e3d #ff3b3b #3d2c1e #d9a07a\n- Lighting: dark base colors with bright neon accents that look like they glow.\n- Background: flat solid #00FF00 (chroma key), nothing else. No floor, no shadow on the background, no text, no watermark.\n- Pixel grid: every art pixel is drawn as an exact square block of the size I specify, aligned to a perfect grid.",
   "templates": {
     "player_anim": "Use the first attached image as the exact character reference. Keep the same design, proportions and colors.\nThe second attached image is only a pose reference for the motion; do not copy its layout, labels or size.\n\nCreate a sprite strip: {animation} animation, facing {direction}.\n{frames} frames in a single horizontal row, left to right in playback order.\nEach frame is a 64x64 pixel sprite (character about 54 pixels tall, same size as the reference), each art pixel drawn as a 4x4 block (256x256 per frame),\nframes placed edge to edge with no gaps. The character's feet stay at the same position in every frame.\nThe character faces {direction} in EVERY frame, including the attack frames (do not turn sideways).\n{motion}\n\nIMPORTANT: This image contains ONLY this one animation strip, as large as possible across the full image width.\nDo not combine it with other animations. No titles, labels, frame numbers, headers, panels or borders.",
     "enemy": "Match the art style of the attached image (same pixel scale, outline and palette), but a different character. Do not draw the player.\n\nEnemy: {enemy}\nCreate a sprite strip facing {direction}: {strip}.\nAll frames in a single horizontal row, left to right in playback order. The enemy faces {direction} in EVERY frame.\nEach frame {size}x{size} pixels, each art pixel a {block}x{block} block, frames edge to edge with no gaps. Feet stay at the same position in every frame.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
     "ui": "Match the art style of the attached image (same palette and outline), but draw UI elements only, no characters.\n\nCreate pixel art UI elements for a cyberpunk action game HUD. No text, no letters, no numbers anywhere.\nArrange them on one sheet with the #00FF00 background, elements separated by at least 32 pixels. Each art pixel is a 4x4 block.\n1. Skill slot frame, 32x32 pixels: dark (#141a2e) square with a thin cyan (#05d9e8) neon border, empty center. 3 states side by side: normal, ready (brighter glow), disabled (grey #2e3b5e border).\n2. Health bar frame, 96x10 pixels: empty dark bar with angular cyberpunk end caps. Plus a separate fill strip 92x6 in red (#ff3b3b).\n3. Panel 9-slice, 48x48 pixels: dark translucent-looking panel with cut corners and a thin magenta (#ff2a6d) edge, designed to stretch.\n4. Small enemy health bar, 24x4 pixels, frame only.",
     "enemy_ref": "The FIRST attached image shows this exact enemy. Use the first character in it as the design reference: keep the same design, face/head, hair or helmet, colors, weapon and proportions.\nThe SECOND attached image is an art style reference only (pixel scale, outline, palette). Do not draw that character.\n\nEnemy: {enemy}\nCreate a sprite strip facing {direction}: {strip}.\nAll frames in a single horizontal row, left to right in playback order. The enemy faces {direction} in EVERY frame.\nEach frame {size}x{size} pixels, each art pixel a {block}x{block} block, frames edge to edge with no gaps. Feet stay at the same position in every frame.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
     "icon": "Match the palette and pixel style of the attached image, but draw a skill icon only (no character from the image).\n\nCreate a skill icon, 32x32 pixels, each art pixel an 8x8 block (256x256 total).\nSkill: \"{title}\" - {desc}.\nMain color: {color}. Dark background inside the icon (#141a2e), no frame, no text.\nA single bold, readable symbol that shows the motion of the skill.\n\nIMPORTANT: Only this one icon, centered, large. No titles, labels or borders.",
-    "effect": "Match the palette and pixel style of the attached image, but draw a visual effect only (no character).\n\nCreate a visual effect sprite strip. Effect: {desc}.\nMain color {color}, bright core #f2f5ff, it should look like glowing neon energy.\n{frames} frames in one row, left to right in playback order, each frame {size}x{size} pixels, each art pixel a {block}x{block} block, no gaps.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders."
+    "effect": "Match the palette and pixel style of the attached image, but draw a visual effect only (no character).\n\nCreate a visual effect sprite strip. Effect: {desc}.\nMain color {color}, bright core #f2f5ff, it should look like glowing neon energy.\n{frames} frames in one row, left to right in playback order, each frame {size}x{size} pixels, each art pixel a {block}x{block} block, no gaps.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
+    "prop": "Match the palette and pixel style of the attached image, but draw an environment prop only (no character).\n\nCreate ONE environment prop sprite for a top-down action game seen from a 3/4 view (camera looking down at about 45 degrees), standing on the ground.\nProp: {desc}.\nSize about {width}x{height} pixels, each art pixel a {block}x{block} block. Dark base colors with bright neon accents ({color}) that look like they glow.\nNo text, no letters, no numbers, no logos anywhere (use abstract glyph shapes instead of writing).\n\nIMPORTANT: Only this one prop, centered, as large as possible. No ground, no shadow on the background, no titles, labels or borders."
   },
   "motions": {
     "idle": {
@@ -49,12 +50,18 @@
     "summon": {
       "frames": 4,
       "motion": "Summoning floating blades: frame 1 raise the katana upward, frame 2 pink (#ff6ec7) glow gathers, frame 3 several small glowing pink blades appear and float around the body, frame 4 lower the katana, blades still floating."
+    },
+    "flurry": {
+      "frames": 6,
+      "motion": "A blindingly fast flurry of katana slashes in front: each frame the blade is at a different angle (high, low, diagonal, horizontal), the sword arm blurred, translucent orange (#ff9e3d) phantom afterimages of extra blades and short slash arcs around the attack area."
     }
   },
   "directions": {
     "down": "down (toward camera)",
     "up": "up (away from camera)",
-    "right": "right"
+    "right": "right",
+    "down_right": "diagonally down-right (3/4 front view: turned toward the camera AND to the right, halfway between the front view and the right side view)",
+    "up_right": "diagonally up-right (3/4 back view: turned away from the camera AND to the right, halfway between the back view and the right side view)"
   },
   "jobs": [
     {
@@ -88,6 +95,12 @@
       "refs": [
         "001",
         "090"
+      ],
+      "refinements": [
+        {
+          "feedback": "Readability on a dark floor. (1) Add a crisp 1-pixel cyan (#05d9e8) rim light along the right/lit edge of the hair, shoulder, coat and legs so the silhouette pops from a dark background. (2) Raise the coat and armor mid-tones by one palette step (#1f2a44 -> #2e3b5e on lit planes) so the body is not a single dark blob. (3) Turn the noisy hair into 3-4 clear spiky clumps with clean 2-tone shading, no stray single pixels. Keep the pose, frames and size identical.",
+          "previous": "assets/raw/history/103_player_idle_right.v1.png"
+        }
       ]
     },
     {
@@ -380,6 +393,216 @@
       ]
     },
     {
+      "id": "131",
+      "name": "player_flurry_down",
+      "template": "player_anim",
+      "motion": "flurry",
+      "direction": "down",
+      "refs": [
+        "001"
+      ],
+      "motionText": "Front view, facing the camera. A blindingly fast flurry of katana slashes toward the camera (toward the bottom of the image): each frame the blade cuts at a different angle in front of the body, translucent orange (#ff9e3d) phantom afterimage blades and short slash arcs appear BELOW and around the front of the character, not to the sides."
+    },
+    {
+      "id": "132",
+      "name": "player_flurry_up",
+      "template": "player_anim",
+      "motion": "flurry",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "133",
+      "name": "player_flurry_right",
+      "template": "player_anim",
+      "motion": "flurry",
+      "direction": "right",
+      "refs": [
+        "001"
+      ],
+      "motionText": "Pure side view facing right, the same side profile as the third (right-facing) view in the reference image, NOT a front or three-quarter view (only one side of the visor is visible). A blindingly fast flurry of katana slashes to the right: each frame the blade cuts at a different angle (high, low, diagonal), translucent orange (#ff9e3d) phantom afterimage blades and short slash arcs in front of the character on the right side."
+    },
+    {
+      "id": "134",
+      "name": "player_idle_down_right",
+      "template": "player_anim",
+      "motion": "idle",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "103"
+      ]
+    },
+    {
+      "id": "135",
+      "name": "player_idle_up_right",
+      "template": "player_anim",
+      "motion": "idle",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "103"
+      ]
+    },
+    {
+      "id": "136",
+      "name": "player_run_down_right",
+      "template": "player_anim",
+      "motion": "run",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "106"
+      ]
+    },
+    {
+      "id": "137",
+      "name": "player_run_up_right",
+      "template": "player_anim",
+      "motion": "run",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "106"
+      ]
+    },
+    {
+      "id": "138",
+      "name": "player_slash_down_right",
+      "template": "player_anim",
+      "motion": "slash",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "109"
+      ]
+    },
+    {
+      "id": "139",
+      "name": "player_slash_up_right",
+      "template": "player_anim",
+      "motion": "slash",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "109"
+      ],
+      "motionText": "Back three-quarter view seen from BEHIND: we see the character's back, the back of the coat and the back of the spiky hair; the face and the cyan visor are NOT visible in any frame. The body faces diagonally up-right (away from the camera and to the right), the same in every frame. Quick horizontal katana slash: wind-up, swing, follow-through, recover. A thin cyan arc trail on frames 2-3."
+    },
+    {
+      "id": "140",
+      "name": "player_cast_down_right",
+      "template": "player_anim",
+      "motion": "cast",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "112"
+      ]
+    },
+    {
+      "id": "141",
+      "name": "player_cast_up_right",
+      "template": "player_anim",
+      "motion": "cast",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "112"
+      ]
+    },
+    {
+      "id": "142",
+      "name": "player_spin_down_right",
+      "template": "player_anim",
+      "motion": "spin",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "115"
+      ]
+    },
+    {
+      "id": "143",
+      "name": "player_spin_up_right",
+      "template": "player_anim",
+      "motion": "spin",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "115"
+      ],
+      "motionText": "Back three-quarter view seen from BEHIND: we see the character's back, the back of the coat and the back of the spiky hair; the face and the cyan visor are NOT visible in any frame. The body faces diagonally up-right (away from the camera and to the right), the same in every frame. Full 360-degree spinning slash, one quarter turn per frame, violet (#b967ff) motion trail."
+    },
+    {
+      "id": "144",
+      "name": "player_iaido_down_right",
+      "template": "player_anim",
+      "motion": "iaido",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "121"
+      ]
+    },
+    {
+      "id": "145",
+      "name": "player_iaido_up_right",
+      "template": "player_anim",
+      "motion": "iaido",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "121"
+      ]
+    },
+    {
+      "id": "146",
+      "name": "player_dash_down_right",
+      "template": "player_anim",
+      "motion": "dash",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "124"
+      ]
+    },
+    {
+      "id": "147",
+      "name": "player_dash_up_right",
+      "template": "player_anim",
+      "motion": "dash",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "124"
+      ]
+    },
+    {
+      "id": "148",
+      "name": "player_summon_down_right",
+      "template": "player_anim",
+      "motion": "summon",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "130"
+      ]
+    },
+    {
+      "id": "149",
+      "name": "player_summon_up_right",
+      "template": "player_anim",
+      "motion": "summon",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "130"
+      ]
+    },
+    {
       "id": "201",
       "name": "enemy_melee_idle_walk_down",
       "template": "enemy",
@@ -468,6 +691,38 @@
         "block": "4"
       },
       "refs": [
+        "001"
+      ]
+    },
+    {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "id": "207",
+      "name": "enemy_melee_idle_walk_down_right",
+      "direction": "down_right",
+      "refs": [
+        "205",
+        "001"
+      ]
+    },
+    {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a street thug cyborg: dark hood, face hidden behind a glowing magenta visor, bulky grey mechanical arm, glowing magenta (#ff2a6d) stun baton. Magenta accents only, no cyan seams.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "id": "208",
+      "name": "enemy_melee_idle_walk_up_right",
+      "direction": "up_right",
+      "refs": [
+        "205",
         "001"
       ]
     },
@@ -565,6 +820,38 @@
       ]
     },
     {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view: the body, head and rifle all point to the right side of the image. Idle (2 frames) then walk to the right (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "id": "217",
+      "name": "enemy_ranged_idle_walk_down_right",
+      "direction": "down_right",
+      "refs": [
+        "215",
+        "001"
+      ]
+    },
+    {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a slim gunner android with messy white hair covering one side of the face, a single glowing magenta (#ff2a6d) eye, dark armored suit, long rifle.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view: the body, head and rifle all point to the right side of the image. Idle (2 frames) then walk to the right (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "id": "218",
+      "name": "enemy_ranged_idle_walk_up_right",
+      "direction": "up_right",
+      "refs": [
+        "215",
+        "001"
+      ]
+    },
+    {
       "id": "221",
       "name": "enemy_boss_idle_walk_down",
       "template": "enemy",
@@ -649,6 +936,218 @@
         "strip": "heavy slash with the energy blade (4 frames)",
         "size": "128",
         "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "id": "227",
+      "name": "enemy_boss_idle_walk_down_right",
+      "direction": "down_right",
+      "refs": [
+        "225",
+        "001"
+      ]
+    },
+    {
+      "template": "enemy_ref",
+      "vars": {
+        "enemy": "a heavy samurai mech, twice the size of the player, armored plates with magenta (#ff2a6d) and orange (#ff9e3d) neon lines, a huge energy blade. Intimidating but readable.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "id": "228",
+      "name": "enemy_boss_idle_walk_up_right",
+      "direction": "up_right",
+      "refs": [
+        "225",
+        "001"
+      ]
+    },
+    {
+      "id": "311",
+      "name": "env_vending",
+      "template": "prop",
+      "vars": {
+        "desc": "a cyberpunk vending machine with a glowing display panel and rows of lit drink slots",
+        "width": "40",
+        "height": "64",
+        "block": "4",
+        "color": "#ff2a6d (magenta) and #05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "312",
+      "name": "env_sign_pole",
+      "template": "prop",
+      "vars": {
+        "desc": "a tall metal pole with a vertical neon sign box made of abstract glowing glyph shapes",
+        "width": "24",
+        "height": "80",
+        "block": "4",
+        "color": "#b967ff (violet) and #ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "313",
+      "name": "env_lamp",
+      "template": "prop",
+      "vars": {
+        "desc": "a futuristic street lamp post with a bright cyan light head bending over the street",
+        "width": "28",
+        "height": "80",
+        "block": "4",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "314",
+      "name": "env_crates",
+      "template": "prop",
+      "vars": {
+        "desc": "a stack of three metal cargo crates with yellow hazard stripes and small status lights",
+        "width": "48",
+        "height": "44",
+        "block": "4",
+        "color": "#ffd319 (yellow) and #00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "315",
+      "name": "env_barrier",
+      "template": "prop",
+      "vars": {
+        "desc": "a low concrete road barrier block with a glowing pink neon strip along its top edge",
+        "width": "48",
+        "height": "28",
+        "block": "4",
+        "color": "#ff2a6d (magenta)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "316",
+      "name": "env_generator",
+      "template": "prop",
+      "vars": {
+        "desc": "an industrial power generator box with fans, thick cables and glowing mint vents",
+        "width": "44",
+        "height": "40",
+        "block": "4",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "317",
+      "name": "env_holo",
+      "template": "prop",
+      "vars": {
+        "desc": "a small hologram projector stand with a floating translucent cyan holographic diamond shape above it",
+        "width": "32",
+        "height": "56",
+        "block": "4",
+        "color": "#05d9e8 (cyan) and #b967ff (violet)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "318",
+      "name": "env_trash",
+      "template": "prop",
+      "vars": {
+        "desc": "two dented trash bins with garbage bags and a faint pink neon reflection",
+        "width": "40",
+        "height": "32",
+        "block": "4",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "321",
+      "name": "env_wall_a",
+      "template": "prop",
+      "vars": {
+        "desc": "a straight front wall segment of a cyberpunk building seen from the street: a closed shop shutter, a glowing neon sign made of abstract glyph shapes, pipes; the left and right edges are cut straight so segments can sit side by side",
+        "width": "128",
+        "height": "96",
+        "block": "4",
+        "color": "#ff2a6d (magenta) and #05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "322",
+      "name": "env_wall_b",
+      "template": "prop",
+      "vars": {
+        "desc": "a straight front wall segment of a cyberpunk building seen from the street: a lit window with blinds, air conditioner units, cables and a small violet neon strip; the left and right edges are cut straight so segments can sit side by side",
+        "width": "128",
+        "height": "96",
+        "block": "4",
+        "color": "#b967ff (violet) and #00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "323",
+      "name": "env_wall_c",
+      "template": "prop",
+      "vars": {
+        "desc": "a straight front wall segment of a cyberpunk building seen from the street: a metal door with a glowing keypad light, warning stripes and a hanging cyan neon tube; the left and right edges are cut straight so segments can sit side by side",
+        "width": "128",
+        "height": "96",
+        "block": "4",
+        "color": "#05d9e8 (cyan) and #ffd319 (yellow)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "331",
+      "name": "env_decals",
+      "template": "effect",
+      "vars": {
+        "desc": "four different flat ground decals seen from above at 45 degrees, one per frame: a wet puddle reflecting pink neon light, a wet puddle reflecting cyan neon light, a glowing mint floor vent grate, scattered broken glass shards catching violet light. They are static, not animated",
+        "color": "#00ffd5 (mint), #05d9e8 (cyan), #ff2a6d (magenta), #b967ff (violet)",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
       },
       "refs": [
         "001"
@@ -1111,6 +1610,1386 @@
         "frames": "5",
         "size": "32",
         "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "506",
+      "name": "skill_wave_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Focused Sword Wave",
+        "desc": "a thin compressed crescent blade hitting one point repeatedly, single target",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "507",
+      "name": "skill_wave_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Homing Split Wave",
+        "desc": "three crescent blades curving toward three different targets",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "516",
+      "name": "skill_cyclone_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Dancing Whirl",
+        "desc": "a spinning blade ring wrapped tightly around a single target dot",
+        "color": "#b967ff (purple)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "517",
+      "name": "skill_cyclone_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Gale Whirl",
+        "desc": "a whirlwind throwing out several wind blades in all directions",
+        "color": "#b967ff (purple)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "526",
+      "name": "skill_iaido_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Twin Moon Slash",
+        "desc": "two diagonal slashes crossing in an X over one point",
+        "color": "#ffd319 (gold)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "527",
+      "name": "skill_iaido_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Thousand Flash",
+        "desc": "many short parallel slash lines striking several points at once",
+        "color": "#ffd319 (gold)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "536",
+      "name": "skill_dash_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Piercing Rush",
+        "desc": "a dash streak piercing straight through one target with rapid slash marks",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "537",
+      "name": "skill_dash_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Chain Clones",
+        "desc": "a dash streak that zigzags from target to target like a chain",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "546",
+      "name": "skill_barrage_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Focused Barrage",
+        "desc": "many thrust lines converging into one bursting point",
+        "color": "#ff9e3d (orange)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "547",
+      "name": "skill_barrage_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Scatter Barrage",
+        "desc": "thrust lines fanning out to three separate points",
+        "color": "#ff9e3d (orange)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "556",
+      "name": "skill_orbit_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Blade Cage",
+        "desc": "small blades circling around a single target dot, pointing inward",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "557",
+      "name": "skill_orbit_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Blade Swarm",
+        "desc": "small blades flying outward from a circle toward several dots",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "518",
+      "name": "fx_cyclone_dance_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a tight purple spinning blade ring hugging one target, spinning fast and shaving it",
+        "color": "#b967ff (purple)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "519",
+      "name": "fx_cyclone_gale_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a small purple wind blade striking a target from the side, burst of wind slashes on impact",
+        "color": "#b967ff (purple)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "528",
+      "name": "fx_iaido_multi_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a single sharp gold slash line appearing across a target in one instant, then fading",
+        "color": "#ffd319 (gold)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "538",
+      "name": "fx_dash_rush_a",
+      "template": "effect",
+      "vars": {
+        "desc": "several rapid mint slash lines crossing one target from different angles in quick succession",
+        "color": "#00ffd5 (mint)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "539",
+      "name": "fx_dash_chain_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a mint afterimage clone silhouette dashing to the right and leaving a bright streak",
+        "color": "#00ffd5 (mint)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "548",
+      "name": "fx_barrage_scatter_b",
+      "template": "effect",
+      "vars": {
+        "desc": "an orange thrust tip stabbing into a target with a small impact spark",
+        "color": "#ff9e3d (orange)",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "561",
+      "name": "skill_basic_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Basic Slash",
+        "desc": "a single quick katana slash crescent arc, fully inside the icon with a clear margin of at least 3 art pixels on every side, nothing touching or cut off by the edges",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "562",
+      "name": "fx_basic_slash",
+      "template": "effect",
+      "vars": {
+        "desc": "a quick white-cyan katana slash arc sweeping to the right",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "563",
+      "name": "fx_basic_combo_a",
+      "template": "effect",
+      "vars": {
+        "desc": "three fast white slash marks hitting the same point one after another",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "564",
+      "name": "fx_basic_sweep_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a white-cyan sword wind crescent flying to the right and hitting with a gust burst",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "565",
+      "name": "fx_basic_swing",
+      "template": "effect",
+      "vars": {
+        "desc": "a wide powerful katana swing trail seen from above: a thick bright white-cyan crescent arc sweeping from the lower left around to the upper right in front of the swordsman, with two thinner afterimage arcs trailing behind it and small sparks flying off the edge, then fading. The arc fills most of the frame",
+        "color": "#05d9e8 (cyan) with #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "566",
+      "name": "skill_basic_icon_a",
+      "template": "icon",
+      "vars": {
+        "title": "Combo Slash",
+        "desc": "three short slash marks stacked on one point",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "567",
+      "name": "skill_basic_icon_b",
+      "template": "icon",
+      "vars": {
+        "title": "Sword Gale",
+        "desc": "a slash arc releasing several sword wind crescents outward",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "570",
+      "name": "fx_dash_lethal_a",
+      "template": "effect",
+      "vars": {
+        "desc": "one single decisive killing blow: a huge mint-white katana cut splitting the center diagonally in one stroke, a blinding flash where it cuts, then the cut line bursts into mint sparks and fades",
+        "color": "#00ffd5 (mint) with #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "571",
+      "name": "fx_dash_blink_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a blink strike: a translucent mint swordsman afterimage flickers into view at the center, slashes across in one sharp crescent arc, then vanishes into a few mint pixels, very fast",
+        "color": "#00ffd5 (mint) with #f2f5ff (white) slash",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "581",
+      "name": "fx_cast_wave",
+      "template": "effect",
+      "vars": {
+        "desc": "a bright teal energy burst releasing forward to the right from a sword tip: a crescent-shaped muzzle flash with a ring of light and short speed streaks, then fading",
+        "color": "#00ffd5 (teal) with #05d9e8 (cyan)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "582",
+      "name": "fx_cast_whirl",
+      "template": "effect",
+      "vars": {
+        "desc": "a spinning violet whirlwind vortex seen from above at 45 degrees: curved wind slashes circling around an empty center where a swordsman would stand, rotating clockwise frame to frame, loopable",
+        "color": "#b967ff (violet) with #7a04eb (deep purple)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "583",
+      "name": "fx_cast_iaido",
+      "template": "effect",
+      "vars": {
+        "desc": "golden energy gathering inward toward the center: thin gold light lines and sparks converging into a bright glowing point, building up tension, loopable",
+        "color": "#ffd319 (gold) with #ff9e3d (orange)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "584",
+      "name": "fx_cast_dash",
+      "template": "effect",
+      "vars": {
+        "desc": "a mint burst of speed at a starting point: a round shockwave ring with streaks shooting off to the right and pixel sparks, as if someone vanished at blinding speed",
+        "color": "#00ffd5 (mint)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "585",
+      "name": "fx_cast_barrage",
+      "template": "effect",
+      "vars": {
+        "desc": "rapid thrusting jets of orange light shooting forward to the right in quick succession, several thin spear-like streaks with bright tips, loopable",
+        "color": "#ff9e3d (orange) with #ffd319 (yellow)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "586",
+      "name": "fx_cast_orbit",
+      "template": "effect",
+      "vars": {
+        "desc": "a pink magic summoning circle on the ground seen from above at 45 degrees (an ellipse): glowing rings with small blade-shaped glyphs around it, appearing and pulsing outward",
+        "color": "#ff6ec7 (pink) with #ff2a6d (magenta)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "549",
+      "name": "fx_barrage_phantom",
+      "template": "effect",
+      "vars": {
+        "desc": "one translucent orange phantom katana flickers into view and slashes across the center in a single fast diagonal stroke, leaving a bright thin cut line with sparks, then the phantom blade dissolves",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) and #f2f5ff (white) core",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "540",
+      "name": "fx_barrage_phantom_finish",
+      "template": "effect",
+      "vars": {
+        "desc": "a finishing blow: many translucent orange phantom katanas appear in a ring around the center and all slash through it at once, forming a dense star of crossing cut lines, then a bright flash and scattering sparks",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "587",
+      "name": "fx_cast_barrage_phantom",
+      "template": "effect",
+      "vars": {
+        "desc": "a dense flurry of translucent orange phantom katana blades materializing in a fan shape to the right and slashing rapidly in all directions, many overlapping slash arcs and blade silhouettes, loopable",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "588",
+      "name": "fx_barrage_converge_a",
+      "template": "effect",
+      "vars": {
+        "desc": "translucent orange phantom katanas fly in from all around and stab into one central point, gathering into a glowing knot, then it bursts outward in a bright orange explosion",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "589",
+      "name": "fx_barrage_cleave_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "a huge translucent orange phantom katana appears above the center and cleaves straight down through it, then a bright orange-white cross-shaped burst of light and sparks",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "592",
+      "name": "fx_barrage_cut",
+      "template": "effect",
+      "vars": {
+        "desc": "one razor-sharp slash cut line flashing diagonally across the center: a thin bright white core with orange glow, slightly curved, with a faint afterimage line and a few tiny sparks at both ends, appearing instantly then thinning out and fading. No sword, no weapon, only the cut line",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "593",
+      "name": "fx_barrage_cut_finish",
+      "template": "effect",
+      "vars": {
+        "desc": "a finishing burst of slash cuts: a dense star of many thin bright orange-white cut lines crossing through the center from every angle at once, then a bright flash and scattering sparks. No swords, only cut lines",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "594",
+      "name": "fx_barrage_cut_converge_a",
+      "template": "effect",
+      "vars": {
+        "desc": "many thin orange slash cut lines spiral inward and converge into one glowing point at the center, the point flares, then bursts outward in an orange explosion of sparks. No swords, only light",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "595",
+      "name": "fx_barrage_cut_cleave_4pc",
+      "template": "effect",
+      "vars": {
+        "desc": "one huge vertical orange-white slash line cleaves straight down through the center, then splits into a bright cross-shaped flash with sparks. No swords, only the cut and light",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "596",
+      "name": "fx_cast_barrage_cuts",
+      "template": "effect",
+      "vars": {
+        "desc": "rapid sharp slash cut lines flashing in front of a swordsman toward the right: thin razor-thin straight and slightly curved orange-white lines crossing at different angles in a narrow wedge pointing right, each frame different lines, sharp pointed tips, a few tiny sparks. Angular and sharp, NO round shapes, NO circles, NO orbs, NO swords, only cut lines, loopable",
+        "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "601",
+      "name": "ult_wave_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Heavenblade Point Cannon",
+        "desc": "twelve compressed crescent blades converging on one point, then returning, powerful and dramatic",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "621",
+      "name": "fx_ult_wave_a",
+      "template": "effect",
+      "vars": {
+        "desc": "twelve thin cyan crescent blades slamming into one point in rapid succession, ending in a bright cyan starburst",
+        "color": "#05d9e8 (cyan)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "602",
+      "name": "ult_wave_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Myriad Blade Formation",
+        "desc": "many crescent blades raining onto several targets, powerful and dramatic",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "622",
+      "name": "fx_ult_wave_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a cascade of small cyan crescent blades raining down and bursting, wide spread",
+        "color": "#05d9e8 (cyan)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "603",
+      "name": "ult_whirl_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Dance Apex",
+        "desc": "a spinning ring tightening into one point, powerful and dramatic",
+        "color": "#b967ff (purple)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "623",
+      "name": "fx_ult_whirl_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a purple spinning ring of blades tightening around a center point and exploding inward",
+        "color": "#b967ff (purple)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "604",
+      "name": "ult_whirl_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Storm Corridor",
+        "desc": "a giant whirlwind sweeping a wide area, powerful and dramatic",
+        "color": "#b967ff (purple)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "624",
+      "name": "fx_ult_whirl_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a huge purple tornado of wind blades growing and sweeping outward",
+        "color": "#b967ff (purple)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "605",
+      "name": "ult_iaido_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Moonlight Moon-Cleave",
+        "desc": "two huge crossing slashes cutting a crescent moon, powerful and dramatic",
+        "color": "#ffd319 (gold)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "625",
+      "name": "fx_ult_iaido_a",
+      "template": "effect",
+      "vars": {
+        "desc": "two huge gold slashes crossing in an X over a crescent moon shape, then shattering into afterimage cuts",
+        "color": "#ffd319 (gold)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "606",
+      "name": "ult_iaido_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Thousand Flash Frenzy",
+        "desc": "countless flash slashes over several points, powerful and dramatic",
+        "color": "#ffd319 (gold)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "626",
+      "name": "fx_ult_iaido_b",
+      "template": "effect",
+      "vars": {
+        "desc": "dozens of thin gold flash slash lines appearing across the whole frame at once, then fading",
+        "color": "#ffd319 (gold)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "607",
+      "name": "ult_barrage_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Piercing Collapse",
+        "desc": "sixteen thrusts collapsing into one point, powerful and dramatic",
+        "color": "#ff9e3d (orange)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "627",
+      "name": "fx_ult_barrage_a",
+      "template": "effect",
+      "vars": {
+        "desc": "many orange thrust lines converging into a single point that collapses and implodes with a bright burst",
+        "color": "#ff9e3d (orange)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "608",
+      "name": "ult_barrage_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Scatter Downpour",
+        "desc": "thrusts falling like rain on several targets, powerful and dramatic",
+        "color": "#ff9e3d (orange)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "628",
+      "name": "fx_ult_barrage_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a downpour of orange energy needles falling and bursting into small sparks across the frame",
+        "color": "#ff9e3d (orange)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "609",
+      "name": "ult_dash_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Infinite Flash Blade",
+        "desc": "a target pierced again and again from every direction, powerful and dramatic",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "629",
+      "name": "fx_ult_dash_a",
+      "template": "effect",
+      "vars": {
+        "desc": "mint dash streaks crossing through one center point from many directions, forming a star of streaks",
+        "color": "#00ffd5 (mint)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "610",
+      "name": "ult_dash_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Chain Flash Formation",
+        "desc": "clones flashing between several targets, powerful and dramatic",
+        "color": "#00ffd5 (mint)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "630",
+      "name": "fx_ult_dash_b",
+      "template": "effect",
+      "vars": {
+        "desc": "mint afterimage clones zigzagging between points, leaving a chain of bright streak lines",
+        "color": "#00ffd5 (mint)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "611",
+      "name": "ult_orbit_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Heaven Net Cage",
+        "desc": "a cage of blades closing in on one target, powerful and dramatic",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "631",
+      "name": "fx_ult_orbit_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a dense ring of pink blades closing in on one center point from all sides and stabbing it",
+        "color": "#ff6ec7 (pink)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "612",
+      "name": "ult_orbit_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Sky-Filling Blades",
+        "desc": "a sky full of blades falling on several targets, powerful and dramatic",
+        "color": "#ff6ec7 (pink)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "632",
+      "name": "fx_ult_orbit_b",
+      "template": "effect",
+      "vars": {
+        "desc": "many pink blades falling from above and exploding on impact, wide spread",
+        "color": "#ff6ec7 (pink)",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "613",
+      "name": "ult_basic_a_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Endless Single Flash",
+        "desc": "an endless chain of slashes on one point, powerful and dramatic",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "633",
+      "name": "fx_ult_basic_a",
+      "template": "effect",
+      "vars": {
+        "desc": "an endless flurry of white-cyan slash arcs striking one center point from all angles",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "614",
+      "name": "ult_basic_b_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Grand Sword Gale Dance",
+        "desc": "sword wind crescents spinning outward in every direction, powerful and dramatic",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "615",
+      "name": "ult_base_icon",
+      "template": "icon",
+      "vars": {
+        "title": "Ultimate: Neon Draw",
+        "desc": "a glowing neon katana being drawn from its sheath, leaving a bright horizontal slash streak, powerful and dramatic",
+        "color": "#ff2a6d (neon magenta) with #05d9e8 (cyan) edges"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "634",
+      "name": "fx_ult_basic_b",
+      "template": "effect",
+      "vars": {
+        "desc": "white-cyan sword wind crescents spinning outward from the center in every direction",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "635",
+      "name": "fx_ult_base",
+      "template": "effect",
+      "vars": {
+        "desc": "three fast neon katana slashes crossing over one point, then a bright horizontal draw-cut flash bursting into neon sparks",
+        "color": "#ff2a6d (neon magenta) with #05d9e8 (cyan) edges",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "701",
+      "name": "fx_wave_projectile_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a heavy compressed crescent energy blade shaped like a spearhead, narrow and long with a sharp point, dense glowing core, flying to the right, slight flicker",
+        "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "702",
+      "name": "fx_wave_projectile_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a thin crackling electric crescent energy blade flying to the right, with small lightning sparks along its edge, slight flicker",
+        "color": "#b967ff (violet) with #7a04eb (deep purple) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "703",
+      "name": "fx_cyclone_spin_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a tight ring of sharp blade arcs spinning around an empty center, thick and aggressive, seen from above at 45 degrees",
+        "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "704",
+      "name": "fx_cyclone_spin_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a wide swirling ring of wind with many thin gust lines and leaves of light, spinning around an empty center, seen from above at 45 degrees",
+        "color": "#00ffd5 (mint) with #05d9e8 (cyan) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "705",
+      "name": "fx_iaido_flash_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a single thick crescent-moon shaped slash cut flashing across the frame from left to right, heavy and deadly, with a blood-red glow",
+        "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "706",
+      "name": "fx_iaido_flash_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a forked lightning slash line flashing across the frame from left to right, splitting into several thin branches like electricity",
+        "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "707",
+      "name": "fx_dash_streak_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a narrow piercing spear-like red speed streak moving to the right, a sharp bright point at the front and a thin trailing tail",
+        "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "708",
+      "name": "fx_dash_streak_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a speed streak made of three overlapping translucent ghost afterimage silhouettes of a swordsman dashing to the right",
+        "color": "#b967ff (violet) with #7a04eb (deep purple) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "709",
+      "name": "fx_barrage_cut_a",
+      "template": "effect",
+      "vars": {
+        "desc": "one heavy deep stab-cut line flashing across the center, thick, with a bright core and a red glow and a burst of sparks at its middle, then fading",
+        "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "710",
+      "name": "fx_barrage_cut_b",
+      "template": "effect",
+      "vars": {
+        "desc": "three thin parallel slash cut lines flashing diagonally across the center at once, like claw marks, bright and cold, then fading",
+        "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
+        "frames": "5",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "711",
+      "name": "fx_orbit_blade_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a single heavy floating broadsword blade, golden, glowing, slowly rotating",
+        "color": "#ffd319 (gold) with #ff9e3d (orange) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "712",
+      "name": "fx_orbit_blade_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a single small thin floating needle-like dagger blade, cyan, glowing, slowly rotating",
+        "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "32",
+        "block": "8"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "713",
+      "name": "fx_basic_slash_a",
+      "template": "effect",
+      "vars": {
+        "desc": "two quick crossing slash arcs, a fast double cut, sharp and aggressive, sweeping to the right",
+        "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "714",
+      "name": "fx_basic_slash_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a slash arc made of wind: a crescent of swirling air with thin gust lines sweeping to the right",
+        "color": "#00ffd5 (mint) with #05d9e8 (cyan) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "715",
+      "name": "fx_wave_projectile_big",
+      "template": "effect",
+      "vars": {
+        "desc": "a large glowing crescent energy blade flying to the right, thick bright core, sharp tips, crackling edge and short motion streaks behind it, slight flicker",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "716",
+      "name": "fx_wave_projectile_big_a",
+      "template": "effect",
+      "vars": {
+        "desc": "a large heavy spearhead-shaped compressed energy blade flying to the right, very dense bright core, sharp point, motion streaks behind, slight flicker",
+        "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "717",
+      "name": "fx_wave_projectile_big_b",
+      "template": "effect",
+      "vars": {
+        "desc": "a large thin crescent energy blade made of crackling lightning flying to the right, branching sparks along its edge, slight flicker",
+        "color": "#b967ff (violet) with #7a04eb (deep purple) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "718",
+      "name": "fx_wave_impact",
+      "template": "effect",
+      "vars": {
+        "desc": "an energy blade slamming into the center: a big crescent slash burst cutting across, a bright flash, a shockwave ring and flying shards, then fading",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "801",
+      "name": "fx_ult_aura",
+      "template": "effect",
+      "vars": {
+        "desc": "a tall pillar of swirling neon energy rising around an empty center where a hero stands, spiraling light streams and rising sparks, a power-up aura, loopable",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "802",
+      "name": "fx_ult_shockwave",
+      "template": "effect",
+      "vars": {
+        "desc": "a huge expanding shockwave ring on the ground seen from above at 45 degrees (an ellipse), with a bright leading edge, cracks of light and debris sparks, expanding then fading",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "803",
+      "name": "fx_ult_pillar",
+      "template": "effect",
+      "vars": {
+        "desc": "a massive vertical beam of light crashing down onto the center from above, then exploding into a blinding burst with rays, then fading",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "804",
+      "name": "fx_ult_buff_swing",
+      "template": "effect",
+      "vars": {
+        "desc": "an overpowered ultimate katana swing seen from above, far stronger than a normal slash: a huge thick crescent of blazing energy sweeping from the lower left around to the upper right, a razor-sharp white-hot cutting edge, three layered afterimage arcs stacked behind it, electric sparks and glowing embers spraying off the blade tip, a faint shock ripple trailing the arc, then the arc shatters into sparkles and fades. The arc fills the whole frame",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "6",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "805",
+      "name": "fx_ult_rush_slash",
+      "template": "effect",
+      "vars": {
+        "desc": "a single razor-thin, extremely long straight sword slash line cutting horizontally across the entire frame width from left edge to right edge: a needle-sharp white-hot core line with a thin glowing rim, a small bright spark burst at the center where it cuts, the line flashes on instantly at full length then splits into two hairlines and fades. Very thin: it occupies only a narrow band through the vertical middle of the frame, the top and bottom of each frame stay empty",
+        "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
+        "frames": "4",
+        "size": "64",
+        "block": "4"
       },
       "refs": [
         "001"

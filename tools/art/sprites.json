@@ -2,9 +2,9 @@
   "_comment": "assets/raw 원본을 게임용 스프라이트 시트로 바꾸는 후처리 설정. node tools/art/process.mjs 로 실행하면 public/assets/sprites/ 에 시트와 manifest.json이 생깁니다. 대상 목록과 프레임 수는 asset_jobs.json에서 가져오고, 여기에는 크기 기준과 예외만 둡니다.",
   "output": "public/assets/sprites",
   "characters": {
-    "_comment": "frame: 프레임 한 칸 크기(도트), height: 캐릭터 키(도트, 시트마다 프레임 높이의 중앙값을 이 높이로 맞춤), baseline: 발이 놓이는 y (프레임 아래에서 위로 몇 도트)",
+    "_comment": "frame: 프레임 한 칸 크기(도트), height: 캐릭터 키(도트, 시트마다 프레임 높이의 중앙값을 이 높이로 맞춤), baseline: 발이 놓이는 y (프레임 아래에서 위로 몇 도트) 플레이어는 칼 궤적이 몸보다 넓게 그려져 칸을 96으로 둠(64면 궤적 끝이 잘림).",
     "player": {
-      "frame": 64,
+      "frame": 96,
       "height": 46,
       "baseline": 4
     },
@@ -58,6 +58,1015 @@
     "reference": {
       "part": "panel",
       "width": 48
+    }
+  },
+  "cleanup": {
+    "_comment": "축소 뒤 정리 (process.mjs의 cleanup). palette: 스타일 규칙의 17색, paletteMaxDistance 안의 색만 맞춤(먼 색은 그대로). speckleDistance: 주변과 이만큼 비슷한 혼자 다른 점만 고침. kinds: 시트 종류별로 켤 단계 (이펙트는 불꽃 점이 의도일 수 있어 외딴 점 제거를 끔) 바닥 타일은 미묘한 중간색 질감이 의도라 정리하지 않음(맞추면 아스팔트가 얼룩지고 타일끼리 색이 어긋남).",
+    "palette": [
+      "#0b0d17",
+      "#141a2e",
+      "#1f2a44",
+      "#2e3b5e",
+      "#8b93b0",
+      "#f2f5ff",
+      "#05d9e8",
+      "#00ffd5",
+      "#7a04eb",
+      "#b967ff",
+      "#ff2a6d",
+      "#ff6ec7",
+      "#ffd319",
+      "#ff9e3d",
+      "#ff3b3b",
+      "#3d2c1e",
+      "#d9a07a"
+    ],
+    "paletteMaxDistance": 48,
+    "speckleDistance": 90,
+    "kinds": {
+      "character": {
+        "palette": true,
+        "speckle": true,
+        "isolated": true
+      },
+      "prop": {
+        "palette": true,
+        "speckle": true,
+        "isolated": true
+      },
+      "icon": {
+        "palette": true,
+        "speckle": true,
+        "isolated": true
+      },
+      "ui": {
+        "palette": true,
+        "speckle": true,
+        "isolated": true
+      },
+      "effect": {
+        "palette": true,
+        "speckle": true,
+        "isolated": false
+      }
+    }
+  },
+  "recolorMinSaturation": 0.25,
+  "recolors": [
+    {
+      "from": "fx_barrage_cut_a",
+      "to": "fx_barrage_cut_a__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_barrage_cut_b",
+      "to": "fx_barrage_cut_b__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_barrage_cut_cleave_4pc",
+      "to": "fx_barrage_cut_cleave_4pc__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_barrage_cut_cleave_4pc",
+      "to": "fx_barrage_cut_cleave_4pc__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_barrage_cut_converge_a",
+      "to": "fx_barrage_cut_converge_a__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_barrage_cut_finish",
+      "to": "fx_barrage_cut_finish__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_barrage_cut_finish",
+      "to": "fx_barrage_cut_finish__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_basic_combo_a",
+      "to": "fx_basic_combo_a__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_basic_slash_a",
+      "to": "fx_basic_slash_a__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_basic_slash_b",
+      "to": "fx_basic_slash_b__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_basic_sweep_b",
+      "to": "fx_basic_sweep_b__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_basic_sweep_b",
+      "to": "fx_basic_sweep_b__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_basic_swing",
+      "to": "fx_basic_swing__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_basic_swing",
+      "to": "fx_basic_swing__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_cast_barrage_cuts",
+      "to": "fx_cast_barrage_cuts__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_cast_barrage_cuts",
+      "to": "fx_cast_barrage_cuts__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_cast_dash",
+      "to": "fx_cast_dash__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_cast_dash",
+      "to": "fx_cast_dash__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_cast_iaido",
+      "to": "fx_cast_iaido__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_cast_iaido",
+      "to": "fx_cast_iaido__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_cast_orbit",
+      "to": "fx_cast_orbit__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_cast_orbit",
+      "to": "fx_cast_orbit__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_cast_wave",
+      "to": "fx_cast_wave__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_cast_wave",
+      "to": "fx_cast_wave__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_cast_whirl",
+      "to": "fx_cast_whirl__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_cast_whirl",
+      "to": "fx_cast_whirl__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_cyclone_clone_4pc",
+      "to": "fx_cyclone_clone_4pc__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_cyclone_clone_4pc",
+      "to": "fx_cyclone_clone_4pc__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_cyclone_dance_a",
+      "to": "fx_cyclone_dance_a__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_cyclone_gale_b",
+      "to": "fx_cyclone_gale_b__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_cyclone_spin_a",
+      "to": "fx_cyclone_spin_a__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_cyclone_spin_b",
+      "to": "fx_cyclone_spin_b__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_dash_blink_b",
+      "to": "fx_dash_blink_b__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_dash_lethal_a",
+      "to": "fx_dash_lethal_a__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_dash_parallel_4pc",
+      "to": "fx_dash_parallel_4pc__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_dash_rush_a",
+      "to": "fx_dash_rush_a__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_dash_rush_a",
+      "to": "fx_dash_rush_a__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_dash_streak_a",
+      "to": "fx_dash_streak_a__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_dash_streak_b",
+      "to": "fx_dash_streak_b__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_iaido_cross_a",
+      "to": "fx_iaido_cross_a__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_iaido_flash_a",
+      "to": "fx_iaido_flash_a__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_iaido_flash_b",
+      "to": "fx_iaido_flash_b__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_iaido_flurry_4pc",
+      "to": "fx_iaido_flurry_4pc__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_iaido_flurry_4pc",
+      "to": "fx_iaido_flurry_4pc__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_iaido_multi_b",
+      "to": "fx_iaido_multi_b__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_orbit_blade_a",
+      "to": "fx_orbit_blade_a__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_orbit_blade_b",
+      "to": "fx_orbit_blade_b__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_orbit_rain_4pc",
+      "to": "fx_orbit_rain_4pc__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_orbit_rain_4pc",
+      "to": "fx_orbit_rain_4pc__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_orbit_volley_a",
+      "to": "fx_orbit_volley_a__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_ult_aura",
+      "to": "fx_ult_aura__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_ult_barrage_a",
+      "to": "fx_ult_barrage_a__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_ult_barrage_b",
+      "to": "fx_ult_barrage_b__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_ult_basic_a",
+      "to": "fx_ult_basic_a__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_basic_b",
+      "to": "fx_ult_basic_b__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_ult_dash_a",
+      "to": "fx_ult_dash_a__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_ult_dash_b",
+      "to": "fx_ult_dash_b__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_ult_iaido_a",
+      "to": "fx_ult_iaido_a__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_ult_iaido_b",
+      "to": "fx_ult_iaido_b__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_ult_orbit_a",
+      "to": "fx_ult_orbit_a__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_ult_orbit_b",
+      "to": "fx_ult_orbit_b__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_ult_pillar",
+      "to": "fx_ult_pillar__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_ult_shockwave",
+      "to": "fx_ult_shockwave__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_ult_wave_a",
+      "to": "fx_ult_wave_a__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_ult_wave_b",
+      "to": "fx_ult_wave_b__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_whirl_a",
+      "to": "fx_ult_whirl_a__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "fx_ult_whirl_b",
+      "to": "fx_ult_whirl_b__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "fx_wave_focus_a",
+      "to": "fx_wave_focus_a__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_wave_impact",
+      "to": "fx_wave_impact__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_wave_impact",
+      "to": "fx_wave_impact__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_wave_projectile_big_a",
+      "to": "fx_wave_projectile_big_a__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_wave_projectile_big_b",
+      "to": "fx_wave_projectile_big_b__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_wave_return_4pc",
+      "to": "fx_wave_return_4pc__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "fx_wave_return_4pc",
+      "to": "fx_wave_return_4pc__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "ult_barrage_a_icon",
+      "to": "ult_barrage_a_icon__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "ult_barrage_b_icon",
+      "to": "ult_barrage_b_icon__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "ult_basic_a_icon",
+      "to": "ult_basic_a_icon__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "ult_basic_b_icon",
+      "to": "ult_basic_b_icon__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "ult_dash_a_icon",
+      "to": "ult_dash_a_icon__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "ult_dash_b_icon",
+      "to": "ult_dash_b_icon__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "ult_iaido_a_icon",
+      "to": "ult_iaido_a_icon__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "ult_iaido_b_icon",
+      "to": "ult_iaido_b_icon__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "ult_orbit_a_icon",
+      "to": "ult_orbit_a_icon__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "ult_orbit_b_icon",
+      "to": "ult_orbit_b_icon__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "ult_wave_a_icon",
+      "to": "ult_wave_a_icon__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "ult_wave_b_icon",
+      "to": "ult_wave_b_icon__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "ult_whirl_a_icon",
+      "to": "ult_whirl_a_icon__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "ult_whirl_b_icon",
+      "to": "ult_whirl_b_icon__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "skill_basic_icon_a",
+      "to": "skill_basic_icon_a__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "skill_basic_icon_b",
+      "to": "skill_basic_icon_b__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "skill_wave_icon_a",
+      "to": "skill_wave_icon_a__wave_a",
+      "color": "#ff2a6d",
+      "color2": "#ffd319"
+    },
+    {
+      "from": "skill_wave_icon_b",
+      "to": "skill_wave_icon_b__wave_b",
+      "color": "#05d9e8",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "skill_cyclone_icon_a",
+      "to": "skill_cyclone_icon_a__whirl_a",
+      "color": "#ff1fb4",
+      "color2": "#ff8a1f"
+    },
+    {
+      "from": "skill_cyclone_icon_b",
+      "to": "skill_cyclone_icon_b__whirl_b",
+      "color": "#6a4bff",
+      "color2": "#3dffb0"
+    },
+    {
+      "from": "skill_iaido_icon_a",
+      "to": "skill_iaido_icon_a__iaido_a",
+      "color": "#ff4a1a",
+      "color2": "#ffe066"
+    },
+    {
+      "from": "skill_iaido_icon_b",
+      "to": "skill_iaido_icon_b__iaido_b",
+      "color": "#2f6bff",
+      "color2": "#9ff0ff"
+    },
+    {
+      "from": "skill_dash_icon_a",
+      "to": "skill_dash_icon_a__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "skill_dash_icon_b",
+      "to": "skill_dash_icon_b__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    },
+    {
+      "from": "skill_barrage_icon_a",
+      "to": "skill_barrage_icon_a__barrage_a",
+      "color": "#d4145a",
+      "color2": "#ff9e3d"
+    },
+    {
+      "from": "skill_barrage_icon_b",
+      "to": "skill_barrage_icon_b__barrage_b",
+      "color": "#00b3ff",
+      "color2": "#d9a0ff"
+    },
+    {
+      "from": "skill_orbit_icon_a",
+      "to": "skill_orbit_icon_a__orbit_a",
+      "color": "#ffd319",
+      "color2": "#ff4fa3"
+    },
+    {
+      "from": "skill_orbit_icon_b",
+      "to": "skill_orbit_icon_b__orbit_b",
+      "color": "#8a5cff",
+      "color2": "#00e5ff"
+    },
+    {
+      "from": "fx_ult_buff_swing",
+      "to": "fx_ult_buff_swing__basic_a",
+      "color": "#ff2244",
+      "color2": "#b967ff"
+    },
+    {
+      "from": "fx_ult_buff_swing",
+      "to": "fx_ult_buff_swing__basic_b",
+      "color": "#22ff7a",
+      "color2": "#7fd1ff"
+    },
+    {
+      "from": "fx_ult_rush_slash",
+      "to": "fx_ult_rush_slash__dash_a",
+      "color": "#ffae00",
+      "color2": "#ff3b3b"
+    },
+    {
+      "from": "fx_ult_rush_slash",
+      "to": "fx_ult_rush_slash__dash_b",
+      "color": "#00ffc8",
+      "color2": "#3a6bff"
+    }
+  ],
+  "_recolorsComment": "세팅별 변형 이펙트용 색 바꾼 시트 (from 시트의 채도 있는 픽셀 색상을 color로, recolorMinSaturation 미만은 그대로). data/visuals.json variants가 가리킴",
+  "recolorMinLightness": 0.22,
+  "density": {
+    "_comment": "그림 밀도: 게임 좌표 1칸에 도트 몇 개를 넣을지 (화면은 1/밀도로 그림). 캐릭터·이펙트·소품은 원본이 세밀해서 1.5, 아이콘·UI·타일은 원본이 거친 도트라 1. 아래 characters·effects·prop 크기는 밀도 1 기준(게임 좌표)이고, 처리할 때 밀도를 곱함",
+    "character": 1.5,
+    "effect": 1.5,
+    "prop": 1.5,
+    "icon": 1,
+    "tiles": 1,
+    "ui": 1
+  },
+  "recolorSplitShare": 0.5,
+  "_recolorComment": "세팅별 2색: color(주색, 어두운 쪽) + color2(보조색, 밝은 쪽). 바꿀 픽셀 중 어두운 쪽 recolorSplitShare 비율이 주색. 팔레트는 setupColors (참고용, 색 바꾸기 항목은 이 값으로 만듦)",
+  "setupColors": {
+    "wave_a": {
+      "primary": "#ff2a6d",
+      "secondary": "#ffd319",
+      "name": "진홍 + 금"
+    },
+    "wave_b": {
+      "primary": "#05d9e8",
+      "secondary": "#b967ff",
+      "name": "청록 + 보라"
+    },
+    "whirl_a": {
+      "primary": "#ff1fb4",
+      "secondary": "#ff8a1f",
+      "name": "자홍 + 주황"
+    },
+    "whirl_b": {
+      "primary": "#6a4bff",
+      "secondary": "#3dffb0",
+      "name": "남보라 + 민트"
+    },
+    "iaido_a": {
+      "primary": "#ff4a1a",
+      "secondary": "#ffe066",
+      "name": "주홍 + 연금"
+    },
+    "iaido_b": {
+      "primary": "#2f6bff",
+      "secondary": "#9ff0ff",
+      "name": "파랑 + 얼음"
+    },
+    "barrage_a": {
+      "primary": "#d4145a",
+      "secondary": "#ff9e3d",
+      "name": "루비 + 호박"
+    },
+    "barrage_b": {
+      "primary": "#00b3ff",
+      "secondary": "#d9a0ff",
+      "name": "하늘 + 라벤더"
+    },
+    "dash_a": {
+      "primary": "#ffae00",
+      "secondary": "#ff3b3b",
+      "name": "황금 + 빨강"
+    },
+    "dash_b": {
+      "primary": "#00ffc8",
+      "secondary": "#3a6bff",
+      "name": "아쿠아 + 파랑"
+    },
+    "orbit_a": {
+      "primary": "#ffd319",
+      "secondary": "#ff4fa3",
+      "name": "금 + 장미"
+    },
+    "orbit_b": {
+      "primary": "#8a5cff",
+      "secondary": "#00e5ff",
+      "name": "보라 + 청록"
+    },
+    "basic_a": {
+      "primary": "#ff2244",
+      "secondary": "#b967ff",
+      "name": "빨강 + 보라"
+    },
+    "basic_b": {
+      "primary": "#22ff7a",
+      "secondary": "#7fd1ff",
+      "name": "초록 + 하늘"
     }
   }
 }

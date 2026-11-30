@@ -9,7 +9,7 @@ import type { SandboxConfig } from '../sim/config';
 
 export interface SheetMeta {
   file: string;
-  kind: 'character' | 'effect' | 'icon' | 'tiles' | 'ui';
+  kind: 'character' | 'effect' | 'icon' | 'tiles' | 'ui' | 'prop';
   frameWidth: number;
   frameHeight: number;
   frames: number;
@@ -17,6 +17,8 @@ export interface SheetMeta {
   anims?: Record<string, [number, number]>;
   /** 캐릭터 발 위치 (프레임 높이 대비) */
   originY?: number;
+  /** 그림 밀도: 게임 좌표 1칸에 도트 몇 개 (없으면 1). 화면은 1/밀도 크기로 그림 */
+  density?: number;
 }
 export type Manifest = Record<string, SheetMeta>;
 
@@ -32,37 +34,286 @@ export interface FxDef {
   layer?: 'ground';
   /** 불투명도 (0~1). 한 번 재생하는 연출은 끝부분에서 서서히 사라짐 */
   alpha: number;
+  /** 합성 방식 (없으면 render.fxBlend). add: 빛처럼 더해짐(어두운 외곽선은 사라짐), normal: 그림 그대로 */
+  blend?: 'add' | 'normal';
+  /** 선(line) 모양일 때 길이 방향 대비 두께 배율 (0~1, 없으면 1 = 그림 비율 그대로). 작을수록 가늘고 날카로운 선 */
+  thickness?: number;
+}
+
+/**
+ * 캐릭터 시전 연출 (화면 전용, 판정 없음). 스킬을 쓸 때마다 캐릭터에 그림.
+ * shape: circle = 캐릭터 중심, cone = 공격 방향 앞쪽. duration: 초 또는 'cast'(그 시전의 시전 시간 동안).
+ * follow: 캐릭터를 따라다님(아니면 시전한 자리에 고정). lift: 몸 높이의 절반 × 이 비율만큼 위로 (0 = 발밑 바닥)
+ */
+export interface CastFxDef {
+  fx: string;
+  shape: 'circle' | 'cone';
+  radius: number;
+  duration: number | 'cast';
+  follow: boolean;
+  lift: number;
+  /** circle일 때 그림을 공격 방향으로 돌림 (오른쪽을 향한 그림) */
+  rotate?: boolean;
+}
+
+/**
+ * 궁극기 화면 연출 (타이밍은 data/ultimates.json windup·duration). 시전하면 월드를 어둡게(dim, 이펙트는 밝게 남음)하고
+ * 이름 배너를 띄움 → 연타 동안 약하게 흔들림 → 마무리 순간 섬광, 큰 흔들림, 순간 정지(hitstop: 시간을 scale배로 ms 동안)
+ */
+export interface UltimateShowConfig {
+  dim: { color: string; alpha: number; fade: number; hold: number };
+  shake: { hit: number; finish: number; finishMs: number };
+  flash: { color: string; ms: number };
+  hitstop: { scale: number; ms: number };
+  /** 시전 시간 동안 캐릭터 동작 반복 횟수 */
+  motionRepeat: number;
+  banner: { y: number; fontSize: number; subFontSize: number; slidePx: number; inMs: number; holdMs: number; outMs: number; color: string; subColor: string };
+  /** 타격감 단계 (sim이 emitImpact로 보냄: hit = 패턴 궁극기 추가 타격, finish = 패턴 궁극기 마무리). 흔들림 세기·길이(ms), 순간 정지(ms) */
+  impacts: Record<string, { shake: number; ms: number; hitstopMs: number }>;
+  /** 캐릭터 잔상 (궁극기 질주·버프 동안): interval초마다 지금 캐릭터 그림을 tints[궁극기 ID] 색으로 남기고 life초 동안 사라짐 */
+  ghost: { interval: number; life: number; alpha: number; tints: Record<string, string> };
+  /** 궁극기 버프 동안 바꿔 그릴 이펙트 키: 궁극기 ID → { 원래 키 → 바꿀 키 } (평타 휘두르기·타격을 궁극기 그림으로) */
+  buffFx: Record<string, Record<string, string>>;
+  /** 궁극기 시간 정지 동안 월드 흑백 정도 (0~1) */
+  timeStop: { grayscale: number };
+  /** 궁극기 버프 동안 캐릭터 머리 위 연격 수 (쌓일 때마다 popScale배로 튀었다 돌아옴). labels: 궁극기 ID → 이름 */
+  buffCounter: { fontSize: number; offsetY: number; popScale: number; popMs: number; color: string; labels: Record<string, string> };
+}
+
+/** 발도 자세 게이지 (캐릭터 머리 위 bodyHeight + offsetY): 모으는 중 color, 다 모으면 fullColor로 깜빡임(blinkSpeed 라디안/초) */
+export interface StanceGaugeConfig {
+  width: number;
+  height: number;
+  offsetY: number;
+  color: string;
+  fullColor: string;
+  backColor: string;
+  blinkSpeed: number;
+}
+
+/**
+ * a 세팅 손 조작 신호 (바닥에 은은하게, 빛처럼 더해 그림). 색은 스킬마다(세팅 색).
+ * 띠(거리 집중·날끝): 몸 가장자리 기준 범위를 판정과 같은 원으로. 범위 밖이면 alpha, 안이면 insideAlpha로 밝아지며 pulseSpeed(라디안/초)로 pulseAmount만큼 일렁임.
+ *   안쪽은 bodyAlpha배로 옅게 채우고 가장자리는 feather px에 걸쳐 부드럽게.
+ * 결정타: 대상 몸 가장자리 + approachGoal에 판정선, 그 둘레에 성공 구간 띠(누르면 성공하는 동안 고리가 지나가는 범위)를 고정해 그리고,
+ * 고리가 판정선 + approachRadius에서 좁혀 들어와 결정타 순간 판정선에 닿음. 성공 구간 안이면 밝게, 판정 뒤 성공은 successColor·실패는 missColor
+ */
+export interface MechanicCueConfig {
+  colors: Record<string, string>;
+  alpha: number;
+  insideAlpha: number;
+  bodyAlpha: number;
+  feather: number;
+  pulseSpeed: number;
+  pulseAmount: number;
+  approachRadius: number;
+  approachGoal: number;
+  /** 반전 베기 화살표: 꺾쇠 수, 꺾쇠 크기, 간격, 지금 누르면 성공일 때 진하기 배율 */
+  reversalArrows: number;
+  reversalSize: number;
+  reversalSpacing: number;
+  reversalBoost: number;
+  successColor: string;
+  missColor: string;
+  /** 캐릭터 둘레 띠(날끝)는 회오리 이펙트에 묻히지 않게 이 배율만큼 진하게 (1 넘으면 잘림) */
+  playerBandBoost: number;
+}
+
+/**
+ * 피해 숫자 (던파식 개별 / 합계).
+ * 개별: 타격마다 (글자 크기 × individualScale) individualMs 동안 individualRise만큼 떠오르며 사라짐 (궁극기 강조는 크게).
+ * 합계: 시전 1회(잔상·잔영 재시전 포함)의 피해를 더해, 그 시전 피해가 totalGap초 동안 더 들어오지 않으면 대상 머리 위(몸 높이 + totalOffsetY)에
+ * 일반 피해 숫자처럼 크게 띄움 (totalPopScale배로 튀었다가 totalMs 동안 totalRise만큼 떠오르며 사라짐). 타격이 totalMinHits번 미만이면 띄우지 않음.
+ * 궁극기는 한 번의 모든 피해를 더해 ultimateGap초 동안 더 들어오지 않으면(지속형까지 다 끝난 뒤) ultimateTotalScale배 크기로.
+ * 모든 피해 숫자는 블룸 없는 전용 카메라로 이펙트 위에 그림.
+ * 손 조작 보너스를 받은 타격·시전은 bonusColor
+ */
+export interface DamageNumbersConfig {
+  individualScale: number;
+  individualMs: number;
+  individualRise: number;
+  individualAlpha: number;
+  totalGap: number;
+  /** 시전 효과가 끝나지 않아도 마지막 피해에서 이만큼(초) 지나면 합계를 띄움 */
+  totalMaxWait: number;
+  /** 같은 대상에 새 합계가 뜨면 이전 합계가 이 시간(ms) 동안 그 자리에서 사라짐 */
+  totalPushMs: number;
+  ultimateGap: number;
+  ultimateTotalScale: number;
+  totalMinHits: number;
+  /** 연타 합계(쿨타임 없는 스킬을 이어 쓰는 동안 누적해 떠 있는 합계)가 커질 때 튀는 배율과 시간(ms) */
+  chainBumpScale: number;
+  chainBumpMs: number;
+  totalFontSize: number;
+  totalColor: string;
+  /** 궁극기 합계 색 */
+  ultimateTotalColor: string;
+  totalMs: number;
+  totalRise: number;
+  totalPopScale: number;
+  totalPopMs: number;
+  totalOffsetY: number;
+  /** 합계 앞에 붙일 글 (빈 문자열이면 숫자만) */
+  totalLabel: string;
+  /** 합계가 화면 가장자리·HUD와 띄우는 최소 간격 (화면 단위 px) */
+  totalScreenPad: number;
+  bonusColor: string;
+  /** 피해 숫자 단위 기본값 (화면에서 키로 바꾸면 브라우저에 저장된 선택이 우선): full = 1,234,567 / short = 1.23M */
+  format: DamageFormat;
+}
+
+/** 피해 숫자 단위: full = 쉼표 숫자 전체, short = K·M·B·T 단위 (유효숫자 3자리) */
+export type DamageFormat = 'full' | 'short';
+export const DAMAGE_FORMATS: readonly DamageFormat[] = ['full', 'short'];
+const SHORT_UNITS = ['', 'K', 'M', 'B', 'T'] as const;
+
+/** 피해·DPS 숫자를 고른 단위로 (게임의 모든 피해 표시가 이 함수 하나를 씀) */
+export function formatDamage(n: number, format: DamageFormat): string {
+  const v = Math.round(n);
+  if (format === 'full' || Math.abs(v) < 1000) return v.toLocaleString('en-US');
+  let unit = Math.min(SHORT_UNITS.length - 1, Math.floor(Math.log10(Math.abs(v)) / 3));
+  let x = v / 1000 ** unit;
+  // 반올림으로 1000이 되면 다음 단위로 (999.95K → 1.00M)
+  const digits = (y: number) => (Math.abs(y) < 10 ? 2 : Math.abs(y) < 100 ? 1 : 0);
+  if (Math.abs(Number(x.toFixed(digits(x)))) >= 1000 && unit < SHORT_UNITS.length - 1) {
+    unit += 1;
+    x = v / 1000 ** unit;
+  }
+  return `${x.toFixed(digits(x))}${SHORT_UNITS[unit]}`;
+}
+
+/** 빛 웅덩이: 바닥에 더해지는 부드러운 색 빛 */
+export interface LightDef {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  alpha: number;
+}
+
+/** 월드 화면 후처리 (월드 카메라에만, HUD 글자는 영향 없음) */
+export interface RenderConfig {
+  /** 밝은 부분(threshold 이상)만 번지게 더함. Phaser.Actions.AddEffectBloom 설정 */
+  bloom: { threshold: number; blurRadius: number; blurSteps: number; blurQuality: number; amount: number };
+  /** 화면 가장자리 어둡게 (radius·strength는 0~1) */
+  vignette: { radius: number; strength: number; color: string };
+  fxBlend: 'add' | 'normal';
+}
+
+/** 경기장 주변 환경. 좌표는 경기장 기준(px), 판정에는 영향 없음(그리기만) */
+export interface EnvironmentConfig {
+  /** 경기장 밖 바닥을 어둡게 덮음 */
+  outsideShade: { color: string; alpha: number };
+  /** 경기장 위쪽 가장자리를 따라 늘어선 건물 벽 (시트를 무작위로 이어 붙임). aboveColor: 벽 위쪽(건물 너머)을 채우는 색 */
+  wall: { sheets: string[]; seed: number; aboveColor: string };
+  /** 소품: 아래 가운데가 (x, y). light가 있으면 그 자리 바닥에 빛 웅덩이 (lightY: 소품 기준 위치에서 빛 중심까지 y) */
+  props: { sheet: string; x: number; y: number; flip?: boolean; light?: Omit<LightDef, 'x' | 'y'> & { lightY?: number } }[];
+  /** 경기장 안 바닥 장식 (시트의 프레임 중 무작위, 가장자리에서 margin 안쪽) */
+  decals: { sheet: string; count: number; seed: number; margin: number; alpha: number; scale: number; frames: number[] };
+  /** 소품과 상관없는 빛 웅덩이 */
+  lights: LightDef[];
+  /** 빛 웅덩이 그림 해상도 (px, 코드로 만드는 원형 그라데이션) */
+  lightTextureSize: number;
 }
 
 export interface VisualsConfig {
+  /** 화면에 보이는 게임 좌표 범위 */
   view: { width: number; height: number };
+  /** 캔버스 해상도 배율: 캔버스 = view × pixelDensity × 정수배. 밀도 1.5 그림이 화면에서 정수 픽셀로 찍히게 */
+  pixelDensity: number;
   fxFps: number;
-  player: { prefix: string; idleFps: number; runFps: number; skillMotions: Record<string, string> };
+  /** bodyHeight: 플레이어 몸 높이(px, 발에서 머리까지). 플레이어 몸에 붙는 연출을 올리는 기준 */
+  /** skillMotionRepeat: 시전 시간 동안 동작을 몇 번 반복할지 (없으면 1) */
+  /**
+   * faceMoveSkills: 시전 중 바라보는 방향을 따로 정하는 스킬 (사방을 베는 회전처럼 방향이 판정과 무관한 스킬).
+   * 최근 faceHitWindow초 안에 맞은 적이 있으면 그중 가장 가까운 적, 없으면 이동 방향(멈춰 있으면 마지막 이동 방향)
+   */
+  player: {
+    prefix: string;
+    idleFps: number;
+    runFps: number;
+    bodyHeight: number;
+    skillMotions: Record<string, string>;
+    skillMotionRepeat?: Record<string, number>;
+    faceMoveSkills?: string[];
+    faceHitWindow?: number;
+  };
   enemies: { walkFps: number; idleFps: number; sprites: Record<string, string> };
   shadow: { alpha: number; widthRatio: number; heightRatio: number };
   /** 이펙트 키(sim 도형의 key) → 스프라이트 */
   fx: Record<string, FxDef>;
   /** 그리지 않을 이펙트 키 (다른 연출이 대신 보여줌) */
   hidden: string[];
-  /** 스킬 ID → 아이콘 시트 */
-  icons: Record<string, string>;
+  /** 스킬 ID → 캐릭터 시전 연출 */
+  castFx: Record<string, CastFxDef>;
+  /**
+   * 세팅별 변형: 무기(스킬 + 방향)를 끼면 그 스킬의 이펙트 키를 다른 그림으로 (fx 값에 덮어씀).
+   * 스킬 ID → 'a' | 'b' → 이펙트 키 → 바꿀 값(sheet 필수)
+   */
+  variants: Record<string, Partial<Record<'a' | 'b', Record<string, Partial<FxDef> & { sheet: string }>>>>;
+  /** 스킬 ID → 아이콘 시트: 기본, 그리고 그 스킬의 a/b 무기를 꼈을 때 (없으면 기본) */
+  icons: Record<string, { base: string; a?: string; b?: string }>;
+  /** 궁극기 ID → 아이콘 시트 */
+  ultimateIcons: Record<string, string>;
   floor: { sheet: string; base: number[]; decals: number[]; decalChance: number; seed: number };
+  render: RenderConfig;
+  ultimate: UltimateShowConfig;
+  stanceGauge: StanceGaugeConfig;
+  mechanicCue: MechanicCueConfig;
+  damageNumbers: DamageNumbersConfig;
+  /** 이펙트 투명도 옵션: 불투명도 배율 단계 (0 초과 1 이하, 첫 값이 기본) */
+  fxOpacity: { levels: number[] };
+  /**
+   * 보스 가시성: 보스 몸 상자를 가리는 이펙트는 가린 비율만큼 투명하게(다 가리면 투명도 × coverAlpha),
+   * outlineKinds 적은 이펙트 위 층에 외곽 빛(outlineColor, 세기 outlineStrength, 두께 outlineDistance px, 품질 outlineQuality, 불투명도 outlineAlpha)
+   */
+  bossClarity: { coverAlpha: number; outlineKinds: string[]; outlineColor: string; outlineStrength: number; outlineDistance: number; outlineQuality: number; outlineAlpha: number };
+  /**
+   * 카메라 따라가기: 평소 followLerp, 돌진 중(과 끝난 뒤 dashHold초)에는 dashLerp로 느리게 따라가
+   * 연달아 왕복하는 돌진에도 화면이 덜 흔들림 (0~1, 클수록 바로 따라감).
+   * 보스 중심: 보스를 조준하고 있으면(자동 조준 '가장 강한 적') 캐릭터 대신 캐릭터 → 보스 사이 focusWeight 지점을 따라감
+   * (캐릭터에서 가로 최대 focusMaxOffset, 세로 최대 focusMaxOffsetY px). 보스를 축으로 오가는 동작에도 화면이 거의 고정됨
+   */
+  camera: { followLerp: number; dashLerp: number; dashHold: number; focusWeight: number; focusMaxOffset: number; focusMaxOffsetY: number };
+  environment: EnvironmentConfig;
+  /** 자동 조준 대상 표시 (적 둘레 모서리 괄호). color: 보스 세팅 대상, clusterColor: 파밍 세팅 무리 */
+  lockOn: { color: string; clusterColor: string; padding: number; cornerLength: number; lineWidth: number };
   /** cameraMargin: 카메라가 경기장 밖으로 더 볼 수 있는 여백(px, 벽 근처에서도 플레이어가 가운데에 가깝게) */
   arena: { cameraMargin: number; borderColor: string; borderWidth: number; borderAlpha: number };
-  hud: { slotGap: number; bottomMargin: number; fontSize: number; bossBarTop: number };
+  /** mainSkill: 지금 상황에서 피해를 가장 많이 내는 스킬 슬롯 표시 (테두리 + 슬롯 아래 막대 + 키 글자색) */
+  hud: {
+    slotGap: number;
+    bottomMargin: number;
+    fontSize: number;
+    bossBarTop: number;
+    mainSkill: { color: string; barHeight: number; barGap: number };
+  };
 }
 
 export const manifest = manifestRaw as unknown as Manifest;
 export const visualsConfig = visualsRaw as VisualsConfig;
 
+/** 시트의 그림 밀도 (게임 좌표 1칸에 도트 몇 개). 그림을 게임 좌표 크기로 그리려면 1/밀도로 줄임 */
+export const densityOf = (key: string): number => manifest[key]?.density ?? 1;
+
+/** 기본 방향 (모든 캐릭터 동작에 필수). 왼쪽은 오른쪽을 뒤집어 씀 */
 export const DIRECTIONS = ['down', 'up', 'right'] as const;
-export type Direction = (typeof DIRECTIONS)[number];
+/** 대각선 방향 (있으면 씀, 없으면 가까운 기본 방향으로 대체). 왼쪽 대각선은 뒤집어 씀 */
+export const DIAGONALS = ['down_right', 'up_right'] as const;
+export type Direction = (typeof DIRECTIONS)[number] | (typeof DIAGONALS)[number];
 
 /** UI 부품 (tools/art/sprites.json의 ui.parts) */
 export const UI_PARTS = ['slot_ready', 'slot_active', 'slot_cooldown', 'bar_frame', 'bar_fill', 'panel', 'enemy_bar_frame'] as const;
 
-/** 방향 각도 → 시트 방향 (왼쪽은 오른쪽 시트를 뒤집음) */
-export function directionOf(angle: number): { dir: Direction; flip: boolean } {
+/**
+ * 방향 각도 → 시트 방향 (왼쪽은 오른쪽 시트를 뒤집음). 8방향 45도 구간으로 나누고, 대각선 구간인데
+ * 그 동작의 대각선 시트가 없으면(has가 false) 4방향으로 대체
+ */
+export function directionOf(angle: number, has: (dir: Direction) => boolean = () => false): { dir: Direction; flip: boolean } {
+  // 0 오른쪽, 1 오른쪽 아래, 2 아래, 3 왼쪽 아래, 4 왼쪽, 5 왼쪽 위, 6 위, 7 오른쪽 위 (화면 좌표는 y가 아래)
+  const sector = (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8);
+  if ((sector === 1 || sector === 3) && has('down_right')) return { dir: 'down_right', flip: sector === 3 };
+  if ((sector === 5 || sector === 7) && has('up_right')) return { dir: 'up_right', flip: sector === 5 };
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   if (Math.abs(c) >= Math.abs(s)) return { dir: 'right', flip: c < 0 };
@@ -73,7 +324,28 @@ export const playerSheet = (v: VisualsConfig, motion: string, dir: Direction) =>
 export const enemySheet = (v: VisualsConfig, kind: string, dir: Direction) => `${v.enemies.sprites[kind]}_idle_walk_${dir}`;
 
 /** 설정이 가리키는 스프라이트가 모두 있는지 */
-export function validateVisuals(v: VisualsConfig, m: Manifest, sandbox: SandboxConfig, skillIds: string[]): string[] {
+/** 이펙트 키의 그림: 장착한 무기의 스킬·방향 변형이 있으면 그것을 덮어씀 */
+export function fxFor(v: VisualsConfig, key: string, weapon?: { skillId: string; dir: 'a' | 'b' }): FxDef | undefined {
+  const base = v.fx[key];
+  const over = weapon ? v.variants[weapon.skillId]?.[weapon.dir]?.[key] : undefined;
+  return base && over ? { ...base, ...over } : base;
+}
+
+/** 슬롯 아이콘: 장착한 무기가 이 스킬의 a/b 방향이면 그 아이콘, 아니면 기본 */
+export function skillIcon(v: VisualsConfig, skillId: string, weapon?: { skillId: string; dir: 'a' | 'b' }): string | undefined {
+  const set = v.icons[skillId];
+  if (!set) return undefined;
+  return (weapon?.skillId === skillId ? set[weapon.dir] : undefined) ?? set.base;
+}
+
+export function validateVisuals(
+  v: VisualsConfig,
+  m: Manifest,
+  sandbox: SandboxConfig,
+  skillIds: string[],
+  extraFx: string[] = [],
+  ultimateIds: string[] = [],
+): string[] {
   const errors: string[] = [];
   const need = (key: string, kind: SheetMeta['kind'], where: string) => {
     const s = m[key];
@@ -83,15 +355,49 @@ export function validateVisuals(v: VisualsConfig, m: Manifest, sandbox: SandboxC
   const motions = new Set(['idle', 'run', ...Object.values(v.player.skillMotions)]);
   for (const motion of motions) for (const dir of DIRECTIONS) need(playerSheet(v, motion, dir), 'character', `player.${motion}`);
   for (const id of skillIds) if (!v.player.skillMotions[id]) errors.push(`player.skillMotions: 스킬 ${id}의 동작 없음`);
+  if (!(v.player.bodyHeight > 0)) errors.push('player.bodyHeight는 0보다 커야 함');
+  for (const id of v.player.faceMoveSkills ?? []) if (!skillIds.includes(id)) errors.push(`player.faceMoveSkills: 알 수 없는 스킬 ${id}`);
+  if (v.player.faceMoveSkills?.length && !(v.player.faceHitWindow! > 0)) errors.push('player.faceHitWindow는 0보다 커야 함 (faceMoveSkills가 있을 때)');
+  for (const [id, n] of Object.entries(v.player.skillMotionRepeat ?? {})) {
+    if (!skillIds.includes(id)) errors.push(`player.skillMotionRepeat: 알 수 없는 스킬 ${id}`);
+    if (!(Number.isInteger(n) && n >= 1)) errors.push(`player.skillMotionRepeat.${id}는 1 이상의 정수`);
+  }
   for (const [key, fx] of Object.entries(v.fx)) {
     need(fx.sheet, 'effect', `fx.${key}`);
     if (fx.mode !== 'once' && fx.mode !== 'loop') errors.push(`fx.${key}.mode는 once 또는 loop`);
     if (!(fx.scale > 0)) errors.push(`fx.${key}.scale은 0보다 커야 함`);
     if (!(fx.alpha > 0 && fx.alpha <= 1)) errors.push(`fx.${key}.alpha는 0 초과 1 이하`);
+    if (fx.thickness !== undefined && !(fx.thickness > 0 && fx.thickness <= 1)) errors.push(`fx.${key}.thickness는 0 초과 1 이하`);
   }
-  for (const [skillId, icon] of Object.entries(v.icons)) {
+  for (const [skillId, c] of Object.entries(v.castFx)) {
+    const where = `castFx.${skillId}`;
+    if (!skillIds.includes(skillId)) errors.push(`${where}: 알 수 없는 스킬`);
+    if (!v.fx[c.fx]) errors.push(`${where}: 이펙트 키 ${c.fx} 없음 (fx에 추가)`);
+    if (c.shape !== 'circle' && c.shape !== 'cone') errors.push(`${where}.shape는 circle 또는 cone`);
+    if (!(c.radius > 0)) errors.push(`${where}.radius는 0보다 커야 함`);
+    if (!(c.duration === 'cast' || c.duration > 0)) errors.push(`${where}.duration은 0보다 큰 초 또는 'cast'`);
+    if (!(c.lift >= 0 && c.lift <= 1)) errors.push(`${where}.lift는 0~1`);
+  }
+  for (const [skillId, dirs] of Object.entries(v.variants)) {
+    if (!skillIds.includes(skillId)) errors.push(`variants: 알 수 없는 스킬 ${skillId}`);
+    for (const [dir, keys] of Object.entries(dirs)) {
+      if (dir !== 'a' && dir !== 'b') errors.push(`variants.${skillId}: 방향은 a 또는 b (${dir})`);
+      for (const [key, o] of Object.entries(keys ?? {})) {
+        const where = `variants.${skillId}.${dir}.${key}`;
+        if (!v.fx[key]) errors.push(`${where}: 바꿀 이펙트 키가 fx에 없음`);
+        need(o.sheet, 'effect', where);
+      }
+    }
+  }
+  // 궁극기 등 데이터가 가리키는 이펙트 키
+  for (const key of extraFx) if (!v.fx[key]) errors.push(`fx: 이펙트 키 ${key} 없음 (궁극기 이펙트)`);
+  for (const [skillId, set] of Object.entries(v.icons)) {
     if (!skillIds.includes(skillId)) errors.push(`icons: 알 수 없는 스킬 ${skillId}`);
-    need(icon, 'icon', `icons.${skillId}`);
+    for (const [variant, icon] of Object.entries(set)) if (icon) need(icon, 'icon', `icons.${skillId}.${variant}`);
+  }
+  for (const id of ultimateIds) {
+    if (!v.ultimateIcons[id]) errors.push(`ultimateIcons: 궁극기 ${id}의 아이콘 없음`);
+    else need(v.ultimateIcons[id]!, 'icon', `ultimateIcons.${id}`);
   }
   for (const m2 of sandbox.modes) {
     for (const g of m2.groups) {
@@ -99,6 +405,98 @@ export function validateVisuals(v: VisualsConfig, m: Manifest, sandbox: SandboxC
       else for (const dir of DIRECTIONS) need(enemySheet(v, g.sprite, dir), 'character', `enemies.${g.sprite}`);
     }
   }
+  const isColor = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
+  if (!(v.pixelDensity >= 1)) errors.push('pixelDensity는 1 이상');
+  for (const [key, s] of Object.entries(m)) if (s.density !== undefined && !(s.density > 0)) errors.push(`manifest ${key}: density는 0보다 커야 함`);
+  // 네온 발광
+  const r = v.render;
+  if (!(r.bloom.threshold >= 0 && r.bloom.threshold <= 1)) errors.push('render.bloom.threshold는 0~1');
+  for (const k of ['blurRadius', 'blurSteps', 'amount'] as const) if (!(r.bloom[k] > 0)) errors.push(`render.bloom.${k}는 0보다 커야 함`);
+  if (!(r.vignette.radius > 0 && r.vignette.radius <= 1 && r.vignette.strength >= 0 && r.vignette.strength <= 1)) errors.push('render.vignette: radius·strength는 0~1');
+  if (!isColor(r.vignette.color)) errors.push('render.vignette.color는 #rrggbb');
+  const db = v.mechanicCue;
+  if (
+    !db ||
+    !Object.values(db.colors).every(isColor) ||
+    !isColor(db.successColor) ||
+    !isColor(db.missColor) ||
+    !(db.approachGoal >= 0) ||
+    !(Number.isInteger(db.reversalArrows) && db.reversalArrows >= 1) ||
+    ![db.reversalSize, db.reversalSpacing, db.reversalBoost].every((x) => x > 0) ||
+    ![db.alpha, db.insideAlpha, db.bodyAlpha, db.pulseAmount].every((a) => a >= 0 && a <= 1) ||
+    ![db.feather, db.pulseSpeed, db.approachRadius, db.playerBandBoost].every((x) => x > 0)
+  )
+    errors.push('mechanicCue: 색은 #rrggbb, alpha·insideAlpha·bodyAlpha·pulseAmount 0~1, feather·pulseSpeed·approachRadius·playerBandBoost > 0');
+  for (const id of Object.keys(db?.colors ?? {})) if (!skillIds.includes(id)) errors.push(`mechanicCue.colors: 알 수 없는 스킬 ${id}`);
+  const dn = v.damageNumbers;
+  if (
+    !dn ||
+    ![dn.individualScale, dn.individualMs, dn.individualRise, dn.totalGap, dn.totalMaxWait, dn.totalPushMs, dn.ultimateGap, dn.ultimateTotalScale, dn.totalFontSize, dn.totalMs, dn.totalRise, dn.totalPopMs, dn.chainBumpMs].every((x) => x > 0) ||
+    !(dn.chainBumpScale >= 1) ||
+    !(dn.individualAlpha > 0 && dn.individualAlpha <= 1) ||
+    !(dn.totalPopScale >= 1) ||
+    !(dn.totalOffsetY >= 0) ||
+    !(dn.totalScreenPad >= 0) ||
+    !(Number.isInteger(dn.totalMinHits) && dn.totalMinHits >= 1) ||
+    !isColor(dn.totalColor) ||
+    !isColor(dn.ultimateTotalColor) ||
+    !isColor(dn.bonusColor) ||
+    !DAMAGE_FORMATS.includes(dn.format)
+  )
+    errors.push(`damageNumbers: 크기·시간 > 0, individualAlpha 0 초과 1 이하, totalPopScale >= 1, totalOffsetY >= 0, totalMinHits 1 이상 정수, 색 #rrggbb, format은 ${DAMAGE_FORMATS.join('/')}`);
+  const cm = v.camera;
+  if (!cm || !(cm.followLerp > 0 && cm.followLerp <= 1) || !(cm.dashLerp > 0 && cm.dashLerp <= 1) || !(cm.dashHold >= 0) || !(cm.focusWeight >= 0 && cm.focusWeight <= 1) || !(cm.focusMaxOffset >= 0) || !(cm.focusMaxOffsetY >= 0))
+    errors.push('camera: followLerp·dashLerp 0 초과 1 이하, dashHold·focusMaxOffset >= 0, focusWeight 0~1');
+  const fo = v.fxOpacity;
+  if (!fo || !Array.isArray(fo.levels) || fo.levels.length === 0 || !fo.levels.every((x) => x > 0 && x <= 1)) errors.push('fxOpacity.levels: 0 초과 1 이하 값 1개 이상');
+  const bcl = v.bossClarity;
+  if (!bcl || !(bcl.coverAlpha >= 0 && bcl.coverAlpha <= 1) || !Array.isArray(bcl.outlineKinds) || !isColor(bcl.outlineColor) || ![bcl.outlineStrength, bcl.outlineDistance, bcl.outlineQuality].every((x) => x > 0) || !(bcl.outlineAlpha > 0 && bcl.outlineAlpha <= 1))
+    errors.push('bossClarity: coverAlpha·outlineAlpha 0~1, outlineKinds 배열, outlineColor #rrggbb, outlineStrength·outlineDistance·outlineQuality > 0');
+  const sg = v.stanceGauge;
+  if (!sg || !(sg.width > 0 && sg.height > 0 && sg.offsetY >= 0 && sg.blinkSpeed > 0) || ![sg.color, sg.fullColor, sg.backColor].every(isColor))
+    errors.push('stanceGauge: width·height·blinkSpeed > 0, offsetY >= 0, 색은 #rrggbb');
+  const u = v.ultimate;
+  if (!(u.dim.alpha >= 0 && u.dim.alpha <= 1) || !isColor(u.dim.color) || !(u.dim.fade > 0) || !(u.dim.hold >= 0)) errors.push('ultimate.dim: alpha 0~1, color #rrggbb, fade > 0, hold >= 0');
+  if (!(u.hitstop.scale > 0 && u.hitstop.scale <= 1) || !(u.hitstop.ms >= 0)) errors.push('ultimate.hitstop: scale 0 초과 1 이하, ms >= 0');
+  if (!(Number.isInteger(u.motionRepeat) && u.motionRepeat >= 1)) errors.push('ultimate.motionRepeat는 1 이상의 정수');
+  if (!isColor(u.flash.color) || !isColor(u.banner.color) || !isColor(u.banner.subColor)) errors.push('ultimate: 색은 #rrggbb');
+  for (const lvl of ['hit', 'finish']) {
+    const im = u.impacts?.[lvl];
+    if (!im || !(im.shake >= 0 && im.ms >= 0 && im.hitstopMs >= 0)) errors.push(`ultimate.impacts.${lvl}: shake·ms·hitstopMs는 0 이상`);
+  }
+  if (!(u.ghost.interval > 0 && u.ghost.life > 0 && u.ghost.alpha > 0 && u.ghost.alpha <= 1)) errors.push('ultimate.ghost: interval·life > 0, alpha 0 초과 1 이하');
+  for (const [id, c] of Object.entries(u.ghost.tints)) if (!isColor(c)) errors.push(`ultimate.ghost.tints.${id}는 #rrggbb`);
+  for (const [id, map] of Object.entries(u.buffFx)) for (const [from, to] of Object.entries(map)) if (!v.fx[to]) errors.push(`ultimate.buffFx.${id}.${from}: fx ${to} 없음`);
+  if (!(u.timeStop?.grayscale >= 0 && u.timeStop.grayscale <= 1)) errors.push('ultimate.timeStop.grayscale는 0~1');
+  const bc = u.buffCounter;
+  if (!(bc.fontSize > 0 && bc.popScale >= 1 && bc.popMs > 0) || !isColor(bc.color)) errors.push('ultimate.buffCounter: fontSize·popMs > 0, popScale >= 1, color #rrggbb');
+  for (const [key, fx] of Object.entries(v.fx)) if (fx.blend && fx.blend !== 'add' && fx.blend !== 'normal') errors.push(`fx.${key}.blend는 add 또는 normal`);
+  // 환경
+  const env = v.environment;
+  if (!isColor(env.outsideShade.color) || !(env.outsideShade.alpha >= 0 && env.outsideShade.alpha <= 1)) errors.push('environment.outsideShade: color는 #rrggbb, alpha는 0~1');
+  if (env.wall.sheets.length === 0) errors.push('environment.wall.sheets가 비어 있음');
+  if (!isColor(env.wall.aboveColor)) errors.push('environment.wall.aboveColor는 #rrggbb');
+  env.wall.sheets.forEach((s, i) => need(s, 'prop', `environment.wall.sheets[${i}]`));
+  const checkLight = (l: { radius: number; color: string; alpha: number }, where: string) => {
+    if (!(l.radius > 0) || !isColor(l.color) || !(l.alpha > 0 && l.alpha <= 1)) errors.push(`${where}: radius > 0, color #rrggbb, alpha 0 초과 1 이하`);
+  };
+  env.props.forEach((p, i) => {
+    need(p.sheet, 'prop', `environment.props[${i}]`);
+    if (p.light) checkLight(p.light, `environment.props[${i}].light`);
+  });
+  need(env.decals.sheet, 'effect', 'environment.decals');
+  if (!(env.decals.scale > 0)) errors.push('environment.decals.scale은 0보다 커야 함');
+  const decalFrames = m[env.decals.sheet]?.frames ?? 0;
+  if (env.decals.frames.length === 0 || env.decals.frames.some((f) => !(Number.isInteger(f) && f >= 0 && f < decalFrames))) errors.push('environment.decals.frames: 시트 안의 프레임 번호');
+  if (!(Number.isInteger(env.decals.count) && env.decals.count >= 0)) errors.push('environment.decals.count는 0 이상의 정수');
+  if (!(env.decals.margin >= 0 && env.decals.margin * 2 < Math.min(sandbox.arena.width, sandbox.arena.height))) errors.push('environment.decals.margin이 경기장보다 큼');
+  env.lights.forEach((l, i) => checkLight(l, `environment.lights[${i}]`));
+  if (!(env.lightTextureSize >= 16)) errors.push('environment.lightTextureSize는 16 이상');
+  if (!/^#[0-9a-fA-F]{6}$/.test(v.hud.mainSkill.color)) errors.push('hud.mainSkill.color는 #rrggbb');
+  if (!(v.hud.mainSkill.barHeight > 0 && v.hud.mainSkill.barGap >= 0)) errors.push('hud.mainSkill: barHeight > 0, barGap >= 0');
+  if (v.hud.mainSkill.barGap + v.hud.mainSkill.barHeight > v.hud.bottomMargin) errors.push('hud.mainSkill: 막대가 화면 아래로 넘침 (barGap + barHeight <= bottomMargin)');
+  for (const c of [v.lockOn.color, v.lockOn.clusterColor]) if (!/^#[0-9a-fA-F]{6}$/.test(c)) errors.push(`lockOn 색 ${c}는 #rrggbb`);
+  if (!(v.lockOn.padding >= 0 && v.lockOn.cornerLength > 0 && v.lockOn.lineWidth > 0)) errors.push('lockOn: padding >= 0, cornerLength > 0, lineWidth > 0');
   need(v.floor.sheet, 'tiles', 'floor');
   const tiles = m[v.floor.sheet]?.frames ?? 0;
   for (const i of [...v.floor.base, ...v.floor.decals]) if (!(i >= 0 && i < tiles)) errors.push(`floor: 타일 번호 ${i}가 범위 밖`);

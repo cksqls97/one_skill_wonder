@@ -48,6 +48,26 @@ export function getSetStatuses(data: GameData, loadout: Loadout): SetStatus[] {
   });
 }
 
+/**
+ * 스킬별 투자 장비 수: 장착한 장비 중 그 스킬을 겨냥한 장비 개수.
+ * 스킬 특화 세트 장비는 세트의 특화 스킬, 그 밖의 장비는 수정자가 스킬을 직접 지정하면 그 스킬로 셉니다.
+ * 태그 계열(예: 검술 계열 세트, 투사체 태그)이나 범용 장비는 어느 스킬에도 세지 않습니다.
+ * 장비 한 개는 한 스킬에 한 번만 셉니다.
+ */
+export function skillInvestment(data: GameData, loadout: Loadout): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const itemId of new Set(Object.values(loadout))) {
+    const item = itemId ? data.items.get(itemId) : undefined;
+    if (!item) continue;
+    const skills = new Set<string>();
+    const focus = item.setId ? data.sets.get(item.setId)?.focus : undefined;
+    if (focus?.scope === 'skill') skills.add(focus.target);
+    for (const m of item.modifiers) if (m.scope === 'skill' && m.target) skills.add(m.target);
+    for (const s of skills) counts[s] = (counts[s] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** 장착한 장비와 활성 세트 단계의 모든 수정자를 모읍니다. */
 export function collectModifiers(data: GameData, loadout: Loadout): SourcedModifier[] {
   const result: SourcedModifier[] = [];

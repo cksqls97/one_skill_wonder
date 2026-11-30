@@ -1,7 +1,9 @@
 // 원본 픽셀 아트(assets/raw)를 게임용 스프라이트 시트로 바꾸는 후처리.
 // 사용: node tools/art/process.mjs [번호들...]   (번호를 주지 않으면 전부)
 // 1) 크로마키(#00FF00) 배경 제거  2) 프레임 분리  3) 도트 크기로 축소(칸마다 가장 많은 색)
-// 4) 프레임 칸에 배치(캐릭터는 발 위치, 이펙트는 시트 공통 기준)  5) 시트 PNG + manifest.json 저장
+// 4) 정리(팔레트 맞춤, 평평한 면의 잡색·외딴 점 제거, sprites.json의 cleanup)
+// 5) 프레임 칸에 배치(캐릭터는 발 위치, 이펙트는 시트 공통 기준)  6) 시트 PNG + manifest.json 저장
+// 7) 색 바꾼 시트(sprites.json recolors): 처리된 시트의 색상(hue)만 바꿔 새 시트로 (세팅별 변형 이펙트)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,13 +155,82 @@ function downscale(img, box, scale) {
   return out;
 }
 
-/** src를 dst의 (dx, dy)에 복사 (벗어나는 부분은 자름) */
-function blit(src, dst, dx, dy) {
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const PALETTE = (cfg.cleanup?.palette ?? []).map(hexRgb);
+/** 종류별 그림 밀도 (sprites.json density). 크기 설정은 게임 좌표 기준이라 처리할 때 곱함 */
+const densityOf = (kind) => cfg.density?.[kind] ?? 1;
+const dense = (kind, n) => Math.round(n * densityOf(kind));
+const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+/**
+ * 축소 뒤 정리. 원본이 격자를 정확히 지키지 않아 축소하면 생기는 지저분함을 줄임.
+ * - palette: 팔레트에서 가까운 색(paletteMaxDistance 안)으로 맞춤 (축소 평균으로 생긴 중간색 제거)
+ * - speckle: 상하좌우 네 칸이 모두 같은 색인데 혼자 비슷한(speckleDistance 안) 다른 색인 점을 그 색으로
+ *   (대각선에 같은 색이 있으면 의도한 체커보드 디더링으로 보고 그대로 둠)
+ * - isolated: 주변 여덟 칸이 모두 투명한 외딴 점 제거 (이펙트는 불꽃 점이 의도일 수 있어 종류별로 끔)
+ */
+function cleanup(img, kind) {
+  const c = cfg.cleanup;
+  const rules = c?.kinds?.[kind];
+  if (!rules) return img;
+  const { width: w, height: h, data: d } = img;
+  const at = (x, y) => (y * w + x) * 4;
+  const opaque = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[at(x, y) + 3] > 0;
+  const rgb = (x, y) => [d[at(x, y)], d[at(x, y) + 1], d[at(x, y) + 2]];
+  if (rules.palette && PALETTE.length) {
+    const max2 = c.paletteMaxDistance ** 2;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const px = [d[i], d[i + 1], d[i + 2]];
+      let best = null;
+      let bd = Infinity;
+      for (const p of PALETTE) {
+        const dd = dist2(px, p);
+        if (dd < bd) [best, bd] = [p, dd];
+      }
+      if (bd <= max2) d.set(best, i);
+    }
+  }
+  if (rules.speckle) {
+    const max2 = c.speckleDistance ** 2;
+    const fixes = [];
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        if (!opaque(x, y)) continue;
+        const ns = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+        if (!ns.every(([a, b]) => opaque(a, b))) continue;
+        const n0 = rgb(...ns[0]);
+        if (!ns.every(([a, b]) => dist2(rgb(a, b), n0) === 0)) continue;
+        const self = rgb(x, y);
+        // 대각선에 같은 색이 있으면 체커보드 디더링 무늬로 보고 그대로 둠
+        const diag = [[x + 1, y + 1], [x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1]];
+        if (diag.some(([a, b]) => opaque(a, b) && dist2(rgb(a, b), self) === 0)) continue;
+        const dd = dist2(self, n0);
+        if (dd > 0 && dd <= max2) fixes.push([at(x, y), n0]);
+      }
+    for (const [i, col] of fixes) d.set(col, i);
+  }
+  if (rules.isolated) {
+    const remove = [];
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (!opaque(x, y)) continue;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && opaque(x + dx, y + dy)) n++;
+        if (n === 0) remove.push(at(x, y));
+      }
+    for (const i of remove) d[i + 3] = 0;
+  }
+  return img;
+}
+
+/** src를 dst의 (dx, dy)에 복사 (dst 또는 clip 영역을 벗어나는 부분은 자름) */
+function blit(src, dst, dx, dy, clip = { x0: 0, x1: dst.width, y0: 0, y1: dst.height }) {
   for (let y = 0; y < src.height; y++) {
     for (let x = 0; x < src.width; x++) {
       const tx = x + dx;
       const ty = y + dy;
-      if (tx < 0 || ty < 0 || tx >= dst.width || ty >= dst.height) continue;
+      if (tx < clip.x0 || ty < clip.y0 || tx >= clip.x1 || ty >= clip.y1) continue;
       const s = (y * src.width + x) * 4;
       if (src.data[s + 3] === 0) continue;
       const d = (ty * dst.width + tx) * 4;
@@ -195,10 +266,17 @@ function loadRaw(job) {
   return removeKey(decodePng(readFileSync(path.join(rawDir, file))));
 }
 
-/** 프레임 칸을 가로로 이어 붙인 시트 */
-function packStrip(frames, fw, fh) {
+/**
+ * 프레임 칸을 가로로 이어 붙인 시트. 각 프레임은 자기 칸 안에서만 그림
+ * (칸보다 넓은 내용이 옆 칸으로 번지면 다음 프레임에 조각이 남음: 예전 베기 궤적 끝이 뒤통수 쪽에 보이던 문제)
+ */
+function packStrip(frames, fw, fh, name = '') {
   const sheet = createImage(fw * frames.length, fh);
-  frames.forEach((f, i) => blit(f.img, sheet, i * fw + f.dx, f.dy));
+  frames.forEach((f, i) => {
+    const cut = f.dx < 0 || f.dy < 0 || f.dx + f.img.width > fw || f.dy + f.img.height > fh;
+    if (cut) console.warn(`  경고: ${name} 프레임 ${i} 내용(${f.img.width}x${f.img.height})이 칸(${fw}x${fh})을 넘어 잘림`);
+    blit(f.img, sheet, i * fw + f.dx, f.dy, { x0: i * fw, x1: (i + 1) * fw, y0: 0, y1: fh });
+  });
   return sheet;
 }
 
@@ -225,25 +303,28 @@ function processCharacter(job) {
   const img = loadRaw(job);
   const cells = splitFrames(img, layout.frames);
   const boxes = cells.map((c) => bbox(img, c.x0, c.x1));
-  const target = cfg.heightOverrides[job.id] ?? g.height;
+  const frameSize = dense('character', g.frame);
+  const baseline = dense('character', g.baseline);
+  const target = dense('character', cfg.heightOverrides[job.id] ?? g.height);
   const refHeight = median(boxes.map((b) => b.y1 - b.y0));
   const scale = target / refHeight;
   const frames = boxes.map((b) => {
-    const small = downscale(img, b, scale);
+    const small = cleanup(downscale(img, b, scale), 'character');
     // 발(아래 20%)의 가로 중심을 칸 가운데에, 내용 아래를 기준선에 맞춤
-    const dx = Math.round(g.frame / 2 - feetCenter(small));
-    const dy = g.frame - g.baseline - small.height;
+    const dx = Math.round(frameSize / 2 - feetCenter(small));
+    const dy = frameSize - baseline - small.height;
     return { img: small, dx, dy };
   });
   return {
-    sheet: packStrip(frames, g.frame, g.frame),
+    sheet: packStrip(frames, frameSize, frameSize, job.name),
     meta: {
       kind: 'character',
-      frameWidth: g.frame,
-      frameHeight: g.frame,
+      frameWidth: frameSize,
+      frameHeight: frameSize,
       frames: layout.frames,
       anims: layout.anims,
-      originY: (g.frame - g.baseline) / g.frame,
+      originY: (frameSize - baseline) / frameSize,
+      density: densityOf('character'),
       sourceScale: Number(scale.toFixed(4)),
     },
   };
@@ -251,7 +332,7 @@ function processCharacter(job) {
 
 function processEffect(job) {
   const frames = Number(job.vars.frames);
-  const size = Number(job.vars.size);
+  const size = dense('effect', Number(job.vars.size));
   const img = loadRaw(job);
   const cells = splitFrames(img, frames, { preferEqualCells: true });
   const boxes = cells.map((c) => bbox(img, c.x0, c.x1));
@@ -269,15 +350,15 @@ function processEffect(job) {
   const ucx = (ux0 + ux1) / 2;
   const ucy = (uy0 + uy1) / 2;
   const out = boxes.map((b, i) => {
-    const small = downscale(img, b, scale);
+    const small = cleanup(downscale(img, b, scale), 'effect');
     const cx = (i + 0.5) * cellW;
     const dx = Math.round(size / 2 + (b.x0 - cx - ucx) * scale);
     const dy = Math.round(size / 2 + (b.y0 - ucy) * scale);
     return { img: small, dx, dy };
   });
   return {
-    sheet: packStrip(out, size, size),
-    meta: { kind: 'effect', frameWidth: size, frameHeight: size, frames, sourceScale: Number(scale.toFixed(4)) },
+    sheet: packStrip(out, size, size, job.name),
+    meta: { kind: 'effect', frameWidth: size, frameHeight: size, frames, density: densityOf('effect'), sourceScale: Number(scale.toFixed(4)) },
   };
 }
 
@@ -287,10 +368,19 @@ function processIcon(job) {
   // 아이콘은 테두리 안 정사각형: 열/행의 5% 이상이 불투명한 영역만
   const b = bbox(img, 0, img.width, Math.round(img.height * 0.05));
   const scale = size / Math.max(b.x1 - b.x0, b.y1 - b.y0);
-  const small = downscale(img, b, scale);
+  const small = cleanup(downscale(img, b, scale), 'icon');
   const sheet = createImage(size, size);
   blit(small, sheet, Math.round((size - small.width) / 2), Math.round((size - small.height) / 2));
   return { sheet, meta: { kind: 'icon', frameWidth: size, frameHeight: size, frames: 1 } };
+}
+
+/** 환경 소품·건물 벽: 한 장. 내용 높이를 vars.height(도트)에 맞추고, 아래 가운데를 기준점으로 */
+function processProp(job) {
+  const img = loadRaw(job);
+  const b = bbox(img, 0, img.width);
+  const scale = dense('prop', Number(job.vars.height)) / (b.y1 - b.y0);
+  const sheet = cleanup(downscale(img, b, scale), 'prop');
+  return { sheet, meta: { kind: 'prop', frameWidth: sheet.width, frameHeight: sheet.height, frames: 1, originY: 1, density: densityOf('prop'), sourceScale: Number(scale.toFixed(4)) } };
 }
 
 function processTiles() {
@@ -306,7 +396,7 @@ function processTiles() {
       const iy = ch * t.inset;
       const box = { x0: Math.round(c * cw + ix), x1: Math.round((c + 1) * cw - ix), y0: Math.round(r * ch + iy), y1: Math.round((r + 1) * ch - iy) };
       const scale = t.size / (box.x1 - box.x0);
-      const small = downscale(img, box, scale);
+      const small = cleanup(downscale(img, box, scale), 'tiles');
       blit(small, sheet, c * t.size, r * t.size);
     }
   }
@@ -351,7 +441,7 @@ function processUi() {
   const ref = blobs[u.parts.indexOf(u.reference.part)];
   const scale = u.reference.width / (ref.x1 - ref.x0);
   return u.parts.map((name, i) => {
-    const small = downscale(img, blobs[i], scale);
+    const small = cleanup(downscale(img, blobs[i], scale), 'ui');
     return { key: `ui_${name}`, sheet: small, meta: { kind: 'ui', frameWidth: small.width, frameHeight: small.height, frames: 1 } };
   });
 }
@@ -379,6 +469,9 @@ for (const job of jobs.jobs) {
   } else if (job.template === 'icon') {
     const { sheet, meta } = processIcon(job);
     save(job.name, sheet, meta, job.id);
+  } else if (job.template === 'prop') {
+    const { sheet, meta } = processProp(job);
+    save(job.name, sheet, meta, job.id);
   }
 }
 if (want(cfg.tiles.id)) {
@@ -386,6 +479,66 @@ if (want(cfg.tiles.id)) {
   save(t.key, t.sheet, t.meta, cfg.tiles.id);
 }
 if (want(cfg.ui.id)) for (const p of processUi()) save(p.key, p.sheet, p.meta, cfg.ui.id);
+
+// 색 바꾼 시트: 채도가 있고 너무 어둡지 않은 픽셀의 색상만 목표 색으로 (흰 중심, 어두운 외곽선·바탕, 밝기·채도는 유지). 매번 다시 만듦
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hslToRgb(h, s, l) {
+  if (s === 0) return [l, l, l].map((v) => Math.round(v * 255));
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const f = (t) => {
+    t = (t + 1) % 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255));
+}
+for (const rc of cfg.recolors ?? []) {
+  const src = manifest[rc.from];
+  if (!src) throw new Error(`recolors: 원본 시트 ${rc.from} 없음`);
+  const img = decodePng(readFileSync(path.join(outDir, src.file)));
+  const [th] = rgbToHsl(...hexRgb(rc.color));
+  // 2색(color2): 바꿀 픽셀 중 어두운 쪽(recolorSplitShare 비율)은 주색, 밝은 쪽은 보조색.
+  // 픽셀 아트는 밝기가 단계로 나뉘어 있으므로 단계 사이에서 끊어 경계가 지저분해지지 않게 함
+  const [th2] = rc.color2 ? rgbToHsl(...hexRgb(rc.color2)) : [th];
+  const targets = [];
+  for (let i = 0; i < img.data.length; i += 4) {
+    if (img.data[i + 3] === 0) continue;
+    const [, s, l] = rgbToHsl(img.data[i], img.data[i + 1], img.data[i + 2]);
+    // 채도가 낮거나(흰 중심, 회색) 어두운(외곽선, 아이콘 바탕) 픽셀은 그대로
+    if (s < cfg.recolorMinSaturation || l < cfg.recolorMinLightness) continue;
+    targets.push([i, s, l]);
+  }
+  let split = Infinity;
+  if (rc.color2 && targets.length) {
+    const levels = [...new Set(targets.map((t) => t[2]))].sort((a, b) => a - b);
+    const share = cfg.recolorSplitShare ?? 0.5;
+    let best = Infinity;
+    // 밝기 단계 사이 경계 중 주색 비율이 share에 가장 가까운 곳 (양쪽에 최소 한 단계)
+    for (let k = 1; k < levels.length; k++) {
+      const below = targets.filter((t) => t[2] < levels[k]).length / targets.length;
+      if (Math.abs(below - share) < best) {
+        best = Math.abs(below - share);
+        split = levels[k];
+      }
+    }
+  }
+  for (const [i, s, l] of targets) img.data.set(hslToRgb(l >= split ? th2 : th, s, l), i);
+  writeFileSync(path.join(outDir, `${rc.to}.png`), encodePng(img));
+  manifest[rc.to] = { ...src, file: `${rc.to}.png`, source: `recolor:${rc.from}` };
+}
+if ((cfg.recolors ?? []).length) console.log(`색 바꾼 시트: ${cfg.recolors.length}개`);
 
 const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(manifestPath, JSON.stringify(sorted, null, 2) + '\n');

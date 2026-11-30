@@ -81,7 +81,7 @@ describe('형태 변화와 조건부 수정자', () => {
   it('형태 변화가 있으면 파라미터와 조건부 수정자가 적용된다', () => {
     const r = boltWith(equip(data, setPieces(4), 'weapon', 'item_split_staff'));
     expect(r.behaviors).toEqual(
-      expect.arrayContaining([expect.objectContaining({ type: 'split', params: { count: 5, focus: 0.5, spreadDeg: 14 } })]),
+      expect.arrayContaining([expect.objectContaining({ type: 'split', params: { count: 5, damageRatio: 1 } })]),
     );
     expect(r.stats.hitCount).toBe(2);
     expect(r.applied.every((a) => a.active)).toBe(true);

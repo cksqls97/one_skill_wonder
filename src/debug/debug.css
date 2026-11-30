@@ -92,3 +92,11 @@ button {
 h5 {
   margin: 8px 0 4px;
 }
+.shortcuts button {
+  width: 100%;
+  cursor: pointer;
+}
+.shortcuts button.current {
+  border-color: #ffd27a;
+  color: #ffd27a;
+}

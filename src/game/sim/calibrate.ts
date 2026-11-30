@@ -4,27 +4,24 @@ import { emptyLoadout, resolveBuild, type GameData } from '../../core/data/gameD
 import type { BehaviorType } from '../../core/data/types';
 import type { SandboxConfig } from './config';
 import { SkillController } from './controller';
+import { combatMovementInput } from './movement';
 import { World, type DamageEvent } from './world';
 
 /**
  * 이론 가정값 보정.
- * core의 DPS 계산은 "다수 대상에서 몇 마리가 맞는가" 같은 가정값을 데이터로 갖고 있습니다.
+ * 다수기 규칙에서 core의 DPS 계산은 "타격 1회에 min(적 수, 최대 대상 수)마리가 맞는다"고 봅니다.
  * 이 도구는 샌드박스(예상 던전 배치)에서 그 스킬만 자동으로 써서 실제로 몇 마리가 맞는지 재고,
- * 데이터의 가정값과 비교합니다.
+ * 데이터의 최대 대상 수와 비교합니다 (사거리 밖으로 벗어나는 적이 많으면 어긋남).
  */
 
 export type CalibrationMeasure =
-  /** 피해 묶음(타격 1회, 장판 틱 1회 등)마다 맞은 적 수의 평균 */
+  /** 피해 묶음(타격 1회, 동시 베기 1회 등)마다 맞은 적 수의 평균 */
   | { type: 'targetsPerPulse'; source: string }
-  /** 회귀 잔상이 직접 타격보다 몇 마리 더 맞히는지 */
-  | { type: 'returnExtraTargets' }
-  /** 단일 대상에서 분열의 추가 갈래가 같은 적에게 맞는 비율 */
-  | { type: 'splitFocus' }
-  /** 피해 묶음당 적 수에서 스킬 기본 다수 대상 수(crowdTargets)를 뺀 값 (관통이 더 맞히는 적 수) */
-  | { type: 'extraTargetsOverBase'; source: string };
+  /** 시전 1회에 그 출처로 맞은 서로 다른 적 수의 평균 (유도 분열처럼 갈래마다 묶음이 따로인 경우) */
+  | { type: 'targetsPerCast'; source: string };
 
 export type CalibrationParam =
-  | { type: 'skillBase'; skillId: string; stat: 'crowdTargets' }
+  | { type: 'skillBase'; skillId: string; stat: 'maxTargets' }
   | { type: 'behavior'; owner: string; behavior: BehaviorType; param: string };
 
 export interface CalibrationEntry {
@@ -41,6 +38,8 @@ export interface CalibrationEntry {
 export interface CalibrationFile {
   seconds: number;
   warmup: number;
+  /** true면 이동하며 싸우는 입력(sandbox combatMovement)으로 잼 (실전에서는 대부분 이동하며 때림) */
+  moving: boolean;
   /** 허용 오차: |실측 - 데이터| ≤ max(absolute, relative × 데이터) */
   tolerance: { absolute: number; relative: number };
   entries: CalibrationEntry[];
@@ -58,7 +57,7 @@ export const calibrationFile = raw as CalibrationFile;
 
 const DT = 1 / 60;
 
-/** 자동 로테이션으로 일정 시간 싸우며 모든 피해 기록을 모음. only를 주면 그 스킬만 씀 */
+/** 자동 로테이션으로 일정 시간 싸우며 모든 피해 기록을 모음. only를 주면 그 스킬만 씀. moving이면 이동하며 싸움(combatMovement) */
 export function recordCombat(
   data: GameData,
   config: SandboxConfig,
@@ -68,6 +67,7 @@ export function recordCombat(
   seconds: number,
   unequip: string[] = [],
   only?: string[],
+  moving = false,
 ) {
   const world = new World(config, mode);
   const controller = new SkillController(data);
@@ -83,7 +83,7 @@ export function recordCombat(
   const events: DamageEvent[] = [];
   for (let t = 0; t < seconds; t += DT) {
     controller.autoCast(world);
-    world.update(DT, idle);
+    world.update(DT, moving ? combatMovementInput(world, config.combatMovement) : idle);
     events.push(...world.drainDamageEvents());
   }
   return { events, evaluation: ev };
@@ -114,34 +114,21 @@ function currentValue(data: GameData, p: CalibrationParam): number {
 export function runCalibration(data: GameData, config: SandboxConfig, file: CalibrationFile = calibrationFile): CalibrationResult[] {
   return file.entries.map((entry): CalibrationResult => {
     // 측정하는 스킬만 써서 다른 스킬(특히 돌진)이 배치를 바꾸지 않게 함
-    const { events, evaluation } = recordCombat(data, config, entry.mode, entry.build, file.warmup, file.seconds, entry.unequip, [entry.skillId]);
-    const skill = evaluation.skills.find((s) => s.skillId === entry.skillId)!;
+    const { events } = recordCombat(data, config, entry.mode, entry.build, file.warmup, file.seconds, entry.unequip, [entry.skillId], file.moving);
     let measured = 0;
     let samples = 0;
     const m = entry.measure;
     if (m.type === 'targetsPerPulse') {
       ({ avg: measured, samples } = targetsPerPulse(events, entry.skillId, m.source));
-    } else if (m.type === 'extraTargetsOverBase') {
-      const r = targetsPerPulse(events, entry.skillId, m.source);
-      measured = r.avg - data.skills.get(entry.skillId)!.base.crowdTargets;
-      samples = r.samples;
-    } else if (m.type === 'returnExtraTargets') {
-      const ret = targetsPerPulse(events, entry.skillId, 'return_strike');
-      const direct = targetsPerPulse(events, entry.skillId, 'hit');
-      measured = ret.avg - direct.avg;
-      samples = ret.samples;
     } else {
-      // 시전마다 적중한 갈래 수 = 'hit' 피해 수 ÷ 타수
-      const count = skill.behaviors.find((b) => b.type === 'split')?.params.count ?? 1;
-      const perCast = new Map<number, number>();
+      const perCast = new Map<number, Set<number>>();
       for (const e of events) {
-        if (e.meta?.skillId !== entry.skillId || e.source !== 'hit') continue;
-        perCast.set(e.meta.castId, (perCast.get(e.meta.castId) ?? 0) + 1);
+        if (e.meta?.skillId !== entry.skillId || e.source !== m.source) continue;
+        perCast.set(e.meta.castId, (perCast.get(e.meta.castId) ?? new Set()).add(e.enemyId));
       }
-      const shards = [...perCast.values()].map((n) => n / skill.stats.hitCount);
-      samples = shards.length;
-      const avgShards = shards.length ? shards.reduce((a, b) => a + b, 0) / shards.length : 0;
-      measured = count > 1 ? (avgShards - 1) / (count - 1) : 0;
+      const sizes = [...perCast.values()].map((s) => s.size);
+      samples = sizes.length;
+      measured = sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : 0;
     }
     const current = currentValue(data, entry.param);
     const allowed = Math.max(file.tolerance.absolute, file.tolerance.relative * current);

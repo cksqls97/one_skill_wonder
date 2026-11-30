@@ -11,7 +11,17 @@
     "baseSpeed": 40,
     "catchUpMultiplier": 2.5,
     "separation": 40,
-    "keepDistanceBand": 0.85
+    "keepDistanceBand": 0.85,
+    "catchUpGap": 60
+  },
+  "combatMovement": {
+    "moveTime": 0.7,
+    "pauseTime": 0.3,
+    "keepDistance": [
+      40,
+      140
+    ],
+    "turnDeg": 50
   },
   "controls": {
     "move": {
@@ -21,6 +31,15 @@
       "right": "RIGHT"
     },
     "aimMode": "facing",
+    "aimAssist": {
+      "a": {
+        "type": "strongest"
+      },
+      "b": {
+        "type": "cluster",
+        "radius": 80
+      }
+    },
     "slotKeys": [
       "Q",
       "W",
@@ -28,23 +47,30 @@
       "A",
       "S",
       "D",
-      "X"
+      "X",
+      "R"
     ],
     "skillKeys": {
-      "skill_iaido": "Q",
-      "skill_barrage": "W",
-      "skill_orbit_blades": "E",
-      "skill_flash_dash": "A",
-      "skill_sword_wave": "S",
-      "skill_whirlwind": "D",
+      "skill_sword_wave": "Q",
+      "skill_iaido": "W",
+      "skill_barrage": "E",
+      "skill_whirlwind": "A",
+      "skill_flash_dash": "S",
+      "skill_orbit_blades": "D",
       "skill_basic_attack": "X"
     },
     "autoRotation": "T",
+    "autoMove": "V",
+    "ultimateKey": "R",
+    "inputBuffer": 0.4,
     "toggleEnemyMovement": "M",
-    "resetMeter": "R",
+    "resetMeter": "G",
+    "toggleNumberFormat": "N",
+    "toggleFxOpacity": "B",
     "modeKeys": [
       "ONE",
-      "TWO"
+      "TWO",
+      "THREE"
     ]
   },
   "modes": [
@@ -56,10 +82,21 @@
         {
           "name": "보스",
           "count": 1,
-          "hp": 5000000,
+          "hp": 20000000,
           "radius": 30,
           "stopDistance": 50,
-          "sprite": "boss"
+          "sprite": "boss",
+          "movement": {
+            "orbitSpeed": 80,
+            "reverseEvery": 3.5,
+            "distances": [
+              50,
+              120,
+              80,
+              150
+            ],
+            "distanceEvery": 2.5
+          }
         }
       ]
     },
@@ -85,58 +122,112 @@
           "sprite": "ranged"
         }
       ]
+    },
+    {
+      "id": "mixed",
+      "name": "보스 + 군집 (보스 1 + 근접 3 + 원거리 2)",
+      "scenario": "crowd",
+      "theory": false,
+      "groups": [
+        {
+          "name": "보스",
+          "count": 1,
+          "hp": 20000000,
+          "radius": 30,
+          "stopDistance": 50,
+          "sprite": "boss",
+          "movement": {
+            "orbitSpeed": 80,
+            "reverseEvery": 3.5,
+            "distances": [
+              50,
+              120,
+              80,
+              150
+            ],
+            "distanceEvery": 2.5
+          }
+        },
+        {
+          "name": "근접",
+          "count": 3,
+          "hp": 5000000,
+          "radius": 18,
+          "stopDistance": 36,
+          "sprite": "melee"
+        },
+        {
+          "name": "원거리",
+          "count": 2,
+          "hp": 5000000,
+          "radius": 16,
+          "stopDistance": 170,
+          "sprite": "ranged"
+        }
+      ]
     }
   ],
   "spawnDistance": 220,
   "crowdSpread": 50,
   "respawnDelay": 1.5,
   "dpsWindow": 10,
+  "dpsRealtimeWindow": 1,
   "effects": {
-    "splitSpreadDeg": 14,
-    "zoneRadius": 70,
     "novaRadius": 120,
-    "cloneSpinInterval": 0.4,
+    "cloneLag": 0.06,
     "echoDelay": 0.35,
     "markDelay": 0.2,
     "focusHitInterval": 0.08,
     "returnDelay": 0.35,
-    "followUpDelay": 0.15,
-    "repeatDelay": 0.3,
+    "followUpDelay": 0.06,
+    "repeatDelay": 0.12,
+    "rainDelay": 0.05,
     "flurryInterval": 0.06,
-    "riftDelay": 0.5,
-    "pierceWidth": 16,
-    "pursuitInterval": 0.1,
-    "parallelDelay": 0.6,
+    "rushInterval": 0.05,
+    "rushSlashTime": 0.12,
+    "chainInterval": 0.08,
+    "blinkOffset": 26,
+    "blinkTime": 0.22,
+    "blinkPlayerAlpha": 0.35,
+    "lethalTime": 0.45,
+    "parallelDelay": 0.15,
     "parallelOffset": 28,
     "orbitSpin": 6,
-    "flashTime": 0.3
+    "flashTime": 0.3,
+    "encircleGap": 22,
+    "encircleDart": 0.3,
+    "encircleLaunch": 0.12,
+    "encircleReflow": 15,
+    "orbitDart": 0.3,
+    "comboInterval": 0.07
   },
   "colors": {
     "player": "#e8ecf4",
     "enemy": "#c7615a",
     "base": "#9fb3d1",
     "split": "#7fd1ff",
-    "ground_zone": "#ffb347",
+    "gale": "#b967ff",
     "nova": "#b78cff",
     "return_strike": "#6fffd0",
     "afterimage": "#a0c4ff",
     "mark": "#ff5c8a",
     "echo": "#d0d0ff",
-    "condense": "#b967ff",
+    "spin_chase": "#b967ff",
     "focus_strike": "#05d9e8",
-    "line_charge": "#ffd319",
     "cross_slash": "#ffd319",
-    "rift": "#ffd319",
+    "multi_slash": "#ffd319",
     "flurry": "#f2f5ff",
     "implode": "#ff9e3d",
-    "pierce": "#ff9e3d",
+    "scatter": "#ff9e3d",
     "finisher": "#ff9e3d",
-    "dash_streak": "#5cffc8",
-    "pursuit": "#5cffc8",
-    "trail": "#5cffc8",
+    "rush": "#5cffc8",
+    "chain": "#5cffc8",
     "parallel": "#a8ffe4",
     "orbit": "#ff6ad5",
-    "volley": "#ff6ad5",
+    "encircle": "#ff6ad5",
+    "swarm": "#ff6ad5",
+    "combo": "#e8ecf4",
+    "sweep": "#9fe8ff",
     "blade_rain": "#ff6ad5"
   }
 }

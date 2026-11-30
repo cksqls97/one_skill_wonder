@@ -15,7 +15,7 @@
           "target": "projectile",
           "stat": "damage",
           "op": "percent",
-          "value": 0.99
+          "value": 0.76
         }
       ],
       "3": [
@@ -25,7 +25,7 @@
           "target": "skill_sword_wave",
           "stat": "cooldown",
           "op": "percent",
-          "value": 4.69
+          "value": 9.2
         }
       ],
       "4": [
@@ -35,7 +35,7 @@
           "target": "skill_sword_wave",
           "behavior": "return_strike",
           "params": {
-            "damageRatio": 2.02
+            "damageRatio": 1.78
           }
         }
       ]
@@ -57,7 +57,7 @@
           "target": "area",
           "stat": "damage",
           "op": "percent",
-          "value": 0.48
+          "value": 0.53
         }
       ],
       "3": [
@@ -67,7 +67,7 @@
           "target": "skill_whirlwind",
           "stat": "cooldown",
           "op": "percent",
-          "value": 1.92
+          "value": 12.34
         }
       ],
       "4": [
@@ -78,7 +78,7 @@
           "behavior": "afterimage",
           "params": {
             "spins": 3,
-            "damageRatio": 1.82
+            "damageRatio": 0.29
           }
         }
       ]
@@ -100,7 +100,7 @@
           "target": "blade",
           "stat": "damage",
           "op": "percent",
-          "value": 0.25
+          "value": 0.15
         },
         {
           "kind": "stat",
@@ -108,7 +108,15 @@
           "target": "blade",
           "stat": "castTime",
           "op": "percent",
-          "value": 0.15
+          "value": 0.08
+        },
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "blade",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 0.06
         }
       ],
       "3": [
@@ -140,7 +148,7 @@
           "target": "line",
           "stat": "damage",
           "op": "percent",
-          "value": 0.82
+          "value": 0.34
         }
       ],
       "3": [
@@ -148,8 +156,8 @@
           "kind": "stat",
           "scope": "skill",
           "target": "skill_iaido",
-          "stat": "cooldown",
-          "op": "percent",
+          "stat": "hitCount",
+          "op": "flat",
           "value": 2
         }
       ],
@@ -161,7 +169,7 @@
           "behavior": "flurry",
           "params": {
             "slashes": 3,
-            "damageRatio": 0.83
+            "damageRatio": 0.21
           }
         }
       ]
@@ -183,7 +191,7 @@
           "target": "thrust",
           "stat": "damage",
           "op": "percent",
-          "value": 0.73
+          "value": 0.35
         }
       ],
       "3": [
@@ -191,9 +199,9 @@
           "kind": "stat",
           "scope": "skill",
           "target": "skill_barrage",
-          "stat": "cooldown",
-          "op": "percent",
-          "value": 3.5
+          "stat": "hitCount",
+          "op": "flat",
+          "value": 7
         }
       ],
       "4": [
@@ -203,7 +211,7 @@
           "target": "skill_barrage",
           "behavior": "finisher",
           "params": {
-            "damageRatio": 2.09
+            "damageRatio": 0.89
           }
         }
       ]
@@ -225,7 +233,7 @@
           "target": "dash",
           "stat": "damage",
           "op": "percent",
-          "value": 0.56
+          "value": 0.54
         }
       ],
       "3": [
@@ -235,7 +243,7 @@
           "target": "skill_flash_dash",
           "stat": "cooldown",
           "op": "percent",
-          "value": 2.57
+          "value": 18.86
         }
       ],
       "4": [
@@ -246,7 +254,7 @@
           "behavior": "parallel",
           "params": {
             "clones": 2,
-            "damageRatio": 1.52
+            "damageRatio": 0.33
           }
         }
       ]
@@ -268,7 +276,7 @@
           "target": "summon",
           "stat": "damage",
           "op": "percent",
-          "value": 0.82
+          "value": 0.5
         }
       ],
       "3": [
@@ -278,7 +286,7 @@
           "target": "skill_orbit_blades",
           "stat": "cooldown",
           "op": "percent",
-          "value": 4.17
+          "value": 16.84
         }
       ],
       "4": [
@@ -288,7 +296,50 @@
           "target": "skill_orbit_blades",
           "behavior": "blade_rain",
           "params": {
-            "damageRatio": 2.56
+            "damageRatio": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_endless_cut_armor",
+    "name": "무한 연참 방어구",
+    "group": "armor",
+    "focus": {
+      "scope": "skill",
+      "target": "skill_basic_attack"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "tag",
+          "target": "basic",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.29
+        }
+      ],
+      "3": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_basic_attack",
+          "stat": "castTime",
+          "op": "percent",
+          "value": 1.5
+        }
+      ],
+      "4": [
+        {
+          "kind": "behavior",
+          "scope": "skill",
+          "target": "skill_basic_attack",
+          "behavior": "echo",
+          "params": {
+            "repeats": 1,
+            "damageRatio": 0.56
           }
         }
       ]

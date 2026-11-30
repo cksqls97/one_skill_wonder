@@ -17,7 +17,7 @@ describe('장비 특화 구분자', () => {
   });
 
   it('무기는 스킬과 방향을, 단일 장비는 구분자 없이 안내한다', () => {
-    expect(itemFocusLabel(data, data.items.get('item_whirl_condense_blade')!)).toBe('회오리 베기 a방향');
+    expect(itemFocusLabel(data, data.items.get('item_whirl_dance_blade')!)).toBe('회오리 베기 a방향');
     expect(itemFocusLabel(data, data.items.get('item_power_ring')!)).toBe('');
   });
 

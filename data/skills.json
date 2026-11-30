@@ -9,13 +9,14 @@
       "blade"
     ],
     "base": {
-      "damage": 1,
+      "damage": 2.52,
       "hitCount": 1,
       "cooldown": 0,
       "castTime": 0.6,
       "areaScale": 1,
-      "crowdTargets": 3
+      "maxTargets": 3
     },
+    "range": 200,
     "runtime": {
       "kind": "arc",
       "radius": 80,
@@ -31,18 +32,29 @@
       "blade"
     ],
     "base": {
-      "damage": 2.04,
+      "damage": 2.95,
       "hitCount": 1,
       "cooldown": 3,
       "castTime": 0.5,
       "areaScale": 1,
-      "crowdTargets": 1
+      "maxTargets": 1
     },
+    "range": 200,
     "runtime": {
       "kind": "projectile",
       "speed": 650,
       "range": 520,
       "radius": 14
+    },
+    "mechanics": {
+      "a": {
+        "type": "distance",
+        "minDistance": 60,
+        "maxDistance": 140,
+        "rampTime": 1.5,
+        "decayTime": 0.8,
+        "maxBonus": 0.12
+      }
     }
   },
   {
@@ -55,16 +67,25 @@
       "blade"
     ],
     "base": {
-      "damage": 1.15,
+      "damage": 1.3,
       "hitCount": 5,
       "cooldown": 6,
       "castTime": 1.2,
       "areaScale": 1,
-      "crowdTargets": 3
+      "maxTargets": 3
     },
+    "range": 200,
     "runtime": {
       "kind": "spin",
       "radius": 110
+    },
+    "mechanics": {
+      "a": {
+        "type": "tip",
+        "minDistance": 85,
+        "maxDistance": 165,
+        "bonus": 0.12
+      }
     }
   },
   {
@@ -77,18 +98,28 @@
       "blade"
     ],
     "base": {
-      "damage": 14.7,
+      "damage": 20,
       "hitCount": 1,
       "cooldown": 8,
       "castTime": 0.9,
       "areaScale": 1,
-      "crowdTargets": 1
+      "maxTargets": 1
     },
+    "range": 200,
     "runtime": {
       "kind": "line",
       "length": 200,
       "width": 24,
       "chargeRatio": 0.6
+    },
+    "mechanics": {
+      "a": {
+        "type": "charge",
+        "chargeTime": 0.6,
+        "fullMultiplier": 1.12,
+        "maxHold": 2,
+        "moveScale": 0.5
+      }
     }
   },
   {
@@ -100,17 +131,29 @@
       "blade"
     ],
     "base": {
-      "damage": 1.29,
+      "damage": 2.91,
       "hitCount": 8,
-      "cooldown": 5,
+      "cooldown": 8,
       "castTime": 1,
       "areaScale": 1,
-      "crowdTargets": 1
+      "maxTargets": 1
     },
+    "range": 200,
     "runtime": {
       "kind": "arc",
       "radius": 100,
-      "angleDeg": 30
+      "angleDeg": 30,
+      "markSpin": 2.4,
+      "markJitter": 0.5,
+      "finishMark": true
+    },
+    "mechanics": {
+      "a": {
+        "type": "finisher",
+        "early": 0.3,
+        "late": 0.1,
+        "bonusRatio": 0.15
+      }
     }
   },
   {
@@ -123,18 +166,35 @@
       "blade"
     ],
     "base": {
-      "damage": 6.43,
+      "damage": 4.54,
       "hitCount": 1,
       "cooldown": 6,
       "castTime": 0.5,
       "areaScale": 1,
-      "crowdTargets": 3
+      "maxTargets": 3
     },
+    "range": 200,
     "runtime": {
       "kind": "dash",
       "distance": 180,
       "width": 50,
       "dashRatio": 0.5
+    },
+    "mechanics": {
+      "a": {
+        "type": "reversal",
+        "recharge": 10,
+        "angleDeg": 70,
+        "late": 0.1,
+        "returnTime": 0.08,
+        "summonTime": 0.4,
+        "holdTime": 0.5,
+        "fadeTime": 0.3,
+        "freezeAfter": 0.15,
+        "cloneOffset": 46,
+        "cloneDelay": 0.04,
+        "bonusRatio": 30
+      }
     }
   },
   {
@@ -145,18 +205,30 @@
       "blade"
     ],
     "base": {
-      "damage": 0.77,
+      "damage": 0.31,
       "hitCount": 10,
       "cooldown": 10,
       "castTime": 0.4,
       "areaScale": 1,
-      "crowdTargets": 3
+      "maxTargets": 3
     },
+    "range": 200,
     "runtime": {
       "kind": "orbit",
       "radius": 70,
-      "duration": 5,
+      "duration": 0.5,
       "blades": 4
+    },
+    "mechanics": {
+      "a": {
+        "type": "weave",
+        "stacks": 6,
+        "bonus": 0.13,
+        "cancelTime": 0.12,
+        "excludes": [
+          "skill_basic_attack"
+        ]
+      }
     }
   }
 ]

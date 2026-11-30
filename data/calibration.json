@@ -1,13 +1,14 @@
 {
   "seconds": 60,
   "warmup": 8,
+  "moving": true,
   "tolerance": {
     "absolute": 0.25,
     "relative": 0.1
   },
   "entries": [
     {
-      "name": "기본 베기: 다수 대상 타격 1회당 적 수",
+      "name": "기본 베기: 군집에서 타격 1회당 적 수",
       "mode": "crowd",
       "build": null,
       "skillId": "skill_basic_attack",
@@ -18,28 +19,13 @@
       "param": {
         "type": "skillBase",
         "skillId": "skill_basic_attack",
-        "stat": "crowdTargets"
+        "stat": "maxTargets"
       }
     },
     {
-      "name": "검기 날리기: 다수 대상 타격 1회당 적 수",
+      "name": "회오리 베기: 군집에서 타격 1회당 적 수 (무기 없이)",
       "mode": "crowd",
-      "build": "build_wave_final_aa",
-      "skillId": "skill_sword_wave",
-      "measure": {
-        "type": "targetsPerPulse",
-        "source": "hit"
-      },
-      "param": {
-        "type": "skillBase",
-        "skillId": "skill_sword_wave",
-        "stat": "crowdTargets"
-      }
-    },
-    {
-      "name": "회오리 베기: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd",
-      "build": "build_whirl_final_bb",
+      "build": "build_whirl_final",
       "skillId": "skill_whirlwind",
       "measure": {
         "type": "targetsPerPulse",
@@ -48,106 +34,17 @@
       "param": {
         "type": "skillBase",
         "skillId": "skill_whirlwind",
-        "stat": "crowdTargets"
-      }
-    },
-    {
-      "name": "검기 분열검: 단일 대상 추가 갈래 적중률",
-      "mode": "single",
-      "build": "build_wave_final_bb",
-      "skillId": "skill_sword_wave",
-      "measure": {
-        "type": "splitFocus"
+        "stat": "maxTargets"
       },
-      "param": {
-        "type": "behavior",
-        "owner": "item_wave_split_sword",
-        "behavior": "split",
-        "param": "focus"
-      }
+      "unequip": [
+        "weapon",
+        "subweapon"
+      ]
     },
     {
-      "name": "회오리 칼바람 대검: 장판 틱당 적 수",
+      "name": "섬광 돌진: 군집에서 타격 1회당 적 수 (무기 없이)",
       "mode": "crowd",
-      "build": "build_whirl_final_bb",
-      "skillId": "skill_whirlwind",
-      "measure": {
-        "type": "targetsPerPulse",
-        "source": "ground_zone"
-      },
-      "param": {
-        "type": "behavior",
-        "owner": "item_whirl_gale_blade",
-        "behavior": "ground_zone",
-        "param": "zoneTargets"
-      }
-    },
-    {
-      "name": "발도 일섬: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd",
-      "build": "build_iaido_final_aa",
-      "skillId": "skill_iaido",
-      "measure": {
-        "type": "targetsPerPulse",
-        "source": "hit"
-      },
-      "param": {
-        "type": "skillBase",
-        "skillId": "skill_iaido",
-        "stat": "crowdTargets"
-      }
-    },
-    {
-      "name": "천공 연격: 다수 대상 타격 1회당 적 수",
-      "mode": "crowd",
-      "build": "build_barrage_final_aa",
-      "skillId": "skill_barrage",
-      "measure": {
-        "type": "targetsPerPulse",
-        "source": "hit"
-      },
-      "param": {
-        "type": "skillBase",
-        "skillId": "skill_barrage",
-        "stat": "crowdTargets"
-      }
-    },
-    {
-      "name": "발도 균열도: 균열 폭발당 적 수",
-      "mode": "crowd",
-      "build": "build_iaido_final_bb",
-      "skillId": "skill_iaido",
-      "measure": {
-        "type": "targetsPerPulse",
-        "source": "rift"
-      },
-      "param": {
-        "type": "behavior",
-        "owner": "item_iaido_rift_blade",
-        "behavior": "rift",
-        "param": "riftTargets"
-      }
-    },
-    {
-      "name": "천공 관통검: 찌르기 1회당 추가로 꿰뚫는 적 수",
-      "mode": "crowd",
-      "build": "build_barrage_final_bb",
-      "skillId": "skill_barrage",
-      "measure": {
-        "type": "extraTargetsOverBase",
-        "source": "hit"
-      },
-      "param": {
-        "type": "behavior",
-        "owner": "item_barrage_pierce_sword",
-        "behavior": "pierce",
-        "param": "extraTargets"
-      }
-    },
-    {
-      "name": "섬광 돌진: 다수 대상 돌진 1회당 적 수",
-      "mode": "crowd",
-      "build": "build_dash_final_aa",
+      "build": "build_dash_final",
       "skillId": "skill_flash_dash",
       "measure": {
         "type": "targetsPerPulse",
@@ -156,11 +53,15 @@
       "param": {
         "type": "skillBase",
         "skillId": "skill_flash_dash",
-        "stat": "crowdTargets"
-      }
+        "stat": "maxTargets"
+      },
+      "unequip": [
+        "weapon",
+        "subweapon"
+      ]
     },
     {
-      "name": "부유검: 다수 대상 타격 1회당 적 수",
+      "name": "부유검: 군집에서 타격 1회당 적 수 (무기 없이)",
       "mode": "crowd",
       "build": "build_orbit_final",
       "skillId": "skill_orbit_blades",
@@ -171,7 +72,7 @@
       "param": {
         "type": "skillBase",
         "skillId": "skill_orbit_blades",
-        "stat": "crowdTargets"
+        "stat": "maxTargets"
       },
       "unequip": [
         "weapon",
@@ -179,35 +80,99 @@
       ]
     },
     {
-      "name": "섬광 잔광도: 궤적 틱당 적 수",
+      "name": "검기 분열검: 시전 1회에 갈래가 맞힌 적 수",
       "mode": "crowd",
-      "build": "build_dash_final_bb",
-      "skillId": "skill_flash_dash",
+      "build": "build_wave_final_bb",
+      "skillId": "skill_sword_wave",
       "measure": {
-        "type": "targetsPerPulse",
-        "source": "trail"
-      },
-      "param": {
-        "type": "behavior",
-        "owner": "item_dash_trail_blade",
-        "behavior": "trail",
-        "param": "trailTargets"
-      }
-    },
-    {
-      "name": "부유검 광궤검: 타격 1회당 추가로 맞히는 적 수",
-      "mode": "crowd",
-      "build": "build_orbit_final_bb",
-      "skillId": "skill_orbit_blades",
-      "measure": {
-        "type": "extraTargetsOverBase",
+        "type": "targetsPerCast",
         "source": "hit"
       },
       "param": {
         "type": "behavior",
-        "owner": "item_orbit_widen_sword",
-        "behavior": "widen",
-        "param": "extraTargets"
+        "owner": "item_wave_split_sword",
+        "behavior": "split",
+        "param": "count"
+      }
+    },
+    {
+      "name": "회오리 칼바람 대검: 타격 1회당 적 수",
+      "mode": "crowd",
+      "build": "build_whirl_final_bb",
+      "skillId": "skill_whirlwind",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_whirl_gale_blade",
+        "behavior": "gale",
+        "param": "targets"
+      }
+    },
+    {
+      "name": "발도 연섬도: 동시 베기 1회당 적 수",
+      "mode": "crowd",
+      "build": "build_iaido_final_bb",
+      "skillId": "skill_iaido",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "multi_slash"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_iaido_multi_blade",
+        "behavior": "multi_slash",
+        "param": "targets"
+      }
+    },
+    {
+      "name": "천공 산개검: 찌르기 1회당 적 수",
+      "mode": "crowd",
+      "build": "build_barrage_final_bb",
+      "skillId": "skill_barrage",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_barrage_scatter_sword",
+        "behavior": "scatter",
+        "param": "targets"
+      }
+    },
+    {
+      "name": "부유검 만천검: 타격 1회당 적 수",
+      "mode": "crowd",
+      "build": "build_orbit_final_bb",
+      "skillId": "skill_orbit_blades",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_orbit_swarm_sword",
+        "behavior": "swarm",
+        "param": "targets"
+      }
+    },
+    {
+      "name": "기본 베기 검풍도: 타격 1회당 적 수",
+      "mode": "crowd",
+      "build": "build_basic_final_bb",
+      "skillId": "skill_basic_attack",
+      "measure": {
+        "type": "targetsPerPulse",
+        "source": "hit"
+      },
+      "param": {
+        "type": "behavior",
+        "owner": "item_basic_sweep_blade",
+        "behavior": "sweep",
+        "param": "targets"
       }
     }
   ]

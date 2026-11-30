@@ -42,7 +42,7 @@ describe('데이터 검증', () => {
     const errors = validateGameData(raw).join('\n');
     expect(errors).toContain('no_such_tag');
     expect(errors).toContain('skill_none');
-    expect(errors).toContain('split.focus');
+    expect(errors).toContain('split.damageRatio');
   });
 
   it('허용되지 않는 연산과 음수 속도를 잡아낸다', () => {
@@ -138,7 +138,7 @@ describe('데이터 검증', () => {
       ];
       const errors = validateGameData(raw).join('\n');
       expect(errors).toContain('형태 변화 부여를 정확히 1개');
-      expect(errors).toContain('깡옵션과 형태 변화 부여만');
+      expect(errors).toContain('깡옵션, 그 스킬의 쿨타임 회복, 형태 변화 부여만');
     });
 
     it('보조무기가 형태 변화를 부여하면 오류', () => {

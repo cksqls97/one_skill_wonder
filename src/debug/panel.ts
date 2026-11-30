@@ -3,7 +3,7 @@ import type { TuningReport } from '../core/balance/report';
 import { BEHAVIORS } from '../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../core/combat/evaluate';
 import { emptyLoadout, resolveBuild, type GameData } from '../core/data/gameData';
-import type { Loadout, ModifierDef, SkillStatId, StatId } from '../core/data/types';
+import type { Loadout, ModifierDef, SkillStatId, StatId, UltimateCore } from '../core/data/types';
 import { itemFocusLabel, setFocusLabel, tagName } from '../core/items/labels';
 import { equip } from '../core/items/loadout';
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
@@ -21,8 +21,8 @@ const STAT_NAMES: Record<StatId, string> = {
   hitCount: '타격 횟수',
   cooldown: '쿨타임(초)',
   castTime: '시전 시간(초)',
-  areaScale: '범위 배율',
-  crowdTargets: '다수 대상 수',
+  areaScale: '사거리 배율',
+  maxTargets: '최대 대상 수',
 };
 const STAGE_NAMES: Record<Stage, string> = { global: '범용', tag: '태그', skill: '스킬 전용', behavior: '형태 변화' };
 
@@ -59,7 +59,13 @@ function sourceLabel(a: AppliedModifier): string {
 }
 
 /** onEvaluate: 장비가 바뀌어 다시 계산할 때마다 호출 (게임 화면에 최종 수치 전달) */
-export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: (ev: Evaluation) => void): void {
+/** 게임 쪽 디버그 동작 (패널 버튼이 부름) */
+export interface DebugActions {
+  /** 스킬·궁극기 쿨타임 초기화 */
+  resetCooldowns?: () => void;
+}
+
+export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: (ev: Evaluation) => void, actions: DebugActions = {}): void {
   let loadout: Loadout = emptyLoadout(data);
   let balanceHtml = '<p class="muted">버튼을 누르면 data/balance.json 기준으로 검증합니다.</p>';
 
@@ -69,6 +75,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: 
     root.innerHTML = [
       '<h2>디버그 패널</h2>',
       renderPresets(data),
+      renderFinalShortcuts(data, loadout),
       renderSlots(data, loadout),
       renderSets(data, ev),
       renderCombatPower(data, ev),
@@ -89,7 +96,13 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: 
   });
   root.addEventListener('click', (e) => {
     const action = (e.target as HTMLElement).dataset.action;
-    if (action === 'clear') {
+    const build = (e.target as HTMLElement).dataset.build;
+    if (action === 'final' && build) {
+      loadout = resolveBuild(data, build);
+      render();
+    } else if (action === 'reset-cd') {
+      actions.resetCooldowns?.();
+    } else if (action === 'clear') {
       loadout = emptyLoadout(data);
       render();
     } else if (action === 'balance') {
@@ -113,7 +126,24 @@ function renderPresets(data: GameData): string {
   const options = data.raw.balance.builds.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
   return `<section><h3>프리셋</h3>
     <select data-action="preset"><option value="">빌드 불러오기…</option>${options}</select>
-    <button data-action="clear">모두 해제</button></section>`;
+    <button data-action="clear">모두 해제</button>
+    <button data-action="reset-cd" title="모든 스킬과 궁극기의 쿨타임을 바로 끝냄">스킬 쿨 초기화</button></section>`;
+}
+
+/** 스킬별 완성 세팅 바로 장착 (data/balance.json의 skills: 보스 세팅 a/a, 파밍 세팅 b/b). 지금 장착한 세팅은 강조 */
+function renderFinalShortcuts(data: GameData, loadout: Loadout): string {
+  const same = (a: Loadout, b: Loadout) => data.slots.every((s) => (a[s.id] ?? null) === (b[s.id] ?? null));
+  const button = (buildId: string, label: string) => {
+    const on = same(loadout, resolveBuild(data, buildId)) ? ' class="current"' : '';
+    return `<button data-action="final" data-build="${esc(buildId)}"${on}>${label}</button>`;
+  };
+  const rows = data.raw.balance.skills
+    .map((s) => {
+      const name = data.skills.get(s.skillId)?.name ?? s.skillId;
+      return `<tr><td>${esc(name)}</td><td>${button(s.aa, '보스 a/a')}</td><td>${button(s.bb, '파밍 b/b')}</td></tr>`;
+    })
+    .join('');
+  return `<section><h3>완성 세팅 바로가기</h3><table class="shortcuts">${rows}</table></section>`;
 }
 
 function renderSlots(data: GameData, loadout: Loadout): string {
@@ -163,8 +193,50 @@ function renderCombatPower(data: GameData, ev: Evaluation): string {
         <table><tr><th>스킬</th><th>1회 피해</th><th>시전/초</th><th>시간</th><th>DPS</th></tr>${rows}</table>`;
     })
     .join('');
+  const u = ev.ultimate;
+  const file = data.raw.ultimates;
+  const ult = u
+    ? `<p><b>궁극기 [R] ${esc(u.def.name)}</b>${u.isBase ? ' <span class="muted">(기본 · 같은 방향의 무기와 보조무기를 함께 끼면 그 방향 궁극기)</span>' : ''} <span class="focus">${u.def.type === 'single' ? '단일' : `다수 (최대 ${file.multiTargets}마리)`}</span><br>
+      <span class="muted">${esc(u.def.description)}</span><br>
+      대상 하나당 피해 ${int(u.damage)} (전투력 × ${u.burstSeconds}초) · 사거리 ${file.range} · ${ultimatePatternText(u.def)} · 쿨타임 ${file.cooldown}초 · 장비로 강화되지 않음, 전투력 계산에 포함하지 않음</p>`
+    : `<p class="muted">궁극기 [R]: 무기를 끼면 그 무기의 스킬과 방향에 맞는 궁극기가 생김</p>`;
   return `<section><h3>전투력 <span class="big">${int(ev.combatPower)}</span></h3>
-    <p class="muted">공격력 ${int(ev.character.attack)} · 무한 시간 기준 최적 로테이션</p>${tables}</section>`;
+    <p class="muted">공격력 ${int(ev.character.attack)} · 무한 시간 기준 최적 로테이션</p>${ult}${tables}</section>`;
+}
+
+/** 궁극기 동작 요약 (패턴마다) */
+function ultimatePatternText(u: UltimateCore): string {
+  const p = u.pattern;
+  if (!p) return `${u.hits}번에 나누어 ${num(u.duration!)}초`;
+  const finish = (share: number) => `마무리 ${Math.round(share * 100)}%`;
+  switch (p.type) {
+    case 'buff':
+      return `버프 ${num(p.duration)}초: 스킬을 쓸 때마다 추가 타격, 끝날 때 ${finish(p.finishShare)} (쌓은 만큼)`;
+    case 'rush':
+      return `질주: 기본 돌진의 ${num(p.speedScaleStart)}배 → ${num(p.speedScale)}배로 빨라지며 ${p.passes}${u.type === 'single' ? '번 관통' : '바퀴'}, ${finish(p.finishShare)}`;
+    case 'timestop':
+      return p.cycles > 1
+        ? `시간 정지 ${p.cycles}번 (${num(p.cycleInterval)}초마다 ${num(p.freeze)}초씩): 풀릴 때마다 사거리 안 적에게 피해 (그동안 자유)`
+        : `시간 정지 ${num(p.freeze)}초: 대상을 꿰뚫고 지나간 뒤, 풀리는 순간 피해 전부`;
+    case 'transform':
+      return `변신 ${num(p.duration)}초: ${num(p.tickInterval)}초마다 사거리 안을 벰, ${finish(p.finishShare)} (맞힌 만큼)`;
+    case 'dance':
+      return `윤무 ${num(p.duration)}초: 대상 둘레를 ${num(p.revolutions)}바퀴 돌며 ${p.hits}번 벰, ${finish(p.finishShare)}`;
+    case 'volley':
+      return `연사: 검기 ${p.shots}발(점점 빠르게) + 거대 검기 ${finish(p.finishShare)}`;
+    case 'cascade':
+      return `연쇄 분열 ${num(p.duration)}초: ${num(p.interval)}초마다 거대 검기 → 갈라짐 → 다시 갈라짐 (그동안 자유, 사거리 안일 때만)`;
+    case 'crescendo':
+      return `가속 연타 ${p.hits}회 (${num(p.intervalStart)}초 → ${num(p.intervalEnd)}초 간격), ${finish(p.finishShare)}`;
+    case 'rain':
+      return `낙하 ${num(p.duration)}초: ${num(p.interval)}초마다 찌르기, ${finish(p.finishShare)} (그동안 자유, 사거리 안일 때만)`;
+    case 'summon':
+      return `소환 ${num(p.duration)}초: ${num(p.interval)}초마다 비검이 벰, ${finish(p.finishShare)} (그동안 자유, 사거리 안일 때만)`;
+    case 'formation':
+      return `검진: 비검 고리 ${p.waves.join('·')}자루가 조여 들어 꽂힌 뒤 거대 검 ${finish(p.finishShare)}`;
+    case 'phantom':
+      return `분신 질주 ${num(p.duration)}초: ${num(p.interval)}초마다 적마다 분신이 꿰뚫음, ${finish(p.finishShare)} (그동안 자유, 사거리 안일 때만)`;
+  }
 }
 
 function renderSkill(data: GameData, ev: Evaluation, skillId: string): string {
@@ -251,7 +323,7 @@ function renderTuningReport(data: GameData, t: TuningReport): string {
   return `<h4>튜닝 보고서</h4>
     <h5>스킬 기본 DPS <small class="muted">(장비 없이 그 스킬만 쿨타임마다 사용)</small></h5>
     <table><tr><th>스킬</th>${scenarioHead}</tr>${skillRows}</table>
-    <h5>스킬별 세팅 <small class="muted">(괄호: 그 상황 기준값 대비. 보스전 = 단일 스킬 보스 세팅 평균, 파밍 = 광역 스킬 파밍 세팅 평균)</small></h5>
+    <h5>스킬별 세팅 <small class="muted">(괄호: 그 상황 기준값 대비. 보스전 = 단일 스킬 보스 세팅 평균, 파밍 = 다수기 스킬 파밍 세팅 평균)</small></h5>
     <table><tr><th>스킬</th><th>역할</th><th>세팅</th>${scenarioHead}<th>피해 % 합</th></tr>${finalRows}</table>
     ${progressionTables}`;
 }

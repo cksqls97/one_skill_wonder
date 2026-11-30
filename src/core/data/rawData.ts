@@ -7,6 +7,7 @@ import sets from '../../../data/sets.json';
 import skills from '../../../data/skills.json';
 import slots from '../../../data/slots.json';
 import tags from '../../../data/tags.json';
+import ultimates from '../../../data/ultimates.json';
 import type { RawGameData } from './types';
 
 export const rawGameData = {
@@ -18,4 +19,5 @@ export const rawGameData = {
   classDef,
   scenarios,
   balance,
+  ultimates,
 } as unknown as RawGameData;
