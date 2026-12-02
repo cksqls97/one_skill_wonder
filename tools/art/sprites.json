@@ -113,6 +113,9 @@
   },
   "recolorMinSaturation": 0.25,
   "recolors": [
+    { "from": "fx_mark_burst", "to": "fx_mark_burst__duel", "color": "#ff2a3d", "color2": "#ffd27a" },
+    { "from": "fx_dash_streak", "to": "fx_dash_streak__sweep", "color": "#1fb8ff", "color2": "#b8fff0" },
+    { "from": "fx_dash_blink_b", "to": "fx_dash_blink_b__sweep", "color": "#1fb8ff", "color2": "#b8fff0" },
     {
       "from": "fx_barrage_cut_a",
       "to": "fx_barrage_cut_a__barrage_a",
@@ -987,10 +990,10 @@
   "_recolorsComment": "세팅별 변형 이펙트용 색 바꾼 시트 (from 시트의 채도 있는 픽셀 색상을 color로, recolorMinSaturation 미만은 그대로). data/visuals.json variants가 가리킴",
   "recolorMinLightness": 0.22,
   "density": {
-    "_comment": "그림 밀도: 게임 좌표 1칸에 도트 몇 개를 넣을지 (화면은 1/밀도로 그림). 캐릭터·이펙트·소품은 원본이 세밀해서 1.5, 아이콘·UI·타일은 원본이 거친 도트라 1. 아래 characters·effects·prop 크기는 밀도 1 기준(게임 좌표)이고, 처리할 때 밀도를 곱함",
+    "_comment": "그림 밀도: 게임 좌표 1칸에 도트 몇 개를 넣을지 (화면은 1/밀도로 그림). 캐릭터는 원본이 약 71도트라 1.5(더 올려도 늘지 않음), 이펙트·소품은 원본이 세밀해서 2(화면이 커진 뒤 상향, 그래픽 메모리 약 67 → 99MB), 아이콘·UI·타일은 원본이 거친 도트라 1. 아래 characters·effects·prop 크기는 밀도 1 기준(게임 좌표)이고, 처리할 때 밀도를 곱함",
     "character": 1.5,
-    "effect": 1.5,
-    "prop": 1.5,
+    "effect": 2,
+    "prop": 2,
     "icon": 1,
     "tiles": 1,
     "ui": 1

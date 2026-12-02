@@ -10,11 +10,12 @@ export function tagName(data: GameData, tagId: string): string {
   return data.tags.get(tagId)?.name ?? tagId;
 }
 
-/** 예: "회오리 베기 특화", "베기 계열" */
+/** 예: "회오리 베기 특화", "베기 계열", "보스전 특화" */
 export function setFocusLabel(data: GameData, set: SetDef): string {
-  return set.focus.scope === 'skill'
-    ? `${data.skills.get(set.focus.target)?.name ?? set.focus.target} 특화`
-    : `${tagName(data, set.focus.target)} 계열`;
+  const f = set.focus;
+  if (f.scope === 'skill') return `${data.skills.get(f.target)?.name ?? f.target} 특화`;
+  if (f.scope === 'scenario') return `${f.label} 특화`;
+  return `${tagName(data, f.target)} 계열`;
 }
 
 /** 아이템 구분자. 예: "세트 · 회오리 베기 특화", "회오리 베기 a방향", 단일 장비는 빈 문자열 */

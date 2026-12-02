@@ -1,29 +1,25 @@
 import { runBalanceChecks } from '../core/balance/checks';
 import type { TuningReport } from '../core/balance/report';
 import { BEHAVIORS } from '../core/combat/behaviors';
-import { evaluate, type Evaluation } from '../core/combat/evaluate';
+import type { Evaluation } from '../core/combat/evaluate';
 import { emptyLoadout, resolveBuild, type GameData } from '../core/data/gameData';
-import type { Loadout, ModifierDef, SkillStatId, StatId, UltimateCore } from '../core/data/types';
+import type { Loadout, SkillStatId, UltimateCore } from '../core/data/types';
+import { describeModifier, STAT_NAMES } from '../core/items/describe';
 import { itemFocusLabel, setFocusLabel, tagName } from '../core/items/labels';
 import { equip } from '../core/items/loadout';
+import { seededRng, simulateFarming, simulatedKills } from '../core/loot/simulate';
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
-import { SKILL_STAT_IDS, STAT_RULES } from '../core/modifiers/statRules';
+import { SKILL_STAT_IDS } from '../core/modifiers/statRules';
+import { unownedEquipped } from '../core/progress/progress';
+import type { ProgressStore } from '../game/progressStore';
 
 /**
  * 디버그 패널 (순수 HTML).
  * 장비를 바로 장착하고, 스킬별 최종 수치와 적용된 수정자 목록, 전투력, 밸런스 검증 결과를 확인합니다.
  * 장비가 바뀔 때만 다시 계산합니다.
+ * 장비 상태는 파밍 저장(ProgressStore)과 같음: 여기서 끼는 것은 치트 장착(가지지 않은 아이템도 낌)이고 정비소에 "미소유"로 표시됨.
  */
 
-const STAT_NAMES: Record<StatId, string> = {
-  attack: '공격력',
-  damage: '피해 계수',
-  hitCount: '타격 횟수',
-  cooldown: '쿨타임(초)',
-  castTime: '시전 시간(초)',
-  areaScale: '사거리 배율',
-  maxTargets: '최대 대상 수',
-};
 const STAGE_NAMES: Record<Stage, string> = { global: '범용', tag: '태그', skill: '스킬 전용', behavior: '형태 변화' };
 
 const esc = (s: string) =>
@@ -31,49 +27,34 @@ const esc = (s: string) =>
 const num = (x: number, digits = 2) => (Number.isInteger(x) ? String(x) : x.toFixed(digits));
 const int = (x: number) => Math.round(x).toLocaleString('en-US');
 
-function describeModifier(data: GameData, m: ModifierDef): string {
-  const target =
-    m.scope === 'global'
-      ? ''
-      : m.scope === 'tag'
-        ? `[${tagName(data, m.target ?? '')}] `
-        : `${data.skills.get(m.target ?? '')?.name ?? m.target} `;
-  if (m.kind === 'behavior') {
-    const params = Object.entries(m.params).map(([k, v]) => `${k} ${num(v)}`).join(', ');
-    return `${target}형태 변화: ${BEHAVIORS[m.behavior].name} (${params})`;
-  }
-  if (m.kind === 'behaviorParam') return `${target}${BEHAVIORS[m.behavior].name}.${m.param} +${num(m.value)}`;
-  const statName = STAT_NAMES[m.stat];
-  const value =
-    m.op === 'flat'
-      ? `${m.value >= 0 ? '+' : ''}${num(m.value)}`
-      : STAT_RULES[m.stat].percentMode === 'speed'
-        ? `속도 +${num(m.value * 100, 1)}%`
-        : `${m.value >= 0 ? '+' : ''}${num(m.value * 100, 1)}%`;
-  const cond = m.condition ? ` (조건: ${BEHAVIORS[m.condition.hasBehavior].name})` : '';
-  return `${target}${statName} ${value}${cond}`;
-}
-
 function sourceLabel(a: AppliedModifier): string {
   return a.source.type === 'item' ? a.source.name : `${a.source.name} ${a.source.tier}피스`;
 }
 
-/** onEvaluate: 장비가 바뀌어 다시 계산할 때마다 호출 (게임 화면에 최종 수치 전달) */
 /** 게임 쪽 디버그 동작 (패널 버튼이 부름) */
 export interface DebugActions {
   /** 스킬·궁극기 쿨타임 초기화 */
   resetCooldowns?: () => void;
 }
 
-export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: (ev: Evaluation) => void, actions: DebugActions = {}): void {
-  let loadout: Loadout = emptyLoadout(data);
+/** 드랍 시뮬레이션 시도 횟수 (디버그 패널) */
+const FARM_SIM_TRIALS = 200;
+
+/**
+ * store: 파밍 저장. 장비 상태를 같이 쓰며(여기서 바꾸면 정비소·게임에도 반영), 저장이 바뀌면 다시 그림.
+ * 최종 수치는 store.evaluation()을 씀 (게임 화면 전달은 main.ts가 store를 구독해서 함)
+ */
+export function mountDebugPanel(root: HTMLElement, data: GameData, store: ProgressStore, actions: DebugActions = {}): void {
   let balanceHtml = '<p class="muted">버튼을 누르면 data/balance.json 기준으로 검증합니다.</p>';
+  let farmSimHtml = '';
+  const setLoadout = (l: Loadout) => store.setLoadout(l);
 
   const render = () => {
-    const ev = evaluate(data, loadout);
-    onEvaluate?.(ev);
+    const loadout = store.state.loadout;
+    const ev = store.evaluation();
     root.innerHTML = [
       '<h2>디버그 패널</h2>',
+      renderFarm(data, store, farmSimHtml),
       renderPresets(data),
       renderFinalShortcuts(data, loadout),
       renderSlots(data, loadout),
@@ -83,27 +64,46 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: 
       `<section><h3>밸런스 검증</h3><button data-action="balance">검증 실행</button>${balanceHtml}</section>`,
     ].join('');
   };
+  store.subscribe(render);
 
   root.addEventListener('change', (e) => {
     const el = e.target as HTMLSelectElement;
-    if (el.dataset.slot) {
-      loadout = equip(data, loadout, el.dataset.slot, el.value || null);
-      render();
+    if (el.dataset.farm) {
+      farmSel[el.dataset.farm as keyof typeof farmSel] = el.value;
+    } else if (el.dataset.slot) {
+      setLoadout(equip(data, store.state.loadout, el.dataset.slot, el.value || null));
     } else if (el.dataset.action === 'preset' && el.value) {
-      loadout = resolveBuild(data, el.value);
-      render();
+      setLoadout(resolveBuild(data, el.value));
     }
   });
   root.addEventListener('click', (e) => {
     const action = (e.target as HTMLElement).dataset.action;
     const build = (e.target as HTMLElement).dataset.build;
     if (action === 'final' && build) {
-      loadout = resolveBuild(data, build);
-      render();
+      setLoadout(resolveBuild(data, build));
     } else if (action === 'reset-cd') {
       actions.resetCooldowns?.();
     } else if (action === 'clear') {
-      loadout = emptyLoadout(data);
+      setLoadout(emptyLoadout(data));
+    } else if (action === 'farm-all') {
+      store.set({ ...store.state, owned: [...data.items.keys()] });
+    } else if (action === 'farm-own-equipped') {
+      store.set({ ...store.state, owned: [...store.state.owned, ...unownedEquipped(store.state)] });
+    } else if (action === 'farm-shards') {
+      store.set({ ...store.state, shards: store.state.shards + FARM_SHARD_GIFT });
+    } else if (action === 'farm-reset') {
+      if (confirm('파밍 저장(가진 아이템, 조각, 프리셋, 클리어 기록)을 모두 지웁니다. 개발용입니다.')) store.reset();
+    } else if (action === 'farm-sim') {
+      const get = (name: string) => (root.querySelector(`[data-farm="${name}"]`) as HTMLSelectElement).value;
+      const dungeon = store.dungeons.dungeons.find((d) => d.id === get('dungeon'))!;
+      const difficulty = store.dungeons.difficulties.find((d) => d.id === get('difficulty'))!;
+      const buildId = get('build');
+      const targets = [...new Set(Object.values(resolveBuild(data, buildId)).filter((id): id is string => !!id))];
+      const st = simulateFarming(data, store.dungeons, dungeon, difficulty, targets, FARM_SIM_TRIALS, seededRng(Date.now()));
+      const plain = simulateFarming(data, store.dungeons, dungeon, difficulty, targets, FARM_SIM_TRIALS, seededRng(Date.now() + 1), { targetBoost: false });
+      const buildName = data.raw.balance.builds.find((b) => b.id === buildId)?.name ?? buildId;
+      const assume = dungeon.kind === 'sweep' ? `소탕전 처치 ${simulatedKills(dungeon)}마리(상자 구간 모두)` : '결투 보스 처치, 카드는 빠진 목표를 고름';
+      farmSimHtml = `<p>${esc(buildName)} (${targets.length}부위) · ${esc(dungeon.name)} ${esc(difficulty.name)}: 목표로 고르면 평균 <b>${num(st.mean, 1)}판</b>, 중앙값 ${st.median}판, 최악 ${st.max}판 · 조각 교환으로 얻은 비율 ${num(st.exchangedShare * 100, 0)}% · 목표 없이 평균 ${num(plain.mean, 1)}판 <small class="muted">(${FARM_SIM_TRIALS}회, ${assume})</small></p>`;
       render();
     } else if (action === 'balance') {
       const report = runBalanceChecks(data);
@@ -120,6 +120,37 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, onEvaluate?: 
   });
 
   render();
+}
+
+/** 디버그: 조각 지급 버튼 한 번에 주는 양 */
+const FARM_SHARD_GIFT = 100;
+/** 드랍 시뮬레이션 선택 (다시 그려도 유지) */
+const farmSel: Record<'dungeon' | 'difficulty' | 'build', string> = { dungeon: '', difficulty: '', build: '' };
+
+/** 파밍 저장 상태와 개발용 버튼, 드랍 시뮬레이션 */
+function renderFarm(data: GameData, store: ProgressStore, simHtml: string): string {
+  const s = store.state;
+  const f = store.dungeons;
+  const cheat = unownedEquipped(s);
+  const clears = f.dungeons
+    .map((d) => `${esc(d.name)} ${f.difficulties.map((df) => `${esc(df.name)} ${s.clears[d.id]?.[df.id]?.count ?? 0}`).join('/')}`)
+    .join(' · ');
+  const opt = (key: keyof typeof farmSel, id: string, name: string) => `<option value="${esc(id)}"${farmSel[key] === id ? ' selected' : ''}>${esc(name)}</option>`;
+  const builds = data.raw.balance.skills.flatMap((sk) => {
+    const name = data.skills.get(sk.skillId)?.name ?? sk.skillId;
+    return [opt('build', sk.aa, `${name} 보스 a/a`), opt('build', sk.bb, `${name} 파밍 b/b`)];
+  });
+  return `<section><h3>파밍 저장</h3>
+    <p>가진 아이템 ${s.owned.length}/${data.items.size} · 조각 ${s.shards} · 클리어 ${clears}${cheat.length ? ` · <span class="fail">가지지 않은 장비 ${cheat.length}개 장착 중(치트)</span>` : ''}</p>
+    <button data-action="farm-all">모든 아이템 지급</button>
+    <button data-action="farm-own-equipped">장착한 장비를 소유로</button>
+    <button data-action="farm-shards">조각 +${FARM_SHARD_GIFT}</button>
+    <button data-action="farm-reset">저장 초기화</button>
+    <h4>드랍 시뮬레이션 <small class="muted">(완성 세팅을 모두 얻기까지 몇 판)</small></h4>
+    <select data-farm="dungeon">${f.dungeons.map((d) => opt('dungeon', d.id, d.name)).join('')}</select>
+    <select data-farm="difficulty">${f.difficulties.map((d) => opt('difficulty', d.id, d.name)).join('')}</select>
+    <select data-farm="build">${builds.join('')}</select>
+    <button data-action="farm-sim">실행</button>${simHtml}</section>`;
 }
 
 function renderPresets(data: GameData): string {

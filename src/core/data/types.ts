@@ -38,6 +38,9 @@ export type BehaviorType =
   | 'encircle'
   | 'blade_rain'
   | 'mark'
+  | 'duel_mark'
+  | 'spread'
+  | 'gather'
   | 'nova'
   | 'return_strike'
   | 'afterimage'
@@ -234,6 +237,8 @@ export interface ItemDef {
   setId?: string;
   /** 무기/보조무기의 강화 방향 (표시용) */
   direction?: { skillId: string; dir: 'a' | 'b' };
+  /** 이 아이템이 대신하는 예전 아이템 ID (저장을 읽을 때 예전 아이템을 이 아이템으로 바꿈, 획득은 영구) */
+  replaces?: string[];
   modifiers: ModifierDef[];
 }
 
@@ -243,8 +248,11 @@ export interface TagDef {
   name: string;
 }
 
-/** 세트가 어떤 스킬(또는 태그 계열) 특화인지. 이름과 별개로 화면에 구분자로 표시 */
-export type SetFocus = { scope: 'skill'; target: string } | { scope: 'tag'; target: string };
+/**
+ * 세트가 어떤 스킬(또는 태그 계열, 또는 상황) 특화인지. 이름과 별개로 화면에 구분자로 표시.
+ * scenario: 모든 스킬에 붙는 범용 효과만 있고, 어느 상황(scenarios.json의 id)에서 유리한지로 안내 (label 예: "보스전")
+ */
+export type SetFocus = { scope: 'skill'; target: string } | { scope: 'tag'; target: string } | { scope: 'scenario'; target: string; label: string };
 
 export interface SetDef {
   id: string;
@@ -325,6 +333,11 @@ export interface SetupRulesDef {
   mainShare: { spam: number; burstDamage: number; burstTime: number };
   /** 한 방형 세팅의 완성 쿨타임 범위 [최소, 최대] (초) */
   burstCooldown: [number, number];
+  /**
+   * 상황 특화 장신구 세트(세트 focus.scope = scenario) 바꿔 끼기: 완성 세팅에서 장신구만 바꿨을 때
+   * 그 상황에 맞지 않는 세트 ÷ 맞는 세트의 허용 범위 [최소, 최대]. "잘못 껴도 치명적이지 않지만 바꿀 이유는 있음"
+   */
+  accessorySwap?: [number, number];
 }
 
 /** 스킬 하나의 비교 빌드 묶음 */

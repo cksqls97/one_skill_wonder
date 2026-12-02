@@ -23,6 +23,10 @@ export interface CastAccumulator {
   readonly areaScale: number;
   /** 타격 1회가 맞히는 적 수 (단일 대상이면 '같은 적에게 들어가는 타수'로 해석) */
   targetsPerHit: number;
+  /** targetsPerHit 중 주 대상(조준한 첫 대상) 한 명에게 들어가는 몫 (결투 표식처럼 주 대상만 보는 효과에 씀) */
+  primaryPerHit: number;
+  /** directExtra 중 주 대상에게 들어가는 몫 */
+  primaryExtra: number;
   /** 시전 1회 전체 피해에 곱하는 배율 */
   castMultiplier: number;
   /** 직접 타격에 붙는 추가 피해 (집속처럼 같은 적에게 더 꽂히는 것). 방어구 4피스가 함께 반복함 */
@@ -34,6 +38,12 @@ export interface CastAccumulator {
 /** 이번 시전의 직접 피해 합계 (모든 대상, 집속 추가분 포함) */
 export function directTotal(acc: CastAccumulator): number {
   return acc.castDamage * acc.targetsPerHit + acc.directExtra;
+}
+
+/** 이번 시전의 직접 피해 중 주 대상 한 명이 받는 비율 (4피스 등은 직접 피해에 비례하므로 같은 비율로 봄) */
+export function primaryShare(acc: CastAccumulator): number {
+  const total = directTotal(acc);
+  return total > 0 ? (acc.castDamage * acc.primaryPerHit + acc.primaryExtra) / total : 0;
 }
 
 export interface BehaviorComponent {
@@ -51,7 +61,19 @@ const multiTargets = (acc: CastAccumulator, p: Record<string, number>) => {
   const n = Math.round(p.targets ?? 1);
   const hit = Math.min(acc.targets, n);
   acc.targetsPerHit = (hit + Math.max(0, n - hit) * (p.overflow ?? 0)) * (p.damageRatio ?? 1);
+  // 주 대상은 한 번 + 남는 타격을 맞은 적끼리 나눠 받은 몫
+  acc.primaryPerHit = Math.min(acc.targets, 1) * (1 + (Math.max(0, n - hit) * (p.overflow ?? 0)) / Math.max(hit, 1)) * (p.damageRatio ?? 1);
 };
+/**
+ * 집중형(a 방향) 공통 주변 타격: 본 타격마다 사거리 안의 다른 적(기본 최대 대상 수 - 1마리까지)이
+ * 본 타격 피해(형태 변화 배율 적용 전)의 splashRatio만큼 받음. 주 대상에게 몰리는 추가 피해(집속, 난무 등)는 주변에 가지 않음.
+ * 4피스는 맞은 적마다 받은 직접 피해를 반복하므로 주변 타격도 함께 반복됨
+ */
+const addSplash = (acc: CastAccumulator, p: Record<string, number>) => {
+  acc.targetsPerHit += Math.max(0, acc.areaTargets - 1) * (p.splashRatio ?? 0);
+};
+const SPLASH_PARAM = { splashRatio: '주변 타격: 사거리 안 다른 적이 받는 본 타격 피해 비율 (기본 최대 대상 수 - 1마리까지)' };
+
 const MULTI_PARAMS = {
   targets: '타격 1회가 사거리 안에서 맞히는 최대 적 수',
   damageRatio: '대상 하나에게 들어가는 타격의 피해 배율',
@@ -64,10 +86,13 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: {
       damageRatio: '대상 하나에게 들어가는 회전 타격의 피해 배율',
       chaseSpeed: '회전하며 대상에게 따라붙는 속도 (px/초). DPS 기대값에는 쓰지 않음',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
-      // 회전하며 한 대상에게 따라붙어 벰: 맞는 적은 하나, 대신 그 적에게 배율만큼 강하게
+      // 회전마다 한 대상을 배율만큼 강하게 벰 + 주변 적은 주변 타격
       acc.targetsPerHit = Math.min(acc.targets, 1) * (p.damageRatio ?? 1);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
     },
   },
   split: {
@@ -75,9 +100,11 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: {
       count: '검기 갈래 수 (사거리 안의 서로 다른 적에게 하나씩 유도)',
       damageRatio: '갈래 하나의 피해 배율',
+      overflow: '적이 갈래 수보다 적을 때 남는 갈래가 이미 노린 적에게 다시 날아가는 피해 비율',
     },
     apply(acc, p) {
-      acc.targetsPerHit = Math.min(acc.targets, Math.round(p.count ?? 1)) * (p.damageRatio ?? 1);
+      // 다수기 공통과 같은 계산 (갈래 수 = 대상 수)
+      multiTargets(acc, { targets: p.count ?? 1, damageRatio: p.damageRatio ?? 1, overflow: p.overflow ?? 0 });
     },
   },
   gale: { name: '칼바람 유도', params: MULTI_PARAMS, apply: multiTargets },
@@ -89,11 +116,16 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: {
       extraHits: '기본 베기 뒤 같은 적에게 이어 베는 횟수',
       damageRatio: '이어 베기 1회의 피해 (시전 1회 직접 피해 대비)',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
-      // 기본 베기도 대상 하나만 (보스 세팅은 완전한 단일기)
+      // 기본 베기는 한 적에게 집중 (이어 베기도 그 적만) + 주변 적은 주변 타격
       acc.targetsPerHit = Math.min(acc.targets, 1);
-      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * Math.round(p.extraHits ?? 0);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
+      const extra = acc.castDamage * (p.damageRatio ?? 0) * Math.round(p.extraHits ?? 0);
+      acc.directExtra += extra;
+      acc.primaryExtra += extra;
     },
   },
   rush: {
@@ -101,11 +133,16 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: {
       slashes: '돌진이 대상을 뚫고 지나가며 추가로 베는 횟수',
       damageRatio: '추가 베기 1회의 피해 (시전 1회 직접 피해 대비)',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
-      // 돌진 자체도 대상 하나만 벰 (보스 세팅은 완전한 단일기)
+      // 돌진은 한 적에게 집중 (난무도 그 적만) + 주변 적은 주변 타격
       acc.targetsPerHit = Math.min(acc.targets, 1);
-      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * Math.round(p.slashes ?? 0);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
+      const extra = acc.castDamage * (p.damageRatio ?? 0) * Math.round(p.slashes ?? 0);
+      acc.directExtra += extra;
+      acc.primaryExtra += extra;
     },
   },
   chain: {
@@ -120,6 +157,8 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       const chains = Math.round(p.chains ?? 0);
       const fresh = Math.min(chains, Math.max(0, acc.targets - 1));
       acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (fresh + (chains - fresh) * (p.overflow ?? 0));
+      // 다른 적이 없어 다시 베는 분신은 이미 벤 적(주 대상)에게
+      acc.primaryExtra += acc.castDamage * (p.damageRatio ?? 0) * (chains - fresh) * (p.overflow ?? 0);
     },
   },
   multi_slash: {
@@ -128,28 +167,47 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       targets: '일섬 직후 동시에 베는 사거리 안의 최대 적 수',
       damageRatio: '동시 베기 1회의 피해 (시전 1회 직접 피해 대비)',
       mainRatio: '본 일섬의 피해 배율 (일섬이 여러 적에게 갈라지는 만큼 약해짐, 없으면 1)',
+      overflow: '적이 대상 수보다 적을 때 남는 동시 베기가 이미 벤 적에게 다시 꽂히는 피해 비율',
     },
     apply(acc, p) {
-      acc.targetsPerHit *= p.mainRatio ?? 1;
-      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * Math.min(acc.targets, Math.round(p.targets ?? 1));
+      // 본 일섬은 대상 하나 (기본 동작이 다수기여도), 여러 적은 뒤따르는 동시 베기가 맡음
+      acc.targetsPerHit = Math.min(acc.targets, 1) * (p.mainRatio ?? 1);
+      acc.primaryPerHit = acc.targetsPerHit;
+      const n = Math.round(p.targets ?? 1);
+      const hit = Math.min(acc.targets, n);
+      const left = Math.max(0, n - hit) * (p.overflow ?? 0);
+      acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (hit + left);
+      acc.primaryExtra += acc.castDamage * (p.damageRatio ?? 0) * Math.min(acc.targets, 1) * (1 + left / Math.max(hit, 1));
     },
   },
   cross_slash: {
     name: '이중 일섬',
     params: {
       damageRatio: '두 번째 베기의 피해 (시전 1회 직접 피해 대비, 가장 많이 맞은 적 하나)',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
+      // a 방향은 집중형: 본 타격은 한 적에게, 주변 적은 주변 타격 (추가 피해는 주 대상만)
+      acc.targetsPerHit = Math.min(acc.targets, 1);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
       acc.directExtra += acc.castDamage * (p.damageRatio ?? 0);
+      acc.primaryExtra += acc.castDamage * (p.damageRatio ?? 0);
     },
   },
   implode: {
     name: '집중 천공',
     params: {
       damageRatio: '대상 안 폭발 피해 (시전 1회 직접 피해 대비, 가장 많이 맞은 적 하나)',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
+      // a 방향은 집중형: 본 타격은 한 적에게, 주변 적은 주변 타격 (추가 피해는 주 대상만)
+      acc.targetsPerHit = Math.min(acc.targets, 1);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
       acc.directExtra += acc.castDamage * (p.damageRatio ?? 0);
+      acc.primaryExtra += acc.castDamage * (p.damageRatio ?? 0);
     },
   },
   focus_strike: {
@@ -157,10 +215,15 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: {
       extraHits: '처음 맞은 적에게 추가로 연속 적중하는 횟수',
       damageRatio: '추가 적중 1회의 피해 (시전 1회 직접 피해 대비)',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
-      // 처음 맞은 적 하나에게만 추가 적중 (직접 피해로 취급)
+      // a 방향은 집중형: 검기 하나만 날아가 맞은 자리 주변 적에게 주변 타격, 처음 맞은 적 하나에게만 추가 적중 (직접 피해로 취급)
+      acc.targetsPerHit = Math.min(acc.targets, 1);
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
       acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (p.extraHits ?? 0);
+      acc.primaryExtra += acc.castDamage * (p.damageRatio ?? 0) * (p.extraHits ?? 0);
     },
   },
   nova: {
@@ -200,11 +263,14 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       damageRatio: '포위 비검 타격의 기본 피해 배율 (한 대상에게만 들어감)',
       extraBlades: '추가 포위 비검 수 (보조무기가 늘림)',
       bladeRatio: '추가 비검 1자루당 늘어나는 피해 배율',
+      ...SPLASH_PARAM,
     },
     apply(acc, p) {
       // 비검이 대상 주변을 둘러싸고 돌며 차례로 찔러 들어감: 맞는 적은 하나, 비검이 늘수록 강해짐
       const ratio = (p.damageRatio ?? 1) + (p.extraBlades ?? 0) * (p.bladeRatio ?? 0);
       acc.targetsPerHit = Math.min(acc.targets, 1) * ratio;
+      acc.primaryPerHit = acc.targetsPerHit;
+      addSplash(acc, p);
     },
   },
   return_strike: {
@@ -259,6 +325,41 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       acc.castMultiplier *= 1 + (p.damageRatio ?? 0);
     },
   },
+  duel_mark: {
+    name: '결투 표식',
+    params: {
+      damageRatio: '주 대상 표식 폭발 피해 (그 시전으로 주 대상이 받은 피해 대비)',
+      othersRatio: '폭발 파편이 이번 시전에 맞은 다른 적에게 튀는 비율 (damageRatio에 곱함)',
+    },
+    apply(acc, p) {
+      // 시전이 끝나면 주 대상(가장 많이 맞은 적)에게 표식 폭발, 다른 맞은 적에게는 파편만 → 보스전에서 가장 강함
+      const f = primaryShare(acc);
+      acc.castMultiplier *= 1 + (p.damageRatio ?? 0) * (f + (p.othersRatio ?? 0) * (1 - f));
+    },
+  },
+  spread: {
+    name: '번지는 베기',
+    params: {
+      damageRatio: '번지는 피해 (그 시전으로 각 적이 받은 피해 대비)',
+      overflow: '번질 다른 적이 없을 때 같은 적에게 다시 꽂히는 비율 (damageRatio에 곱함)',
+    },
+    apply(acc, p) {
+      // 맞은 적마다 받은 피해의 비율이 사거리 안 다른 적에게 번짐. 적이 하나뿐이면 같은 적에게 overflow 비율로
+      acc.castMultiplier *= 1 + (p.damageRatio ?? 0) * (acc.targets >= 2 ? 1 : (p.overflow ?? 0));
+    },
+  },
+  gather: {
+    name: '소탕 몰이',
+    params: {
+      radius: '시전할 때 끌어오는 범위 (캐릭터 기준 px)',
+      duration: '모이는 거리까지 끌려오는 시간 (초)',
+      hold: '끌려온 뒤 가까이 머무는 시간 (초)',
+      distance: '모이는 거리 (캐릭터 기준 px, 원거리 적도 이 거리까지)',
+    },
+    apply() {
+      // 적 위치만 바꾸는 편의 기능이라 DPS 기대값에는 영향 없음 (군집 상황은 이미 사거리 안에 적이 모여 있다고 봄)
+    },
+  },
   echo: {
     name: '잔상',
     params: {
@@ -297,5 +398,8 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'parallel',
   'blade_rain',
   'mark',
+  'duel_mark',
+  'spread',
+  'gather',
   'echo',
 ];

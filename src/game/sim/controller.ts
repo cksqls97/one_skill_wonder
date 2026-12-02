@@ -193,6 +193,8 @@ export class SkillController {
   lastCast: { castNo: number; skillId: string; at: number; castTime: number; aim: number; ultimateId?: string; focusId?: number } | null = null;
   private castNo = 0;
   private ultimateUntil = 0;
+  /** 진행 중인 일반 시전 (구르기로 끊을 때) */
+  private currentCast: CastContext | null = null;
   /** 진행 중인 차징 (없으면 null) */
   charge: Charge | null = null;
   /** 화면이 매 프레임 넣음: 차징 중인 스킬 키를 누르고 있는지 */
@@ -267,6 +269,27 @@ export class SkillController {
 
   cooldownLeft(world: World, skillId: string): number {
     return Math.max(0, (this.cooldownUntil.get(skillId) ?? 0) - world.time);
+  }
+
+  /**
+   * 구르기 (적의 위협): 시전 중이어도 바로 구르고, 그 시전의 남은 타격·차징은 끊김 (손해가 곧 대가).
+   * 궁극기를 쓰는 동안이나 시간이 멈춘 동안에는 구를 수 없음
+   */
+  dodge(world: World, angle: number): boolean {
+    if (!world.canDodge()) return false;
+    if (this.lastCast?.ultimateId && this.isCasting(world)) return false;
+    if (this.charge) {
+      this.charge.done = true;
+      this.charge = null;
+      world.moveScale = 1;
+    }
+    if (this.isCasting(world) && this.currentCast) {
+      for (const c of this.currentCast.children) if (c instanceof DelayedAction) c.done = true;
+    }
+    this.castLockUntil = Math.min(this.castLockUntil, world.time);
+    // 캐릭터 시전 동작도 여기서 끝
+    if (this.lastCast && this.lastCast.at + this.lastCast.castTime > world.time) this.lastCast = { ...this.lastCast, castTime: Math.max(0, world.time - this.lastCast.at) };
+    return world.startDodge(angle);
   }
 
   isCasting(world: World): boolean {
@@ -548,13 +571,13 @@ export class SkillController {
       this.castLockUntil = world.time + strikeTime;
       const def: SkillDef = { ...s.def, runtime: { ...rt, chargeRatio: 0 } };
       const result = { ...s.result, stats: { ...s.result.stats, castTime: strikeTime } };
-      executeCast(world, def, result, this.attack, world.player, aim, { damageScale: scale, allowEcho: true, bonus: charge.full });
+      this.currentCast = executeCast(world, def, result, this.attack, world.player, aim, { damageScale: scale, allowEcho: true, bonus: charge.full });
       // 캐릭터 동작은 차징한 시간만큼 늘려 이어서
       if (last && last.skillId === charge.skillId) this.lastCast = { ...last, castTime: world.time - last.at + strikeTime, aim };
       return;
     }
     this.castLockUntil = world.time + s.result.stats.castTime;
-    executeCast(world, s.def, s.result, this.attack, world.player, aim, { damageScale: scale, allowEcho: true, bonus: charge.full });
+    this.currentCast = executeCast(world, s.def, s.result, this.attack, world.player, aim, { damageScale: scale, allowEcho: true, bonus: charge.full });
     this.lastCast = { castNo: ++this.castNo, skillId: charge.skillId, at: world.time, castTime: s.result.stats.castTime, aim };
   }
 
@@ -631,6 +654,7 @@ export class SkillController {
     this.castLockUntil = world.time + lock;
     this.cooldownUntil.set(skillId, world.time + s.result.stats.cooldown);
     const ctx = executeCast(world, s.def, s.result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus });
+    this.currentCast = ctx;
     if (mechanic?.type === 'reversal' && ctx.dashPath) {
       // 반전 베기: 돌진이 대상(관통 난무 대상, 없으면 돌진 시작 때 가장 가까운 적)을 지나는 시각
       const path = ctx.dashPath;

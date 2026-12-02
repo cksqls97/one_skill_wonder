@@ -219,7 +219,7 @@ export interface EnvironmentConfig {
 export interface VisualsConfig {
   /** 화면에 보이는 게임 좌표 범위 */
   view: { width: number; height: number };
-  /** 캔버스 해상도 배율: 캔버스 = view × pixelDensity × 정수배. 밀도 1.5 그림이 화면에서 정수 픽셀로 찍히게 */
+  /** 최소 캔버스 해상도 배율: 캔버스는 화면에 맞는 가장 큰 크기(모니터 실제 픽셀)이되 view × pixelDensity보다 작아지지 않음 */
   pixelDensity: number;
   fxFps: number;
   /** bodyHeight: 플레이어 몸 높이(px, 발에서 머리까지). 플레이어 몸에 붙는 연출을 올리는 기준 */
@@ -238,7 +238,21 @@ export interface VisualsConfig {
     faceMoveSkills?: string[];
     faceHitWindow?: number;
   };
-  enemies: { walkFps: number; idleFps: number; sprites: Record<string, string> };
+  enemies: { walkFps: number; idleFps: number; sprites: Record<string, string>; attackSheets: Record<string, string> };
+  /** 적의 위협 화면 (예고, 체력바, 맞음) */
+  threat: {
+    telegraphColor: string;
+    fillAlpha: number;
+    outlineAlpha: number;
+    hpBarWidth: number;
+    hpBarHeight: number;
+    hpBarGap: number;
+    hpColor: string;
+    hpBackColor: string;
+    hurtTint: string;
+    hitShake: number;
+    hitShakeMs: number;
+  };
   shadow: { alpha: number; widthRatio: number; heightRatio: number };
   /** 이펙트 키(sim 도형의 key) → 스프라이트 */
   fx: Record<string, FxDef>;
@@ -288,7 +302,47 @@ export interface VisualsConfig {
     bossBarTop: number;
     mainSkill: { color: string; barHeight: number; barGap: number };
   };
+  /** 정비소 화면 (HubScene, 기준 화면 좌표). columns: [x, 폭] */
+  hub: {
+    fontSize: number;
+    titleSize: number;
+    rowHeight: number;
+    /** 내용 영역 시작 높이 (제목·탭 아래) */
+    top: number;
+    columns: Record<'left' | 'mid' | 'right', number[]>;
+    colors: Record<HubColor, string>;
+  };
+  /** 던전 드랍 표시: 이름이 나온 자리에서 rise만큼 떠오르며 duration초 뒤 사라짐, 여러 개면 stagger초 간격 */
+  drops: {
+    fontSize: number;
+    rise: number;
+    duration: number;
+    stagger: number;
+    /** 빛기둥이 사라지는 시간(초) */
+    beamDuration: number;
+    /** 드랍 등급별 빛기둥: shard 조각, single 새 단일 장비, special 새 세트 장비·무기류 (height 0이면 반짝임만) */
+    beams: Record<DropTier, { color: string; height: number; width: number }>;
+    /** 목표 세팅의 새 아이템 이름 앞에 붙는 글 */
+    targetLabel: string;
+  };
+  /** 던전 화면 (안내 글, 정예, 보스 단계, 보상 카드) */
+  run: {
+    bannerDuration: number;
+    eliteTint: string;
+    phaseShake: number;
+    phaseShakeMs: number;
+    cardWidth: number;
+    cardHeight: number;
+    cardGap: number;
+    cardRevealSeconds: number;
+  };
 }
+
+export const DROP_TIERS = ['shard', 'single', 'special'] as const;
+export type DropTier = (typeof DROP_TIERS)[number];
+
+export const HUB_COLORS = ['background', 'panel', 'border', 'text', 'dim', 'accent', 'hover', 'selected', 'good', 'bad', 'set', 'weapon', 'single', 'shards'] as const;
+export type HubColor = (typeof HUB_COLORS)[number];
 
 export const manifest = manifestRaw as unknown as Manifest;
 export const visualsConfig = visualsRaw as VisualsConfig;
@@ -501,5 +555,30 @@ export function validateVisuals(
   const tiles = m[v.floor.sheet]?.frames ?? 0;
   for (const i of [...v.floor.base, ...v.floor.decals]) if (!(i >= 0 && i < tiles)) errors.push(`floor: 타일 번호 ${i}가 범위 밖`);
   for (const part of UI_PARTS) need(`ui_${part}`, 'ui', 'hud');
+  const hub = v.hub;
+  for (const c of HUB_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(hub.colors[c] ?? '')) errors.push(`hub.colors.${c}는 #rrggbb`);
+  if (!(hub.fontSize > 0 && hub.titleSize > 0 && hub.rowHeight >= hub.fontSize)) errors.push('hub: fontSize·titleSize > 0, rowHeight >= fontSize');
+  if (!(hub.top >= 0 && hub.top < v.view.height)) errors.push('hub.top이 화면 밖');
+  for (const [name, col] of Object.entries(hub.columns)) {
+    const [x = -1, w = 0] = col;
+    if (!(col.length === 2 && x >= 0 && w > 0 && x + w <= v.view.width)) errors.push(`hub.columns.${name}: [x, 폭]이 화면 안이어야 함`);
+  }
+  const d = v.drops;
+  if (!(d.fontSize > 0 && d.rise >= 0 && d.duration > 0 && d.stagger >= 0)) errors.push('drops: fontSize > 0, rise >= 0, duration > 0, stagger >= 0');
+  if (!(d.beamDuration > 0)) errors.push('drops.beamDuration은 0보다 커야 함');
+  for (const t of DROP_TIERS) {
+    const b = d.beams?.[t];
+    if (!b || !/^#[0-9a-fA-F]{6}$/.test(b.color) || !(b.height >= 0 && b.width > 0)) errors.push(`drops.beams.${t}: color #rrggbb, height >= 0, width > 0`);
+  }
+  const tv = v.threat;
+  for (const k of ['telegraphColor', 'hpColor', 'hpBackColor', 'hurtTint'] as const) if (!/^#[0-9a-fA-F]{6}$/.test(tv[k])) errors.push(`threat.${k}는 #rrggbb`);
+  if (!(tv.hpBarWidth > 0 && tv.hpBarHeight > 0 && tv.hpBarGap >= 0 && tv.fillAlpha >= 0 && tv.outlineAlpha >= 0 && tv.hitShake >= 0 && tv.hitShakeMs >= 0)) errors.push('threat: 크기는 0보다, 나머지는 0 이상');
+  for (const [kind, sheet] of Object.entries(v.enemies.attackSheets)) {
+    if (!['down', 'right', 'up'].some((d) => manifest[`${sheet}_${d}`])) errors.push(`enemies.attackSheets.${kind}: 시트 ${sheet}_down/right/up이 없음`);
+  }
+  const rn = v.run;
+  if (!(rn.bannerDuration > 0 && rn.phaseShake >= 0 && rn.phaseShakeMs >= 0 && rn.cardRevealSeconds >= 0)) errors.push('run: bannerDuration > 0, phaseShake·phaseShakeMs·cardRevealSeconds >= 0');
+  if (!/^#[0-9a-fA-F]{6}$/.test(rn.eliteTint)) errors.push('run.eliteTint는 #rrggbb');
+  if (!(rn.cardWidth > 0 && rn.cardHeight > 0 && rn.cardGap >= 0)) errors.push('run: cardWidth·cardHeight > 0, cardGap >= 0');
   return errors;
 }

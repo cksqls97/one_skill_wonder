@@ -1,12 +1,17 @@
 import * as Phaser from 'phaser';
 import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
+import type { DungeonsFile } from '../../core/loot/dungeons';
+import { missingTargetItems, recordClear, targetItems, type GrantResult } from '../../core/progress/progress';
+import type { ProgressStore } from '../progressStore';
 import { sandboxConfig } from '../sim/config';
+import { DungeonRun, type RunEvent } from '../sim/dungeonRun';
+import { formatTime, itemColor } from './farmUi';
 import { pickTargets } from '../sim/cast';
 import { SkillController, type AimAssistTarget } from '../sim/controller';
-import { combatMovementInput } from '../sim/movement';
+import { combatMovementInput, dodgeThreatInput } from '../sim/movement';
 import { World, type SimEnemy, type Visual } from '../sim/world';
-import { DAMAGE_FORMATS, densityOf, directionOf, formatDamage, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type DamageFormat, type FxDef } from './visuals';
+import { DAMAGE_FORMATS, densityOf, directionOf, formatDamage, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type DamageFormat, type DropTier, type FxDef } from './visuals';
 
 /**
  * 탑다운 전투 샌드박스 (화면 담당).
@@ -37,7 +42,7 @@ const DEFAULT_TEXT_COLOR = '#e8ecf4';
 /** 궁극기 쿨타임 (data/ultimates.json) */
 const sandboxConfig_ultimateCooldown = (data: GameData) => data.raw.ultimates.cooldown;
 /** HUD에 보이는 키 이름 (Phaser 키 코드 → 화면 표시) */
-const KEY_LABELS: Record<string, string> = { ONE: '1', TWO: '2', THREE: '3' };
+const KEY_LABELS: Record<string, string> = { ONE: '1', TWO: '2', THREE: '3', SPACE: 'Space' };
 const hex = (color: string) => parseInt(color.slice(1), 16);
 /** 피해 숫자 단위 선택을 브라우저에 저장하는 키 */
 const NUMBER_FORMAT_STORAGE = 'projectone.damageFormat';
@@ -87,6 +92,8 @@ interface EnemyView {
   barFrame: Phaser.GameObjects.Image;
   lastX: number;
   lastY: number;
+  /** 이 월드 시각까지 공격 동작 재생 중 (걷기·대기로 덮지 않음) */
+  attackUntil?: number;
 }
 
 interface SlotView {
@@ -202,7 +209,38 @@ export class DungeonScene extends Phaser.Scene {
   /** 공격 방향을 정할 때 보는 거리: 스킬 사거리 중 가장 긴 것 */
   private readonly maxSkillRange: number;
 
-  constructor(private readonly gameData: GameData) {
+  /** 던전 한 판 (없으면 훈련장 = 전투 샌드박스) */
+  private run: DungeonRun | null = null;
+  /** 이번 판에 받은 드랍 (완료 화면 목록) */
+  private runDrops: GrantResult[] = [];
+  /** 한 판이 끝났을 때의 결과 (완료 화면을 띄운 동안) */
+  private runFinish: { cleared: boolean; time: number; kills: number; dead?: boolean } | null = null;
+  /** 안내 글(입장, 보스 단계, 새 세트 효과)이 사라지는 실제 시각(ms) */
+  private bannerUntil = 0;
+  private runText!: Phaser.GameObjects.Text;
+  private resultText!: Phaser.GameObjects.Text;
+  /** 떠오르는 드랍 이름과 빛기둥 (월드 좌표) */
+  private dropTexts: { text: Phaser.GameObjects.Text; x: number; y: number; start: number; tier: DropTier }[] = [];
+  /** 빛기둥 그리기 (월드) */
+  private beamG!: Phaser.GameObjects.Graphics;
+  /** 적 공격 예고 (바닥) */
+  private telegraphG!: Phaser.GameObjects.Graphics;
+  /** 플레이어가 맞은 피해 숫자 (떠오르며 사라짐) */
+  private hurtTexts: { text: Phaser.GameObjects.Text; x: number; y: number; start: number }[] = [];
+  /** 적 공격 동작을 시작한 예고 (같은 예고에 한 번만 재생) */
+  private attackAnimFor = new Map<number, number>();
+  /** 결투 보상 카드 (HUD). items가 있으면 고르는 중, picked는 고른 카드 */
+  private cards: { items: string[]; picked: number | null; doneAt: number } | null = null;
+  private cardViews: { box: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
+  private cardTitle!: Phaser.GameObjects.Text;
+  /** 같은 자리에 여러 개가 나오면 차례로 띄우는 다음 시각(ms) */
+  private dropNextAt = 0;
+
+  /** farm: 파밍 저장과 던전 데이터 (있으면 정비소에서 시작하고 던전·훈련장을 오감) */
+  constructor(
+    private readonly gameData: GameData,
+    private readonly farm?: { store: ProgressStore; dungeons: DungeonsFile },
+  ) {
     super('DungeonScene');
     this.controller = new SkillController(gameData);
     this.maxSkillRange = Math.max(...[...gameData.skills.values()].map((s) => s.range));
@@ -227,13 +265,11 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   /**
-   * 화면 확대 배율 (게임 좌표 1칸 = 캔버스 몇 픽셀). 캔버스는 보이는 범위 × 그림 밀도 × 정수배(main.ts)이고
-   * 카메라가 이 배율로 확대합니다. 밀도 1.5 그림은 1/1.5로 그려져 캔버스에서 도트 하나가 정수 픽셀로 찍히고,
-   * 글자는 캔버스 해상도 그대로 그려져 깨지지 않습니다.
+   * 화면 확대 배율 (게임 좌표 1칸 = 캔버스 몇 픽셀). 캔버스는 화면에 들어가는 가장 큰 크기를 모니터 실제 픽셀로 만든 것(main.ts)이고
+   * 카메라가 이 배율(소수 가능)로 확대합니다. 글자는 캔버스 해상도 그대로 그려져 깨지지 않습니다.
    */
   private get pixelZoom(): number {
-    const integer = Math.max(1, Math.round(this.scale.width / (V.view.width * V.pixelDensity)));
-    return integer * V.pixelDensity;
+    return this.scale.height / V.view.height;
   }
 
   /** 글자를 확대 배율만큼 높은 해상도로 그려 캔버스 픽셀과 1:1로 맞춤 */
@@ -273,6 +309,7 @@ export class DungeonScene extends Phaser.Scene {
     this.createEnvironment();
 
     this.shadowG = this.add.graphics().setDepth(DEPTH.shadow);
+    this.telegraphG = this.add.graphics().setDepth(DEPTH.groundFx);
     // 손 조작 신호(띠·고리·약점 축): 바닥 이펙트와 같은 높이, 빛처럼 더해 그림
     this.bandG = this.add.graphics().setDepth(DEPTH.groundFx).setBlendMode(Phaser.BlendModes.ADD);
     this.cueTopG = this.add.graphics().setDepth(DEPTH.fx + 1);
@@ -306,10 +343,267 @@ export class DungeonScene extends Phaser.Scene {
     this.createHud();
 
     const ctl = cfg.controls;
-    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ...ctl.modeKeys]);
+    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
     this.keys = this.input.keyboard!.addKeys([...keyNames].join(','), true) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
+
+    // 파밍: 정비소에서 시작 (이 씬은 잠들었다가 던전·훈련장에 들어갈 때 깸)
+    if (this.farm) {
+      this.scene.launch('HubScene');
+      this.scene.sleep();
+    }
+  }
+
+  /** 정비소에서 던전 입장: 플레이어를 가운데로, 쿨타임 초기화, 첫 웨이브 */
+  startRun(dungeonId: string, difficultyId: string): void {
+    const f = this.farm!.dungeons;
+    const dungeon = f.dungeons.find((d) => d.id === dungeonId)!;
+    const difficulty = f.difficulties.find((d) => d.id === difficultyId)!;
+    const store = this.farm!.store;
+    // 목표 드랍 보정: 뽑을 때마다 지금 빠진 목표 아이템을 다시 봄
+    this.run = new DungeonRun(this.gameData, f, dungeon, difficulty, Math.random, () => new Set(missingTargetItems(this.gameData, store.state)));
+    this.runDrops = [];
+    this.runFinish = null;
+    this.enterArena();
+    this.handleRunEvents(this.run.start(this.world));
+    // 입장 안내 (+ 정비소에서 새로 켜진 세트 효과)
+    const intro = dungeon.kind === 'sweep' ? `소탕전 ${dungeon.sweep.duration}초 · 많이 벨수록 상자가 커짐` : `결투 · ${dungeon.duel.boss.name}`;
+    const news = store.takeHighlights();
+    this.showBanner(news.length ? [intro, `새 세트 효과: ${news.join(', ')}`] : [intro]);
+  }
+
+  /**
+   * 화면 위 가운데 안내 글 (bannerDuration초). 시각은 게임 루프 시간으로: 이 씬이 잠들어 있던 동안 씬 시계가 멈춰 있어,
+   * 정비소에서 막 깨어난 입장 순간에는 this.time.now가 옛 값이라 안내가 바로 사라지기 때문
+   */
+  private showBanner(lines: string[]): void {
+    this.runText.setText(lines);
+    this.bannerUntil = this.game.loop.time + V.run.bannerDuration * 1000;
+  }
+
+  /** 정비소에서 훈련장 입장: 지금까지의 전투 샌드박스 (적이 다시 살아남, 1/2/3 배치) */
+  startTraining(): void {
+    this.run = null;
+    this.runFinish = null;
+    this.enterArena();
+    this.world.respawnEnabled = true;
+    this.world.threats = false;
+    this.world.enemyDamageScale = 1;
+    this.world.resetPlayerHealth();
+    this.world.setMode(sandboxConfig.modes[0]!.id);
+  }
+
+  /** 던전·훈련장 공통 입장 준비 */
+  private enterArena(): void {
+    const p = this.world.player;
+    p.x = sandboxConfig.arena.width / 2;
+    p.y = sandboxConfig.arena.height / 2;
+    this.camAnchor.x = p.x;
+    this.camAnchor.y = p.y;
+    this.cameras.main.centerOn(p.x, p.y);
+    this.textCam.centerOn(p.x, p.y);
+    this.controller.resetCooldowns();
+    this.autoRotation = false;
+    this.autoMove = false;
+    this.clearEnemies();
+    this.resultText.setVisible(false);
+    for (const d of this.dropTexts) d.text.destroy();
+    this.dropTexts = [];
+    this.beamG.clear();
+    this.hideCards();
+    this.bannerUntil = 0;
+    // 정비소에 있는 동안 눌린 키가 입장하자마자 쓰이지 않게
+    this.input.keyboard?.resetKeys();
+  }
+
+  /** 정비소로 돌아감 (던전 중간이어도 받은 드랍은 이미 저장됨) */
+  private exitToHub(): void {
+    this.run = null;
+    this.runFinish = null;
+    this.hideCards();
+    this.scene.wake('HubScene');
+    this.scene.sleep();
+  }
+
+  /** 던전 진행 이벤트: 드랍은 바로 저장, 보스 단계 안내, 보상 카드, 완료 기록 */
+  private handleRunEvents(events: RunEvent[]): void {
+    const run = this.run!;
+    const store = this.farm!.store;
+    for (const ev of events) {
+      if (ev.type === 'drop') {
+        const target = targetItems(this.gameData, store.state).includes(ev.itemId);
+        const result = store.grant(ev.itemId);
+        this.runDrops.push(result);
+        this.showDrop(result, ev.x, ev.y, target);
+      } else if (ev.type === 'phase') {
+        const boss = run.dungeon.kind === 'duel' ? run.dungeon.duel.boss.name : '';
+        this.showBanner([`${boss} · ${ev.name}`]);
+        this.cameras.main.shake(V.run.phaseShakeMs, V.run.phaseShake);
+      } else if (ev.type === 'cards') {
+        this.showCards(ev.items);
+      } else {
+        if (ev.cleared) store.set(recordClear(store.state, run.dungeon.id, run.difficulty.id, ev.time, run.dungeon.kind === 'sweep' ? ev.kills : undefined));
+        this.runFinish = { cleared: ev.cleared, time: ev.time, kills: ev.kills, dead: ev.dead };
+      }
+    }
+  }
+
+  /** 드랍 등급: 이미 가진 것(조각) / 새 단일 장비 / 새 세트 장비·무기류 */
+  private dropTier(result: GrantResult): DropTier {
+    if (result.kind === 'shards') return 'shard';
+    const item = this.gameData.items.get(result.itemId);
+    return item?.setId || item?.direction ? 'special' : 'single';
+  }
+
+  /** 드랍 이름을 나온 자리에서 띄우고 등급별 빛기둥 (새 아이템은 종류별 색, 중복은 조각 색, 목표 세팅의 새 아이템은 "목표 획득!") */
+  private showDrop(result: GrantResult, x: number, y: number, target = false): void {
+    const name = this.gameData.items.get(result.itemId)?.name ?? result.itemId;
+    const isTarget = target && result.kind === 'new';
+    const label = result.kind === 'new' ? `${isTarget ? `${V.drops.targetLabel} ` : ''}★ ${name}` : `${name} → 조각 +${result.shards}`;
+    const color = result.kind === 'new' ? itemColor(this.gameData, result.itemId) : V.hub.colors.shards;
+    this.addingDamageText = true;
+    const text = this.add
+      .text(x, y, label, { ...this.textStyle(V.drops.fontSize + (isTarget ? 2 : 0), color), stroke: '#05060c', strokeThickness: 3 })
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH.text + 2)
+      .setAlpha(0);
+    this.addingDamageText = false;
+    const start = Math.max(this.time.now, this.dropNextAt);
+    this.dropNextAt = start + V.drops.stagger * 1000;
+    this.dropTexts.push({ text, x, y, start, tier: this.dropTier(result) });
+  }
+
+  /** 드랍 이름이 떠오르고, 빛기둥이 위로 뻗었다가 옅어짐 */
+  private updateDrops(): void {
+    const d = V.drops;
+    const g = this.beamG;
+    g.clear();
+    this.dropTexts = this.dropTexts.filter((t) => {
+      const age = this.time.now - t.start;
+      const beamK = age / (d.beamDuration * 1000);
+      const k = age / (d.duration * 1000);
+      if (k >= 1 && beamK >= 1) {
+        t.text.destroy();
+        return false;
+      }
+      if (age < 0) return true;
+      if (beamK < 1) {
+        const b = d.beams[t.tier];
+        const c = Number.parseInt(b.color.slice(1), 16);
+        const alpha = beamK < 0.15 ? beamK / 0.15 : 1 - (beamK - 0.15) / 0.85;
+        // 바닥 반짝임 + 위로 뻗는 기둥 (가운데가 밝은 세 겹)
+        g.fillStyle(c, 0.5 * alpha).fillEllipse(t.x, t.y, b.width * 3, b.width * 1.2);
+        if (b.height > 0) {
+          const h = b.height * Math.min(1, beamK / 0.15);
+          g.fillStyle(c, 0.25 * alpha).fillRect(t.x - b.width, t.y - h, b.width * 2, h);
+          g.fillStyle(c, 0.55 * alpha).fillRect(t.x - b.width / 2, t.y - h, b.width, h);
+          g.fillStyle(0xffffff, 0.7 * alpha).fillRect(t.x - b.width / 6, t.y - h, b.width / 3, h);
+        }
+      }
+      if (k < 1) t.text.setAlpha(k < 0.75 ? 1 : (1 - k) / 0.25).setPosition(t.x, t.y - d.rise * Math.min(1, k * 2));
+      else t.text.setVisible(false);
+      return true;
+    });
+  }
+
+  /** HUD 첫 줄: 소탕전은 남은 시간·처치 수·다음 상자 구간, 결투는 시간·보스 단계. 목표 세팅을 골랐으면 그 진행 */
+  private runStatus(run: DungeonRun): string {
+    const d = run.dungeon;
+    const head = `${d.name} ${run.difficulty.name}`;
+    const body =
+      d.kind === 'sweep'
+        ? (() => {
+            const next = run.nextThreshold();
+            // 처치 수 / 다음 상자 구간 (다 넘으면 처치 수만)
+            return `${Math.ceil(run.timeLeft())}초  처치 ${run.kills}${next ? `/${next}` : ' 상자 최대'}`;
+          })()
+        : `${formatTime(run.time)}${run.phase > 0 ? `  ${d.duel.phases[run.phase - 1]!.name}` : ''}`;
+    const state = this.farm!.store.state;
+    // 목표 세팅 진행 (이름은 정비소에서 보고, 여기서는 짧게)
+    const items = targetItems(this.gameData, state);
+    const target = items.length ? `  목표 ${items.filter((id) => state.owned.includes(id)).length}/${items.length}` : '';
+    return `${head}  ${body}  획득 ${this.runDrops.length}${target}`;
+  }
+
+  /** 결투 보상 카드: 뒤집힌 카드를 눌러 1장 고름 */
+  private showCards(items: string[]): void {
+    const c = V.hub.colors;
+    this.cards = { items, picked: null, doneAt: 0 };
+    this.cardTitle.setVisible(true).setText('보상 카드 1장을 고르세요');
+    this.cardViews.forEach((v, i) => {
+      const on = i < items.length;
+      v.box.setVisible(on).setFillStyle(hex(c.panel), 1).setStrokeStyle(1, hex(c.accent));
+      v.text.setVisible(on).setText('?').setColor(c.accent);
+    });
+  }
+
+  private pickCard(index: number): void {
+    const c = this.cards;
+    if (!c || c.picked !== null || index >= c.items.length || !this.farm) return;
+    c.picked = index;
+    c.doneAt = this.time.now + V.run.cardRevealSeconds * 1000;
+    const store = this.farm.store;
+    const target = targetItems(this.gameData, store.state).includes(c.items[index]!);
+    const result = store.grant(c.items[index]!);
+    this.runDrops.push(result);
+    const p = this.world.player;
+    this.showDrop(result, p.x, p.y, target);
+    // 고른 카드는 밝게, 나머지는 놓친 카드로 이름만 흐리게
+    const hc = V.hub.colors;
+    this.cardTitle.setText('보상 카드');
+    c.items.forEach((id, i) => {
+      const v = this.cardViews[i]!;
+      const name = this.gameData.items.get(id)?.name ?? id;
+      const mine = i === index;
+      v.text.setText(mine ? name : [name, '(놓침)']).setColor(mine ? itemColor(this.gameData, id) : hc.dim);
+      v.box.setStrokeStyle(mine ? 2 : 1, hex(mine ? hc.selected : hc.border));
+    });
+  }
+
+  private hideCards(): void {
+    this.cards = null;
+    this.cardTitle?.setVisible(false);
+    for (const v of this.cardViews) {
+      v.box.setVisible(false);
+      v.text.setVisible(false);
+    }
+  }
+
+  /** 안내 글(화면 위 가운데, 보스 체력바 아래), 보상 카드, 완료 화면 */
+  private updateRunHud(): void {
+    const run = this.run;
+    const ctl = sandboxConfig.controls;
+    if (!run) {
+      this.runText.setVisible(false);
+      this.resultText.setVisible(false);
+      return;
+    }
+    this.runText.setVisible(this.game.loop.time < this.bannerUntil);
+    // 카드를 고르는 중이면 결과 화면은 고른 뒤 잠시 있다가
+    if (this.cards) {
+      if (this.cards.picked === null || this.time.now < this.cards.doneAt) return;
+      this.hideCards();
+    }
+    const fin = this.runFinish;
+    if (!fin) return;
+    const head = fin.dead
+      ? `${run.dungeon.name} (${run.difficulty.name}) 쓰러짐  ·  얻은 장비는 그대로 남음`
+      : run.dungeon.kind === 'sweep'
+        ? `${run.dungeon.name} (${run.difficulty.name}) ${fin.cleared ? '완료!' : '실패'}  처치 ${fin.kills}${fin.cleared ? '' : `  (완료하려면 ${run.dungeon.sweep.chestThresholds[0]}마리)`}`
+        : `${run.dungeon.name} (${run.difficulty.name}) 완료!  ${formatTime(fin.time)}`;
+    const lines = [
+      head,
+      '',
+      ...this.runDrops.map((r) => {
+        const name = this.gameData.items.get(r.itemId)?.name ?? r.itemId;
+        return r.kind === 'new' ? `★ 새 장비  ${name}` : `${name} (이미 있음) → 조각 +${r.shards}`;
+      }),
+      ...(this.runDrops.length ? [] : ['(획득한 장비 없음)']),
+      '',
+      `조각 ${this.farm!.store.state.shards}개  ·  [${ctl.exitToHub}] 정비소로`,
+    ];
+    this.resultText.setVisible(true).setText(lines);
   }
 
   /** 캐릭터 시트마다 애니메이션 (플레이어는 시트 전체, 적은 시트 안 구간별) */
@@ -462,7 +756,42 @@ export class DungeonScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(DEPTH.hud + 1);
     this.bossName = this.add.text(bx, h.bossBarTop + manifest.ui_bar_frame!.frameHeight + 1, '', this.textStyle(h.fontSize)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
+    // 던전: 웨이브 안내(보스 체력바 아래)와 완료 화면(가운데)
+    const hc = V.hub.colors;
+    this.runText = this.add
+      .text(bx, h.bossBarTop + manifest.ui_bar_frame!.frameHeight + h.fontSize * 2 + 4, '', { ...this.textStyle(V.hub.titleSize, hc.accent), stroke: '#05060c', strokeThickness: 4 })
+      .setOrigin(0.5, 0)
+      .setDepth(DEPTH.hud + 2)
+      .setVisible(false);
+    this.resultText = this.add
+      .text(bx, V.view.height / 2, '', { ...this.textStyle(h.fontSize + 1, hc.text), align: 'center', backgroundColor: `${hc.panel}e6`, padding: { x: 10, y: 8 }, lineSpacing: 2 })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 3)
+      .setVisible(false);
+    // 결투 보상 카드 (가운데, 누르면 고름)
+    const r = V.run;
+    const cardY = V.view.height / 2;
+    this.cardTitle = this.add
+      .text(bx, cardY - r.cardHeight / 2 - 4, '', { ...this.textStyle(V.hub.titleSize, hc.accent), stroke: '#05060c', strokeThickness: 4 })
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH.hud + 4)
+      .setVisible(false);
+    const maxCards = Math.max(0, ...(this.farm?.dungeons.dungeons ?? []).map((d) => (d.kind === 'duel' ? d.duel.cards : 0)));
+    const rowWidth = maxCards * r.cardWidth + Math.max(0, maxCards - 1) * r.cardGap;
+    this.cardViews = Array.from({ length: maxCards }, (_, i) => {
+      const cx = bx - rowWidth / 2 + r.cardWidth / 2 + i * (r.cardWidth + r.cardGap);
+      const box = this.add.rectangle(cx, cardY, r.cardWidth, r.cardHeight).setDepth(DEPTH.hud + 4).setVisible(false);
+      box.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pickCard(i));
+      const text = this.add
+        .text(cx, cardY, '', { ...this.textStyle(h.fontSize + 1, hc.text), align: 'center', wordWrap: { width: r.cardWidth - 8 } })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud + 5)
+        .setVisible(false);
+      return { box, text };
+    });
     this.buildingHud = false;
+    // 드랍 빛기둥 (월드)
+    this.beamG = this.add.graphics().setDepth(DEPTH.fx - 1);
   }
 
   update(_time: number, deltaMs: number): void {
@@ -473,14 +802,24 @@ export class DungeonScene extends Phaser.Scene {
     const { world, keys } = this;
     const justDown = (name: string) => Phaser.Input.Keyboard.JustDown(keys[name]!);
 
-    // 모드/토글
+    // 정비소로 (던전 중간·완료 화면·훈련장)
+    if (this.farm && justDown(cfg.controls.exitToHub)) {
+      this.exitToHub();
+      return;
+    }
+    // 모드/토글 (배치 바꾸기는 훈련장에서만)
     cfg.controls.modeKeys.forEach((k, i) => {
-      if (justDown(k) && cfg.modes[i]) {
+      if (justDown(k) && cfg.modes[i] && !this.run) {
         world.setMode(cfg.modes[i]!.id);
         this.clearEnemies();
       }
     });
     if (justDown(cfg.controls.toggleEnemyMovement)) world.enemyMovement = !world.enemyMovement;
+    // 훈련장: 적 공격 켜기/끄기 (켜면 체력 가득)
+    if (justDown(cfg.controls.toggleThreat) && !this.run) {
+      world.threats = !world.threats;
+      world.resetPlayerHealth();
+    }
     if (justDown(cfg.controls.resetMeter)) world.resetMeter();
     if (justDown(cfg.controls.toggleNumberFormat)) {
       this.numberFormat = DAMAGE_FORMATS[(DAMAGE_FORMATS.indexOf(this.numberFormat) + 1) % DAMAGE_FORMATS.length]!;
@@ -512,6 +851,13 @@ export class DungeonScene extends Phaser.Scene {
     // 반전 베기: 이번 프레임에 새로 누른 방향키가 있으면 누르고 있는 방향키를 합친 방향으로 (JustDown은 키마다 한 번씩 모두 확인)
     if (Object.values(move).map(justDown).some(Boolean)) this.controller.pressDirection(world, input.moveX, input.moveY);
     if (this.autoMove && input.moveX === 0 && input.moveY === 0) input = combatMovementInput(world, cfg.combatMovement);
+    // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
+    if (justDown(cfg.controls.dodge)) {
+      const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : world.player.facing;
+      this.controller.dodge(world, angle);
+    }
+    // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
+    if (this.autoMove && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
 
     // 조준: 무기 방향별 자동 조준(보스 세팅 = 가장 강한 적, 파밍 세팅 = 가장 많이 모인 무리), 없으면 바라보는 방향(기본) 또는 마우스
     const assist = this.controller.aimAssist(world, this.cameras.main.worldView);
@@ -539,7 +885,8 @@ export class DungeonScene extends Phaser.Scene {
     this.faceAim = attacking && facesTarget;
 
     // 궁극기 (R): 자동 로테이션 중에도 직접 누를 때만
-    if (justDown(cfg.controls.ultimateKey) && this.controller.tryUltimate(world, this.aimAngle)) this.startUltimateShow();
+    const alive = !world.player.dead;
+    if (alive && justDown(cfg.controls.ultimateKey) && this.controller.tryUltimate(world, this.aimAngle)) this.startUltimateShow();
 
     // a 세팅 손 조작: 차징 중인 스킬 키를 누르고 있는지, 기세·미리 누른 박자 (자동 로테이션은 탭 = 아무 조작 없음)
     const charge = this.controller.charge;
@@ -549,7 +896,9 @@ export class DungeonScene extends Phaser.Scene {
 
     // 스킬 (Q W E A S D X 슬롯). 새로 누름은 키마다 한 번만 읽힘
     const fresh = new Map(Object.values(cfg.controls.skillKeys).map((key) => [key, justDown(key)]));
-    if (this.autoRotation) {
+    if (!alive) {
+      // 쓰러짐: 공격하지 않음
+    } else if (this.autoRotation) {
       this.controller.autoCast(world);
     } else {
       this.castFromKeys(fresh, down);
@@ -557,6 +906,13 @@ export class DungeonScene extends Phaser.Scene {
     this.startCastFx();
 
     world.update(dt, input);
+    // 던전 진행 (처치 드랍, 웨이브, 완료). 훈련장에서는 처치 이벤트를 버림
+    if (this.run) this.handleRunEvents(this.run.update(world, dt));
+    else world.drainKills();
+    this.showPlayerHits();
+    // 훈련장에서 쓰러지면 바로 체력 회복 (연습용)
+    if (!this.run && world.player.dead) world.resetPlayerHealth();
+    this.drawTelegraphs();
     this.applyImpacts();
     this.updateUltimateShow();
 
@@ -573,6 +929,89 @@ export class DungeonScene extends Phaser.Scene {
     this.showDamageNumbers();
     this.updateTotals();
     this.updateHud();
+    this.updateDrops();
+    this.updateHurtTexts();
+    this.updateRunHud();
+  }
+
+  /** 맞은 피해: 캐릭터 머리 위 빨간 숫자, 작은 흔들림 */
+  private showPlayerHits(): void {
+    for (const h of this.world.drainPlayerHits()) {
+      this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
+      this.addingDamageText = true;
+      const text = this.add
+        .text(h.x, h.y - V.player.bodyHeight, `-${Math.round(h.amount)}`, { ...this.textStyle(V.drops.fontSize + 2, V.threat.hpColor), stroke: '#05060c', strokeThickness: 3 })
+        .setOrigin(0.5, 1)
+        .setDepth(DEPTH.text + 3);
+      this.addingDamageText = false;
+      this.hurtTexts.push({ text, x: h.x, y: h.y - V.player.bodyHeight, start: this.time.now });
+    }
+  }
+
+  private updateHurtTexts(): void {
+    const d = V.drops;
+    this.hurtTexts = this.hurtTexts.filter((t) => {
+      const k = (this.time.now - t.start) / (d.duration * 500);
+      if (k >= 1) {
+        t.text.destroy();
+        return false;
+      }
+      t.text.setAlpha(1 - k).setPosition(t.x, t.y - d.rise * k);
+      return true;
+    });
+  }
+
+  /** 적 공격 예고: 범위 테두리 + 판정까지 차오르는 채움. 적은 예고 동안 공격 동작을 한 번 재생 (판정 순간에 끝남) */
+  private drawTelegraphs(): void {
+    const g = this.telegraphG;
+    g.clear();
+    const tv = V.threat;
+    const c = hex(tv.telegraphColor);
+    const now = this.world.time;
+    const live = new Set<number>();
+    for (const t of this.world.telegraphs) {
+      live.add(t.id);
+      const a = t.attack;
+      const k = Math.min(1, Math.max(0, (now - t.start) / Math.max(0.01, t.at - t.start)));
+      const r = (a.radius ?? 0) * t.scale;
+      g.lineStyle(1.5, c, tv.outlineAlpha);
+      if (a.shape === 'circle') {
+        g.strokeCircle(t.x, t.y, r);
+        g.fillStyle(c, tv.fillAlpha).fillCircle(t.x, t.y, r * k);
+      } else if (a.shape === 'ring') {
+        const inner = (a.inner ?? 0) * t.scale;
+        g.strokeCircle(t.x, t.y, r).strokeCircle(t.x, t.y, inner);
+        g.lineStyle((r - inner) * k, c, tv.fillAlpha).strokeCircle(t.x, t.y, inner + ((r - inner) * k) / 2);
+      } else if (a.shape === 'cone') {
+        const half = ((a.angleDeg ?? 0) * Math.PI) / 360;
+        g.beginPath().moveTo(t.x, t.y).arc(t.x, t.y, r, t.angle - half, t.angle + half).closePath().strokePath();
+        g.fillStyle(c, tv.fillAlpha).slice(t.x, t.y, r * k, t.angle - half, t.angle + half).fillPath();
+      } else {
+        const len = (a.length ?? 0) * t.scale;
+        const w = (a.width ?? 0) * t.scale;
+        const ux = Math.cos(t.angle);
+        const uy = Math.sin(t.angle);
+        const corner = (along: number, side: number) => new Phaser.Math.Vector2(t.x + ux * along - uy * side, t.y + uy * along + ux * side);
+        const quad = (l: number) => [corner(0, -w / 2), corner(l, -w / 2), corner(l, w / 2), corner(0, w / 2)];
+        g.strokePoints(quad(len), true);
+        g.fillStyle(c, tv.fillAlpha).fillPoints(quad(len * k), true);
+      }
+      // 적 공격 동작: 예고 시간에 맞춰 한 번
+      if (!this.attackAnimFor.has(t.id)) {
+        this.attackAnimFor.set(t.id, t.enemyId);
+        const e = this.world.enemies.find((x) => x.id === t.enemyId);
+        const view = e && this.enemies.get(e.id);
+        const base = e && V.enemies.attackSheets[e.kind];
+        if (e && view && base) {
+          const p = this.world.player;
+          const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[`${base}_${d}`]);
+          const key = `${base}_${dir}`;
+          view.attackUntil = now + (t.at - t.start);
+          view.sprite.setFlipX(flip).play({ key: `${key}:attack`, frameRate: manifest[key]!.frames / Math.max(0.05, t.at - t.start), repeat: 0 });
+        }
+      }
+    }
+    for (const id of [...this.attackAnimFor.keys()]) if (!live.has(id)) this.attackAnimFor.delete(id);
   }
 
   private drawPlayer(): void {
@@ -590,7 +1029,15 @@ export class DungeonScene extends Phaser.Scene {
     this.player.setPosition(p.x, p.y).setFlipX(flip).setDepth(DEPTH.actor + p.y);
     // 점멸 연참 중에는 반투명 (본체가 적 사이를 점멸하는 중)
     this.player.setAlpha(this.world.time < p.phaseUntil ? sandboxConfig.effects.blinkPlayerAlpha : 1);
-    if (casting) {
+    const dodging = this.world.time < p.dodgeUntil;
+    const hurt = this.world.time < p.hurtUntil;
+    if (hurt) this.player.setTint(hex(V.threat.hurtTint));
+    else this.player.clearTint();
+    if (dodging || (hurt && !casting)) {
+      const motion = dodging ? 'dash' : 'hurt';
+      const d2 = directionOf(dodging ? p.facing : angle, (d) => !!manifest[playerSheet(V, motion, d)]);
+      this.player.setFlipX(d2.flip).play(`${playerSheet(V, motion, d2.dir)}:${motion}`, true);
+    } else if (casting) {
       const motion = V.player.skillMotions[last.skillId] ?? 'slash';
       const key = playerSheet(V, motion, dir);
       // 시전마다 처음부터, 시전 시간 동안 동작을 repeat번 (연타 스킬은 같은 베기를 빠르게 여러 번)
@@ -700,6 +1147,17 @@ export class DungeonScene extends Phaser.Scene {
     g.clear();
     let boss: SimEnemy | undefined;
     this.bossBody = null;
+    // 웨이브가 바뀌어 월드에서 빠진 적의 그림 정리
+    if (this.enemies.size > this.world.enemies.length || [...this.enemies.keys()].some((id) => !this.world.enemies.some((e) => e.id === id))) {
+      const ids = new Set(this.world.enemies.map((e) => e.id));
+      for (const [id, v] of this.enemies) {
+        if (ids.has(id)) continue;
+        v.sprite.destroy();
+        v.outline?.destroy();
+        v.barFrame.destroy();
+        this.enemies.delete(id);
+      }
+    }
     for (const e of this.world.enemies) {
       const v = this.enemyView(e);
       v.sprite.setVisible(e.alive);
@@ -711,9 +1169,11 @@ export class DungeonScene extends Phaser.Scene {
       v.lastY = e.y;
       const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[enemySheet(V, e.kind, d)]);
       const key = enemySheet(V, e.kind, dir);
-      v.sprite.setPosition(e.x, e.y).setFlipX(flip).setDepth(DEPTH.actor + e.y);
-      v.sprite.play(`${key}:${moving ? 'walk' : 'idle'}`, true);
-      v.outline?.setTexture(v.sprite.texture.key, v.sprite.frame.name).setPosition(e.x, e.y).setFlipX(flip);
+      const scale = (1 / densityOf(key)) * (e.sizeScale ?? 1);
+      v.sprite.setPosition(e.x, e.y).setFlipX(flip).setDepth(DEPTH.actor + e.y).setScale(scale);
+      if (e.elite) v.sprite.setTint(hex(V.run.eliteTint));
+      if ((v.attackUntil ?? 0) <= this.world.time) v.sprite.play(`${key}:${moving ? 'walk' : 'idle'}`, true);
+      v.outline?.setTexture(v.sprite.texture.key, v.sprite.frame.name).setPosition(e.x, e.y).setFlipX(flip).setScale(scale);
       this.drawShadow(e.x, e.y, e.radius);
       if (e.kind === 'boss') {
         boss = e;
@@ -1453,9 +1913,14 @@ export class DungeonScene extends Phaser.Scene {
         ? `보스 ${this.num(world.measuredDps('boss'))} / 잡몹 ${this.num(world.measuredDps('others'))}`
         : `이론 ${theory ? this.num(theory) : '-'}${theory ? `  ${((measured / theory) * 100).toFixed(0)}%` : ''}`;
     // 배치 이름, 토글, 측정을 줄마다 나눔 (긴 배치 이름이 가운데 보스 체력바와 겹치지 않게)
+    // 첫 줄: 던전이면 진행 상황, 훈련장이면 배치 (정비소 키는 파밍이 있을 때만)
+    const run = this.run;
+    const exit = this.farm ? `  정비소 [${cfg.controls.exitToHub}]` : '';
+    const where = run ? this.runStatus(run) : `${this.farm ? '훈련장 · ' : ''}${world.mode.name} [${modeKeys}]`;
     this.info.setText([
-      `${world.mode.name} [${modeKeys}]  이펙트 ${Math.round(this.fxOpacity * 100)}% [${cfg.controls.toggleFxOpacity}]`,
-      `적 이동 ${on(world.enemyMovement)} [${cfg.controls.toggleEnemyMovement}]  자동 ${on(this.autoRotation)} [${cfg.controls.autoRotation}]  자동 이동 ${on(this.autoMove)} [${cfg.controls.autoMove}]`,
+      `${where}${exit}`,
+      `이펙트 ${Math.round(this.fxOpacity * 100)}% [${cfg.controls.toggleFxOpacity}]  패널 [${cfg.controls.togglePanel}]  적 이동 ${on(world.enemyMovement)} [${cfg.controls.toggleEnemyMovement}]`,
+      `자동 ${on(this.autoRotation)} [${cfg.controls.autoRotation}]  자동 이동 ${on(this.autoMove)} [${cfg.controls.autoMove}]  ${run ? `체력 ${Math.ceil(world.player.hp)}  구르기 [${KEY_LABELS[cfg.controls.dodge] ?? cfg.controls.dodge}]` : `적 공격 ${on(world.threats)} [${cfg.controls.toggleThreat}]`}`,
       `실시간 DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}  ${cfg.dpsWindow}초 평균 ${this.num(measured)} (${world.meterSpan().toFixed(0)}초)`,
       `${compare}  [${cfg.controls.resetMeter} 초기화]  숫자 ${this.numberFormat === 'full' ? '전체' : 'K·M·B'} [${cfg.controls.toggleNumberFormat}]`,
     ]);
@@ -1463,6 +1928,19 @@ export class DungeonScene extends Phaser.Scene {
     // 슬롯: 준비 / 시전 중 / 쿨타임 (어두운 덮개가 남은 비율만큼)
     const g = this.hudG;
     g.clear();
+    // 체력바 (적 공격이 켜져 있을 때): 스킬 슬롯 위 가운데
+    const p = world.player;
+    if (world.threats || p.dead) {
+      const tv = V.threat;
+      const slotTop = V.view.height - V.hud.bottomMargin - manifest.ui_slot_ready!.frameHeight;
+      const bx = V.view.width / 2 - tv.hpBarWidth / 2;
+      const by = slotTop - tv.hpBarGap - tv.hpBarHeight;
+      g.fillStyle(hex(tv.hpBackColor), 1).fillRect(bx, by, tv.hpBarWidth, tv.hpBarHeight);
+      g.fillStyle(hex(tv.hpColor), 1).fillRect(bx, by, tv.hpBarWidth * (p.hp / p.maxHp), tv.hpBarHeight);
+      // 구르기 준비: 체력바 아래 가는 선 (차오르면 준비)
+      const ready = Math.min(1, 1 - Math.max(0, p.dodgeReadyAt - world.time) / sandboxConfig.threat.dodge.cooldown);
+      g.fillStyle(0xffffff, ready >= 1 ? 0.8 : 0.35).fillRect(bx, by + tv.hpBarHeight + 1, tv.hpBarWidth * ready, 1);
+    }
     const last = controller.lastCast;
     const main = this.mainSkillId();
     const ms = V.hud.mainSkill;

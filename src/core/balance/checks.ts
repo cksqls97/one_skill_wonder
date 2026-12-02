@@ -18,6 +18,8 @@ const MAX_SINGLE_COMBOS = 20000;
  * 7. 한 방형 세팅의 완성 쿨타임이 burstCooldown 범위
  * 8. 세트 vs 단일 장비: 완성 세팅에서 그룹(방어구, 장신구)의 세트 피스 수마다(2·3·4피스) 남은 칸을 가장 좋은 단일 장비로 채운
  *    세트 조합이, 그 그룹을 전부 단일 장비로 채운 가장 좋은 조합보다 강해야 함 (단일 장비는 모든 조합을 다 해 봄)
+ * 9. 상황 특화 장신구 바꿔 끼기: 완성 세팅에서 상황 특화 세트(결투·소탕)를 서로 바꿔 끼면, 상황마다 그 상황에 맞는 세트가 1위이고
+ *    맞지 않는 세트는 accessorySwap 범위 (보스 세팅·파밍 세팅 모두, 보스전·군집 모두)
  */
 
 export interface BalanceCheck {
@@ -200,6 +202,38 @@ export function runBalanceChecks(data: GameData): BalanceReport {
             pass: worst > best.dps,
             detail: `세트 ${k}피스 + 단일 ${fmt(worst)} vs ${group.name} 전부 단일 최고 조합 ${fmt(best.dps)} (${signed(worst / best.dps - 1)})`,
           });
+        }
+      }
+    }
+  }
+
+  // 9. 상황 특화 장신구 바꿔 끼기
+  const swap = rules.accessorySwap;
+  const scenarioSets = [...data.sets.values()].filter((s) => s.focus.scope === 'scenario');
+  if (swap && scenarioSets.length >= 2) {
+    const setIds = new Set(scenarioSets.map((s) => s.id));
+    const piece = (setId: string, slotType: string) => [...data.items.values()].find((i) => i.setId === setId && i.slotType === slotType)?.id ?? null;
+    // 장착한 상황 특화 세트 장비를 모두 setId 세트의 같은 부위로
+    const wearing = (base: Loadout, setId: string): Loadout => {
+      const l = { ...base };
+      for (const slot of data.slots) if (setIds.has(data.items.get(l[slot.id] ?? '')?.setId ?? '')) l[slot.id] = piece(setId, slot.slotType);
+      return l;
+    };
+    for (const sk of balance.skills) {
+      const name = data.skills.get(sk.skillId)?.name ?? sk.skillId;
+      for (const setup of ['aa', 'bb'] as const) {
+        const base = resolveBuild(data, sk[setup]);
+        for (const fit of scenarioSets) {
+          const scenario = fit.focus.target;
+          const fitDps = scenarioDps(evaluate(data, wearing(base, fit.id)), scenario);
+          for (const other of scenarioSets.filter((s) => s !== fit)) {
+            const ratio = scenarioDps(evaluate(data, wearing(base, other.id)), scenario) / fitDps;
+            checks.push({
+              name: `장신구 바꿔 끼기 (${scenarioName(scenario)}): ${name} ${setup === 'aa' ? '보스' : '파밍'} 세팅에 ${other.name}`,
+              pass: ratio >= swap[0] && ratio <= swap[1],
+              detail: `${other.name} = ${fit.name}의 ${pct(ratio)} (허용 ${pct(swap[0])}~${pct(swap[1])})`,
+            });
+          }
         }
       }
     }

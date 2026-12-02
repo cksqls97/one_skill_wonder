@@ -59,9 +59,44 @@ export interface SandboxMode {
 /** 자동 조준 방식 (controls.aimAssist) */
 export type AimAssistDef = { type: 'strongest' } | { type: 'cluster'; radius: number };
 
+/** 적 공격 판정 모양: circle(지점 원), cone(적 앞 부채꼴), line(적에서 플레이어 쪽 직선), ring(적 둘레 고리) */
+export type AttackShape = 'circle' | 'cone' | 'line' | 'ring';
+
+/** 적 공격 하나 (예고 → 판정). 수치 설명은 data/sandbox.json threat._comment */
+export interface EnemyAttackDef {
+  id: string;
+  name: string;
+  shape: AttackShape;
+  /** 예고 위치: player = 예고 시작 때 플레이어 자리, self = 적 자리 */
+  anchor: 'player' | 'self';
+  trigger: number;
+  windup: number;
+  damage: number;
+  cooldown: number;
+  radius?: number;
+  inner?: number;
+  angleDeg?: number;
+  length?: number;
+  width?: number;
+  minPhase?: number;
+  repeat?: number;
+  lunge?: boolean;
+}
+
+/** 적의 위협: 플레이어 체력·회피, 적 종류별 공격 */
+export interface ThreatConfig {
+  playerHp: number;
+  hitInvuln: number;
+  maxMobAttackers: number;
+  minWindup: number;
+  dodge: { distance: number; duration: number; invuln: number; cooldown: number };
+  attacks: Record<string, EnemyAttackDef[]>;
+}
+
 export interface SandboxConfig {
   arena: { width: number; height: number };
   player: { radius: number; speed: number };
+  threat: ThreatConfig;
   enemy: {
     /** 플레이어가 멈춰 있을 때 다가오는 속도 */
     baseSpeed: number;
@@ -102,6 +137,14 @@ export interface SandboxConfig {
     toggleNumberFormat: string;
     /** 이펙트 투명도 단계 바꾸기 (data/visuals.json fxOpacity.levels) */
     toggleFxOpacity: string;
+    /** 디버그 패널 숨기기/보이기 (숨기면 게임 화면이 남는 공간을 모두 씀, 브라우저에 저장) */
+    togglePanel: string;
+    /** 던전·훈련장에서 정비소로 돌아가기 (던전 중간에 나가도 얻은 아이템은 남음), 던전 완료 화면 닫기 */
+    exitToHub: string;
+    /** 구르기 (적의 위협) */
+    dodge: string;
+    /** 훈련장: 적 공격 켜기/끄기 */
+    toggleThreat: string;
     /** modes 순서대로 대응 */
     modeKeys: string[];
   };
@@ -207,9 +250,36 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   const bound = Object.values(ctl.skillKeys ?? {});
   if (new Set(bound).size !== bound.length) errors.push('sandbox.controls.skillKeys: 같은 키에 스킬이 둘 이상 묶여 있음');
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
-  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ...ctl.modeKeys];
+  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
+  if (typeof ctl.dodge !== 'string' || !ctl.dodge) errors.push('sandbox.controls.dodge가 없음');
+  if (typeof ctl.toggleThreat !== 'string' || !ctl.toggleThreat) errors.push('sandbox.controls.toggleThreat가 없음');
+  const t = c.threat;
+  positive('threat.playerHp', t?.playerHp);
+  positive('threat.hitInvuln', t?.hitInvuln);
+  positive('threat.maxMobAttackers', t?.maxMobAttackers);
+  positive('threat.minWindup', t?.minWindup);
+  for (const k of ['distance', 'duration', 'invuln', 'cooldown'] as const) positive(`threat.dodge.${k}`, t?.dodge?.[k]);
+  for (const [kind, list] of Object.entries(t?.attacks ?? {})) {
+    for (const a of list) {
+      const at = `threat.attacks.${kind}.${a.id}`;
+      for (const k of ['trigger', 'damage', 'cooldown'] as const) positive(`${at}.${k}`, a[k]);
+      if (!(a.windup >= t.minWindup)) errors.push(`sandbox.${at}: 예고(windup)는 ${t.minWindup}초 이상 (예고 없는 피해 금지)`);
+      if (a.anchor !== 'player' && a.anchor !== 'self') errors.push(`sandbox.${at}.anchor는 player 또는 self`);
+      if (a.shape === 'circle' || a.shape === 'cone') positive(`${at}.radius`, a.radius);
+      if (a.shape === 'cone') positive(`${at}.angleDeg`, a.angleDeg);
+      if (a.shape === 'line') {
+        positive(`${at}.length`, a.length);
+        positive(`${at}.width`, a.width);
+      }
+      if (a.shape === 'ring' && !((a.radius ?? 0) > (a.inner ?? -1) && (a.inner ?? -1) >= 0)) errors.push(`sandbox.${at}: ring은 radius > inner >= 0`);
+      if (!['circle', 'cone', 'line', 'ring'].includes(a.shape)) errors.push(`sandbox.${at}.shape는 circle·cone·line·ring`);
+      if (a.repeat !== undefined && !(Number.isInteger(a.repeat) && a.repeat >= 1)) errors.push(`sandbox.${at}.repeat는 1 이상 정수`);
+    }
+  }
   if (typeof ctl.toggleNumberFormat !== 'string' || !ctl.toggleNumberFormat) errors.push('sandbox.controls.toggleNumberFormat가 없음');
   if (typeof ctl.toggleFxOpacity !== 'string' || !ctl.toggleFxOpacity) errors.push('sandbox.controls.toggleFxOpacity가 없음');
+  if (typeof ctl.togglePanel !== 'string' || !ctl.togglePanel) errors.push('sandbox.controls.togglePanel가 없음');
+  if (typeof ctl.exitToHub !== 'string' || !ctl.exitToHub) errors.push('sandbox.controls.exitToHub가 없음');
   const dup = all.filter((k, i) => all.indexOf(k) !== i);
   if (dup.length > 0) errors.push(`sandbox.controls: 키가 겹침 (${[...new Set(dup)].join(', ')})`);
   if (!c.modes?.length) errors.push('sandbox.modes가 비어 있음');

@@ -85,35 +85,33 @@
     }
   },
   {
-    "id": "set_blade_dance_acc",
-    "name": "검무 장신구",
+    "id": "set_duel_circuit_acc",
+    "name": "결투 회로",
     "group": "accessory",
     "focus": {
-      "scope": "tag",
-      "target": "blade"
+      "scope": "scenario",
+      "target": "single",
+      "label": "보스전"
     },
     "tiers": {
       "2": [
         {
           "kind": "stat",
-          "scope": "tag",
-          "target": "blade",
+          "scope": "global",
           "stat": "damage",
           "op": "percent",
           "value": 0.15
         },
         {
           "kind": "stat",
-          "scope": "tag",
-          "target": "blade",
+          "scope": "global",
           "stat": "castTime",
           "op": "percent",
           "value": 0.08
         },
         {
           "kind": "stat",
-          "scope": "tag",
-          "target": "blade",
+          "scope": "global",
           "stat": "cooldown",
           "op": "percent",
           "value": 0.06
@@ -122,11 +120,68 @@
       "3": [
         {
           "kind": "behavior",
-          "scope": "tag",
-          "target": "blade",
-          "behavior": "mark",
+          "scope": "global",
+          "behavior": "duel_mark",
           "params": {
-            "damageRatio": 0.3
+            "damageRatio": 0.3,
+            "othersRatio": 0.3
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "set_sweep_circuit_acc",
+    "name": "소탕 회로",
+    "group": "accessory",
+    "focus": {
+      "scope": "scenario",
+      "target": "crowd",
+      "label": "군집"
+    },
+    "tiers": {
+      "2": [
+        {
+          "kind": "stat",
+          "scope": "global",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.15
+        },
+        {
+          "kind": "stat",
+          "scope": "global",
+          "stat": "castTime",
+          "op": "percent",
+          "value": 0.08
+        },
+        {
+          "kind": "stat",
+          "scope": "global",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 0.06
+        }
+      ],
+      "3": [
+        {
+          "kind": "behavior",
+          "scope": "global",
+          "behavior": "spread",
+          "params": {
+            "damageRatio": 0.3,
+            "overflow": 0.6
+          }
+        },
+        {
+          "kind": "behavior",
+          "scope": "global",
+          "behavior": "gather",
+          "params": {
+            "radius": 300,
+            "duration": 0.25,
+            "hold": 1.5,
+            "distance": 60
           }
         }
       ]

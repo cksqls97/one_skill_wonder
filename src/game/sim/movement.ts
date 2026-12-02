@@ -23,3 +23,20 @@ export function combatMovementInput(world: World, def: CombatMovementDef): Playe
   else if (gap < def.keepDistance[0]!) angle += side * turn;
   return { moveX: Math.cos(angle), moveY: Math.sin(angle) };
 }
+
+/**
+ * 예고를 보고 피하는 플레이어 흉내 (적의 위협 측정·테스트, 화면의 자동 이동). 판정 직전(구르기 무적 안)에 지금 자리를 덮는 예고가 있으면
+ * 구르기(dodge 콜백)를 쓰고, 구를 수 없으면 덮인 곳 밖으로 걸어 나가는 입력을 돌려줌. 피할 것이 없으면 null (평소 입력을 씀)
+ */
+export function dodgeThreatInput(world: World, dodge: (angle: number) => boolean): PlayerInput | null {
+  const p = world.player;
+  const invuln = world.config.threat.dodge.invuln;
+  const coming = world.telegraphs.filter((t) => world.telegraphCovers(t, p.x, p.y)).sort((a, b) => a.at - b.at);
+  const next = coming[0];
+  if (!next) return null;
+  // 피할 방향: 원·고리는 중심에서 멀어지는 쪽, 부채꼴·직선은 공격 방향의 옆
+  const away = next.attack.shape === 'circle' || next.attack.shape === 'ring' ? Math.atan2(p.y - next.y, p.x - next.x) : next.angle + Math.PI / 2;
+  const angle = Number.isFinite(away) && (p.x !== next.x || p.y !== next.y) ? away : next.angle + Math.PI / 2;
+  if (next.at - world.time <= invuln * 0.8 && dodge(angle)) return { moveX: 0, moveY: 0 };
+  return { moveX: Math.cos(angle), moveY: Math.sin(angle) };
+}

@@ -75,7 +75,7 @@ export function makeFixture(): RawGameData {
         slotType: 'weapon',
         direction: { skillId: 'skill_bolt', dir: 'a' },
         modifiers: [
-          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'split', params: { count: 3, damageRatio: 1 } },
+          { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'split', params: { count: 3, damageRatio: 1, overflow: 0 } },
         ],
       },
       {

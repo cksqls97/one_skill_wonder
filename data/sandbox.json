@@ -7,6 +7,28 @@
     "radius": 16,
     "speed": 220
   },
+  "threat": {
+    "_comment": "적의 위협 (개편 4단계). playerHp 판마다 가득 차서 시작, 판 안 회복 없음. hitInvuln: 맞은 뒤 잠깐 무적(초). maxMobAttackers: 동시에 공격(예고) 중일 수 있는 잡몹 수. dodge: 구르기 이동 거리(px)·시간·무적·재사용(초), 시전 중에도 쓰고 그 시전은 끊김. attacks: 적 종류(sprite)별 공격. shape circle(anchor 지점 원)·cone(적 앞 부채꼴)·line(적에서 플레이어 쪽 직선)·ring(적 둘레 고리), anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger: 이 거리 안이면 공격 시작, windup 예고 시간(초, 0.6 이상), damage 체력 피해, cooldown 다음 공격까지(초), minPhase 보스 단계(0부터) 이상에서만, repeat 같은 공격을 예고 시간 간격으로 반복, lunge 판정 순간 적이 직선 끝까지 돌진",
+    "playerHp": 100,
+    "hitInvuln": 0.35,
+    "maxMobAttackers": 2,
+    "minWindup": 0.6,
+    "dodge": { "distance": 80, "duration": 0.3, "invuln": 0.25, "cooldown": 1 },
+    "attacks": {
+      "melee": [
+        { "id": "melee_swing", "name": "휘두르기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.7, "damage": 3, "cooldown": 3, "radius": 70, "angleDeg": 100 }
+      ],
+      "ranged": [
+        { "id": "ranged_shot", "name": "사격", "shape": "line", "anchor": "self", "trigger": 260, "windup": 0.8, "damage": 3, "cooldown": 3.5, "length": 260, "width": 22 }
+      ],
+      "boss": [
+        { "id": "boss_slam", "name": "내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 55 },
+        { "id": "boss_lunge", "name": "돌진 베기", "shape": "line", "anchor": "self", "trigger": 320, "windup": 0.9, "damage": 25, "cooldown": 3.5, "length": 260, "width": 50, "lunge": true },
+        { "id": "boss_spin", "name": "회전 베기", "shape": "ring", "anchor": "self", "trigger": 220, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 140, "inner": 45, "minPhase": 1 },
+        { "id": "boss_triple", "name": "연속 내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 0.7, "damage": 20, "cooldown": 4, "radius": 50, "repeat": 3, "minPhase": 2 }
+      ]
+    }
+  },
   "enemy": {
     "baseSpeed": 40,
     "catchUpMultiplier": 2.5,
@@ -67,6 +89,10 @@
     "resetMeter": "G",
     "toggleNumberFormat": "N",
     "toggleFxOpacity": "B",
+    "togglePanel": "P",
+    "exitToHub": "ESC",
+    "dodge": "SPACE",
+    "toggleThreat": "H",
     "modeKeys": [
       "ONE",
       "TWO",
@@ -211,6 +237,9 @@
     "return_strike": "#6fffd0",
     "afterimage": "#a0c4ff",
     "mark": "#ff5c8a",
+    "duel_mark": "#ff2a3d",
+    "spread": "#1fb8ff",
+    "gather": "#7fe8ff",
     "echo": "#d0d0ff",
     "spin_chase": "#b967ff",
     "focus_strike": "#05d9e8",

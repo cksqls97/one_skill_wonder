@@ -1,0 +1,183 @@
+{
+ "frames": [
+  {
+   "filename": "sword-wave-test 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  },
+  {
+   "filename": "sword-wave-test 1.png",
+   "frame": {
+    "x": 98,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  },
+  {
+   "filename": "sword-wave-test 2.png",
+   "frame": {
+    "x": 196,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  },
+  {
+   "filename": "sword-wave-test 3.png",
+   "frame": {
+    "x": 0,
+    "y": 55,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  },
+  {
+   "filename": "sword-wave-test 4.png",
+   "frame": {
+    "x": 98,
+    "y": 55,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  },
+  {
+   "filename": "sword-wave-test 5.png",
+   "frame": {
+    "x": 196,
+    "y": 55,
+    "w": 98,
+    "h": 55
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 98,
+    "h": 55
+   },
+   "sourceSize": {
+    "w": 98,
+    "h": 55
+   },
+   "pivot": {
+    "x": 0.07142857142857142,
+    "y": 0.4909090909090909
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "sword-wave-test.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 294,
+   "h": 110
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 7,
+   "y": 27
+  },
+  "frameTags": [
+   {
+    "name": "sword-wave-test",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

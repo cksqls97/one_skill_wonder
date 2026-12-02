@@ -37,7 +37,7 @@
       "cooldown": 3,
       "castTime": 0.5,
       "areaScale": 1,
-      "maxTargets": 1
+      "maxTargets": 3
     },
     "range": 200,
     "runtime": {
@@ -103,7 +103,7 @@
       "cooldown": 8,
       "castTime": 0.9,
       "areaScale": 1,
-      "maxTargets": 1
+      "maxTargets": 3
     },
     "range": 200,
     "runtime": {
@@ -136,7 +136,7 @@
       "cooldown": 8,
       "castTime": 1,
       "areaScale": 1,
-      "maxTargets": 1
+      "maxTargets": 3
     },
     "range": 200,
     "runtime": {

@@ -19,6 +19,8 @@ export interface DeliveryEnd extends Vec {
 export interface RuntimeBehavior {
   /** 타격 1회가 맞히는 최대 적 수 수정 (시전 시작 전) */
   targetCount?(ctx: CastContext, p: Record<string, number>, count: number): number;
+  /** 투사체 스킬: 대상마다 하나씩 쏜 뒤 더 쏠 투사체 (적이 모자랄 때 남는 갈래). scale은 피해 배율 */
+  extraLaunches?(ctx: CastContext, p: Record<string, number>, targets: readonly SimEnemy[]): { target: SimEnemy; scale: number }[];
   /** 시전 시작 */
   onStart?(ctx: CastContext, p: Record<string, number>): void;
   /** 돌진 경로가 정해진 직후 (돌진 스킬만) */
@@ -117,6 +119,12 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
     onStart(ctx, p) {
       ctx.projectileDamageScale = p.damageRatio ?? 1;
     },
+    // 적이 갈래 수보다 적으면 남는 갈래가 이미 노린 적에게 차례로 overflow 비율로 날아감
+    extraLaunches(_ctx, p, targets) {
+      const left = Math.round(p.count ?? 0) - targets.length;
+      if (targets.length === 0 || !((p.overflow ?? 0) > 0)) return [];
+      return Array.from({ length: Math.max(0, left) }, (_, i) => ({ target: targets[i % targets.length]!, scale: p.overflow! }));
+    },
   },
   gale: multiTargets('gale'),
   scatter: multiTargets('scatter'),
@@ -212,7 +220,8 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
     },
   },
   multi_slash: {
-    // 다중 일섬: 일섬 직후 사거리 안의 적 여러 마리를 동시에 벰. 본 일섬은 갈라지는 만큼 mainRatio 배율로 약해짐
+    // 다중 일섬: 일섬 직후 사거리 안의 적 여러 마리를 동시에 벰. 본 일섬은 대상 하나만, 갈라지는 만큼 mainRatio 배율로 약해짐
+    targetCount: () => 1,
     modifyAreaHit(_ctx, p, hit) {
       hit.damage *= p.mainRatio ?? 1;
     },
@@ -220,16 +229,23 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
       ctx.spawn(
         new DelayedAction(ctx.config.effects.followUpDelay, () => {
           const pulse = ctx.newPulse();
-          for (const e of ctx.selectTargets(end, Math.round(p.targets ?? 1))) {
+          const n = Math.round(p.targets ?? 1);
+          const targets = ctx.selectTargets(end, n);
+          for (const e of targets) {
             ctx.deal(e, ctx.castDamage * (p.damageRatio ?? 0), 'multi_slash', pulse);
             ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 2, color: color(ctx, 'multi_slash'), alpha: 0.8, key: 'multi_slash' }, 0.3);
+          }
+          // 적이 모자라 남는 동시 베기는 이미 벤 적에게 차례로 overflow 비율로
+          for (let i = targets.length; i < n && targets.length > 0 && (p.overflow ?? 0) > 0; i++) {
+            ctx.deal(targets[i % targets.length]!, ctx.castDamage * (p.damageRatio ?? 0) * p.overflow!, 'multi_slash', pulse);
           }
         }),
       );
     },
   },
   focus_strike: {
-    // 주 투사체가 처음 맞은 적에게 짧은 간격으로 추가 적중
+    // 주 투사체가 처음 맞은 적에게 짧은 간격으로 추가 적중. a 방향은 완전한 단일기라 검기 하나만 날아감
+    targetCount: () => 1,
     onPrimaryHit(ctx, p, target, credit) {
       const hits = Math.round(p.extraHits ?? 0);
       for (let i = 1; i <= hits; i++) {
@@ -245,7 +261,8 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
     },
   },
   cross_slash: {
-    // 가장 많이 맞은 적에게 반대 방향으로 한 번 더 베어 X자
+    // 가장 많이 맞은 적에게 반대 방향으로 한 번 더 베어 X자. a 방향은 완전한 단일기라 본 일섬도 대상 하나만
+    targetCount: () => 1,
     onDeliveryEnd(ctx, p) {
       ctx.spawn(
         new DelayedAction(ctx.config.effects.followUpDelay, () => {
@@ -258,7 +275,8 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
     },
   },
   implode: {
-    // 가장 많이 맞은 적 안에서 폭발
+    // 가장 많이 맞은 적 안에서 폭발. a 방향은 완전한 단일기라 연격도 대상 하나만
+    targetCount: () => 1,
     onDeliveryEnd(ctx, p) {
       ctx.spawn(
         new DelayedAction(ctx.config.effects.followUpDelay, () => {
@@ -448,6 +466,68 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
           }
         }),
       );
+    },
+  },
+
+  duel_mark: {
+    // 결투 표식: 시전이 완전히 끝나면 이번 시전에서 피해를 가장 많이 받은 적(주 대상) 하나에게만,
+    // 그 적이 받은 피해의 일정 비율만큼 표식 폭발 (검흔 그림을 그대로 씀)
+    onComplete(ctx, p) {
+      const entries = [...ctx.damageByEnemy];
+      if (entries.length === 0) return;
+      const mainId = entries.reduce((best, e) => (e[1] > best[1] ? e : best))[0];
+      ctx.linger(
+        new DelayedAction(ctx.config.effects.markDelay, (w) => {
+          const pulse = ctx.newPulse();
+          for (const [id, dmg] of entries) {
+            const enemy = w.enemies.find((e) => e.id === id);
+            if (!enemy?.alive) continue;
+            const main = id === mainId;
+            // 주 대상은 표식 폭발, 다른 맞은 적은 파편 (othersRatio)
+            ctx.deal(enemy, dmg * (p.damageRatio ?? 0) * (main ? 1 : (p.othersRatio ?? 0)), 'mark', pulse);
+            ctx.flash({ shape: 'circle', x: enemy.x, y: enemy.y, radius: enemy.radius * (main ? 2 : 1), color: color(ctx, 'duel_mark'), alpha: main ? 0.9 : 0.5, key: 'duel_mark', body: { enemyId: enemy.id, lift: 1 } }, 0.35);
+          }
+        }),
+      );
+    },
+  },
+
+  spread: {
+    // 번지는 베기: 시전이 완전히 끝나면 맞은 적마다 받은 피해의 일정 비율이 그 적에서 사거리 안 가장 가까운 다른 적에게 번짐.
+    // 번질 다른 적이 없으면 같은 적에게 overflow 비율로 다시 꽂힘
+    onComplete(ctx, p) {
+      const entries = [...ctx.damageByEnemy];
+      if (entries.length === 0) return;
+      ctx.linger(
+        new DelayedAction(ctx.config.effects.markDelay, (w) => {
+          const pulse = ctx.newPulse();
+          for (const [id, dmg] of entries) {
+            const from = w.enemies.find((e) => e.id === id);
+            if (!from?.alive) continue;
+            const other = w
+              .aliveEnemies()
+              .filter((e) => e.id !== id && Math.hypot(e.x - from.x, e.y - from.y) <= ctx.range + e.radius)
+              .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
+            const amount = dmg * (p.damageRatio ?? 0) * (other ? 1 : (p.overflow ?? 0));
+            const target = other ?? from;
+            ctx.deal(target, amount, 'mark', pulse);
+            if (other) ctx.flash({ shape: 'line', x1: from.x, y1: from.y, x2: other.x, y2: other.y, width: 6, color: color(ctx, 'spread'), alpha: 0.9, key: 'spread' }, 0.25);
+            ctx.flash({ shape: 'circle', x: target.x, y: target.y, radius: target.radius * 1.4, color: color(ctx, 'spread'), alpha: 0.6, key: 'spread_hit', body: { enemyId: target.id, lift: 1 } }, 0.25);
+          }
+        }),
+      );
+    },
+  },
+
+  gather: {
+    // 소탕 몰이: 본체 시전마다(잔상·분신 재시전 제외) 주변 잡몹을 캐릭터 쪽으로 끌어와 모음
+    onStart(ctx, p) {
+      if (!ctx.options.allowEcho) return;
+      const pl = ctx.world.player;
+      const pulled = ctx.world.pullEnemies(pl, p.radius ?? 0, p.duration ?? 0, p.hold ?? 0, p.distance ?? 0);
+      if (pulled.length === 0) return;
+      ctx.flash({ shape: 'circle', x: pl.x, y: pl.y, radius: p.radius ?? 0, color: color(ctx, 'gather'), alpha: 0.35, outline: true, key: 'gather' }, p.duration ?? 0.3);
+      for (const e of pulled) ctx.flash({ shape: 'line', x1: e.x, y1: e.y, x2: pl.x, y2: pl.y, width: 3, color: color(ctx, 'gather'), alpha: 0.5, key: 'gather_line' }, p.duration ?? 0.3);
     },
   },
 

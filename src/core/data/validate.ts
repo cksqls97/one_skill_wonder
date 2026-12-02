@@ -143,6 +143,11 @@ export function validateGameData(raw: RawGameData): string[] {
     if (!groupId) err(`${where}: 알 수 없는 slotType ${item.slotType}`);
     item.modifiers.forEach((m, i) => checkModifier(`${where} 수정자[${i}]`, m));
     if (item.direction && !skills.has(item.direction.skillId)) err(`${where}: direction의 스킬 ${item.direction.skillId} 없음`);
+    // 대신하는 예전 아이템은 지금 데이터에 없어야 하고, 두 아이템이 같은 예전 아이템을 대신하면 안 됨
+    for (const old of item.replaces ?? []) {
+      if (items.has(old)) err(`${where}: replaces의 ${old}가 아직 있는 아이템임`);
+      if (raw.items.some((o) => o !== item && o.replaces?.includes(old))) err(`${where}: ${old}를 다른 아이템도 대신함`);
+    }
     if (item.setId) {
       const set = sets.get(item.setId);
       if (!set) err(`${where}: 알 수 없는 세트 ${item.setId}`);
@@ -199,8 +204,12 @@ export function validateGameData(raw: RawGameData): string[] {
       if (mods.some((m) => m.scope === 'skill' || (m.scope === 'tag' && m.target !== focus.target))) {
         err(`${where}: ${focus.target} 계열 세트에는 그 태그와 범용 효과만 넣을 수 있음`);
       }
+    } else if (focus.scope === 'scenario') {
+      if (!raw.scenarios.scenarios.some((sc) => sc.id === focus.target)) err(`${where}: focus의 상황 ${focus.target} 없음`);
+      if (!focus.label) err(`${where}: 상황 특화 세트에는 안내 이름(label)이 필요함`);
+      if (mods.some((m) => m.scope !== 'global')) err(`${where}: 상황 특화 세트에는 범용 효과만 넣을 수 있음`);
     } else {
-      err(`${where}: focus.scope는 skill 또는 tag`);
+      err(`${where}: focus.scope는 skill, tag, scenario 중 하나`);
     }
   }
 
@@ -250,6 +259,7 @@ export function validateGameData(raw: RawGameData): string[] {
   if (rules.boss.scenario === rules.farm.scenario) err('setupRules: 보스와 파밍 상황이 같음');
   for (const [k, r] of Object.entries(rules.crossRatio)) if (!(r.length === 2 && r[0] <= r[1])) err(`setupRules.crossRatio.${k}는 [최소, 최대] 형식이어야 함`);
   if (!(rules.mixedRatio.length === 2 && rules.mixedRatio[0] <= rules.mixedRatio[1])) err('setupRules.mixedRatio는 [최소, 최대] 형식이어야 함');
+  if (rules.accessorySwap && !(rules.accessorySwap.length === 2 && rules.accessorySwap[0] <= rules.accessorySwap[1])) err('setupRules.accessorySwap은 [최소, 최대] 형식이어야 함');
   if (!(rules.roleTilt >= 0 && rules.roleTilt < 1)) err('setupRules.roleTilt는 0 이상 1 미만');
   for (const s of raw.balance.skills) {
     if (!skills.has(s.skillId)) err(`balance.skills: 알 수 없는 스킬 ${s.skillId}`);

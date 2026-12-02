@@ -34,6 +34,12 @@
       "boss": "enemy_boss",
       "melee": "enemy_melee",
       "ranged": "enemy_ranged"
+    },
+    "_attackSheetsComment": "적 공격 동작 시트 이름 앞부분 (방향은 _down/_right/_up, 애니메이션 attack). 예고 시간 동안 한 번 재생해 판정 순간에 끝남",
+    "attackSheets": {
+      "boss": "enemy_boss_slash",
+      "melee": "enemy_melee_attack",
+      "ranged": "enemy_ranged_shoot"
     }
   },
   "shadow": {
@@ -162,6 +168,11 @@
       "scale": 0.6,
       "alpha": 0.9
     },
+    "duel_mark": { "sheet": "fx_mark_burst__duel", "mode": "once", "scale": 0.8, "alpha": 0.95 },
+    "spread": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "alpha": 0.85, "thickness": 0.5 },
+    "spread_hit": { "sheet": "fx_dash_blink_b__sweep", "mode": "once", "scale": 0.7, "alpha": 0.9 },
+    "gather": { "sheet": "fx_ult_shockwave__whirl_b", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.5 },
+    "gather_line": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.45, "thickness": 0.3 },
     "gale": {
       "sheet": "fx_cyclone_gale_b",
       "mode": "once",
@@ -1341,6 +1352,70 @@
       "barHeight": 3,
       "barGap": 1
     }
+  },
+  "hub": {
+    "_comment": "정비소 화면 (HubScene, 기준 화면 좌표). columns: [x, 폭]. 아이템 이름 색: set 세트, weapon 무기·보조무기, single 단일 장비",
+    "fontSize": 8,
+    "titleSize": 13,
+    "rowHeight": 13,
+    "top": 40,
+    "columns": { "left": [8, 204], "mid": [218, 208], "right": [432, 200] },
+    "colors": {
+      "background": "#0b0d14",
+      "panel": "#121626",
+      "border": "#2a3350",
+      "text": "#e8ecf4",
+      "dim": "#7d869c",
+      "accent": "#4ff0ff",
+      "hover": "#1d2540",
+      "selected": "#26346a",
+      "good": "#3dffb5",
+      "bad": "#ff5b6e",
+      "set": "#ffd23f",
+      "weapon": "#4ff0ff",
+      "single": "#e8ecf4",
+      "shards": "#c69cff"
+    }
+  },
+  "drops": {
+    "_comment": "던전 드랍 표시: 아이템 이름이 나온 자리에서 rise만큼 떠오르며 duration초 뒤 사라짐, 여러 개면 stagger초 간격. 색은 hub.colors",
+    "fontSize": 9,
+    "rise": 30,
+    "duration": 2.4,
+    "stagger": 0.2,
+    "_beamsComment": "드랍 등급별 빛기둥 (월드 좌표, height 0이면 기둥 없이 작은 반짝임만). shard = 이미 가진 아이템(조각), single = 새 단일 장비, special = 새 세트 장비·무기·보조무기. 목표 세팅의 새 아이템은 이름 앞에 targetLabel",
+    "beamDuration": 2.6,
+    "beams": {
+      "shard": { "color": "#9aa3b8", "height": 0, "width": 5 },
+      "single": { "color": "#3ddcff", "height": 46, "width": 7 },
+      "special": { "color": "#ffd27a", "height": 100, "width": 12 }
+    },
+    "targetLabel": "목표 획득!"
+  },
+  "threat": {
+    "_comment": "적의 위협 화면: 예고(바닥에 공격 범위 테두리 + 판정까지 차오르는 채움), 플레이어 체력바(스킬 슬롯 위, hpBarGap만큼 띄움), 맞으면 hurtTint 색·카메라 흔들림(hitShake 세기, hitShakeMs)",
+    "telegraphColor": "#ff3b4e",
+    "fillAlpha": 0.32,
+    "outlineAlpha": 0.85,
+    "hpBarWidth": 150,
+    "hpBarHeight": 5,
+    "hpBarGap": 10,
+    "hpColor": "#ff5468",
+    "hpBackColor": "#2a3048",
+    "hurtTint": "#ff7070",
+    "hitShake": 0.004,
+    "hitShakeMs": 150
+  },
+  "run": {
+    "_comment": "던전 화면: bannerDuration 안내 글(입장·보스 단계·새 세트 효과) 표시 시간(초), eliteTint 정예 색, 보스 단계가 바뀔 때 화면 흔들림 phaseShake(세기)·phaseShakeMs, 결투 보상 카드 크기·간격(기준 화면 px)과 고른 뒤 결과 화면까지 cardRevealSeconds",
+    "bannerDuration": 2.4,
+    "eliteTint": "#ffcc55",
+    "phaseShake": 0.006,
+    "phaseShakeMs": 260,
+    "cardWidth": 88,
+    "cardHeight": 112,
+    "cardGap": 12,
+    "cardRevealSeconds": 1.6
   },
   "lockOn": {
     "color": "#ff3b4e",

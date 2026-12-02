@@ -12,8 +12,8 @@ describe('장비 특화 구분자', () => {
     expect(itemFocusLabel(data, data.items.get('item_storm_whirl_helmet')!)).toBe('세트 · 회오리 베기 특화');
   });
 
-  it('태그 계열 세트는 "태그 이름 계열"로 안내한다', () => {
-    expect(setFocusLabel(data, data.sets.get('set_blade_dance_acc')!)).toBe('검술 계열');
+  it('상황 특화 세트는 "상황 이름 특화"로 안내한다', () => {
+    expect(setFocusLabel(data, data.sets.get('set_duel_circuit_acc')!)).toBe('보스전 특화');
   });
 
   it('무기는 스킬과 방향을, 단일 장비는 구분자 없이 안내한다', () => {

@@ -269,6 +269,33 @@ const FINISH_MARK_SCALE = 2.6;
  * 타격 1회 (투사체 제외). 시전 본체와 잔상 분신이 같은 처리를 씁니다.
  * 사거리 안 적 중 최대 대상 수만큼 골라 동시에 벱니다. 형태 변화(modifyAreaHit)가 대상과 피해를 바꿀 수 있습니다.
  */
+/** 주변 타격 표시 크기 (맞은 적 반지름 대비) */
+const SPLASH_MARK_SCALE = 1.1;
+
+/** 집중형(a 방향) 주변 타격: 붙어 있는 형태 변화 중 splashRatio가 있는 것 (없으면 undefined) */
+function splashOf(ctx: CastContext): { type: BehaviorType; ratio: number } | undefined {
+  for (const b of ctx.activeBehaviors()) if ((b.params.splashRatio ?? 0) > 0) return { type: b.type, ratio: b.params.splashRatio! };
+  return undefined;
+}
+
+/**
+ * 주변 타격: 주 대상(already)을 뺀 사거리 안 적 중 (기본 최대 대상 수 - 1)마리에게 amount × splashRatio.
+ * 직접 피해로 기록되어 4피스가 맞은 적마다 함께 반복함 (core/combat/behaviors.ts addSplash와 짝)
+ */
+export function dealSplash(ctx: CastContext, origin: Vec, already: readonly SimEnemy[], amount: number, source: string, pulse: number, credit?: (enemy: SimEnemy, amount: number) => void): void {
+  const splash = splashOf(ctx);
+  if (!splash) return;
+  const count = Math.round(ctx.skill.stats.maxTargets) - 1;
+  if (count <= 0) return;
+  const others = ctx.selectTargets(origin, count, new Set(already.map((e) => e.id)));
+  for (const e of others) {
+    const dmg = amount * splash.ratio;
+    ctx.deal(e, dmg, source, pulse);
+    credit?.(e, dmg);
+    ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * SPLASH_MARK_SCALE, angle: pulse, color: ctx.config.colors[splash.type] ?? '#ffffff', alpha: 0.55, key: splash.type, body: { enemyId: e.id, lift: 1 } }, 0.15);
+  }
+}
+
 export function performAreaHit(ctx: CastContext, origin: Vec, damageScale: number, source: string): void {
   const rt = ctx.def.runtime;
   if (rt.kind === 'projectile') return;
@@ -313,6 +340,7 @@ export function performAreaHit(ctx: CastContext, origin: Vec, damageScale: numbe
     ctx.deal(e, hit.damage * scale, source, pulse, scale > 1);
   }
   for (const b of hit.bonus) ctx.deal(b.enemy, b.damage, source, pulse);
+  dealSplash(ctx, origin, hit.targets, ctx.hitDamage * damageScale, source, pulse);
   ctx.flash(hit.visual);
   // 캐릭터 쪽 휘두르기: 본체 타격(분신·잔영 제외)마다 캐릭터 앞 가슴 높이에 공격 방향으로 큰 궤적 (맞은 적이 없어도)
   if (rt.kind === 'arc' && source === 'hit')
@@ -391,6 +419,11 @@ export function executeCast(
     launches.forEach((target, i) => {
       ctx.spawn(new Projectile(ctx, { x: origin.x, y: origin.y }, aimAngle, target, rt.speed, rt.range, rt.radius, i === 0, hits));
     });
+    for (const b of ctx.activeBehaviors()) {
+      for (const x of RUNTIME_BEHAVIORS[b.type].extraLaunches?.(ctx, b.params, targets) ?? []) {
+        ctx.spawn(new Projectile(ctx, { x: origin.x, y: origin.y }, aimAngle, x.target, rt.speed, rt.range, rt.radius, false, hits, x.scale));
+      }
+    }
   }
 
   world.addEffect(new CastTracker(ctx));
@@ -548,6 +581,8 @@ export class Projectile implements Effect {
     private readonly radius: number,
     private readonly primary: boolean,
     private readonly hits: number,
+    /** 이 투사체만의 피해 배율 (남는 갈래 등) */
+    private readonly damageScale = 1,
   ) {
     this.x = from.x;
     this.y = from.y;
@@ -570,10 +605,13 @@ export class Projectile implements Effect {
     const touching = (e: SimEnemy) => Math.hypot(e.x - this.x, e.y - this.y) <= e.radius + this.radius;
     const hitEnemy = this.target ? (touching(this.target) ? this.target : undefined) : world.aliveEnemies().find(touching);
     if (hitEnemy) {
-      const damage = this.ctx.hitDamage * this.ctx.projectileDamageScale;
+      const damage = this.ctx.hitDamage * this.ctx.projectileDamageScale * this.damageScale;
       for (let i = 0; i < this.hits; i++) {
-        this.ctx.deal(hitEnemy, damage, 'hit', this.ctx.newPulse());
+        const pulse = this.ctx.newPulse();
+        this.ctx.deal(hitEnemy, damage, 'hit', pulse);
         this.credit(hitEnemy.id, damage);
+        // 집중형 검기: 맞은 자리 주변 적에게 주변 타격 (이 갈래가 준 피해로 기록 → 회귀 잔상이 다시 벰)
+        if (this.primary) dealSplash(this.ctx, hitEnemy, [hitEnemy], this.ctx.hitDamage, 'hit', pulse, (e, amount) => this.credit(e.id, amount));
       }
       if (this.primary) {
         for (const b of this.ctx.activeBehaviors()) {

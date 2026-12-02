@@ -40,6 +40,8 @@ export function damagePerCast(skill: SkillResult, attack: number, targets: numbe
     areaTargets,
     areaScale: s.areaScale,
     targetsPerHit: areaTargets,
+    primaryPerHit: Math.min(targets, 1),
+    primaryExtra: 0,
     castMultiplier: 1,
     directExtra: 0,
     extraPerCast: 0,

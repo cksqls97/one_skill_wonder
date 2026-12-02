@@ -15,6 +15,10 @@ body {
 #game {
   flex: none;
 }
+/* 캔버스 아래 글자 줄 여백이 생겨 스크롤이 생기지 않게 */
+#game canvas {
+  display: block;
+}
 #debug-panel {
   flex: 1;
   min-width: 420px;

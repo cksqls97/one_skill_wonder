@@ -1,4 +1,4 @@
-import type { EnemyMovementDef, SandboxConfig, SandboxMode } from './config';
+import type { EnemyAttackDef, EnemyGroup, EnemyMovementDef, SandboxConfig, SandboxMode } from './config';
 
 /**
  * 전투 샌드박스의 상태와 시간 진행 (Phaser 없음).
@@ -25,6 +25,64 @@ export interface SimEnemy {
   maxHp: number;
   alive: boolean;
   respawnAt: number;
+  /** 이동 속도 배율 (보스 체력 단계 등, 없으면 1) */
+  speedScale?: number;
+  /** 화면 크기 배율 (정예·보스 단계, 판정과 무관, 없으면 1) */
+  sizeScale?: number;
+  /** 정예 (소탕전): 화면에서 빛나게 그리고 드랍 확률이 높음 */
+  elite?: boolean;
+  /** 적의 위협: 다음 공격을 시작할 수 있는 시각, 다음에 쓸 공격 순번 */
+  nextAttackAt?: number;
+  attackIndex?: number;
+  /** 이 시각까지 공격 동작 중 (예고 동안 제자리) */
+  busyUntil?: number;
+  /** 보스 체력 단계 (0부터, 단계마다 쓸 수 있는 공격이 늘어남) */
+  phase?: number;
+  /** 공격 피해 배율 (정예) */
+  damageScale?: number;
+  /** 공격 빈도 배율 (보스 단계, 쿨타임을 이것으로 나눔) */
+  attackRate?: number;
+  /** 몰이(소탕 회로)로 끌려오는 중: until까지 초당 (vx, vy)만큼 */
+  pull?: { vx: number; vy: number; until: number };
+  /** 몰이 뒤 gatherUntil까지는 원하는 거리를 gatherDistance 이하로 (원거리 적도 가까이 머묾) */
+  gatherUntil?: number;
+  gatherDistance?: number;
+}
+
+/** 적 처치 (드랍 위치·종류) */
+export interface KillEvent {
+  enemyId: number;
+  kind: string;
+  /** 정예였는지 (소탕전 드랍 확률) */
+  elite?: boolean;
+  x: number;
+  y: number;
+}
+
+/** 적 공격 예고 (바닥에 그림). 예고 시작 때 자리와 방향이 정해지고 at에 판정 */
+export interface Telegraph {
+  id: number;
+  enemyId: number;
+  attack: EnemyAttackDef;
+  x: number;
+  y: number;
+  /** 부채꼴·직선 방향 (적 → 플레이어, 라디안) */
+  angle: number;
+  /** 크기 배율 (정예) */
+  scale: number;
+  start: number;
+  at: number;
+  damage: number;
+  /** 남은 반복 횟수 (연속 내려찍기) */
+  repeatsLeft: number;
+}
+
+/** 플레이어가 맞음 (화면 깜빡임·숫자) */
+export interface PlayerHit {
+  amount: number;
+  x: number;
+  y: number;
+  attackId: string;
 }
 
 export interface DamageEvent {
@@ -153,7 +211,30 @@ export class World {
    * phaseUntil: 점멸 연참 중이면 그 시각까지 캐릭터를 반투명하게 그림 (그리기용, 판정에는 영향 없음)
    * ghost: 그 시각까지 캐릭터 잔상을 남김 (궁극기 질주·버프, 그리기용). ultId로 잔상 색을 정함
    */
-  player: Vec & { radius: number; moving: boolean; facing: number; phaseUntil: number; ghost: { until: number; ultId: string } | null };
+  /**
+   * 적의 위협: hp·maxHp 체력, invulnUntil 무적(구르기·맞은 직후), dead 쓰러짐, dodgeUntil 구르는 중(그리기), hurtUntil 맞은 직후(그리기), dodgeReadyAt 다음 구르기
+   */
+  player: Vec & {
+    radius: number;
+    moving: boolean;
+    facing: number;
+    phaseUntil: number;
+    ghost: { until: number; ultId: string } | null;
+    hp: number;
+    maxHp: number;
+    invulnUntil: number;
+    dead: boolean;
+    dodgeUntil: number;
+    hurtUntil: number;
+    dodgeReadyAt: number;
+  };
+  /** 적 공격 켜기 (던전은 켜고, 훈련장은 기본 꺼짐) */
+  threats = false;
+  /** 적 공격 피해 배율 (난이도) */
+  enemyDamageScale = 1;
+  /** 진행 중인 적 공격 예고 */
+  telegraphs: Telegraph[] = [];
+  private pendingPlayerHits: PlayerHit[] = [];
   /** 궁극기 버프 (없으면 null) */
   ultimateBuff: UltimateBuffStatus | null = null;
   /** 이 시각까지 적이 멈춤 (궁극기 시간 정지, 화면은 흑백) */
@@ -170,6 +251,10 @@ export class World {
   private glide: { target: SimEnemy; speed: number; until: number } | null = null;
   /** 적 이동 켜기/끄기 */
   enemyMovement = true;
+  /** 죽은 적이 respawnDelay 뒤 다시 살아남 (샌드박스). 던전은 끄고 웨이브로 새 적을 냄 */
+  respawnEnabled = true;
+  /** 화면·던전 진행이 가져갈 처치 이벤트 */
+  private pendingKills: KillEvent[] = [];
   mode: SandboxMode;
   private nextEnemyId = 1;
   private nextId = 1;
@@ -192,6 +277,13 @@ export class World {
       facing: 0,
       phaseUntil: 0,
       ghost: null,
+      hp: config.threat.playerHp,
+      maxHp: config.threat.playerHp,
+      invulnUntil: 0,
+      dead: false,
+      dodgeUntil: 0,
+      hurtUntil: 0,
+      dodgeReadyAt: 0,
     };
     this.mode = this.findMode(modeId);
     this.spawnEnemies();
@@ -204,7 +296,12 @@ export class World {
   }
 
   setMode(modeId: string): void {
-    this.mode = this.findMode(modeId);
+    this.enterMode(this.findMode(modeId));
+  }
+
+  /** 배치를 바꾸고 처음부터 (효과·시전 정리, 적 새로 배치, 측정 초기화). 던전 입장도 이것으로 */
+  enterMode(mode: SandboxMode): void {
+    this.mode = mode;
     this.effects = [];
     this.casts = [];
     this.ultimateBuff = null;
@@ -213,9 +310,181 @@ export class World {
     this.resetMeter();
   }
 
-  /** 플레이어 오른쪽(spawnDistance)을 중심으로 모드의 적 무리를 배치 */
+  // ── 적의 위협 ─────────────────────────────────────────────
+
+  /** 판 시작: 체력 가득, 예고 비움 */
+  resetPlayerHealth(): void {
+    const p = this.player;
+    p.maxHp = this.config.threat.playerHp;
+    p.hp = p.maxHp;
+    p.dead = false;
+    p.invulnUntil = 0;
+    p.dodgeUntil = 0;
+    p.hurtUntil = 0;
+    p.dodgeReadyAt = 0;
+    this.telegraphs = [];
+    for (const e of this.enemies) e.busyUntil = 0;
+  }
+
+  canDodge(): boolean {
+    return !this.player.dead && this.time >= this.player.dodgeReadyAt && this.time >= this.freezeUntil;
+  }
+
+  /** 구르기: angle 쪽으로 짧게 이동하며 잠깐 무적 (진행 중인 돌진·따라붙기는 끊김) */
+  startDodge(angle: number): boolean {
+    if (!this.canDodge()) return false;
+    const d = this.config.threat.dodge;
+    const p = this.player;
+    const delta = this.clampTravel(p.x, p.y, angle, d.distance);
+    this.glide = null;
+    this.holdUntil = 0;
+    this.startDash(delta.x, delta.y, d.duration);
+    p.invulnUntil = Math.max(p.invulnUntil, this.time + d.invuln);
+    p.dodgeUntil = this.time + d.duration;
+    p.dodgeReadyAt = this.time + d.cooldown;
+    p.facing = angle;
+    return true;
+  }
+
+  /** 플레이어 피해 (무적이면 없음). 체력이 0이 되면 쓰러짐 */
+  damagePlayer(amount: number, attackId: string): void {
+    const p = this.player;
+    if (p.dead || this.time < p.invulnUntil) return;
+    p.hp = Math.max(0, p.hp - amount);
+    p.invulnUntil = this.time + this.config.threat.hitInvuln;
+    p.hurtUntil = this.time + this.config.threat.hitInvuln;
+    this.pendingPlayerHits.push({ amount, x: p.x, y: p.y, attackId });
+    if (p.hp <= 0) p.dead = true;
+  }
+
+  drainPlayerHits(): PlayerHit[] {
+    const out = this.pendingPlayerHits;
+    this.pendingPlayerHits = [];
+    return out;
+  }
+
+  /** 예고가 지금 플레이어 자리를 덮는지 (판정과 같은 기준, 자동 회피에도 씀) */
+  telegraphCovers(t: Telegraph, x: number, y: number): boolean {
+    const a = t.attack;
+    const pad = this.player.radius * 0.5;
+    const dx = x - t.x;
+    const dy = y - t.y;
+    const d = Math.hypot(dx, dy);
+    if (a.shape === 'circle') return d <= (a.radius ?? 0) * t.scale + pad;
+    if (a.shape === 'ring') return d >= (a.inner ?? 0) * t.scale - pad && d <= (a.radius ?? 0) * t.scale + pad;
+    if (a.shape === 'cone') {
+      const gap = Math.abs(normalizeAngle(Math.atan2(dy, dx) - t.angle));
+      return d <= (a.radius ?? 0) * t.scale + pad && gap <= ((a.angleDeg ?? 0) * Math.PI) / 360;
+    }
+    const along = dx * Math.cos(t.angle) + dy * Math.sin(t.angle);
+    const across = Math.abs(-dx * Math.sin(t.angle) + dy * Math.cos(t.angle));
+    return along >= -pad && along <= (a.length ?? 0) * t.scale + pad && across <= ((a.width ?? 0) * t.scale) / 2 + pad;
+  }
+
+  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number): void {
+    const p = this.player;
+    const scale = e.sizeScale ?? 1;
+    const anchor = a.anchor === 'player' ? { x: p.x, y: p.y } : { x: e.x, y: e.y };
+    this.telegraphs.push({
+      id: this.newId(),
+      enemyId: e.id,
+      attack: a,
+      x: anchor.x,
+      y: anchor.y,
+      angle: Math.atan2(p.y - e.y, p.x - e.x),
+      scale,
+      start: this.time,
+      at: this.time + a.windup,
+      damage: a.damage * (e.damageScale ?? 1) * this.enemyDamageScale,
+      repeatsLeft,
+    });
+    e.busyUntil = this.time + a.windup;
+  }
+
+  /** 적 공격: 가까운 적이 예고를 시작하고, 예고가 끝나면 판정 (잡몹은 동시에 maxMobAttackers까지) */
+  private updateThreats(dt: number): void {
+    if (this.time < this.freezeUntil) {
+      // 시간이 멈춘 동안 예고·공격 대기도 멈춤
+      for (const t of this.telegraphs) {
+        t.start += dt;
+        t.at += dt;
+      }
+      for (const e of this.enemies) {
+        if (e.nextAttackAt !== undefined) e.nextAttackAt += dt;
+        if (e.busyUntil !== undefined) e.busyUntil += dt;
+      }
+      return;
+    }
+    if (!this.threats || this.player.dead) {
+      this.telegraphs = [];
+      return;
+    }
+    const th = this.config.threat;
+    const p = this.player;
+    // 판정
+    for (const t of [...this.telegraphs]) {
+      const e = this.enemies.find((x) => x.id === t.enemyId);
+      if (!e?.alive) {
+        this.telegraphs = this.telegraphs.filter((x) => x !== t);
+        continue;
+      }
+      if (this.time < t.at) continue;
+      this.telegraphs = this.telegraphs.filter((x) => x !== t);
+      if (this.telegraphCovers(t, p.x, p.y)) this.damagePlayer(t.damage, t.attack.id);
+      if (t.attack.lunge) {
+        // 돌진 베기: 판정 순간 직선 끝까지 짧게 돌진
+        const len = (t.attack.length ?? 0) * t.scale;
+        const dur = 0.15;
+        e.pull = { vx: (Math.cos(t.angle) * len) / dur, vy: (Math.sin(t.angle) * len) / dur, until: this.time + dur };
+      }
+      if (t.repeatsLeft > 0) this.startTelegraph(e, t.attack, t.repeatsLeft - 1);
+      else e.nextAttackAt = this.time + t.attack.cooldown / (e.attackRate ?? 1);
+    }
+    // 새 공격 시작
+    let mobAttackers = this.telegraphs.filter((t) => this.enemies.find((e) => e.id === t.enemyId)?.kind !== 'boss').length;
+    for (const e of this.enemies) {
+      const list = th.attacks[e.kind];
+      if (!e.alive || !list?.length || (e.busyUntil ?? 0) > this.time) continue;
+      const usable = list.filter((a) => (a.minPhase ?? 0) <= (e.phase ?? 0));
+      if (usable.length === 0) continue;
+      const a = usable[(e.attackIndex ?? 0) % usable.length]!;
+      // 처음 공격 시각은 적마다 조금씩 어긋나게 (동시에 몰아치지 않게)
+      e.nextAttackAt ??= this.time + a.cooldown * (0.3 + 0.7 * ((e.id * 0.618) % 1));
+      if (this.time < e.nextAttackAt) continue;
+      if (Math.hypot(p.x - e.x, p.y - e.y) - e.radius > a.trigger) continue;
+      const boss = e.kind === 'boss';
+      if (!boss && mobAttackers >= th.maxMobAttackers) continue;
+      if (!boss) mobAttackers++;
+      e.attackIndex = (e.attackIndex ?? 0) + 1;
+      this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
+    }
+  }
+
+  /** 적 하나를 그 자리에 추가 (소탕전의 새 무리). 죽은 적은 이때 목록에서 정리 */
+  addEnemy(g: Omit<EnemyGroup, 'count'>, x: number, y: number, extra: Pick<SimEnemy, 'sizeScale' | 'elite' | 'damageScale'> = {}): SimEnemy {
+    this.enemies = this.enemies.filter((e) => e.alive);
+    const enemy: SimEnemy = {
+      id: this.nextEnemyId++,
+      kind: g.sprite,
+      x: clamp(x, g.radius, this.config.arena.width - g.radius),
+      y: clamp(y, g.radius, this.config.arena.height - g.radius),
+      radius: g.radius,
+      stopDistance: g.stopDistance,
+      movement: g.movement,
+      hp: g.hp,
+      maxHp: g.hp,
+      alive: true,
+      respawnAt: 0,
+      ...extra,
+    };
+    this.enemies.push(enemy);
+    return enemy;
+  }
+
+  /** 플레이어 옆(spawnDistance, 경기장 가운데 쪽)을 중심으로 모드의 적 무리를 배치 */
   spawnEnemies(): void {
-    const cx = this.player.x + this.config.spawnDistance;
+    const side = this.player.x > this.config.arena.width / 2 ? -1 : 1;
+    const cx = this.player.x + side * this.config.spawnDistance;
     const cy = this.player.y;
     const total = this.mode.groups.reduce((sum, g) => sum + g.count, 0);
     let index = 0;
@@ -244,6 +513,7 @@ export class World {
     this.time += dt;
     this.movePlayer(dt, input);
     this.moveEnemies(dt);
+    this.updateThreats(dt);
     this.respawn();
     // 업데이트 중 새로 추가된 효과는 다음 프레임부터 진행
     const current = this.effects;
@@ -311,6 +581,10 @@ export class World {
   }
 
   private movePlayer(dt: number, input: PlayerInput): void {
+    if (this.player.dead) {
+      this.player.moving = false;
+      return;
+    }
     if (this.dash) {
       // 프레임 경계에서 끝 시각을 넘지 않게 남은 시간만큼만 이동
       const step = Math.min(dt, this.dash.until - (this.time - dt));
@@ -354,17 +628,25 @@ export class World {
   }
 
   private moveEnemies(dt: number): void {
-    if (!this.enemyMovement || this.time < this.freezeUntil) return;
+    if (this.time < this.freezeUntil) return;
+    // 몰이로 끌려오는 중인 적 (적 이동을 꺼 둔 훈련장에서도)
+    for (const enemy of this.enemies) {
+      if (enemy.alive && enemy.pull && this.time < enemy.pull.until) {
+        enemy.x += enemy.pull.vx * dt;
+        enemy.y += enemy.pull.vy * dt;
+      }
+    }
+    if (!this.enemyMovement) return;
     const e = this.config.enemy;
     for (const enemy of this.enemies) {
-      if (!enemy.alive) continue;
+      if (!enemy.alive || (enemy.busyUntil ?? 0) > this.time) continue;
       const dx = this.player.x - enemy.x;
       const dy = this.player.y - enemy.y;
       const dist = Math.hypot(dx, dy) || 0.001;
       const desired = this.desiredDistance(enemy);
       // 플레이어가 이동 중이거나 원하는 거리보다 catchUpGap 넘게 멀어지면 빨리 따라붙음
       const fast = this.player.moving || dist > desired + e.catchUpGap;
-      const speed = e.baseSpeed * (fast ? e.catchUpMultiplier : 1);
+      const speed = e.baseSpeed * (fast ? e.catchUpMultiplier : 1) * (enemy.speedScale ?? 1);
       if (dist > desired) {
         // 원하는 거리까지 다가옴
         const step = Math.min(speed * dt, dist - desired);
@@ -380,7 +662,7 @@ export class World {
       const m = enemy.movement;
       if (m && dist <= desired + e.catchUpGap) {
         const dir = Math.floor(this.time / m.reverseEvery) % 2 === 0 ? 1 : -1;
-        const step = m.orbitSpeed * dt * dir;
+        const step = m.orbitSpeed * dt * dir * (enemy.speedScale ?? 1);
         enemy.x += (dy / dist) * step;
         enemy.y += (-dx / dist) * step;
       }
@@ -425,11 +707,38 @@ export class World {
   /** 적이 플레이어와 두려는 거리: 움직임 패턴이 있으면 distanceEvery초마다 distances를 차례로, 없으면 stopDistance */
   desiredDistance(enemy: SimEnemy): number {
     const m = enemy.movement;
-    if (!m || m.distances.length === 0) return enemy.stopDistance;
-    return m.distances[Math.floor(this.time / m.distanceEvery) % m.distances.length]!;
+    const base = !m || m.distances.length === 0 ? enemy.stopDistance : m.distances[Math.floor(this.time / m.distanceEvery) % m.distances.length]!;
+    return (enemy.gatherUntil ?? 0) > this.time ? Math.min(base, enemy.gatherDistance ?? base) : base;
+  }
+
+  /**
+   * 몰이: center에서 radius 안의 잡몹(보스 제외)을 duration초에 걸쳐 center 쪽 gatherDistance까지 끌어와 모으고,
+   * hold초 동안 그 거리에 머물게 함 (소탕 회로 3피스, 판정·피해와 무관하게 적 위치만 바꿈).
+   * 끌려온 잡몹은 하던 공격(예고)이 끊기고 hold초 동안 새로 공격하지 못함 (몰이는 제압이기도 함)
+   */
+  pullEnemies(center: Vec, radius: number, duration: number, hold: number, gatherDistance: number): SimEnemy[] {
+    const pulled: SimEnemy[] = [];
+    for (const e of this.enemies) {
+      if (!e.alive || e.kind === 'boss') continue;
+      const dx = center.x - e.x;
+      const dy = center.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > radius) continue;
+      e.gatherUntil = this.time + hold;
+      e.gatherDistance = gatherDistance;
+      this.telegraphs = this.telegraphs.filter((t) => t.enemyId !== e.id);
+      e.busyUntil = 0;
+      e.nextAttackAt = Math.max(e.nextAttackAt ?? 0, this.time + hold);
+      const travel = dist - gatherDistance;
+      if (travel <= 0 || duration <= 0) continue;
+      e.pull = { vx: (dx / dist) * (travel / duration), vy: (dy / dist) * (travel / duration), until: this.time + duration };
+      pulled.push(e);
+    }
+    return pulled;
   }
 
   private respawn(): void {
+    if (!this.respawnEnabled) return;
     for (const enemy of this.enemies) {
       if (!enemy.alive && this.time >= enemy.respawnAt) {
         enemy.alive = true;
@@ -465,8 +774,16 @@ export class World {
     this.damageLog.push({ time: this.time, amount, boss: enemy.kind === 'boss' });
     if (enemy.hp <= 0) {
       enemy.alive = false;
+      this.pendingKills.push({ enemyId: enemy.id, kind: enemy.kind, elite: enemy.elite, x: enemy.x, y: enemy.y });
       enemy.respawnAt = this.time + this.config.respawnDelay;
     }
+  }
+
+  /** 새 처치 이벤트를 가져감 (가져가면 비워짐) */
+  drainKills(): KillEvent[] {
+    const out = this.pendingKills;
+    this.pendingKills = [];
+    return out;
   }
 
   /** 화면이 새 피해 이벤트를 가져감 (가져가면 비워짐) */

@@ -29,8 +29,8 @@
         0.85
       ],
       "farm": [
-        0.4,
-        0.8
+        0.75,
+        0.85
       ]
     },
     "skillSpread": 0.1,
@@ -47,15 +47,19 @@
     "burstCooldown": [
       6,
       8
+    ],
+    "accessorySwap": [
+      0.85,
+      0.95
     ]
   },
   "stepGainRanges": {
     "set2": [
-      0.05,
+      0.04,
       0.2
     ],
     "set3": [
-      0.5,
+      0.2,
       1.6
     ],
     "set4": [
@@ -125,8 +129,8 @@
       "name": "검기 날리기: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_wave_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_duel_circuit_necklace",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -134,7 +138,7 @@
       "name": "검기 날리기: 완성 (성장 경로 무기)",
       "extends": "build_wave_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_duel_circuit_ring"
       }
     },
     {
@@ -152,7 +156,10 @@
       "extends": "build_wave_final",
       "loadout": {
         "weapon": "item_wave_split_sword",
-        "subweapon": "item_wave_split_sheath"
+        "subweapon": "item_wave_split_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -170,7 +177,10 @@
       "extends": "build_wave_final",
       "loadout": {
         "weapon": "item_wave_split_sword",
-        "subweapon": "item_wave_focus_sheath"
+        "subweapon": "item_wave_focus_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -226,8 +236,8 @@
       "name": "회오리 베기: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_whirl_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_sweep_circuit_necklace",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -235,7 +245,7 @@
       "name": "회오리 베기: 완성 (성장 경로 무기)",
       "extends": "build_whirl_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_sweep_circuit_ring"
       }
     },
     {
@@ -244,7 +254,10 @@
       "extends": "build_whirl_final",
       "loadout": {
         "weapon": "item_whirl_dance_blade",
-        "subweapon": "item_whirl_dance_sheath"
+        "subweapon": "item_whirl_dance_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -262,7 +275,10 @@
       "extends": "build_whirl_final",
       "loadout": {
         "weapon": "item_whirl_dance_blade",
-        "subweapon": "item_whirl_gale_sheath"
+        "subweapon": "item_whirl_gale_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -327,8 +343,8 @@
       "name": "발도 일섬: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_iaido_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_duel_circuit_necklace",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -336,7 +352,7 @@
       "name": "발도 일섬: 완성 (성장 경로 무기)",
       "extends": "build_iaido_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_duel_circuit_ring"
       }
     },
     {
@@ -354,7 +370,10 @@
       "extends": "build_iaido_final",
       "loadout": {
         "weapon": "item_iaido_multi_blade",
-        "subweapon": "item_iaido_multi_sheath"
+        "subweapon": "item_iaido_multi_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -372,7 +391,10 @@
       "extends": "build_iaido_final",
       "loadout": {
         "weapon": "item_iaido_multi_blade",
-        "subweapon": "item_iaido_twin_sheath"
+        "subweapon": "item_iaido_twin_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -428,8 +450,8 @@
       "name": "천공 연격: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_barrage_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_duel_circuit_necklace",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -437,7 +459,7 @@
       "name": "천공 연격: 완성 (성장 경로 무기)",
       "extends": "build_barrage_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_duel_circuit_ring"
       }
     },
     {
@@ -455,7 +477,10 @@
       "extends": "build_barrage_final",
       "loadout": {
         "weapon": "item_barrage_scatter_sword",
-        "subweapon": "item_barrage_scatter_sheath"
+        "subweapon": "item_barrage_scatter_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -473,7 +498,10 @@
       "extends": "build_barrage_final",
       "loadout": {
         "weapon": "item_barrage_scatter_sword",
-        "subweapon": "item_barrage_implode_sheath"
+        "subweapon": "item_barrage_implode_sheath",
+        "necklace": "item_sweep_circuit_necklace",
+        "ring": "item_sweep_circuit_ring",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -529,8 +557,8 @@
       "name": "섬광 돌진: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_dash_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_sweep_circuit_necklace",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -538,7 +566,7 @@
       "name": "섬광 돌진: 완성 (성장 경로 무기)",
       "extends": "build_dash_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_sweep_circuit_ring"
       }
     },
     {
@@ -547,7 +575,10 @@
       "extends": "build_dash_final",
       "loadout": {
         "weapon": "item_dash_rush_blade",
-        "subweapon": "item_dash_rush_sheath"
+        "subweapon": "item_dash_rush_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -565,7 +596,10 @@
       "extends": "build_dash_final",
       "loadout": {
         "weapon": "item_dash_rush_blade",
-        "subweapon": "item_dash_chain_sheath"
+        "subweapon": "item_dash_chain_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -630,8 +664,8 @@
       "name": "부유검: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_orbit_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_sweep_circuit_necklace",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -639,7 +673,7 @@
       "name": "부유검: 완성 (성장 경로 무기)",
       "extends": "build_orbit_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_sweep_circuit_ring"
       }
     },
     {
@@ -648,7 +682,10 @@
       "extends": "build_orbit_final",
       "loadout": {
         "weapon": "item_orbit_encircle_sword",
-        "subweapon": "item_orbit_encircle_sheath"
+        "subweapon": "item_orbit_encircle_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -666,7 +703,10 @@
       "extends": "build_orbit_final",
       "loadout": {
         "weapon": "item_orbit_encircle_sword",
-        "subweapon": "item_orbit_swarm_sheath"
+        "subweapon": "item_orbit_swarm_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -731,8 +771,8 @@
       "name": "기본 베기: 방어구 4 + 장신구 세트 2피스",
       "extends": "build_basic_set4",
       "loadout": {
-        "necklace": "item_blade_dance_necklace",
-        "earring": "item_blade_dance_earring"
+        "necklace": "item_sweep_circuit_necklace",
+        "earring": "item_sweep_circuit_earring"
       }
     },
     {
@@ -740,7 +780,7 @@
       "name": "기본 베기: 완성 (성장 경로 무기)",
       "extends": "build_basic_acc2",
       "loadout": {
-        "ring": "item_blade_dance_ring"
+        "ring": "item_sweep_circuit_ring"
       }
     },
     {
@@ -749,7 +789,10 @@
       "extends": "build_basic_final",
       "loadout": {
         "weapon": "item_basic_combo_blade",
-        "subweapon": "item_basic_combo_sheath"
+        "subweapon": "item_basic_combo_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {
@@ -767,7 +810,10 @@
       "extends": "build_basic_final",
       "loadout": {
         "weapon": "item_basic_combo_blade",
-        "subweapon": "item_basic_sweep_sheath"
+        "subweapon": "item_basic_sweep_sheath",
+        "necklace": "item_duel_circuit_necklace",
+        "ring": "item_duel_circuit_ring",
+        "earring": "item_duel_circuit_earring"
       }
     },
     {

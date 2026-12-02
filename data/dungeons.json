@@ -1,0 +1,73 @@
+{
+  "_comment": "던전과 드랍 (M4 파밍 구조, 2026-12-02 던전 구분). kind sweep = 잡몹만 나오는 시간제 소탕전, duel = 보스 하나와 1대1. 적 그룹 형식은 data/sandbox.json modes의 groups와 같고, hp는 난이도의 hpScale을 곱해 씀. 드랍 가중치는 위에서부터 처음 맞는 규칙 하나만 적용(match의 조건은 모두 만족해야 함), 맞는 규칙이 없으면 loot.defaultWeight",
+  "difficulties": [
+    { "id": "normal", "name": "보통", "hpScale": 1, "damageScale": 1, "bonusRolls": 0, "recommendedPower": 8000 },
+    { "id": "hard", "name": "어려움", "hpScale": 4, "damageScale": 1.3, "bonusRolls": 1, "recommendedPower": 40000 },
+    { "id": "nightmare", "name": "악몽", "hpScale": 12, "damageScale": 1.6, "bonusRolls": 2, "recommendedPower": 120000 }
+  ],
+  "loot": {
+    "_comment": "killChance: 소탕전 잡몹 하나가 죽을 때 아이템이 나올 확률 (정예는 sweep.elite.dropChance). 소탕전 상자와 결투 완료 보상에는 난이도 bonusRolls가 더해짐. 이미 가진 아이템이 또 나오면 그 그룹의 duplicateShards만큼 조각으로 바뀌고, 조각 exchangeCost개로 원하는 아이템과 바꿈 (천장). targetBoost: 정비소에서 고른 목표 세팅 중 아직 없는 아이템의 가중치 배율 (목표 드랍 보정)",
+    "killChance": 0.03,
+    "defaultWeight": 1,
+    "targetBoost": 2,
+    "duplicateShards": { "armor": 2, "accessory": 2, "weapon": 3, "subweapon": 3 },
+    "exchangeCost": { "armor": 12, "accessory": 12, "weapon": 18, "subweapon": 18 }
+  },
+  "dungeons": [
+    {
+      "id": "dungeon_back_alley",
+      "name": "네온 뒷골목",
+      "kind": "sweep",
+      "description": "60초 동안 몰려오는 잡몹 무리를 쓸어 담는 소탕전. 많이 벨수록 상자가 커짐. 다수기 스킬(회오리·섬광 돌진·부유검) 세트, b 방향(파밍) 무기, 소탕 회로가 잘 나옴",
+      "sweep": {
+        "_comment": "duration초 동안 살아 있는 적이 refillBelow 아래로 줄면 delay초 뒤 packSize마리씩 플레이어 둘레(spawnDistance)에 나옴 (maxAlive까지). 나올 때마다 elite.chance 확률로 정예(체력·크기 배율, 드랍 확률 dropChance). 처치 드랍은 한 판에 maxKillDrops개까지(많이 베어도 쉬운 난이도가 가장 좋은 파밍이 되지 않게). 끝나면 상자: 처치 수가 chestThresholds[0] 이상이면 완료(다음 난이도 해금)로 baseRolls + 난이도 bonusRolls, 넘은 구간마다 +1",
+        "duration": 60,
+        "spawnDistance": 150,
+        "packSize": 5,
+        "refillBelow": 5,
+        "maxAlive": 10,
+        "delay": 0.5,
+        "groups": [
+          { "name": "근접", "weight": 3, "hp": 40000, "radius": 18, "stopDistance": 36, "sprite": "melee" },
+          { "name": "원거리", "weight": 2, "hp": 40000, "radius": 16, "stopDistance": 170, "sprite": "ranged" }
+        ],
+        "elite": { "chance": 0.1, "hpScale": 5, "sizeScale": 1.35, "damageScale": 2.5, "dropChance": 0.2, "name": "정예" },
+        "maxKillDrops": 4,
+        "baseRolls": 0,
+        "chestThresholds": [15, 30, 45]
+      },
+      "loot": [
+        {"match": {"setIds": ["set_storm_whirl_armor", "set_flash_dash_armor", "set_orbit_blade_armor"]}, "weight": 6},
+        {"match": {"setIds": ["set_endless_cut_armor"]}, "weight": 2},
+        {"match": {"dir": "b"}, "weight": 6},
+        {"match": {"setIds": ["set_sweep_circuit_acc"]}, "weight": 6},
+        {"match": {"group": "accessory"}, "weight": 2},
+        {"match": {"single": true}, "weight": 2}
+      ]
+    },
+    {
+      "id": "dungeon_rooftop",
+      "name": "고층 옥상 결투장",
+      "kind": "duel",
+      "description": "보스 하나와 1대1. 체력 70%·35%에서 단계가 바뀜. 쓰러뜨리면 보상 카드 4장 중 1장을 고름. 단일 스킬(검기·발도·천공) 세트, a 방향(보스) 무기, 결투 회로가 잘 나옴",
+      "duel": {
+        "_comment": "보스 체력이 phases[].at 비율 아래로 내려가면 그 단계 (빨라지고 커짐, 화면 안내). 처치하면 clearRolls + 난이도 bonusRolls 개를 받고, 보상 카드 cards장(각각 아이템 하나) 중 1장을 더 고름",
+        "boss": { "name": "옥상의 검귀", "hp": 600000, "radius": 30, "stopDistance": 50, "sprite": "boss", "movement": {"orbitSpeed": 80, "reverseEvery": 3.5, "distances": [50, 120, 80, 150], "distanceEvery": 2.5} },
+        "phases": [
+          { "at": 0.7, "name": "2단계", "speedScale": 1.25, "sizeScale": 1.1, "attackRate": 1.25 },
+          { "at": 0.35, "name": "3단계 · 폭주", "speedScale": 1.5, "sizeScale": 1.2, "attackRate": 1.6 }
+        ],
+        "clearRolls": 2,
+        "cards": 4
+      },
+      "loot": [
+        {"match": {"setIds": ["set_gale_wave_armor", "set_moon_iaido_armor", "set_burst_barrage_armor"]}, "weight": 6},
+        {"match": {"setIds": ["set_endless_cut_armor"]}, "weight": 2},
+        {"match": {"dir": "a"}, "weight": 6},
+        {"match": {"setIds": ["set_duel_circuit_acc"]}, "weight": 6},
+        {"match": {"group": "accessory"}, "weight": 2},
+        {"match": {"single": true}, "weight": 2}
+      ]
+    }
+  ]
+}

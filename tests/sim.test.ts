@@ -308,18 +308,37 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(damageBy(world, 'finisher')).toBeCloseTo(castOf('skill_barrage') * 0.9);
   });
 
-  it('산개 연격: 단일 스킬인 찌르기가 사거리 안의 여러 적에게 나뉘어 꽂힌다', () => {
+  it('산개 연격: 찌르기가 기본 대상 수보다 많은 적에게 나뉘어 꽂힌다', () => {
     const world = crowdAt([60, 100, 140, 170, 190]);
     const plain = skillWith('skill_barrage', []);
     executeCast(world, plain.def, plain.result, ATTACK, world.player, 0);
     run(world, 2);
-    for (const ids of enemiesByPulse(world)) expect(ids.size).toBe(1);
-    const s = skillWith('skill_barrage', [{ type: 'scatter', params: { targets: 3, damageRatio: 0.8, overflow: 0 } }]);
+    for (const ids of enemiesByPulse(world)) expect(ids.size).toBe(plain.def.base.maxTargets);
+    const s = skillWith('skill_barrage', [{ type: 'scatter', params: { targets: 5, damageRatio: 0.8, overflow: 0 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 2);
     const pulses = enemiesByPulse(world);
     expect(pulses).toHaveLength(s.def.base.hitCount);
-    for (const ids of pulses) expect(ids.size).toBe(3);
+    for (const ids of pulses) expect(ids.size).toBe(5);
+  });
+
+  // 모든 스킬은 기본이 다수기, a 방향 무기만 완전한 단일기
+  it.each([
+    ['skill_sword_wave', 'focus_strike', { extraHits: 1, damageRatio: 0.5 }],
+    ['skill_iaido', 'cross_slash', { damageRatio: 0.5 }],
+    ['skill_barrage', 'implode', { damageRatio: 0.4 }],
+    ['skill_iaido', 'multi_slash', { targets: 5, damageRatio: 0.2, mainRatio: 0.5 }],
+  ] as const)('%s: 기본은 여러 적을 맞히고, %s를 붙이면 본 타격은 한 적만', (skillId, type, params) => {
+    const plainWorld = crowdAt([60, 100, 140, 170, 190]);
+    const plain = skillWith(skillId, []);
+    executeCast(plainWorld, plain.def, plain.result, ATTACK, plainWorld.player, 0);
+    run(plainWorld, 2);
+    expect(new Set(plainWorld.drainDamageEvents().filter((d) => d.source === 'hit').map((d) => d.enemyId)).size).toBe(plain.def.base.maxTargets);
+    const world = crowdAt([60, 100, 140, 170, 190]);
+    const s = skillWith(skillId, [{ type, params: { ...params } }]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 2);
+    expect(new Set(world.drainDamageEvents().filter((d) => d.source === 'hit').map((d) => d.enemyId)).size).toBe(1);
   });
 
   it('섬광 돌진: 조준 방향으로 이동하며 경로 위의 적을 베고, 적을 밀지 않고 통과한다', () => {
@@ -404,7 +423,7 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(world.player.y).toBeCloseTo(pos.y);
   });
 
-  it('관통 난무: 군집에서도 돌진은 대상 하나만 벤다 (보스 세팅은 완전한 단일기)', () => {
+  it('관통 난무: 군집에서도 돌진은 대상 하나에 집중한다 (주변 타격 없으면 다른 적은 맞지 않음)', () => {
     const world = crowdAt([60, 90, 120, 150, 180]);
     const s = skillWith('skill_flash_dash', [{ type: 'rush', params: { slashes: 3, damageRatio: 0.4 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
@@ -664,6 +683,141 @@ describe('보스 움직임 패턴과 이동하며 싸우기', () => {
         expect(ratio, `${k} ${d}`).toBeLessThan(1.03);
       }
   }, 300000);
+});
+
+describe('집중형 a 세팅 주변 타격', () => {
+  const ATTACK = 1000;
+  /** 형태 변화 없는 시전 1회 본 타격 피해 (주변 타격 비율의 기준) */
+  const castOf = (skillId: string) => {
+    const b = data.skills.get(skillId)!.base;
+    return ATTACK * b.damage * b.hitCount;
+  };
+  it.each([
+    ['skill_whirlwind', 'spin_chase', { damageRatio: 3, chaseSpeed: 0, splashRatio: 0.5 }],
+    ['skill_flash_dash', 'rush', { slashes: 2, damageRatio: 0.4, splashRatio: 0.5 }],
+    ['skill_iaido', 'cross_slash', { damageRatio: 1, splashRatio: 0.5 }],
+    ['skill_sword_wave', 'focus_strike', { extraHits: 2, damageRatio: 0.4, splashRatio: 0.5 }],
+    ['skill_orbit_blades', 'encircle', { damageRatio: 1.5, extraBlades: 0, bladeRatio: 0.2, splashRatio: 0.5 }],
+    ['skill_basic_attack', 'combo', { extraHits: 2, damageRatio: 0.5, splashRatio: 0.5 }],
+  ] as const)('%s + %s: 군집에서 주 대상 외 (최대 대상 수 - 1)마리가 본 타격 × 비율을 받고, 보스 1마리면 피해가 그대로', (skillId, type, params) => {
+    const s = skillWith(skillId, [{ type, params: { ...params } }]);
+    const plain = skillWith(skillId, [{ type, params: { ...params, splashRatio: 0 } }]);
+    const world = crowdAt([60, 90, 120, 150, 180]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 2);
+    const byEnemy = new Map<number, number>();
+    for (const d of world.drainDamageEvents()) byEnemy.set(d.enemyId, (byEnemy.get(d.enemyId) ?? 0) + d.amount);
+    expect(byEnemy.size).toBe(Math.round(s.result.stats.maxTargets));
+    const [main, ...others] = [...byEnemy.values()].sort((a, b) => b - a);
+    const perOther = castOf(skillId) * 0.5;
+    for (const v of others) expect(v).toBeCloseTo(perOther);
+    expect(main!).toBeGreaterThan(perOther);
+    // 보스 1마리: 주변 타격이 없어 비율 0과 같음
+    const single = (sk: typeof s) => {
+      const w = makeWorld('single', 60);
+      executeCast(w, sk.def, sk.result, ATTACK, w.player, 0);
+      run(w, 2);
+      return totalDamage(w);
+    };
+    expect(single(s)).toBeCloseTo(single(plain));
+  });
+
+  it('완성 세팅 14개: 군집 실측이 이론의 95~105% (주변 타격, 결투 표식·번지는 베기 포함), 보스 세팅은 파밍 세팅의 75~85% (이론)', () => {
+    const T = 25;
+    const from = 5;
+    const [lo, hi] = data.raw.balance.setupRules.crossRatio.farm;
+    const crowd = (b: string) => evaluate(data, resolveBuild(data, b)).scenarios.find((x) => x.scenario.id === 'crowd')!.rotation.dps;
+    for (const k of ['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic']) {
+      for (const d of ['aa', 'bb']) {
+        const theory = crowd(`build_${k}_final_${d}`);
+        const { events } = recordCombat(data, sandboxConfig, 'crowd', `build_${k}_final_${d}`, 3, T, [], undefined, true);
+        const measured = events.filter((e) => e.time - 3 >= from).reduce((a, e) => a + e.amount, 0) / (T - from);
+        expect(measured / theory, `${k} ${d}`).toBeGreaterThan(0.95);
+        expect(measured / theory, `${k} ${d}`).toBeLessThan(1.05);
+      }
+      const ratio = crowd(`build_${k}_final_aa`) / crowd(`build_${k}_final_bb`);
+      expect(ratio, k).toBeGreaterThanOrEqual(lo!);
+      expect(ratio, k).toBeLessThanOrEqual(hi!);
+    }
+  }, 300000);
+
+  it('결투 표식: 주 대상은 받은 피해 × 비율, 다른 맞은 적은 × 비율 × 파편 비율', () => {
+    const s = skillWith('skill_whirlwind', [{ type: 'duel_mark', params: { damageRatio: 0.3, othersRatio: 0.25 } }]);
+    const world = crowdAt([60, 90, 120, 150, 180]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    const events = world.drainDamageEvents();
+    const hits = new Map<number, number>();
+    const marks = new Map<number, number>();
+    for (const d of events) (d.source === 'mark' ? marks : hits).set(d.enemyId, ((d.source === 'mark' ? marks : hits).get(d.enemyId) ?? 0) + d.amount);
+    const mainId = [...hits].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    expect(marks.size).toBe(hits.size);
+    for (const [id, dmg] of hits) expect(marks.get(id)!).toBeCloseTo(dmg * 0.3 * (id === mainId ? 1 : 0.25));
+  });
+
+  it('번지는 베기: 맞은 적마다 받은 피해 × 비율이 다른 적에게, 적이 하나면 같은 적에게 × overflow', () => {
+    const s = skillWith('skill_whirlwind', [{ type: 'spread', params: { damageRatio: 0.3, overflow: 0.5 } }]);
+    const world = crowdAt([60, 90, 120, 150, 180]);
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 3);
+    const events = world.drainDamageEvents();
+    const dealt = events.filter((d) => d.source !== 'mark').reduce((a, d) => a + d.amount, 0);
+    const spread = events.filter((d) => d.source === 'mark');
+    expect(spread.reduce((a, d) => a + d.amount, 0)).toBeCloseTo(dealt * 0.3);
+    // 번진 피해는 그 적이 아닌 다른 적에게 (맞지 않았던 적에게도 번질 수 있음)
+    expect(new Set(spread.map((d) => d.enemyId)).size).toBeGreaterThan(1);
+    const boss = makeWorld('single', 60);
+    executeCast(boss, s.def, s.result, ATTACK, boss.player, 0);
+    run(boss, 3);
+    const be = boss.drainDamageEvents();
+    const bossDealt = be.filter((d) => d.source !== 'mark').reduce((a, d) => a + d.amount, 0);
+    expect(be.filter((d) => d.source === 'mark').reduce((a, d) => a + d.amount, 0)).toBeCloseTo(bossDealt * 0.3 * 0.5);
+  });
+
+  it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
+    const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
+    const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);
+    const world = crowdAt([120, 180, 250, 400, 420]);
+    world.enemyMovement = false;
+    const far = world.enemies[3]!;
+    const farStart = { x: far.x, y: far.y };
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, p.duration + 0.05);
+    const pl = world.player;
+    const d = (e: SimEnemy) => Math.hypot(e.x - pl.x, e.y - pl.y);
+    for (const e of world.enemies.slice(0, 3)) expect(d(e)).toBeLessThan(p.distance + 25);
+    // 범위 밖 적은 그대로
+    expect(far.x).toBeCloseTo(farStart.x);
+    expect(far.y).toBeCloseTo(farStart.y);
+    // 원거리 적도 hold 동안 모이는 거리를 원함
+    const ranged = world.enemies[0]!;
+    ranged.stopDistance = 170;
+    expect(world.desiredDistance(ranged)).toBe(p.distance);
+    run(world, p.hold);
+    expect(world.desiredDistance(ranged)).toBe(170);
+    // 보스는 끌려오지 않음
+    const boss = makeWorld('single', 200);
+    const b = boss.enemies[0]!;
+    const before = { x: b.x, y: b.y };
+    boss.enemyMovement = false;
+    executeCast(boss, s.def, s.result, ATTACK, boss.player, 0);
+    run(boss, p.duration + 0.05);
+    expect(b.x).toBeCloseTo(before.x);
+    expect(b.y).toBeCloseTo(before.y);
+  });
+
+  it('남는 갈래·동시 베기: 적이 모자라면 이미 노린 적에게 overflow 비율로 (유도 분열, 다중 일섬)', () => {
+    const split = skillWith('skill_sword_wave', [{ type: 'split', params: { count: 3, damageRatio: 1, overflow: 0.5 } }]);
+    const w1 = makeWorld('single', 80);
+    executeCast(w1, split.def, split.result, ATTACK, w1.player, 0);
+    run(w1, 2);
+    expect(totalDamage(w1)).toBeCloseTo(castOf('skill_sword_wave') * (1 + 2 * 0.5));
+    const multi = skillWith('skill_iaido', [{ type: 'multi_slash', params: { targets: 5, damageRatio: 0.2, mainRatio: 1, overflow: 0.5 } }]);
+    const w2 = makeWorld('single', 80);
+    executeCast(w2, multi.def, multi.result, ATTACK, w2.player, 0);
+    run(w2, 3);
+    expect(damageBy(w2, 'multi_slash')).toBeCloseTo(castOf('skill_iaido') * 0.2 * (1 + 4 * 0.5));
+  });
 });
 
 describe('실측 DPS vs 이론 전투력 (자동 로테이션, 따라오는 보스)', () => {
@@ -1119,9 +1273,10 @@ describe('궁극기 (R)', () => {
   });
 
   it('단일 궁극기는 조준한 적 하나에게, 다수 궁극기는 사거리 안 적마다 같은 피해를 순간적으로 넣는다', () => {
-    // 서서 연타하는 기본 동작(burst)은 기본 궁극기만 씀. 다수 동작은 같은 정의를 다수로 바꿔 확인
-    const single = file.base;
-    const multi = { ...file.base, id: 'ult_test_multi', type: 'multi' as const };
+    // 서서 연타하는 기본 동작(burst)은 기본 궁극기만 씀 (기본 궁극기는 다수). 단일 동작은 같은 정의를 단일로 바꿔 확인
+    expect(file.base.type).toBe('multi');
+    const multi = file.base;
+    const single = { ...file.base, id: 'ult_test_single', type: 'single' as const };
     for (const [ult, expected] of [[single, 1], [multi, 5]] as const) {
       const world = crowdAt([60, 90, 120, 150, 180]);
       executeUltimate(world, file, ult, 10000, 0, { skill: () => undefined });

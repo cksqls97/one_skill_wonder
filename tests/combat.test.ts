@@ -128,10 +128,21 @@ describe('2단계 형태 변화 기대값 (발도 일섬, 천공 연격)', () =>
   it('이중 일섬과 집중 천공은 한 대상에게 시전 피해 × 비율을 더한다 (적 수와 무관)', () => {
     const cross = withBehaviors('skill_iaido', [{ type: 'cross_slash', params: { damageRatio: 0.5 } }]);
     expect(damagePerCast(cross, ATTACK, 1)).toBeCloseTo(cast('skill_iaido') * 1.5);
-    const crowdBase = cast('skill_iaido') * data.skills.get('skill_iaido')!.base.maxTargets;
-    expect(damagePerCast(cross, ATTACK, 5)).toBeCloseTo(crowdBase + cast('skill_iaido') * 0.5);
+    // a 방향은 완전한 단일기: 기본 동작이 다수기여도 군집에서 대상 하나만
+    expect(data.skills.get('skill_iaido')!.base.maxTargets).toBeGreaterThan(1);
+    expect(damagePerCast(cross, ATTACK, 5)).toBeCloseTo(cast('skill_iaido') * 1.5);
     const implode = withBehaviors('skill_barrage', [{ type: 'implode', params: { damageRatio: 0.4 } }]);
     expect(damagePerCast(implode, ATTACK, 1)).toBeCloseTo(cast('skill_barrage') * 1.4);
+    expect(damagePerCast(implode, ATTACK, 5)).toBeCloseTo(cast('skill_barrage') * 1.4);
+  });
+
+  it('집중형 주변 타격: 군집에서 (min(적 수, 최대 대상 수) - 1)마리가 본 타격 × 비율, 보스전은 그대로', () => {
+    const plain = withBehaviors('skill_iaido', [{ type: 'cross_slash', params: { damageRatio: 0.5, splashRatio: 0 } }]);
+    const splash = withBehaviors('skill_iaido', [{ type: 'cross_slash', params: { damageRatio: 0.5, splashRatio: 0.4 } }]);
+    const others = data.skills.get('skill_iaido')!.base.maxTargets - 1;
+    expect(damagePerCast(splash, ATTACK, 1)).toBeCloseTo(damagePerCast(plain, ATTACK, 1));
+    expect(damagePerCast(splash, ATTACK, 5)).toBeCloseTo(damagePerCast(plain, ATTACK, 5) + cast('skill_iaido') * 0.4 * others);
+    expect(damagePerCast(splash, ATTACK, 2)).toBeCloseTo(damagePerCast(plain, ATTACK, 2) + cast('skill_iaido') * 0.4);
   });
 
   it('산개 연격은 찌르기마다 min(적 수, 대상 수)마리에게 배율만큼 꽂힌다', () => {
