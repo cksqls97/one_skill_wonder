@@ -1,0 +1,9 @@
+{
+  "name": "fx_ult_aura",
+  "source": "801",
+  "raw": "assets/raw/801_fx_ult_aura.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 6,
+  "density": 2
+}

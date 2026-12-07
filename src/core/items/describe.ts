@@ -13,6 +13,13 @@ export const STAT_NAMES: Record<StatId, string> = {
   castTime: '시전 시간(초)',
   areaScale: '사거리 배율',
   maxTargets: '최대 대상 수',
+  maxHp: '최대 체력',
+  damageTaken: '받는 피해',
+  dodgeRecovery: '이동기 재사용(구르기·기상기)',
+  dodgeInvuln: '이동기 무적(초, 구르기·기상기)',
+  lifesteal: '흡혈(준 피해 비례, 평소 화력 1초에 최대 체력)',
+  shardGain: '조각 획득',
+  targetDiscount: '목표 세팅 승급 효율(승급 비용 ÷)',
 };
 
 const num = (x: number, digits = 2) => (Number.isInteger(x) ? String(x) : x.toFixed(digits));

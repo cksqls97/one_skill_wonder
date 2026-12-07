@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_heal",
+  "source": "1307",
+  "raw": "assets/raw/1307_fx_enemy_heal.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

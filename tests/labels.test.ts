@@ -16,9 +16,9 @@ describe('장비 특화 구분자', () => {
     expect(setFocusLabel(data, data.sets.get('set_duel_circuit_acc')!)).toBe('보스전 특화');
   });
 
-  it('무기는 스킬과 방향을, 단일 장비는 구분자 없이 안내한다', () => {
+  it('무기는 스킬과 방향을, 모듈은 구분자 없이 안내한다', () => {
     expect(itemFocusLabel(data, data.items.get('item_whirl_dance_blade')!)).toBe('회오리 베기 a방향');
-    expect(itemFocusLabel(data, data.items.get('item_power_ring')!)).toBe('');
+    expect(itemFocusLabel(data, data.items.get('module_ring_fire')!)).toBe('');
   });
 
   it('모든 세트에 구분자가 있다', () => {

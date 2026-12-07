@@ -1,0 +1,9 @@
+{
+  "name": "fx_orbit_blade",
+  "source": "552",
+  "raw": "assets/raw/552_fx_orbit_blade.png",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "frames": 4,
+  "density": 2
+}

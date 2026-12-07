@@ -9,6 +9,12 @@
     "prefix": "player",
     "idleFps": 6,
     "runFps": 10,
+    "_runComment": "달리기는 실제 이동 속도에 맞춰 재생 (발이 미끄러지지 않게): 초당 프레임 = 이동 속도(px/초) × 달리기 프레임 수 ÷ runCycleDistance(달리기 한 바퀴 = 두 걸음에 나아가는 거리, 시트의 보폭으로 잼). 구르기는 dodgeMotion 동작을 구르는 시간 동안 한 번",
+    "runCycleDistance": 72,
+    "dodgeMotion": "roll",
+    "_wakeComment": "피격이상 동작 (wakeup 시트, 2026-12-05): 쓰러질 때 0~2번 프레임을 wakeFallTime초에, 쓰러진 동안 2번에 멈춤, 일어날 때(기상기·다운 끝) 3~13번을 wakeRiseTime초에. 시트가 없으면 맞은 동작을 눕혀 씀",
+    "wakeFallTime": 0.2,
+    "wakeRiseTime": 0.35,
     "bodyHeight": 46,
     "skillMotions": {
       "skill_basic_attack": "slash",
@@ -47,7 +53,226 @@
     "widthRatio": 1.4,
     "heightRatio": 0.45
   },
+  "breakthroughFx": {
+    "_comment": "돌파 등급 이펙트 단계 (2026-12-07, 가독성: 돌파로 형태 변화가 세지면 그림도 커지게). keys의 형태 변화 그림은 출처(armor = 방어구 4피스, accessory = 장신구 3피스, weapon = 무기)의 돌파 단계(희귀·전설·신격·불멸, 0~4)마다 크기 × (1 + scalePerLevel × 단계), 진하기 × (1 + alphaPerLevel × 단계, 최대 1). 세트 단계 등급 = 그 단계 피스 중 가장 낮은 등급, 무기는 무기 등급. 판정·수치 영향 없음",
+    "scalePerLevel": 0.07,
+    "alphaPerLevel": 0.05,
+    "keys": {
+      "return_strike": "armor", "afterimage": "armor", "afterimage_clone": "armor", "flurry": "armor", "finisher": "armor", "parallel": "armor", "parallel_lethal": "armor", "blade_rain": "armor",
+      "duel_mark": "accessory", "spread": "accessory", "spread_hit": "accessory", "gather": "accessory", "gather_line": "accessory",
+      "focus_strike": "weapon", "spin_chase": "weapon", "cross_slash": "weapon", "implode": "weapon", "encircle": "weapon", "multi_slash": "weapon", "scatter": "weapon", "rush": "weapon", "chain": "weapon", "chain_streak": "weapon", "gale": "weapon", "combo": "weapon", "sweep": "weapon"
+    }
+  },
+  "eyeComfort": {
+    "_comment": "눈 피로 줄이기 (2026-12-04, 뒷골목 파밍 세팅에서 이펙트 초당 130~180개·동시 30~60개·피해 숫자 초당 최대 170개였음). fxSoftCap: 동시에 보이는 이펙트가 이보다 많으면 투명도 × √(fxSoftCap ÷ 개수), fxMinScale 아래로는 안 내려감. fxCoverCap: 이펙트가 덮는 넓이(투명도 반영, 화면 대비)가 이보다 크면 투명도 × √(fxCoverCap ÷ 넓이) (큰 이펙트 몇 개가 겹칠 때). hitFxMax: 타격 불꽃·충격파 동시 최대, hitFxPerWindow개를 hitFxWindowMs마다까지. flashMax: 흰빛 동시에 번쩍이는 적 수. damageNumbersPerSecond: 개별 피해 숫자 초당 최대(합계 숫자는 모두). blinkHz: 깜빡이는 표시(그로기 게이지·물결 화살표)의 초당 깜빡임(3 이하 권장)",
+    "fxSoftCap": 12,
+    "fxCoverCap": 0.35,
+    "fxMinScale": 0.45,
+    "hitFxMax": 6,
+    "hitFxPerWindow": 3,
+    "hitFxWindowMs": 100,
+    "flashMax": 2,
+    "damageNumbersPerSecond": 20,
+    "blinkHz": 2
+  },
+  "crispUi": {
+    "_comment": "HUD 틀을 픽셀 그림 대신 선명한 도형으로 (2026-12-04, 확대 배율이 정수가 아니면 픽셀 그림 틀이 깨져 보였음). 스킬 슬롯: 바탕 slotFill, 테두리 준비 slotReady·재사용 대기 slotCooldown·시전 중 slotActive·빈 칸 slotEmpty, 모서리 slotRadius. 체력바 틀: barFill 바탕, barBorder 테두리",
+    "slotFill": "#0b0f1c",
+    "slotReady": "#05d9e8",
+    "slotCooldown": "#3a4668",
+    "slotActive": "#ffd319",
+    "slotEmpty": "#2e3b5e",
+    "slotRadius": 3,
+    "barFill": "#05060c",
+    "barBorder": "#8b93b0"
+  },
+  "bossBar": {
+    "_comment": "보스 체력바 (2026-12-04): 화면 위 가운데, 폭 width·높이 height(기준 화면 px). 체력을 lines줄로 나눠(던파식 ×N) 지금 줄을 채우고 아래에 다음 줄 색이 비침, 줄 색은 colors를 차례로. 깎인 만큼 trailColor로 남았다가 trailSpeed(초당 줄 비율)로 줄어듦. 바로 아래 전체 체력 막대(totalHeight)에 보스 단계 전환 지점(phaseMarkColor). 그 아래 무력화 게이지(100%에서 깎이고, 그로기 중에는 반짝이며 다시 참)",
+    "width": 240,
+    "height": 8,
+    "lines": 40,
+    "colors": [
+      "#ff3b4e",
+      "#ff8a3d",
+      "#ffd24a",
+      "#7dff6b",
+      "#3dffd5",
+      "#4aa8ff",
+      "#b46bff",
+      "#ff6bc4"
+    ],
+    "trailColor": "#ffffff",
+    "trailSpeed": 1.6,
+    "totalHeight": 2,
+    "totalColor": "#ff5468",
+    "phaseMarkColor": "#ffffff",
+    "groggyLabel": "무력화",
+    "groggyBlinkHz": 2
+  },
+  "hitFeel": {
+    "_comment": "타격감 (그림만, 판정·DPS와 무관, 2026-12-04). 맞은 적: hitstopMs 동안 동작 멈춤, flashMs 동안 흰빛(flashAlpha만큼 섞음, 같은 적은 flashEveryMs마다 한 번, 보스·정예는 피해가 전투력 × heavyRatio 이상인 큰 한 방만 번쩍·멈춤), knockback(px)만큼 공격 방향으로 밀렸다 돌아옴(보스·정예는 heavyKnockback). 타격 이펙트: 맞은 자리에 공격 방향으로 튀는 불꽃(spark, 반지름 sparkRadius) + 작은 충격파(ring, ringRadius), 같은 적에는 fxEveryMs마다 한 번, fxDuration초. 크기는 피해 ÷ 전투력(1초 평균 피해)으로 minScale~maxScale",
+    "hitstopMs": 60,
+    "flashMs": 45,
+    "flashEveryMs": 300,
+    "flashAlpha": 0.55,
+    "heavyRatio": 0.5,
+    "knockback": 5,
+    "heavyKnockback": 0,
+    "sparkRadius": 30,
+    "ringRadius": 14,
+    "fxEveryMs": 70,
+    "fxDuration": 0.22,
+    "minScale": 0.7,
+    "maxScale": 1.7
+  },
   "fx": {
+    "hit_spark": {
+      "sheet": "fx_hit_spark",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.95
+    },
+    "hit_ring": {
+      "sheet": "fx_hit_ring",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.85
+    },
+    "enemy_laser": {
+      "sheet": "fx_enemy_laser",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1,
+      "thickness": 0.45
+    },
+    "enemy_missile": {
+      "sheet": "fx_enemy_missile",
+      "mode": "once",
+      "scale": 1.5,
+      "alpha": 1,
+      "blend": "normal"
+    },
+    "enemy_lightning": {
+      "sheet": "fx_enemy_lightning",
+      "mode": "once",
+      "scale": 1.6,
+      "alpha": 1
+    },
+    "enemy_flames": {
+      "sheet": "fx_enemy_flames",
+      "mode": "loop",
+      "scale": 1.2,
+      "alpha": 0.9,
+      "layer": "ground"
+    },
+    "enemy_mine": {
+      "sheet": "fx_enemy_mine",
+      "mode": "loop",
+      "scale": 1.3,
+      "alpha": 1,
+      "layer": "ground",
+      "blend": "normal"
+    },
+    "enemy_chain": {
+      "sheet": "fx_enemy_chain",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1,
+      "thickness": 0.35
+    },
+    "enemy_heal": {
+      "sheet": "fx_enemy_heal",
+      "mode": "once",
+      "scale": 0.45,
+      "alpha": 0.7,
+      "layer": "ground"
+    },
+    "enemy_buff": {
+      "sheet": "fx_enemy_buff",
+      "mode": "once",
+      "scale": 0.45,
+      "alpha": 0.7,
+      "layer": "ground"
+    },
+    "enemy_wave": {
+      "sheet": "fx_enemy_wave",
+      "mode": "once",
+      "scale": 1.1,
+      "alpha": 1,
+      "layer": "ground"
+    },
+    "enemy_grid": {
+      "sheet": "fx_enemy_grid",
+      "mode": "once",
+      "scale": 1.5,
+      "alpha": 1
+    },
+    "enemy_vortex": {
+      "sheet": "fx_enemy_vortex",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9,
+      "layer": "ground"
+    },
+    "enemy_cleave": {
+      "sheet": "fx_enemy_cleave",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1,
+      "thickness": 0.6
+    },
+    "enemy_mark": {
+      "sheet": "fx_enemy_mark",
+      "mode": "once",
+      "scale": 1.5,
+      "alpha": 1
+    },
+    "enemy_blink": {
+      "sheet": "fx_mark_burst",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.9
+    },
+    "enemy_summon": {
+      "sheet": "fx_ult_shockwave__whirl_b",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.6,
+      "layer": "ground"
+    },
+    "enemy_slam": {
+      "sheet": "fx_enemy_slam",
+      "mode": "once",
+      "scale": 1.25,
+      "alpha": 1,
+      "blend": "normal"
+    },
+    "enemy_spin": {
+      "sheet": "fx_enemy_spin",
+      "mode": "once",
+      "scale": 1.1,
+      "alpha": 1
+    },
+    "enemy_swing": {
+      "sheet": "fx_enemy_swing",
+      "mode": "once",
+      "scale": 1.3,
+      "alpha": 1
+    },
+    "enemy_shot": {
+      "sheet": "fx_enemy_shot",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1,
+      "thickness": 0.5
+    },
+    "enemy_lunge": {
+      "sheet": "fx_enemy_lunge",
+      "mode": "once",
+      "scale": 1.1,
+      "alpha": 1,
+      "thickness": 0.7
+    },
     "skill_sword_wave": {
       "sheet": "fx_wave_projectile_big",
       "mode": "loop",
@@ -64,10 +289,8 @@
     "skill_iaido": {
       "sheet": "fx_iaido_flash",
       "mode": "once",
-      "scale": 1.1,
-      "rotationDeg": 180,
-      "layer": "ground",
-      "alpha": 0.85
+      "scale": 1,
+      "alpha": 0.95
     },
     "skill_barrage": {
       "sheet": "fx_barrage_cut",
@@ -97,7 +320,7 @@
     "return_strike": {
       "sheet": "fx_wave_return_4pc",
       "mode": "loop",
-      "scale": 2.6,
+      "scale": 1.9,
       "alpha": 0.9
     },
     "spin_chase": {
@@ -169,10 +392,10 @@
       "alpha": 0.9
     },
     "duel_mark": { "sheet": "fx_mark_burst__duel", "mode": "once", "scale": 0.8, "alpha": 0.95 },
-    "spread": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "alpha": 0.85, "thickness": 0.5 },
-    "spread_hit": { "sheet": "fx_dash_blink_b__sweep", "mode": "once", "scale": 0.7, "alpha": 0.9 },
-    "gather": { "sheet": "fx_ult_shockwave__whirl_b", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.5 },
-    "gather_line": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.45, "thickness": 0.3 },
+    "spread": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "alpha": 0.35, "thickness": 0.25 },
+    "spread_hit": { "sheet": "fx_dash_blink_b__sweep", "mode": "once", "scale": 0.5, "alpha": 0.35 },
+    "gather": { "sheet": "fx_ult_shockwave__whirl_b", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.22 },
+    "gather_line": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.25, "thickness": 0.2 },
     "gale": {
       "sheet": "fx_cyclone_gale_b",
       "mode": "once",
@@ -237,91 +460,91 @@
     "ult_wave_a": {
       "sheet": "fx_ult_wave_a__wave_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_wave_b": {
       "sheet": "fx_ult_wave_b__wave_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_whirl_a": {
       "sheet": "fx_ult_whirl_a__whirl_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_whirl_b": {
       "sheet": "fx_ult_whirl_b__whirl_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_iaido_a": {
       "sheet": "fx_ult_iaido_a__iaido_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_iaido_b": {
       "sheet": "fx_ult_iaido_b__iaido_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_barrage_a": {
       "sheet": "fx_ult_barrage_a__barrage_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_barrage_b": {
       "sheet": "fx_ult_barrage_b__barrage_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_dash_a": {
       "sheet": "fx_ult_dash_a__dash_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_dash_b": {
       "sheet": "fx_ult_dash_b__dash_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_orbit_a": {
       "sheet": "fx_ult_orbit_a__orbit_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_orbit_b": {
       "sheet": "fx_ult_orbit_b__orbit_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_basic_a": {
       "sheet": "fx_ult_basic_a__basic_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_basic_b": {
       "sheet": "fx_ult_basic_b__basic_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "ult_base": {
       "sheet": "fx_ult_base",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.45,
       "alpha": 0.95
     },
     "skill_basic_attack_swing": {
@@ -370,7 +593,7 @@
     "skill_barrage_finish": {
       "sheet": "fx_barrage_cut_finish",
       "mode": "once",
-      "scale": 1.1,
+      "scale": 1.6,
       "alpha": 1
     },
     "skill_sword_wave_trail": {
@@ -394,13 +617,13 @@
     "ult_base__pillar": {
       "sheet": "fx_ult_pillar",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "alpha": 1
     },
     "ult_base__wave": {
       "sheet": "fx_ult_shockwave",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
       "alpha": 0.95
     },
@@ -413,15 +636,15 @@
     "ult_wave_a__pillar": {
       "sheet": "fx_ult_pillar__wave_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_wave_a__wave": {
       "sheet": "fx_ult_shockwave__wave_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_wave_b__aura": {
       "sheet": "fx_ult_aura__wave_b",
@@ -432,15 +655,15 @@
     "ult_wave_b__pillar": {
       "sheet": "fx_ult_pillar__wave_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_wave_b__wave": {
       "sheet": "fx_ult_shockwave__wave_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_whirl_a__aura": {
       "sheet": "fx_ult_aura__whirl_a",
@@ -451,15 +674,15 @@
     "ult_whirl_a__pillar": {
       "sheet": "fx_ult_pillar__whirl_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_whirl_a__wave": {
       "sheet": "fx_ult_shockwave__whirl_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_whirl_b__aura": {
       "sheet": "fx_ult_aura__whirl_b",
@@ -470,15 +693,15 @@
     "ult_whirl_b__pillar": {
       "sheet": "fx_ult_pillar__whirl_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_whirl_b__wave": {
       "sheet": "fx_ult_shockwave__whirl_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_iaido_a__aura": {
       "sheet": "fx_ult_aura__iaido_a",
@@ -489,15 +712,15 @@
     "ult_iaido_a__pillar": {
       "sheet": "fx_ult_pillar__iaido_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_iaido_a__wave": {
       "sheet": "fx_ult_shockwave__iaido_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_iaido_b__aura": {
       "sheet": "fx_ult_aura__iaido_b",
@@ -508,15 +731,15 @@
     "ult_iaido_b__pillar": {
       "sheet": "fx_ult_pillar__iaido_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_iaido_b__wave": {
       "sheet": "fx_ult_shockwave__iaido_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_barrage_a__aura": {
       "sheet": "fx_ult_aura__barrage_a",
@@ -527,15 +750,15 @@
     "ult_barrage_a__pillar": {
       "sheet": "fx_ult_pillar__barrage_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_barrage_a__wave": {
       "sheet": "fx_ult_shockwave__barrage_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_barrage_b__aura": {
       "sheet": "fx_ult_aura__barrage_b",
@@ -546,15 +769,15 @@
     "ult_barrage_b__pillar": {
       "sheet": "fx_ult_pillar__barrage_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_barrage_b__wave": {
       "sheet": "fx_ult_shockwave__barrage_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_dash_a__aura": {
       "sheet": "fx_ult_aura__dash_a",
@@ -565,15 +788,15 @@
     "ult_dash_a__pillar": {
       "sheet": "fx_ult_pillar__dash_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_dash_a__wave": {
       "sheet": "fx_ult_shockwave__dash_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_dash_b__aura": {
       "sheet": "fx_ult_aura__dash_b",
@@ -584,15 +807,15 @@
     "ult_dash_b__pillar": {
       "sheet": "fx_ult_pillar__dash_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_dash_b__wave": {
       "sheet": "fx_ult_shockwave__dash_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_orbit_a__aura": {
       "sheet": "fx_ult_aura__orbit_a",
@@ -603,15 +826,15 @@
     "ult_orbit_a__pillar": {
       "sheet": "fx_ult_pillar__orbit_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_orbit_a__wave": {
       "sheet": "fx_ult_shockwave__orbit_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_orbit_b__aura": {
       "sheet": "fx_ult_aura__orbit_b",
@@ -622,15 +845,15 @@
     "ult_orbit_b__pillar": {
       "sheet": "fx_ult_pillar__orbit_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_orbit_b__wave": {
       "sheet": "fx_ult_shockwave__orbit_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_basic_a__aura": {
       "sheet": "fx_ult_aura__basic_a",
@@ -641,15 +864,15 @@
     "ult_basic_a__pillar": {
       "sheet": "fx_ult_pillar__basic_a",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_basic_a__wave": {
       "sheet": "fx_ult_shockwave__basic_a",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_basic_b__aura": {
       "sheet": "fx_ult_aura__basic_b",
@@ -660,15 +883,15 @@
     "ult_basic_b__pillar": {
       "sheet": "fx_ult_pillar__basic_b",
       "mode": "once",
-      "scale": 1,
-      "alpha": 1
+      "scale": 1.0,
+      "alpha": 0.3
     },
     "ult_basic_b__wave": {
       "sheet": "fx_ult_shockwave__basic_b",
       "mode": "once",
-      "scale": 1,
+      "scale": 1.0,
       "layer": "ground",
-      "alpha": 0.95
+      "alpha": 0.5
     },
     "ult_basic_a_strike": {
       "sheet": "fx_ult_basic_a__basic_a",
@@ -712,6 +935,12 @@
       "scale": 1,
       "alpha": 1
     },
+    "ult_iaido_a__trail": {
+      "sheet": "fx_ult_rush_slash__iaido_a",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1
+    },
     "ult_dash_b__trail": {
       "sheet": "fx_ult_rush_slash__dash_b",
       "mode": "once",
@@ -721,8 +950,8 @@
     "mechanic_bonus": {
       "sheet": "fx_wave_impact__wave_a",
       "mode": "once",
-      "scale": 1.1,
-      "alpha": 1
+      "scale": 0.65,
+      "alpha": 0.4
     },
     "reversal_trail": {
       "sheet": "fx_ult_rush_slash__dash_a",
@@ -737,6 +966,18 @@
       "scale": 1.15,
       "alpha": 1,
       "thickness": 0.08
+    },
+    "skill_iaido_swing": {
+      "sheet": "fx_iaido_draw",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 1
+    },
+    "skill_orbit_blades": {
+      "sheet": "fx_orbit_hit",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.95
     }
   },
   "hidden": [
@@ -887,12 +1128,14 @@
         },
         "flurry": {
           "sheet": "fx_iaido_flurry_4pc__iaido_a"
+        },
+        "skill_iaido_swing": {
+          "sheet": "fx_iaido_draw__iaido_a"
         }
       },
       "b": {
         "skill_iaido": {
-          "sheet": "fx_iaido_flash_b__iaido_b",
-          "rotationDeg": 0
+          "sheet": "fx_iaido_flash_b__iaido_b"
         },
         "cast_iaido": {
           "sheet": "fx_cast_iaido__iaido_b"
@@ -902,6 +1145,9 @@
         },
         "flurry": {
           "sheet": "fx_iaido_flurry_4pc__iaido_b"
+        },
+        "skill_iaido_swing": {
+          "sheet": "fx_iaido_draw__iaido_b"
         }
       }
     },
@@ -990,6 +1236,9 @@
         },
         "blade_rain": {
           "sheet": "fx_orbit_rain_4pc__orbit_a"
+        },
+        "skill_orbit_blades": {
+          "sheet": "fx_orbit_hit__orbit_a"
         }
       },
       "b": {
@@ -1001,30 +1250,39 @@
         },
         "blade_rain": {
           "sheet": "fx_orbit_rain_4pc__orbit_b"
+        },
+        "skill_orbit_blades": {
+          "sheet": "fx_orbit_hit__orbit_b"
         }
       }
     },
     "skill_basic_attack": {
       "a": {
         "skill_basic_attack": {
-          "sheet": "fx_basic_slash_a__basic_a"
+          "sheet": "fx_basic_slash_a__basic_a",
+          "scale": 1.3
         },
         "skill_basic_attack_swing": {
-          "sheet": "fx_basic_swing__basic_a"
+          "sheet": "fx_basic_swing__basic_a",
+          "scale": 1.45
         },
         "combo": {
-          "sheet": "fx_basic_combo_a__basic_a"
+          "sheet": "fx_basic_combo_a__basic_a",
+          "scale": 0.95
         }
       },
       "b": {
         "skill_basic_attack": {
-          "sheet": "fx_basic_slash_b__basic_b"
+          "sheet": "fx_basic_slash_b__basic_b",
+          "scale": 1.3
         },
         "skill_basic_attack_swing": {
-          "sheet": "fx_basic_swing__basic_b"
+          "sheet": "fx_basic_swing__basic_b",
+          "scale": 1.45
         },
         "sweep": {
-          "sheet": "fx_basic_sweep_b__basic_b"
+          "sheet": "fx_basic_sweep_b__basic_b",
+          "scale": 0.85
         }
       }
     }
@@ -1117,7 +1375,8 @@
     },
     "flash": {
       "color": "#ffffff",
-      "ms": 220
+      "ms": 220,
+      "alpha": 0.35
     },
     "hitstop": {
       "scale": 0.15,
@@ -1375,6 +1634,52 @@
       "weapon": "#4ff0ff",
       "single": "#e8ecf4",
       "shards": "#c69cff"
+    },
+    "_itemsComment": "장비 아이콘: 부위 아이콘(slotIcons, 밝은 금속색 그림)을 아이템 색으로 물들임. 색은 무기·보조무기와 스킬 세트 = 그 스킬 색(skillTints), 상황 세트 = setTints, 단일 장비 = singleTint, 모듈 = 갈래 색(moduleTints: fire 화력·guard 생존·farm 파밍, 아이콘은 모듈 칩). 아이콘이 없으면 부위 이름 글자로 대신 그림. dungeonBanners: 던전 카드 그림(없으면 색 그라데이션)",
+    "items": {
+      "slotIcons": {
+        "helmet": "item_icon_helmet",
+        "chest": "item_icon_chest",
+        "gloves": "item_icon_gloves",
+        "boots": "item_icon_boots",
+        "necklace": "item_icon_necklace",
+        "ring": "item_icon_ring",
+        "earring": "item_icon_earring",
+        "weapon": "item_icon_weapon",
+        "subweapon": "item_icon_subweapon",
+        "module_helmet": "item_icon_module",
+        "module_chest": "item_icon_module",
+        "module_gloves": "item_icon_module",
+        "module_boots": "item_icon_module",
+        "module_necklace": "item_icon_module",
+        "module_ring": "item_icon_module",
+        "module_earring": "item_icon_module",
+        "module_weapon": "item_icon_module",
+        "module_subweapon": "item_icon_module"
+      },
+      "moduleTints": {
+        "fire": "#ff7a45",
+        "guard": "#3dffb5",
+        "farm": "#c69cff"
+      },
+      "skillTints": {
+        "skill_sword_wave": "#2fe3e3",
+        "skill_whirlwind": "#b46bff",
+        "skill_iaido": "#ffc83d",
+        "skill_flash_dash": "#6effc8",
+        "skill_barrage": "#ff9a3c",
+        "skill_orbit_blades": "#ff6bc4",
+        "skill_basic_attack": "#dfe6f5"
+      },
+      "setTints": {
+        "set_duel_circuit_acc": "#ff5468",
+        "set_sweep_circuit_acc": "#3dffb5"
+      },
+      "singleTint": "#aeb6c8",
+      "dungeonBanners": {
+        "dungeon_back_alley": "banner_back_alley",
+        "dungeon_rooftop": "banner_rooftop"
+      }
     }
   },
   "drops": {
@@ -1404,7 +1709,81 @@
     "hpBackColor": "#2a3048",
     "hurtTint": "#ff7070",
     "hitShake": 0.004,
-    "hitShakeMs": 150
+    "hitShakeMs": 150,
+    "healColor": "#5dff8a",
+    "healInterval": 0.6,
+    "hazardAlpha": 0.28,
+    "hazardFx": {
+      "molotov_throw": "enemy_flames",
+      "sniper_mines": "enemy_mine"
+    },
+    "safeColor": "#3dff9e",
+    "cloakAlpha": 0.3,
+    "enemyFx": {
+      "enemy_blink": "enemy_blink",
+      "enemy_summon": "enemy_summon",
+      "enemy_heal": "enemy_heal",
+      "enemy_buff": "enemy_buff"
+    },
+    "impact": {
+      "_comment": "적 공격 판정 이펙트: 예고가 끝나는 순간 그 자리에 실제 공격(그림 431~435)이 떨어지고 판정 범위가 잠깐 번쩍임. maxFxRadius: 채워진 그림(폭발·땅 깨짐)은 이 반지름(px)까지만 (넓은 범위가 화면을 덮지 않게, 고리 그림 outlineFx는 범위 그대로), flashAreaCap: 번쩍임은 범위 넓이(px²)가 이보다 크면 √비율만큼 옅게. fx = 모양별 이펙트 키, byAttack = 공격 ID별(우선)",
+      "duration": 0.45,
+      "flashColor": "#ffd2a8",
+      "flashAlpha": 0.5,
+      "flashSeconds": 0.16,
+      "mobFlashScale": 0.35,
+      "fx": {
+        "circle": "enemy_slam",
+        "ring": "enemy_spin",
+        "cone": "enemy_swing",
+        "line": "enemy_shot"
+      },
+      "byAttack": {
+        "boss_lunge": "enemy_lunge",
+        "swarm_bombing": "enemy_missile",
+        "swarm_cross": "enemy_laser",
+        "swarm_cross_diag": "enemy_laser",
+        "crusher_quake": "enemy_wave",
+        "crusher_waves": "enemy_wave",
+        "crusher_throw": "enemy_lunge",
+        "shadow_blink_slash": "enemy_swing",
+        "shadow_x_dash": "enemy_lunge",
+        "shadow_mark": "enemy_mark",
+        "sniper_rail": "enemy_laser",
+        "sniper_mines": "enemy_missile",
+        "priest_beams": "enemy_laser",
+        "priest_lightning": "enemy_lightning",
+        "titan_missiles": "enemy_missile",
+        "titan_charge": "enemy_lunge",
+        "queen_grid": "enemy_grid",
+        "queen_pull": "enemy_vortex",
+        "queen_burst": "enemy_slam",
+        "shogun_cleave": "enemy_cleave",
+        "shogun_cross": "enemy_cleave",
+        "shogun_cross2": "enemy_cleave",
+        "shogun_waves": "enemy_wave",
+        "shogun_beams": "enemy_laser",
+        "shogun_rain": "enemy_missile",
+        "drone_explode": "enemy_missile",
+        "molotov_throw": "enemy_missile",
+        "chain_hook": "enemy_chain",
+        "shock_discharge": "enemy_wave",
+        "mortar_volley": "enemy_missile",
+        "drone_snipe": "enemy_laser",
+        "infantry_slam": "enemy_slam",
+        "mech_missiles": "enemy_missile",
+        "ninja_x": "enemy_swing"
+      },
+      "bossShake": 0.005,
+      "bossShakeMs": 160,
+      "maxFxRadius": 110,
+      "outlineFx": [
+        "enemy_wave",
+        "enemy_spin",
+        "enemy_vortex"
+      ],
+      "flashAreaCap": 9000
+    }
   },
   "run": {
     "_comment": "던전 화면: bannerDuration 안내 글(입장·보스 단계·새 세트 효과) 표시 시간(초), eliteTint 정예 색, 보스 단계가 바뀔 때 화면 흔들림 phaseShake(세기)·phaseShakeMs, 결투 보상 카드 크기·간격(기준 화면 px)과 고른 뒤 결과 화면까지 cardRevealSeconds",
@@ -1412,10 +1791,27 @@
     "eliteTint": "#ffcc55",
     "phaseShake": 0.006,
     "phaseShakeMs": 260,
-    "cardWidth": 88,
-    "cardHeight": 112,
+    "cardWidth": 128,
+    "cardHeight": 156,
     "cardGap": 12,
-    "cardRevealSeconds": 1.6
+    "cardRevealSeconds": 1.6,
+    "gimmick": {
+      "_comment": "던전 기믹 화면: splitterTint 분열 정예 색, transmitterTint 보호막 송신기 색, droneTint 강화 드론 색, shieldColor 보호막 원(적 둘레, shieldAlpha 진하기, 남은 보호막만큼 굵게), tetherColor 송신기·드론 연결선, groggyColor 그로기 게이지(보스 체력바 아래 gaugeHeight px)·그로기 글자, groggyTint 그로기 중 보스 색, shieldNumberColor 보호막에 막힌 피해 숫자, surgeArrowColor 물결이 들어오는 쪽 화면 가장자리 화살표(surgeArrowSeconds초), shake 물결·폭주 일격 흔들림",
+      "splitterTint": "#5ff4ff",
+      "transmitterTint": "#6f8cff",
+      "droneTint": "#ff7ae0",
+      "shieldColor": "#7fd4ff",
+      "shieldAlpha": 0.55,
+      "tetherColor": "#7fd4ff",
+      "groggyColor": "#ffd24a",
+      "groggyTint": "#8a8a99",
+      "shieldNumberColor": "#9aa3b5",
+      "surgeArrowColor": "#ff4d5e",
+      "surgeArrowSeconds": 2.4,
+      "gaugeHeight": 3,
+      "shake": 0.006,
+      "shakeMs": 240
+    }
   },
   "lockOn": {
     "color": "#ff3b4e",
@@ -1463,14 +1859,14 @@
       "skill_barrage": "#ff9e3d",
       "skill_flash_dash": "#4dffd2"
     },
-    "alpha": 0.18,
-    "insideAlpha": 0.42,
-    "bodyAlpha": 0.25,
+    "alpha": 0.05,
+    "insideAlpha": 0.1,
+    "bodyAlpha": 0.12,
     "feather": 10,
     "pulseSpeed": 3,
-    "pulseAmount": 0.35,
+    "pulseAmount": 0.2,
     "approachRadius": 90,
-    "playerBandBoost": 2.2,
+    "playerBandBoost": 1.5,
     "approachGoal": 10,
     "missColor": "#8b93b0",
     "successColor": "#ffd319",
@@ -1530,6 +1926,111 @@
       1,
       0.7,
       0.4
+    ]
+  },
+  "appearance": {
+    "_comment": "외형 (2026-12-05): 고를 수 있는 캐릭터와 염색. prefix = 시트 이름 앞부분(첫 캐릭터는 player.prefix와 같은 기본), regions = 염색 영역마다 그 영역의 팔레트 색(그림은 tools/art/process.mjs가 17색 팔레트로 맞춤), regionNames = 화면 이름, pending = 그림을 아직 만드는 중(고를 수 없고 시트 검사 건너뜀), dyes = 고를 수 있는 색. 염색은 색조·채도만 바꾸고 밝기는 원래 색 그대로",
+    "characters": [
+      {
+        "id": "visor",
+        "name": "네온 바이저 검객",
+        "prefix": "player",
+        "regions": {
+          "main": [
+            "#141a2e",
+            "#1f2a44",
+            "#2e3b5e"
+          ],
+          "sub": [
+            "#8b93b0"
+          ],
+          "neon": [
+            "#05d9e8",
+            "#00ffd5"
+          ]
+        },
+        "regionNames": {
+          "main": "코트·머리",
+          "sub": "갑옷",
+          "neon": "네온"
+        }
+      },
+      {
+        "id": "dancer",
+        "name": "네온 검무희",
+        "prefix": "player_f1",
+        "pending": true,
+        "regions": {
+          "main": [
+            "#141a2e",
+            "#1f2a44",
+            "#2e3b5e"
+          ],
+          "sub": [
+            "#8b93b0",
+            "#f2f5ff"
+          ],
+          "neon": [
+            "#05d9e8",
+            "#00ffd5"
+          ]
+        },
+        "regionNames": {
+          "main": "재킷",
+          "sub": "갑옷·머리카락",
+          "neon": "네온"
+        }
+      }
+    ],
+    "dyes": [
+      {
+        "name": "청록",
+        "color": "#05d9e8"
+      },
+      {
+        "name": "민트",
+        "color": "#00ffd5"
+      },
+      {
+        "name": "보라",
+        "color": "#b967ff"
+      },
+      {
+        "name": "진보라",
+        "color": "#7a04eb"
+      },
+      {
+        "name": "분홍",
+        "color": "#ff6ec7"
+      },
+      {
+        "name": "진홍",
+        "color": "#ff2a6d"
+      },
+      {
+        "name": "빨강",
+        "color": "#ff3b3b"
+      },
+      {
+        "name": "주황",
+        "color": "#ff9e3d"
+      },
+      {
+        "name": "노랑",
+        "color": "#ffd319"
+      },
+      {
+        "name": "흰색",
+        "color": "#f2f5ff"
+      },
+      {
+        "name": "회색",
+        "color": "#8b93b0"
+      },
+      {
+        "name": "갈색",
+        "color": "#9a6a44"
+      }
     ]
   }
 }

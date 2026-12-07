@@ -233,12 +233,17 @@ export class SkillController {
   }
 
   /**
-   * 궁극기 (R). 무기·보조무기 방향에 따라 정해지고(evaluate의 ultimateFor) 장비로 강화되지 않음. 다른 스킬 시전 중에는 못 씀.
+   * 궁극기 (R). 무기·보조무기 방향에 따라 정해지고(evaluate의 ultimateFor) 장비로 강화되지 않음.
+   * 다른 스킬을 시전하거나 누르고 있는(차징) 중이면 그 시전을 끊고 바로 씀 (2026-12-05, 구르기와 같은 끊기). 궁극기 중·시간이 멈춘 동안은 못 씀.
    * 자동 로테이션은 궁극기를 쓰지 않음 (이론 전투력과 비교하는 측정이 흔들리지 않게)
    */
   tryUltimate(world: World, aimAngle: number): boolean {
     const ult = this.evaluation?.ultimate;
-    if (!ult || this.isCasting(world) || this.ultimateCooldownLeft(world) > 0) return false;
+    if (!ult || world.isDown() || this.ultimateCooldownLeft(world) > 0 || world.time < world.freezeUntil) return false;
+    if (this.isCasting(world)) {
+      if (this.lastCast?.ultimateId) return false;
+      this.cancelCast(world);
+    }
     const file = this.data.raw.ultimates;
     const timing = executeUltimate(world, file, ult.def, ult.damage, aimAngle, { skill: (id) => this.skills.get(id) });
     this.castLockUntil = world.time + timing.lock;
@@ -278,6 +283,12 @@ export class SkillController {
   dodge(world: World, angle: number): boolean {
     if (!world.canDodge()) return false;
     if (this.lastCast?.ultimateId && this.isCasting(world)) return false;
+    this.cancelCast(world);
+    return world.startDodge(angle);
+  }
+
+  /** 지금 시전을 끊음 (구르기·기상기, 쓰러짐) */
+  private cancelCast(world: World): void {
     if (this.charge) {
       this.charge.done = true;
       this.charge = null;
@@ -289,7 +300,6 @@ export class SkillController {
     this.castLockUntil = Math.min(this.castLockUntil, world.time);
     // 캐릭터 시전 동작도 여기서 끝
     if (this.lastCast && this.lastCast.at + this.lastCast.castTime > world.time) this.lastCast = { ...this.lastCast, castTime: Math.max(0, world.time - this.lastCast.at) };
-    return world.startDodge(angle);
   }
 
   isCasting(world: World): boolean {
@@ -346,6 +356,8 @@ export class SkillController {
 
   /** 매 프레임 (화면·측정이 world.update 전에 부름): 거리 집중, 결정타·반전 베기 시간 초과, 화면 신호 */
   tick(world: World, dt: number): void {
+    // 쓰러지면 하던 시전(궁극기 제외)이 끊김
+    if (world.isDown() && this.isCasting(world) && !this.lastCast?.ultimateId) this.cancelCast(world);
     const active = this.activeMechanic();
     const m = active?.mechanic;
     const p = world.player;
@@ -582,7 +594,7 @@ export class SkillController {
   }
 
   canCast(world: World, skillId: string): boolean {
-    return this.skills.has(skillId) && !this.isCasting(world) && this.cooldownLeft(world, skillId) <= 0 && this.hasTargetInReach(world, skillId);
+    return !world.isDown() && this.skills.has(skillId) && !this.isCasting(world) && this.cooldownLeft(world, skillId) <= 0 && this.hasTargetInReach(world, skillId);
   }
 
   /**

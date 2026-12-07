@@ -15,7 +15,13 @@ export type SkillStatId =
   | 'castTime' // 초
   | 'areaScale' // 사거리 배율
   | 'maxTargets'; // 타격 1회가 사거리 안에서 맞히는 최대 적 수 (다수기 규칙)
-export type StatId = CharacterStatId | SkillStatId;
+/**
+ * 유틸리티 능력치 (모듈의 생존·파밍 효과, 전투력과 무관하게 캐릭터 전체에 붙음, global만).
+ * maxHp 최대 체력 %, damageTaken 받는 피해 %(음수 = 줄임), dodgeRecovery 구르기 재사용 회복 속도 %, dodgeInvuln 구르기 무적 시간(초, 고정값),
+ * lifesteal 흡혈(적을 때리는 동안 초당 최대 체력 %), shardGain 조각 획득 %, targetDiscount 목표 세팅 승급 효율 %(승급 비용 ÷ (1 + 합), 2026-12-07 목표 드랍 보정에서 바뀜)
+ */
+export type UtilityStatId = 'maxHp' | 'damageTaken' | 'dodgeRecovery' | 'dodgeInvuln' | 'lifesteal' | 'shardGain' | 'targetDiscount';
+export type StatId = CharacterStatId | SkillStatId | UtilityStatId;
 
 /** 형태 변화 종류. 각 종류는 독립 컴포넌트로 구현됩니다. */
 export type BehaviorType =
@@ -123,7 +129,7 @@ export type SkillRuntimeDef =
   | { kind: 'arc'; radius: number; angleDeg: number; markSpin?: number; markJitter?: number; finishMark?: boolean }
   | { kind: 'spin'; radius: number }
   | { kind: 'line'; length: number; width: number; chargeRatio: number }
-  | { kind: 'dash'; distance: number; width: number; dashRatio: number }
+  | { kind: 'dash'; distance: number; width: number; dashRatio: number; /** 조준선 위 적의 뒤쪽 가장자리를 이만큼만 지나 멈춤 (없으면 늘 distance) */ passBeyond?: number }
   | { kind: 'orbit'; radius: number; duration: number; blades: number }
   | { kind: 'projectile'; speed: number; range: number; radius: number };
 
@@ -234,12 +240,22 @@ export interface ItemDef {
   id: string;
   name: string;
   slotType: string;
+  /**
+   * 모듈(장비 슬롯의 소켓에 꽂음, slotType module_*): 갈래 fire 화력 · guard 생존 · farm 파밍.
+   * 등급 공격력·돌파 대신 등급이 오르면 수정자 수치에 grades.json moduleScale[등급]을 곱함
+   */
+  module?: { kind: 'fire' | 'guard' | 'farm' };
   setId?: string;
   /** 무기/보조무기의 강화 방향 (표시용) */
   direction?: { skillId: string; dir: 'a' | 'b' };
   /** 이 아이템이 대신하는 예전 아이템 ID (저장을 읽을 때 예전 아이템을 이 아이템으로 바꿈, 획득은 영구) */
   replaces?: string[];
   modifiers: ModifierDef[];
+  /**
+   * 돌파 등급(data/grades.json breakthrough)마다 더해지는 수정자. [0]은 첫 돌파 등급(희귀)부터, [1]은 두 번째(전설)부터 … 누적.
+   * stat·behaviorParam만 (새 형태 변화는 붙이지 않음)
+   */
+  breakthrough?: ModifierDef[][];
 }
 
 /** 태그 표시 이름 */
@@ -261,7 +277,42 @@ export interface SetDef {
   focus: SetFocus;
   /** 키는 피스 수("2", "3", "4"). 단계는 누적 적용 */
   tiers: Record<string, ModifierDef[]>;
+  /** 단계별 돌파 수정자 (키는 tiers와 같음, 형식은 ItemDef.breakthrough). 그 단계의 등급 = 필요한 피스 중 가장 낮은 등급 */
+  breakthrough?: Record<string, ModifierDef[][]>;
 }
+
+/** 장비 등급 하나 (data/grades.json) */
+export interface GradeDef {
+  id: string;
+  name: string;
+  /** 이름·빛기둥·장비 칸 색 */
+  color: string;
+  /** 돌파 등급: 아이템·세트의 breakthrough 수정자가 한 단계 더해짐 */
+  breakthrough: boolean;
+  /** 이 등급 아이템 하나가 더 받는 공격력 (장착한 아이템마다 같은 값) */
+  attack: number;
+}
+
+export interface GradesFile {
+  /** 같은 등급 풀세트끼리 한 등급마다 목표 전투력 배율 */
+  stepGain: number;
+  /** 돌파 등급에서 돌파가 채우는 배율 (나머지는 공격력) */
+  breakthroughGain: number;
+  /** 밸런스 검증: 한 등급 증가폭 허용 범위 [최소, 최대] (0.2 = +20%) */
+  stepGainRange: [number, number];
+  /** 모듈 수치 배율 (인덱스 = 등급, 일반 1부터 커짐) */
+  moduleScale: number[];
+  /** 세트 각성: 등급 공격력의 share만큼은 묶음(세트 피스 전부, 무기·보조무기 짝)이 모두 그 등급이 되어야 들어옴 */
+  awakening: {
+    share: number;
+    /** 세트가 없는 부위 묶음 (예: 무기 + 보조무기) */
+    pairs: { id: string; name: string; slotGroups: string[] }[];
+  };
+  grades: GradeDef[];
+}
+
+/** 아이템 ID → 등급 번호 (0 = 일반, data/grades.json grades 순서). 없는 아이템은 일반 */
+export type ItemGrades = Record<string, number>;
 
 export interface ClassDef {
   id: string;
@@ -564,7 +615,7 @@ export interface UltimateFormationPattern {
 
 /**
  * 분신 질주 (다수, 지속): windup 뒤 interval초마다 duration 동안, 사거리 × reachScale 안 적마다 분신이 하나씩 나타나 dashTime초 동안 그 적을 꿰뚫고 지나감
- * (대상 너머 overshoot px, 방향은 주기마다 돌아감). 끝나면 모두 한꺼번에 터짐 (finishShare, 맞힌 비율만큼). 그동안 캐릭터는 자유, 사거리 밖이면 덜 들어감
+ * (대상 너머 overshoot px, 한 번에 적어도 minTravel px를 달림(짧게 끊겨 굼떠 보이지 않게), 방향은 주기마다 돌아감). 끝나면 모두 한꺼번에 터짐 (finishShare, 맞힌 비율만큼). 그동안 캐릭터는 자유, 사거리 밖이면 덜 들어감
  */
 export interface UltimatePhantomPattern {
   type: 'phantom';
@@ -572,6 +623,7 @@ export interface UltimatePhantomPattern {
   interval: number;
   dashTime: number;
   overshoot: number;
+  minTravel: number;
   reachScale: number;
   finishShare: number;
 }
@@ -627,7 +679,7 @@ export interface UltimatesFile {
    * 패턴 궁극기(버프·질주)의 타격감: 추가 타격·마무리 피해 숫자 크기 배율(hitEmphasis, finishEmphasis),
    * 추가 타격마다 작은 충격파 반지름(hitRingRadius), 마무리 때 finishRingDelay초 간격으로 겹쳐 퍼지는 충격파(shockRadius 배율 목록)
    */
-  patternFeel: { hitEmphasis: number; finishEmphasis: number; hitRingRadius: number; finishRingDelay: number; finishRings: number[] };
+  patternFeel: { hitEmphasis: number; finishEmphasis: number; hitRingRadius: number; finishRingDelay: number; finishRings: number[]; /** 대상이 여럿인 마무리: 주 대상만 큰 연출, 나머지는 마무리 그림만 이 배율로 (겹쳐 화면이 하얗게 덮이지 않게) */ finishOthersScale: number };
   base: BaseUltimateDef;
   ultimates: UltimateDef[];
 }
@@ -642,4 +694,5 @@ export interface RawGameData {
   scenarios: ScenariosFile;
   balance: BalanceFile;
   ultimates: UltimatesFile;
+  grades: GradesFile;
 }

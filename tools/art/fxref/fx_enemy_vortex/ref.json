@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_vortex",
+  "source": "1311",
+  "raw": "assets/raw/1311_fx_enemy_vortex.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 6,
+  "density": 2
+}

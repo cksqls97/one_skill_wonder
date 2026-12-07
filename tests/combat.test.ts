@@ -67,14 +67,14 @@ describe('시전 1회 피해와 형태 변화', () => {
     expect(damagePerCast(bolt, 100, 5)).toBeCloseTo(2400);
   });
 
-  it('회귀 잔상은 갈래마다 돌아와 이번 시전의 직접 피해(갈래 포함)에 비율만큼 곱해지고, 방출은 반복하지 않는다', () => {
+  it('연발 검기(예전 회귀 잔상)는 갈래마다 이번 시전의 직접 피해(갈래 포함)에 비율만큼 곱해지고, 방출은 반복하지 않는다', () => {
     const raw = makeFixture();
     raw.items.push({
       id: 'item_test_ring',
       name: '시험 반지',
       slotType: 'ring',
       modifiers: [
-        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'return_strike', params: { damageRatio: 2 } },
+        { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'return_strike', params: { damageRatio: 2, blades: 2 } },
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'nova', params: { damageRatio: 1, burstTargets: 1 } },
       ],
     });
@@ -181,7 +181,7 @@ describe('3단계 형태 변화 기대값 (섬광 돌진, 부유검)', () => {
   };
   const crowd = (skillId: string) => Math.min(5, data.skills.get(skillId)!.base.maxTargets);
 
-  it('관통 난무는 돌진을 한 대상으로 모으고 베는 횟수 × 비율을 더하며, 병진 분신은 그 직접 피해까지 곱한다', () => {
+  it('관통 난무는 돌진을 한 대상으로 모으고 베는 횟수 × 비율을 더하며, 협공 분신은 그 직접 피해까지 곱한다', () => {
     const rush = withBehaviors('skill_flash_dash', [{ type: 'rush', params: { slashes: 3, damageRatio: 0.4 } }]);
     expect(damagePerCast(rush, ATTACK, 1)).toBeCloseTo(cast('skill_flash_dash') * (1 + 1.2));
     // 보스 세팅은 완전한 단일기: 다수 대상에서도 한 대상
@@ -193,7 +193,7 @@ describe('3단계 형태 변화 기대값 (섬광 돌진, 부유검)', () => {
     expect(damagePerCast(both, ATTACK, 1)).toBeCloseTo(cast('skill_flash_dash') * 2.2 * (1 + 2 * 0.5));
   });
 
-  it('연쇄 분신은 다른 적 수만큼 분신 × 비율을, 남는 분신은 overflow 비율로 직접 피해에 더한다 (병진 분신이 반복)', () => {
+  it('연쇄 분신은 다른 적 수만큼 분신 × 비율을, 남는 분신은 overflow 비율로 직접 피해에 더한다 (협공 분신이 반복)', () => {
     const params = { chains: 3, damageRatio: 0.4, overflow: 0.5 };
     const chain = withBehaviors('skill_flash_dash', [{ type: 'chain', params }]);
     expect(damagePerCast(chain, ATTACK, 5)).toBeCloseTo(cast('skill_flash_dash') * (crowd('skill_flash_dash') + 1.2));

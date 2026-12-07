@@ -13,6 +13,7 @@ import { baseDashSpeed, executeUltimate } from '../src/game/sim/ultimate';
 import { World, type SimEnemy } from '../src/game/sim/world';
 
 const DT = 1 / 60;
+import { dungeonsFile } from '../src/core/loot/rawDungeons';
 const data = loadGameData(rawGameData);
 
 /** 플레이어 바로 앞(오른쪽 dist)에 멈춰 있는 적 1마리 */
@@ -128,9 +129,9 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     }
   });
 
-  it('회귀 잔상: 돌아오며 같은 적을 한 번 더 벤다', () => {
+  it('연발 검기(예전 회귀 잔상): 추가 검기가 같은 적을 한 번 더 벤다', () => {
     const world = makeWorld('single', 120);
-    const s = skillWith('skill_sword_wave', [{ type: 'return_strike', params: { damageRatio: 2 } }]);
+    const s = skillWith('skill_sword_wave', [{ type: 'return_strike', params: { damageRatio: 2, blades: 2 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 2);
     expect(damageBy(world, 'return_strike')).toBeCloseTo(ATTACK * s.def.base.damage * 2);
@@ -145,11 +146,11 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(damageBy(world, 'afterimage')).toBeCloseTo(castDamage * 0.5 * 3);
   });
 
-  it('집속 + 회귀 잔상: 잔상이 집속 추가 적중까지 포함한 그 갈래의 피해를 비율만큼 다시 벤다', () => {
+  it('집속 + 연발 검기: 추가 검기가 집속 추가 적중까지 포함한 그 갈래의 피해를 비율만큼 넣는다', () => {
     const world = makeWorld('single', 120);
     const s = skillWith('skill_sword_wave', [
       { type: 'focus_strike', params: { extraHits: 2, damageRatio: 0.5 } },
-      { type: 'return_strike', params: { damageRatio: 1 } },
+      { type: 'return_strike', params: { damageRatio: 1, blades: 2 } },
     ]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 3);
@@ -341,17 +342,44 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(new Set(world.drainDamageEvents().filter((d) => d.source === 'hit').map((d) => d.enemyId)).size).toBe(1);
   });
 
-  it('섬광 돌진: 조준 방향으로 이동하며 경로 위의 적을 베고, 적을 밀지 않고 통과한다', () => {
+  it('섬광 돌진: 조준 방향으로 이동하며 경로 위의 적을 베고, 적을 밀지 않고 통과해 적 바로 너머(passBeyond)에서 멈춘다', () => {
     const world = makeWorld('single', 80);
+    const s = skillWith('skill_flash_dash', []);
+    const rt = s.def.runtime as { kind: 'dash'; distance: number; passBeyond: number };
+    const enemy = world.enemies[0]!;
+    const enemyX = enemy.x;
+    executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+    run(world, 1);
+    expect(world.player.x).toBeCloseTo(enemyX + enemy.radius + rt.passBeyond, 0);
+    expect(world.player.x).toBeGreaterThan(enemyX);
+    expect(world.enemies[0]!.x).toBeCloseTo(enemyX);
+    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_flash_dash'));
+  });
+
+  it('섬광 돌진: 조준선 위에 적이 없으면 distance만큼 이동한다', () => {
+    const world = makeWorld('single', 80);
+    world.enemies[0]!.y += 200;
     const s = skillWith('skill_flash_dash', []);
     const rt = s.def.runtime as { kind: 'dash'; distance: number };
     const startX = world.player.x;
-    const enemyX = world.enemies[0]!.x;
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 1);
     expect(world.player.x).toBeCloseTo(startX + rt.distance, 0);
-    expect(world.enemies[0]!.x).toBeCloseTo(enemyX);
-    expect(damageBy(world, 'hit')).toBeCloseTo(castOf('skill_flash_dash'));
+  });
+
+  it('근접 그림은 실제로 닿는 대상까지: 기본 베기 휘두르기(첫 대상)·회오리 회전(가장 가까운 대상)이 그 적의 먼 쪽 몸 가장자리까지 커짐 (기본 크기보다 작지 않게)', () => {
+    for (const [id, kind] of [['skill_basic_attack', 'cone'], ['skill_whirlwind', 'circle']] as const) {
+      const world = makeWorld('single', 170);
+      const e = world.enemies[0]!;
+      const s = skillWith(id, []);
+      executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+      const radii: number[] = [];
+      for (let t = 0; t < 0.6; t += DT) {
+        world.update(DT, { moveX: 0, moveY: 0 });
+        for (const v of world.effects.flatMap((x) => x.visuals(world))) if (v.shape === kind && (kind === 'cone' || v.x === world.player.x)) radii.push(v.radius);
+      }
+      expect([id, Math.max(...radii)]).toEqual([id, expect.closeTo(Math.hypot(e.x - world.player.x, e.y - world.player.y) + e.radius, 0)]);
+    }
   });
 
   it('섬광 돌진: 경기장 끝에서는 끝까지만 이동한다', () => {
@@ -363,7 +391,7 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(world.player.x).toBeCloseTo(sandboxConfig.arena.width - sandboxConfig.player.radius, 0);
   });
 
-  it('관통 난무 / 병진 분신: 대상을 지나며 베는 횟수 × 비율, 분신은 직접 피해(난무 포함) × 비율 × 분신 수', () => {
+  it('관통 난무 / 협공 분신: 대상을 지나며 베는 횟수 × 비율, 분신은 직접 피해(난무 포함) × 비율 × 분신 수', () => {
     const world = makeWorld('single', 80);
     const s = skillWith('skill_flash_dash', [
       { type: 'rush', params: { slashes: 3, damageRatio: 0.4 } },
@@ -389,7 +417,7 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(marked).toEqual(hit);
   });
 
-  it('병진 분신 연출: 한 대상에 고정된 돌진(관통 난무)이면 분신 대신 치명 일격, 아니면 양옆 분신', () => {
+  it('협공 분신 연출: 한 대상에 고정된 돌진(관통 난무)이면 분신 대신 치명 일격, 아니면 양옆 분신', () => {
     const keysOf = (behaviors: { type: BehaviorType; params: Record<string, number> }[]) => {
       const world = makeWorld('single', 80);
       const s = skillWith('skill_flash_dash', behaviors);
@@ -408,7 +436,7 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
 
   it('점멸 연참(연쇄 분신): 점멸하는 동안 캐릭터가 반투명해지고 끝나면 돌아오며, 캐릭터 위치는 그대로', () => {
     const world = crowdAt([60, 90, 120, 150, 180]);
-    const s = skillWith('skill_flash_dash', [{ type: 'chain', params: { chains: 3, damageRatio: 0.4, overflow: 0.5 } }]);
+    const s = skillWith('skill_flash_dash', [{ type: 'chain', params: { chains: 3, damageRatio: 0.4, overflow: 0.5, minTravel: 0 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     let phased = false;
     let pos = { x: 0, y: 0 };
@@ -433,7 +461,7 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
 
   it('연쇄 분신: 분신이 차례로 본체가 가장 많이 벤 적과 다른 적을 추적해 벤다 (적이 하나면 그 적을 overflow 비율로)', () => {
     const world = crowdAt([60, 90, 120, 150, 180]);
-    const s = skillWith('skill_flash_dash', [{ type: 'chain', params: { chains: 3, damageRatio: 0.4, overflow: 0.5 } }]);
+    const s = skillWith('skill_flash_dash', [{ type: 'chain', params: { chains: 3, damageRatio: 0.4, overflow: 0.5, minTravel: 0 } }]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 2);
     const events = world.drainDamageEvents();
@@ -447,10 +475,10 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     expect(damageBy(boss, 'chain')).toBeCloseTo(castOf('skill_flash_dash') * 0.4 * 3 * 0.5);
   });
 
-  it('병진 분신은 점멸 연참이 모두 끝난 뒤 들어가, 연참 피해까지 반복한다', () => {
+  it('협공 분신은 점멸 연참이 모두 끝난 뒤 들어가, 연참 피해까지 반복한다', () => {
     const world = crowdAt([60, 90, 120, 150, 180]);
     const s = skillWith('skill_flash_dash', [
-      { type: 'chain', params: { chains: 4, damageRatio: 0.4, overflow: 0.5 } },
+      { type: 'chain', params: { chains: 4, damageRatio: 0.4, overflow: 0.5, minTravel: 0 } },
       { type: 'parallel', params: { clones: 2, damageRatio: 0.5 } },
     ]);
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
@@ -1067,7 +1095,18 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
       expect(ratio, `${k} ${ratio.toFixed(3)}`).toBeGreaterThan(1.05);
       expect(ratio, `${k} ${ratio.toFixed(3)}`).toBeLessThan(1.15);
     }
-  });
+  }, 60000);
+
+  it('실력 규칙 (슈라이버 실력 대 장비 비율): 잘하는 손 조작 = 반 등급(√stepGain − 1, 약 +10.6%) ±50%, 단계 관문 여유(gateOffset)도 반 등급', () => {
+    const halfGrade = Math.sqrt(data.raw.grades.stepGain) - 1;
+    expect(dungeonsFile.loot.gateOffset).toBe(0.5);
+    for (const k of KEYS) {
+      const build = `build_${k}_final_aa`;
+      const gain = measure(build, true) / measure(build, false) - 1;
+      expect(gain, `${k} 잘하면 +${(gain * 100).toFixed(1)}% (반 등급 +${(halfGrade * 100).toFixed(1)}%)`).toBeGreaterThan(halfGrade * 0.5);
+      expect(gain, `${k}`).toBeLessThan(halfGrade * 1.5);
+    }
+  }, 60000);
 
   it('스킬마다 손 조작 방식이 모두 다르다', () => {
     const types = KEYS.map((k) => setup(`build_${k}_final_aa`).c.mechanicFor(MAIN[k]!)!.type);

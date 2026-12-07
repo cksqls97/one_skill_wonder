@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyLoadout, loadGameData } from '../src/core/data/gameData';
 import type { Loadout } from '../src/core/data/types';
-import { collectModifiers, equip, getSetStatuses } from '../src/core/items/loadout';
-import { computeSkill } from '../src/core/modifiers/pipeline';
+import { breakthroughLevel, collectModifiers, equip, getSetStatuses } from '../src/core/items/loadout';
+import { computeCharacter, computeSkill } from '../src/core/modifiers/pipeline';
 import { makeFixture } from './fixture';
 
 const data = loadGameData(makeFixture());
@@ -64,6 +64,43 @@ describe('세트 단계', () => {
 
   it('부위가 맞지 않는 장착은 거부한다', () => {
     expect(() => equip(data, emptyLoadout(data), 'helmet', 'item_ring_fire')).toThrow();
+  });
+});
+
+describe('장비 등급', () => {
+  // 픽스처 등급: 일반(0) 희귀(1, 돌파) 영웅(2) 전설(3, 돌파), 아이템 하나당 공격력 +0/+10/+20/+30
+  const raw = makeFixture();
+  const pct = (value: number) => ({ kind: 'stat' as const, scope: 'skill' as const, target: 'skill_bolt', stat: 'damage' as const, op: 'percent' as const, value });
+  raw.items.find((i) => i.id === 'item_set_helmet')!.breakthrough = [[pct(0.1)], [pct(0.2)]];
+  raw.sets[0]!.breakthrough = { '2': [[pct(1)], [pct(2)]], '4': [[pct(10)]] };
+  const d = loadGameData(raw);
+  const pieces = setPieces(4);
+  const damage = (grades: Record<string, number>) => computeSkill(d.skills.get('skill_bolt')!, collectModifiers(d, pieces, grades)).stats.damage;
+
+  it('돌파 단계 = 지난 돌파 등급 수', () => {
+    expect([0, 1, 2, 3].map((g) => breakthroughLevel(d, g))).toEqual([0, 1, 1, 2]);
+  });
+
+  it('아이템마다 그 등급의 공격력이 더해짐 (세트·단일 같은 값)', () => {
+    const attack = (grades: Record<string, number>) => computeCharacter(d.raw.classDef, collectModifiers(d, pieces, grades)).attack;
+    expect(attack({})).toBeCloseTo(100 + 4 * 10);
+    expect(attack({ item_set_helmet: 3, item_set_chest: 1 })).toBeCloseTo(100 + 4 * 10 + 30 + 10);
+  });
+
+  it('세트 n피스 단계의 등급 = 등급이 높은 피스 n개 중 가장 낮은 등급', () => {
+    const st = getSetStatuses(d, pieces, { item_set_helmet: 3, item_set_chest: 3, item_set_gloves: 1 })[0]!;
+    expect(st.tierGrades).toEqual({ 2: 3, 3: 1, 4: 0 });
+  });
+
+  it('돌파 수정자는 단계만큼 누적 (아이템은 자기 등급, 세트는 그 단계 등급)', () => {
+    // 모두 일반: 세트 2피스 피해 +100%만 → 2 × 2
+    expect(damage({})).toBeCloseTo(4);
+    // 투구만 전설(돌파 2): 투구 +0.1 +0.2, 세트 2피스 등급은 두 번째로 높은 피스(일반)라 돌파 없음
+    expect(damage({ item_set_helmet: 3 })).toBeCloseTo(2 * (1 + 1 + 0.3));
+    // 두 피스 전설: 세트 2피스 돌파 2단계(+1 +2)
+    expect(damage({ item_set_helmet: 3, item_set_chest: 3 })).toBeCloseTo(2 * (1 + 1 + 0.3 + 3));
+    // 네 피스 희귀: 투구 돌파 1(+0.1), 2피스 돌파 1(+1), 4피스 돌파 1(+10)
+    expect(damage({ item_set_helmet: 1, item_set_chest: 1, item_set_gloves: 1, item_set_boots: 1 })).toBeCloseTo(2 * (1 + 1 + 0.1 + 1 + 10));
   });
 });
 

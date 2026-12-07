@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_flames",
+  "source": "1304",
+  "raw": "assets/raw/1304_fx_enemy_flames.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

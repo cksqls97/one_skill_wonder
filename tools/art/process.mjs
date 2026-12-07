@@ -6,7 +6,7 @@
 // 7) 색 바꾼 시트(sprites.json recolors): 처리된 시트의 색상(hue)만 바꿔 새 시트로 (세팅별 변형 이펙트)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createImage, decodePng, encodePng } from './png.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -282,6 +282,8 @@ function packStrip(frames, fw, fh, name = '') {
 
 function characterGroup(job) {
   if (job.template === 'player_anim') return 'player';
+  // 단계별 적 (2026-12-04): 작업에 그룹(boss·mob)을 적음
+  if (job.group) return job.group;
   for (const g of ['melee', 'ranged', 'boss']) if (job.name.includes(`_${g}_`)) return g;
   throw new Error(`캐릭터 그룹을 알 수 없음: ${job.name}`);
 }
@@ -289,7 +291,7 @@ function characterGroup(job) {
 /** 적 시트의 프레임 수와 애니메이션 구간 */
 function enemyLayout(job) {
   if (job.name.includes('idle_walk')) return { frames: 6, anims: { idle: [0, 1], walk: [2, 5] } };
-  if (job.name.includes('_boss_')) return { frames: 4, anims: { attack: [0, 3] } };
+  if (characterGroup(job) === 'boss') return { frames: 4, anims: { attack: [0, 3] } };
   return { frames: 3, anims: { attack: [0, 2] } };
 }
 
@@ -304,6 +306,8 @@ function processCharacter(job) {
   const cells = splitFrames(img, layout.frames);
   const boxes = cells.map((c) => bbox(img, c.x0, c.x1));
   const frameSize = dense('character', g.frame);
+  // 칸 너비: 옆으로 긴 적(네발 로봇·긴 총)은 frameWidth로 가로만 넓힘 (세로·기준선은 그대로라 체력바·조준 위치 같음)
+  const frameW = dense('character', g.frameWidth ?? g.frame);
   const baseline = dense('character', g.baseline);
   const target = dense('character', cfg.heightOverrides[job.id] ?? g.height);
   const refHeight = median(boxes.map((b) => b.y1 - b.y0));
@@ -311,15 +315,17 @@ function processCharacter(job) {
   const frames = boxes.map((b) => {
     const small = cleanup(downscale(img, b, scale), 'character');
     // 발(아래 20%)의 가로 중심을 칸 가운데에, 내용 아래를 기준선에 맞춤
-    const dx = Math.round(frameSize / 2 - feetCenter(small));
+    // 발을 가운데에 두면 칸 밖으로 밀리는 프레임(앞으로 뻗는 공격)은 칸 안으로 당김 (내용이 칸보다 좁을 때만)
+    const centered = Math.round(frameW / 2 - feetCenter(small));
+    const dx = small.width <= frameW ? Math.min(Math.max(centered, 0), frameW - small.width) : centered;
     const dy = frameSize - baseline - small.height;
     return { img: small, dx, dy };
   });
   return {
-    sheet: packStrip(frames, frameSize, frameSize, job.name),
+    sheet: packStrip(frames, frameW, frameSize, job.name),
     meta: {
       kind: 'character',
-      frameWidth: frameSize,
+      frameWidth: frameW,
       frameHeight: frameSize,
       frames: layout.frames,
       anims: layout.anims,
@@ -330,10 +336,45 @@ function processCharacter(job) {
   };
 }
 
+/**
+ * 같은 높이의 줄 rows개로 그린 그림을 왼쪽 줄부터 옆으로 이어 한 줄 그림으로.
+ * 줄 내용의 위·가운데·아래가 모두 첫 줄과 칸 높이의 ROW_ALIGN_TOLERANCE 넘게 다르면(생성 그림이 줄을 위아래 절반의
+ * 같은 자리에 두지 않은 경우: 적 레이저 1301) 가운데를 첫 줄에 맞춰 옮김. 하나라도 맞으면(바닥에 붙어 자라는 이펙트 등) 그대로
+ */
+const ROW_ALIGN_TOLERANCE = 0.1;
+function rowsToStrip(img, rows) {
+  if (rows <= 1) return img;
+  const h = Math.floor(img.height / rows);
+  // 줄마다 내용의 세로 범위 (칸 안 좌표)
+  const spans = Array.from({ length: rows }, (_, r) => {
+    let y0 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      const row = (r * h + y) * img.width * 4;
+      let n = 0;
+      for (let x = 0; x < img.width; x++) if (img.data[row + x * 4 + 3] > 0) n++;
+      if (n >= 2) { if (y0 < 0) y0 = y; y1 = y; }
+    }
+    return y0 < 0 ? [h / 2, h / 2] : [y0, y1];
+  });
+  const out = createImage(img.width * rows, h);
+  for (let r = 0; r < rows; r++) {
+    const [a0, a1] = spans[0], [b0, b1] = spans[r];
+    const off = Math.min(Math.abs(b0 - a0), Math.abs(b1 - a1), Math.abs((b0 + b1 - a0 - a1) / 2));
+    const shift = off > h * ROW_ALIGN_TOLERANCE ? Math.round((a0 + a1 - b0 - b1) / 2) : 0;
+    for (let y = 0; y < h; y++) {
+      const sy = y - shift;
+      if (sy < 0 || sy >= h) continue;
+      out.data.set(img.data.subarray((r * h + sy) * img.width * 4, ((r * h + sy) * img.width + img.width) * 4), (y * out.width + r * img.width) * 4);
+    }
+  }
+  return out;
+}
+
 function processEffect(job) {
   const frames = Number(job.vars.frames);
   const size = dense('effect', Number(job.vars.size));
-  const img = loadRaw(job);
+  // 여러 줄로 그린 원본(vars.rows, 2026-12-06 고프레임 다시 그리기: 프레임 2배를 2줄로)은 줄을 옆으로 이어 한 줄로 봄
+  const img = rowsToStrip(loadRaw(job), Number(job.vars.rows ?? 1));
   const cells = splitFrames(img, frames, { preferEqualCells: true });
   const boxes = cells.map((c) => bbox(img, c.x0, c.x1));
   // 원본이 대체로 같은 폭의 칸에 그려졌으므로, 칸 중심 기준 좌표로 시트 공통 영역을 구함 (프레임 사이 위치 변화 유지)
@@ -356,10 +397,47 @@ function processEffect(job) {
     const dy = Math.round(size / 2 + (b.y0 - ucy) * scale);
     return { img: small, dx, dy };
   });
-  return {
-    sheet: packStrip(out, size, size, job.name),
-    meta: { kind: 'effect', frameWidth: size, frameHeight: size, frames, density: densityOf('effect'), sourceScale: Number(scale.toFixed(4)) },
-  };
+  const meta = { kind: 'effect', frameWidth: size, frameHeight: size, frames, density: densityOf('effect'), sourceScale: Number(scale.toFixed(4)) };
+  // 고프레임으로 다시 그린 원본(줄 rows개 = 프레임 rows배)은 반복 이펙트의 한 바퀴 시간이 예전과 같도록 초당 프레임도 rows배
+  const rows = Number(job.vars.rows ?? 1);
+  if (rows > 1) meta.fps = FX_FPS * rows;
+  return { sheet: packStrip(out, size, size, job.name), meta };
+}
+
+/**
+ * pixelfx 이펙트 (tools/art/pixelfx.json, 2026-12-05): 원본 이펙트 그림을 기반으로 pixelfx가 강화한 시트.
+ * 자료(tools/art/fxref/<이름>: 원본 그림을 처리한 게임 시트와 프레임 이미지)를 osw/enhance가 픽셀 그대로 그리고 그 위에
+ * 사이 프레임·하얀 심·불꽃·잔상·빛을 더함. 재작성(spec.ref, 예: osw/basic-swing)은 원본을 참고해 같은 컨셉으로 새로 그린 이펙트. 칸 크기·위치는 원본과 같고(크기 조정 없음), 프레임은 원본의 tween배(기본 2).
+ * 반복 이펙트는 원본 한 바퀴 시간(원본 프레임 수 ÷ visuals.json fxFps 14)을 지키도록 manifest fps를 적음.
+ */
+const pfx = JSON.parse(readFileSync(path.join(here, 'pixelfx.json'), 'utf8'));
+const FX_FPS = 14;
+let fxlib = null;
+async function processPixelfx(job, spec) {
+  fxlib ??= await import(pathToFileURL(path.join(root, pfx.dir, 'tools', 'lib', 'fxlib.mjs')).href);
+  const fx = await fxlib.loadEffect(spec.id);
+  // 강화(osw/enhance)는 options.ref, 재작성(원본을 참고해 새로 그린 이펙트)은 spec.ref로 원본 자료를 가리킴: 칸 크기·밀도는 원본과 같게
+  const refName = spec.ref ?? spec.options.ref;
+  const ref = JSON.parse(readFileSync(path.join(here, 'fxref', refName, 'ref.json'), 'utf8'));
+  const loop = !!fx.meta.loop;
+  const n = spec.frames ?? ref.frames * (spec.tween ?? pfx.tween);
+  // 한 번짜리는 [0, duration)을, 반복은 한 바퀴를 n장으로
+  const r = fxlib.renderFrames(fx, { fps: n / fx.meta.duration, options: spec.options ?? {}, bg: 'none', actor: false, ...(spec.seed !== undefined ? { seed: spec.seed } : {}) });
+  const [ox, oy] = fx.meta.origin;
+  const w = ref.frameWidth, h = ref.frameHeight, x0 = ox - w / 2, y0 = oy - h / 2;
+  const sheet = createImage(w * n, h);
+  r.frames.slice(0, n).forEach((f, i) => {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const si = ((y0 + y) * r.w + x0 + x) * 4;
+        if (f.clear[si + 3] === 0) continue;
+        const di = (y * w * n + i * w + x) * 4;
+        for (let k = 0; k < 4; k++) sheet.data[di + k] = f.clear[si + k];
+      }
+  });
+  const meta = { kind: 'effect', frameWidth: w, frameHeight: h, frames: n, density: ref.density, sourceScale: 1, source: `pixelfx:${spec.id}:${refName}` };
+  if (loop) meta.fps = Number((n / (ref.frames / FX_FPS)).toFixed(3));
+  return { sheet, meta };
 }
 
 function processIcon(job) {
@@ -464,12 +542,16 @@ for (const job of jobs.jobs) {
     const { sheet, meta } = processCharacter(job);
     save(job.name, sheet, meta, job.id);
   } else if (job.template === 'effect') {
-    const { sheet, meta } = processEffect(job);
+    // pixelfx를 끄면(enabled false, 2026-12-06) 원본 그림이 없는 keep 이펙트만 pixelfx로
+    const spec = pfx.enabled === false && !pfx.keep?.includes(job.name) ? undefined : pfx.effects[job.name];
+    const { sheet, meta } = spec ? await processPixelfx(job, spec) : processEffect(job);
     save(job.name, sheet, meta, job.id);
-  } else if (job.template === 'icon') {
+  } else if (job.template === 'icon' || job.template === 'item_icon') {
+    // item_icon: 장비 부위 아이콘 (밝은 금속색으로 그려 게임에서 세트 색으로 물들임)
     const { sheet, meta } = processIcon(job);
     save(job.name, sheet, meta, job.id);
-  } else if (job.template === 'prop') {
+  } else if (job.template === 'prop' || job.template === 'banner') {
+    // banner: 던전 카드 그림 (소품과 같이 높이 기준 축소)
     const { sheet, meta } = processProp(job);
     save(job.name, sheet, meta, job.id);
   }

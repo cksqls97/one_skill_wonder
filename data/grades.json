@@ -1,0 +1,23 @@
+{
+  "_comment": "장비 등급 (1티어). 아이템마다 등급이 따로 있고(저장의 grades, 없으면 일반), 같은 등급 풀세트끼리 비교하면 한 등급마다 전투력이 stepGain(약 +22%)씩, 불멸 = 일반의 약 5배. 성장은 두 갈래: (1) attack = 그 등급 아이템 하나가 더 받는 공격력(장착한 아이템마다, 세트·단일·보조무기 모두 같은 값이라 세트와 단일의 차이가 벌어지지 않고, 모든 스킬에 같은 비율이라 세팅 균형이 그대로. 9부위 기준으로 계산), (2) breakthrough 등급(돌파)마다 아이템·세트의 breakthrough 수정자가 한 단계씩 더해짐(무기·4피스·장신구 3피스의 형태 변화 세기, 방어구 3피스의 발동 속도(한 방형은 쿨타임), 보조무기·무기 피해). 돌파 등급에서는 공격력이 덜 오르고(stepGain ÷ breakthroughGain) 나머지를 돌파가 채움. 세트 효과의 등급은 그 단계에 필요한 피스 중 가장 낮은 등급(2피스면 높은 쪽 2개 중 낮은 등급).",
+  "stepGain": 1.2228,
+  "breakthroughGain": 1.12,
+  "stepGainRange": [0.18, 0.27],
+  "awakening": {
+    "_comment": "세트 각성 (2026-12-07). 등급 공격력(attack)의 share만큼은 아이템 하나가 아니라 묶음이 모두 그 등급이 되어야 들어옴: 세트는 장착한 피스(2개 이상, 세트 효과가 켜진 피스)가 모두 g등급 이상이면 share × attack[g] × 피스 수, pairs(세트가 없는 무기·보조무기)는 묶음 부위가 모두 차 있으면 같은 식. 나머지(1 - share)는 아이템마다. 같은 등급 풀세트의 공격력 합은 예전과 같음(밸런스·파밍 수치 그대로), 마지막 피스를 올리는 순간 묶음 몫이 한꺼번에 오름",
+    "share": 0.5,
+    "pairs": [{ "id": "arms", "name": "무기·보조무기", "slotGroups": ["weapon", "subweapon"] }]
+  },
+  "moduleScale": [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3],
+  "grades": [
+    { "id": "common", "name": "일반", "color": "#a3abbd", "breakthrough": false, "attack": 0 },
+    { "id": "uncommon", "name": "고급", "color": "#5ee08a", "breakthrough": false, "attack": 35 },
+    { "id": "rare", "name": "희귀", "color": "#4aa8ff", "breakthrough": true, "attack": 53 },
+    { "id": "epic", "name": "영웅", "color": "#b36bff", "breakthrough": false, "attack": 101 },
+    { "id": "legendary", "name": "전설", "color": "#ff9a3d", "breakthrough": true, "attack": 124 },
+    { "id": "mythic", "name": "신화", "color": "#ff4d6a", "breakthrough": false, "attack": 187 },
+    { "id": "godly", "name": "신격", "color": "#ffd84a", "breakthrough": true, "attack": 219 },
+    { "id": "divine", "name": "천상", "color": "#c8f4ff", "breakthrough": false, "attack": 304 },
+    { "id": "immortal", "name": "불멸", "color": "#ff7ae0", "breakthrough": true, "attack": 346 }
+  ]
+}

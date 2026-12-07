@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_mark",
+  "source": "1313",
+  "raw": "assets/raw/1313_fx_enemy_mark.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

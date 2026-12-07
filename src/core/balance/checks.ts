@@ -1,10 +1,9 @@
-import { evaluate } from '../combat/evaluate';
+import { evaluate as evaluateLoadout } from '../combat/evaluate';
 import { resolveBuild, type GameData } from '../data/gameData';
 import type { Loadout } from '../data/types';
+import { uniformGrades } from '../items/loadout';
 import { buildTuningReport, createBuildEvaluator, scenarioDps, type TuningReport } from './report';
 
-/** 단일 장비 조합을 다 해 볼 때의 상한 (그룹 안 칸별 후보 수의 곱) */
-const MAX_SINGLE_COMBOS = 20000;
 
 /**
  * 밸런스 검증 (세팅 단위).
@@ -38,10 +37,16 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const signed = (x: number) => `${x >= 0 ? '+' : ''}${pct(x)}`;
 const fmt = (x: number) => Math.round(x).toLocaleString('en-US');
 
-export function runBalanceChecks(data: GameData): BalanceReport {
+/**
+ * grade: 모든 장비를 이 등급으로 놓고 검사 (data/grades.json 번호, 기본 일반).
+ * 세팅 규칙(1~4, 6~9)은 모든 등급에서 지켜야 하고, 성장 순서·단계 증가폭(5)은 일반 등급 기준으로만 봄
+ */
+export function runBalanceChecks(data: GameData, grade = 0): BalanceReport {
   const { balance } = data.raw;
   const rules = balance.setupRules;
-  const tuning = buildTuningReport(data, createBuildEvaluator(data));
+  const grades = grade > 0 ? uniformGrades(data, grade) : undefined;
+  const evaluate = (l: Loadout) => evaluateLoadout(data, l, grades);
+  const tuning = buildTuningReport(data, createBuildEvaluator(data, grades));
   const checks: BalanceCheck[] = [];
   const scenarioName = (id: string) => data.raw.scenarios.scenarios.find((s) => s.id === id)?.name ?? id;
   const roleName = (id: string) => balance.roles.find((r) => r.id === id)?.name ?? id;
@@ -109,8 +114,8 @@ export function runBalanceChecks(data: GameData): BalanceReport {
     }
   }
 
-  // 5. 성장 순서와 단계별 증가폭
-  for (const p of tuning.progressions) {
+  // 5. 성장 순서와 단계별 증가폭 (일반 등급 기준)
+  for (const p of grade === 0 ? tuning.progressions : []) {
     const broken = p.steps.findIndex((s) => s.gain !== null && !(s.gain > 0));
     checks.push({
       name: `성장 순서: ${p.name} (${scenarioName(p.scenario)})`,
@@ -131,7 +136,7 @@ export function runBalanceChecks(data: GameData): BalanceReport {
   }
 
   // 6·7. 주력 비중과 한 방형 쿨타임
-  const evalBuild = createBuildEvaluator(data);
+  const evalBuild = createBuildEvaluator(data, grades);
   for (const sk of balance.skills) {
     const name = data.skills.get(sk.skillId)?.name ?? sk.skillId;
     for (const setup of ['aa', 'bb'] as const) {
@@ -159,53 +164,7 @@ export function runBalanceChecks(data: GameData): BalanceReport {
     }
   }
 
-  // 8. 세트 vs 단일 장비 최적 조합
-  for (const sk of balance.skills) {
-    const name = data.skills.get(sk.skillId)?.name ?? sk.skillId;
-    for (const setup of ['aa', 'bb'] as const) {
-      const scenario = setup === 'aa' ? B : F;
-      const base = resolveBuild(data, sk[setup]);
-      const dpsOf = (l: Loadout) => scenarioDps(evaluate(data, l), scenario);
-      for (const group of data.raw.slots.groups.filter((g) => g.setTiers.length > 0)) {
-        const slots = data.raw.slots.slots.filter((s) => s.group === group.id);
-        const setId = slots.map((s) => data.items.get(base[s.id] ?? '')?.setId).find(Boolean);
-        if (!setId) continue;
-        const singles = slots.map((s) => [...data.items.values()].filter((i) => i.slotType === s.slotType && !i.setId).map((i) => i.id));
-        if (singles.some((c) => c.length === 0) || singles.reduce((n, c) => n * c.length, 1) > MAX_SINGLE_COMBOS) continue;
-        // 그룹 전체를 단일 장비로: 모든 조합 중 최고
-        let best = { dps: -Infinity, loadout: base };
-        const walk = (i: number, l: Loadout) => {
-          if (i === slots.length) {
-            const dps = dpsOf(l);
-            if (dps > best.dps) best = { dps, loadout: l };
-            return;
-          }
-          for (const id of singles[i]!) walk(i + 1, { ...l, [slots[i]!.id]: id });
-        };
-        walk(0, base);
-        const piece = (slotType: string) => [...data.items.values()].find((i) => i.setId === setId && i.slotType === slotType)?.id;
-        for (const k of group.setTiers) {
-          // 세트 k피스: 어느 칸에 세트를 끼우든(나머지는 최고 단일 조합 그대로) 단일 조합보다 강해야 함 → 가장 약한 배치로 비교
-          let worst = Infinity;
-          const choose = (start: number, picked: number[]) => {
-            if (picked.length === k) {
-              const l = { ...best.loadout };
-              for (const j of picked) l[slots[j]!.id] = piece(slots[j]!.slotType) ?? null;
-              worst = Math.min(worst, dpsOf(l));
-              return;
-            }
-            for (let j = start; j < slots.length; j++) choose(j + 1, [...picked, j]);
-          };
-          choose(0, []);
-          checks.push({
-            name: `세트 vs 단일 (${group.name} ${k}피스): ${name} ${setup === 'aa' ? '보스' : '파밍'} 세팅`,
-            pass: worst > best.dps,
-            detail: `세트 ${k}피스 + 단일 ${fmt(worst)} vs ${group.name} 전부 단일 최고 조합 ${fmt(best.dps)} (${signed(worst / best.dps - 1)})`,
-          });
-        }
-      }
-    }
-  }
+  // 8. (예전: 세트 vs 단일 장비 최적 조합. 2026-12-03 단일 장비를 모듈로 바꾸며 없앰, 세트 단계 증가폭 검증이 대신함)
 
   // 9. 상황 특화 장신구 바꿔 끼기
   const swap = rules.accessorySwap;
@@ -225,9 +184,9 @@ export function runBalanceChecks(data: GameData): BalanceReport {
         const base = resolveBuild(data, sk[setup]);
         for (const fit of scenarioSets) {
           const scenario = fit.focus.target;
-          const fitDps = scenarioDps(evaluate(data, wearing(base, fit.id)), scenario);
+          const fitDps = scenarioDps(evaluate(wearing(base, fit.id)), scenario);
           for (const other of scenarioSets.filter((s) => s !== fit)) {
-            const ratio = scenarioDps(evaluate(data, wearing(base, other.id)), scenario) / fitDps;
+            const ratio = scenarioDps(evaluate(wearing(base, other.id)), scenario) / fitDps;
             checks.push({
               name: `장신구 바꿔 끼기 (${scenarioName(scenario)}): ${name} ${setup === 'aa' ? '보스' : '파밍'} 세팅에 ${other.name}`,
               pass: ratio >= swap[0] && ratio <= swap[1],
@@ -240,4 +199,34 @@ export function runBalanceChecks(data: GameData): BalanceReport {
   }
 
   return { checks, pass: checks.every((c) => c.pass), tuning };
+}
+
+/**
+ * 등급 성장: 모든 완성 세팅(보스 a/a, 파밍 b/b, 섞은 a/b·b/a)이 모든 상황에서
+ * 같은 등급 풀세트끼리 한 등급 오를 때 전투력이 stepGainRange 안에서 오르는지 (data/grades.json)
+ */
+export function runGradeChecks(data: GameData): BalanceCheck[] {
+  const g = data.raw.grades;
+  const [min, max] = g.stepGainRange;
+  const scenarioName = (id: string) => data.raw.scenarios.scenarios.find((s) => s.id === id)?.name ?? id;
+  const evals = g.grades.map((_, i) => createBuildEvaluator(data, i > 0 ? uniformGrades(data, i) : undefined));
+  const checks: BalanceCheck[] = [];
+  for (const sk of data.raw.balance.skills) {
+    const name = data.skills.get(sk.skillId)?.name ?? sk.skillId;
+    for (const setup of ['aa', 'bb', 'ab', 'ba'] as const) {
+      for (const sc of data.raw.scenarios.scenarios) {
+        const dps = evals.map((ev) => scenarioDps(ev(sk[setup]), sc.id));
+        const gains = dps.slice(1).map((v, i) => v / dps[i]! - 1);
+        const bad = gains.findIndex((x) => x < min || x > max);
+        checks.push({
+          name: `등급 성장 (${scenarioName(sc.id)}): ${name} ${setup}`,
+          pass: bad === -1,
+          detail:
+            `일반 → ${g.grades.at(-1)!.name} ×${(dps.at(-1)! / dps[0]!).toFixed(2)}, 등급마다 ${gains.map(signed).join(' ')} (허용 ${signed(min)}~${signed(max)})` +
+            (bad === -1 ? '' : `, ${g.grades[bad + 1]!.name}에서 벗어남`),
+        });
+      }
+    }
+  }
+  return checks;
 }

@@ -104,3 +104,49 @@ h5 {
   border-color: #ffd27a;
   color: #ffd27a;
 }
+
+/* 디버그 패널 열기/닫기: 닫으면 게임만 가운데에 (일반 유저가 보는 화면) */
+#layout.panel-closed {
+  justify-content: center;
+}
+/* 오른쪽 끝 탭 (열려 있을 때는 패널 내용이 탭에 가리지 않게 패널 오른쪽 여백) */
+#debug-toggle {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  padding: 14px 6px;
+  border-radius: 6px 0 0 6px;
+  border: 1px solid #4ff0ff;
+  border-right: none;
+  background: #14323a;
+  color: #4ff0ff;
+  font-weight: bold;
+  z-index: 10;
+  cursor: pointer;
+}
+#debug-toggle:hover,
+#debug-toggle:focus-visible {
+  background: #1d4a55;
+}
+/* 패널 제목 줄의 접기 버튼 */
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-title .collapse {
+  font-size: 12px;
+  border-color: #4ff0ff;
+  color: #4ff0ff;
+}
+#layout:not(.panel-closed) #debug-panel {
+  padding-right: 24px;
+  box-sizing: border-box; /* min-width(420px, main.ts PANEL_MIN_WIDTH)에 여백 포함 */
+}
+/* 되돌릴 수 없는 동작 (진행도 완전 초기화) */
+button.danger {
+  border-color: #ff5b6e;
+  color: #ff8a96;
+}

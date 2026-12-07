@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_cleave",
+  "source": "1312",
+  "raw": "assets/raw/1312_fx_enemy_cleave.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

@@ -1,17 +1,24 @@
-import { runBalanceChecks } from '../core/balance/checks';
+import { runBalanceChecks, runGradeChecks } from '../core/balance/checks';
 import type { TuningReport } from '../core/balance/report';
 import { BEHAVIORS } from '../core/combat/behaviors';
 import type { Evaluation } from '../core/combat/evaluate';
 import { emptyLoadout, resolveBuild, type GameData } from '../core/data/gameData';
-import type { Loadout, SkillStatId, UltimateCore } from '../core/data/types';
+import type { ItemGrades, Loadout, SkillStatId, UltimateCore } from '../core/data/types';
 import { describeModifier, STAT_NAMES } from '../core/items/describe';
 import { itemFocusLabel, setFocusLabel, tagName } from '../core/items/labels';
 import { equip } from '../core/items/loadout';
-import { seededRng, simulateFarming, simulatedKills } from '../core/loot/simulate';
+import { seededRng, simulateFarming, simulatedKills, simulateProgression } from '../core/loot/simulate';
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
 import { SKILL_STAT_IDS } from '../core/modifiers/statRules';
 import { unownedEquipped } from '../core/progress/progress';
+import { summarizeRunLog } from '../core/progress/runLog';
+
 import type { ProgressStore } from '../game/progressStore';
+
+/** 이 게임이 브라우저 저장소에 쓰는 키의 접두사 (진행도 완전 초기화에서 모두 지움) */
+const STORAGE_PREFIX = 'projectone.';
+/** 패널 접기 버튼이 보내는 이벤트 (main.ts가 받아 패널을 닫음) */
+export const TOGGLE_PANEL_EVENT = 'projectone:toggle-panel';
 
 /**
  * 디버그 패널 (순수 HTML).
@@ -27,8 +34,12 @@ const esc = (s: string) =>
 const num = (x: number, digits = 2) => (Number.isInteger(x) ? String(x) : x.toFixed(digits));
 const int = (x: number) => Math.round(x).toLocaleString('en-US');
 
-function sourceLabel(a: AppliedModifier): string {
-  return a.source.type === 'item' ? a.source.name : `${a.source.name} ${a.source.tier}피스`;
+function sourceLabel(data: GameData, a: AppliedModifier): string {
+  const s = a.source;
+  const grade = s.grade ? ` · ${data.raw.grades.grades[s.grade]?.name ?? s.grade}` : '';
+  const bt = s.breakthrough ? ` 돌파 ${s.breakthrough}` : '';
+  const head = s.type === 'item' ? s.name : s.type === 'set' ? `${s.name} ${s.tier}피스` : `${s.name} 각성 (${s.pieces}부위)`;
+  return head + grade + bt;
 }
 
 /** 게임 쪽 디버그 동작 (패널 버튼이 부름) */
@@ -39,6 +50,8 @@ export interface DebugActions {
 
 /** 드랍 시뮬레이션 시도 횟수 (디버그 패널) */
 const FARM_SIM_TRIALS = 200;
+/** 등급 성장 시뮬레이션 시도 횟수 (한 번이 수백 판이라 적게) */
+const PROGRESSION_TRIALS = 30;
 
 /**
  * store: 파밍 저장. 장비 상태를 같이 쓰며(여기서 바꾸면 정비소·게임에도 반영), 저장이 바뀌면 다시 그림.
@@ -53,11 +66,12 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, store: Progre
     const loadout = store.state.loadout;
     const ev = store.evaluation();
     root.innerHTML = [
-      '<h2>디버그 패널</h2>',
+      '<h2 class="panel-title">디버그 패널 <button data-action="collapse-panel" class="collapse" title="접기 (P)">접기 ▶</button></h2>',
       renderFarm(data, store, farmSimHtml),
+      renderRunLog(store),
       renderPresets(data),
       renderFinalShortcuts(data, loadout),
-      renderSlots(data, loadout),
+      renderSlots(data, loadout, store.state.grades),
       renderSets(data, ev),
       renderCombatPower(data, ev),
       ...ev.skills.map((s) => renderSkill(data, ev, s.skillId)),
@@ -70,6 +84,15 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, store: Progre
     const el = e.target as HTMLSelectElement;
     if (el.dataset.farm) {
       farmSel[el.dataset.farm as keyof typeof farmSel] = el.value;
+    } else if (el.dataset.grade) {
+      // 등급 치트: 그 부위에 낀 아이템의 등급 (가지지 않은 아이템도)
+      const id = store.state.loadout[el.dataset.grade];
+      if (id) store.set({ ...store.state, grades: { ...store.state.grades, [id]: Number(el.value) } });
+    } else if (el.dataset.action === 'grade-all') {
+      const g = Number(el.value);
+      const grades = { ...store.state.grades };
+      for (const id of Object.values(store.state.loadout)) if (id) grades[id] = g;
+      store.set({ ...store.state, grades });
     } else if (el.dataset.slot) {
       setLoadout(equip(data, store.state.loadout, el.dataset.slot, el.value || null));
     } else if (el.dataset.action === 'preset' && el.value) {
@@ -79,7 +102,10 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, store: Progre
   root.addEventListener('click', (e) => {
     const action = (e.target as HTMLElement).dataset.action;
     const build = (e.target as HTMLElement).dataset.build;
-    if (action === 'final' && build) {
+    if (action === 'collapse-panel') {
+      // 패널 접기: 열고 닫기는 main.ts가 함 (오른쪽 끝 탭, P 키와 같음)
+      window.dispatchEvent(new CustomEvent(TOGGLE_PANEL_EVENT));
+    } else if (action === 'final' && build) {
       setLoadout(resolveBuild(data, build));
     } else if (action === 'reset-cd') {
       actions.resetCooldowns?.();
@@ -91,6 +117,17 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, store: Progre
       store.set({ ...store.state, owned: [...store.state.owned, ...unownedEquipped(store.state)] });
     } else if (action === 'farm-shards') {
       store.set({ ...store.state, shards: store.state.shards + FARM_SHARD_GIFT });
+    } else if (action === 'wipe-all') {
+      // 이 게임이 브라우저에 저장한 값(projectone.*: 진행, 숫자 단위, 이펙트 투명도, 패널 숨김)을 모두 지우고 새로 불러옴 → 처음 켠 상태
+      if (confirm('진행도를 완전히 초기화합니다: 가진 아이템·등급·조각·프리셋·클리어 기록·목표 세팅과 화면 설정까지 모두 지우고 페이지를 새로 불러옵니다. 되돌릴 수 없습니다.')) {
+        try {
+          for (const key of Object.keys(localStorage)) if (key.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
+        } catch {
+          // 저장소를 못 쓰면 진행만이라도 초기화
+          store.reset();
+        }
+        location.reload();
+      }
     } else if (action === 'farm-reset') {
       if (confirm('파밍 저장(가진 아이템, 조각, 프리셋, 클리어 기록)을 모두 지웁니다. 개발용입니다.')) store.reset();
     } else if (action === 'farm-sim') {
@@ -103,12 +140,25 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, store: Progre
       const plain = simulateFarming(data, store.dungeons, dungeon, difficulty, targets, FARM_SIM_TRIALS, seededRng(Date.now() + 1), { targetBoost: false });
       const buildName = data.raw.balance.builds.find((b) => b.id === buildId)?.name ?? buildId;
       const assume = dungeon.kind === 'sweep' ? `소탕전 처치 ${simulatedKills(dungeon)}마리(상자 구간 모두)` : '결투 보스 처치, 카드는 빠진 목표를 고름';
-      farmSimHtml = `<p>${esc(buildName)} (${targets.length}부위) · ${esc(dungeon.name)} ${esc(difficulty.name)}: 목표로 고르면 평균 <b>${num(st.mean, 1)}판</b>, 중앙값 ${st.median}판, 최악 ${st.max}판 · 조각 교환으로 얻은 비율 ${num(st.exchangedShare * 100, 0)}% · 목표 없이 평균 ${num(plain.mean, 1)}판 <small class="muted">(${FARM_SIM_TRIALS}회, ${assume})</small></p>`;
+      // 등급 성장: 처음부터 이 던전만 돌며 단계를 올릴 때, 목표 9부위가 모두 그 등급 이상이 되기까지
+      const grades = data.raw.grades.grades;
+      const runs = Array.from({ length: PROGRESSION_TRIALS }, (_, i) => simulateProgression(data, store.dungeons, dungeon, targets, seededRng(Date.now() + 7 + i)).runsToGrade);
+      const meanAt = (g: number) => runs.reduce((a, r) => a + (r[g] ?? Infinity), 0) / runs.length;
+      const ladder = grades.map((g, i) => `${esc(g.name)} ${num(meanAt(i), 0)}`).join(' · ');
+      farmSimHtml =
+        `<p>${esc(buildName)} (${targets.length}부위) · ${esc(dungeon.name)} ${esc(difficulty.name)}: 목표로 고르면 평균 <b>${num(st.mean, 1)}판</b>, 중앙값 ${st.median}판, 최악 ${st.max}판 · 조각 교환으로 얻은 비율 ${num(st.exchangedShare * 100, 0)}% · 목표 없이 평균 ${num(plain.mean, 1)}판 <small class="muted">(${FARM_SIM_TRIALS}회, ${assume})</small></p>` +
+        `<p>등급 성장 (이 던전만, 단계는 평균 등급 + 1, 조각은 교환 → 가장 낮은 부위 승급): 모든 부위가 그 등급 이상이 되기까지 평균 판 수<br>${ladder} <small class="muted">(${PROGRESSION_TRIALS}회)</small></p>`;
       render();
     } else if (action === 'balance') {
       const report = runBalanceChecks(data);
+      const gradeChecks = runGradeChecks(data);
+      const gradeFails = data.raw.grades.grades.slice(1).flatMap((g, i) => runBalanceChecks(data, i + 1).checks.filter((c) => !c.pass).map((c) => `${g.name}: ${c.name} · ${c.detail}`));
+      const gradeOk = gradeChecks.every((c) => c.pass) && gradeFails.length === 0;
       balanceHtml =
         renderTuningReport(data, report.tuning) +
+        `<h4>등급</h4><p class="${gradeOk ? 'pass' : 'fail'}">등급별 세팅 규칙 ${gradeFails.length === 0 ? '모든 등급 통과' : `실패 ${gradeFails.length}개`} · 등급 성장 ${gradeChecks.filter((c) => c.pass).length}/${gradeChecks.length}</p><ul class="checks">` +
+        [...gradeFails.map((f) => `<li class="fail">✘ ${esc(f)}</li>`), ...gradeChecks.map((c) => `<li class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✔' : '✘'} ${esc(c.name)}<br><small>${esc(c.detail)}</small></li>`)].join('') +
+        '</ul>' +
         `<h4>검증 결과</h4><p class="${report.pass ? 'pass' : 'fail'}">${report.pass ? '전부 통과' : '실패 있음'} ` +
         `(${report.checks.filter((c) => c.pass).length}/${report.checks.length})</p><ul class="checks">` +
         report.checks
@@ -128,6 +178,31 @@ const FARM_SHARD_GIFT = 100;
 const farmSel: Record<'dungeon' | 'difficulty' | 'build', string> = { dungeon: '', difficulty: '', build: '' };
 
 /** 파밍 저장 상태와 개발용 버튼, 드랍 시뮬레이션 */
+/** 플레이 기록 요약 (던전·단계별): 실제 플레이로 승률·시간·이론 대비 DPS·목표 장비가 오른 판 비율 확인 (슈라이버 지표) */
+function renderRunLog(store: ProgressStore): string {
+  const log = store.state.runLog;
+  if (log.length === 0) return '<section><h3>플레이 기록</h3><p class="muted">던전을 한 판 끝내면 여기에 쌓입니다 (최근 200판).</p></section>';
+  const f = store.dungeons;
+  const dName = (id: string) => f.dungeons.find((d) => d.id === id)?.name ?? id;
+  const sName = (id: string) => f.difficulties.find((d) => d.id === id)?.name ?? id;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const rows = summarizeRunLog(log)
+    .sort((a, b) => a.dungeon.localeCompare(b.dungeon) || f.difficulties.findIndex((d) => d.id === a.stage) - f.difficulties.findIndex((d) => d.id === b.stage))
+    .map((r) => {
+      const sweep = f.dungeons.find((d) => d.id === r.dungeon)?.kind === 'sweep';
+      const clear = r.clearRate > 0 ? (sweep ? `${r.clearKills.toFixed(0)}마리` : `${r.clearTime.toFixed(0)}초`) : '-';
+      return `<tr><td>${esc(dName(r.dungeon))} ${esc(sName(r.stage))}</td><td>${r.runs}</td><td class="${r.clearRate < 0.7 ? 'fail' : ''}">${pct(r.clearRate)}</td><td>${r.deaths}/${r.timeouts}</td><td>${clear}</td><td>${pct(r.dpsRatio)}</td><td>${r.shardsPerRun.toFixed(1)}</td><td>${pct(r.targetRate)}</td><td>${r.awakenings}</td></tr>`;
+    })
+    .join('');
+  const last = log
+    .slice(-10)
+    .reverse()
+    .map((e) => ({ clear: '✓', fail: '✗', dead: '☠', timeout: '⏱' })[e.result])
+    .join('');
+  return `<section><h3>플레이 기록 <small class="muted">(최근 ${log.length}판 · 최근 10판 ${last} · 목표 불운 보정 ${store.state.targetDry}판째)</small></h3>
+    <table><tr><th>던전 단계</th><th>판</th><th>승률</th><th>사망/초과</th><th>평균 기록</th><th>DPS/이론</th><th>조각/판</th><th>목표 오름</th><th>각성</th></tr>${rows}</table></section>`;
+}
+
 function renderFarm(data: GameData, store: ProgressStore, simHtml: string): string {
   const s = store.state;
   const f = store.dungeons;
@@ -146,6 +221,7 @@ function renderFarm(data: GameData, store: ProgressStore, simHtml: string): stri
     <button data-action="farm-own-equipped">장착한 장비를 소유로</button>
     <button data-action="farm-shards">조각 +${FARM_SHARD_GIFT}</button>
     <button data-action="farm-reset">저장 초기화</button>
+    <button data-action="wipe-all" class="danger">진행도 완전 초기화</button>
     <h4>드랍 시뮬레이션 <small class="muted">(완성 세팅을 모두 얻기까지 몇 판)</small></h4>
     <select data-farm="dungeon">${f.dungeons.map((d) => opt('dungeon', d.id, d.name)).join('')}</select>
     <select data-farm="difficulty">${f.difficulties.map((d) => opt('difficulty', d.id, d.name)).join('')}</select>
@@ -177,7 +253,10 @@ function renderFinalShortcuts(data: GameData, loadout: Loadout): string {
   return `<section><h3>완성 세팅 바로가기</h3><table class="shortcuts">${rows}</table></section>`;
 }
 
-function renderSlots(data: GameData, loadout: Loadout): string {
+function renderSlots(data: GameData, loadout: Loadout, grades: ItemGrades): string {
+  const gradeDefs = data.raw.grades.grades;
+  const gradeSelect = (attr: string, current: number | null) =>
+    `<select ${attr}>${current === null ? '<option value="">등급…</option>' : ''}${gradeDefs.map((g, i) => `<option value="${i}"${current === i ? ' selected' : ''}>${esc(g.name)}${g.breakthrough ? ' (돌파)' : ''}</option>`).join('')}</select>`;
   const rows = data.slots
     .map((slot) => {
       const options = [...data.items.values()]
@@ -190,18 +269,26 @@ function renderSlots(data: GameData, loadout: Loadout): string {
         })
         .join('');
       const group = data.groups.get(slot.group)!.name;
+      const id = loadout[slot.id];
+      const grade = id ? gradeSelect(`data-grade="${esc(slot.id)}"`, grades[id] ?? 0) : '';
       return `<tr><td class="muted">${esc(group)}</td><td>${esc(slot.name)}</td>
-        <td><select data-slot="${esc(slot.id)}"><option value="">(비어 있음)</option>${options}</select></td></tr>`;
+        <td><select data-slot="${esc(slot.id)}"><option value="">(비어 있음)</option>${options}</select></td><td>${grade}</td></tr>`;
     })
     .join('');
-  return `<section><h3>장비</h3><table>${rows}</table></section>`;
+  return `<section><h3>장비</h3><p>장착한 장비 모두 ${gradeSelect('data-action="grade-all"', null)} <small class="muted">(등급 치트, 가지지 않은 아이템도)</small></p><table>${rows}</table></section>`;
 }
 
 function renderSets(data: GameData, ev: Evaluation): string {
   if (ev.sets.length === 0) return '<section><h3>세트</h3><p class="muted">장착한 세트 없음</p></section>';
   const rows = ev.sets
     .map((s) => {
-      const tiers = s.tiers.map((t) => `<span class="${s.activeTiers.includes(t) ? 'on' : 'off'}">${t}피스</span>`).join(' ');
+      const tiers = s.tiers
+        .map((t) => {
+          const g = s.tierGrades[t];
+          const grade = g ? ` ${data.raw.grades.grades[g]?.name ?? g}` : '';
+          return `<span class="${s.activeTiers.includes(t) ? 'on' : 'off'}">${t}피스${s.activeTiers.includes(t) ? grade : ''}</span>`;
+        })
+        .join(' ');
       const focus = setFocusLabel(data, data.sets.get(s.setId)!);
       return `<li>${esc(s.name)} <span class="focus">${esc(focus)}</span>: ${s.count}개 착용 ${tiers}</li>`;
     })
@@ -296,7 +383,7 @@ function renderSkill(data: GameData, ev: Evaluation, skillId: string): string {
           .map(
             (a) => `<tr class="${a.active ? '' : 'inactive'}"><td>${STAGE_NAMES[a.stage]}</td>
               <td>${esc(describeModifier(data, a.def))}${a.active ? '' : ` <small>(비활성: ${esc(a.reason ?? '')})</small>`}</td>
-              <td>${esc(sourceLabel(a))}</td></tr>`,
+              <td>${esc(sourceLabel(data, a))}</td></tr>`,
           )
           .join('') +
         '</table>';

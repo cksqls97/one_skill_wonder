@@ -1,4 +1,4 @@
-import type { EnemyAttackDef, EnemyGroup, EnemyMovementDef, SandboxConfig, SandboxMode } from './config';
+import { enemyTypes, type EnemyAttackDef, type EnemyGroup, type EnemyMovementDef, type SandboxConfig, type SandboxMode } from './config';
 
 /**
  * 전투 샌드박스의 상태와 시간 진행 (Phaser 없음).
@@ -12,8 +12,20 @@ export interface Vec {
 
 export interface SimEnemy {
   id: number;
-  /** 화면에서 쓸 적 종류 (샌드박스 적 그룹의 sprite) */
+  /** 역할: 보스면 'boss', 아니면 적 종류 ID (보스 판정·카메라·체력바) */
   kind: string;
+  /** 적 종류 ID (data/enemies.json 키, 그룹의 sprite): 그림·공격·특성 */
+  type: string;
+  /** 적 종류의 이동 속도 배율 (enemies.json speed) */
+  typeSpeed?: number;
+  /** 지원 특성(aura)으로 받은 강화: buffUntil까지 이동·공격 빈도 배율 */
+  buffUntil?: number;
+  buffSpeed?: number;
+  buffRate?: number;
+  /** 다음 지원(aura) 시각 */
+  nextAuraAt?: number;
+  /** 소환한 적 ID (포탑 등, 소환 수 제한) */
+  summonerId?: number;
   x: number;
   y: number;
   radius: number;
@@ -47,6 +59,17 @@ export interface SimEnemy {
   /** 몰이 뒤 gatherUntil까지는 원하는 거리를 gatherDistance 이하로 (원거리 적도 가까이 머묾) */
   gatherUntil?: number;
   gatherDistance?: number;
+  /** 던전 기믹: 보호막(피해를 먼저 받아 냄, 0이면 없음)과 처음 크기(화면 표시) */
+  shield?: number;
+  shieldMax?: number;
+  /** 던전 기믹: 받는 피해 배율 (그로기, 없으면 1) */
+  damageTaken?: number;
+  /** 던전 기믹: 이 시각까지 기절 (움직이지도 공격하지도 않음, 그로기) */
+  stunnedUntil?: number;
+  /** 던전 기믹 종류 (분열 정예, 보호막 송신기, 강화 드론). 화면 색과 처치 처리 */
+  tag?: 'splitter' | 'transmitter' | 'drone';
+  /** 다른 적(보스) 둘레를 도는 적 (강화 드론): 그 적을 중심으로 radius 거리, 초당 speed 라디안 */
+  anchor?: { enemyId: number; radius: number; angle: number; speed: number };
 }
 
 /** 적 처치 (드랍 위치·종류) */
@@ -55,11 +78,23 @@ export interface KillEvent {
   kind: string;
   /** 정예였는지 (소탕전 드랍 확률) */
   elite?: boolean;
+  /** 던전 기믹 종류 (분열 정예는 쓰러지면 갈라짐) */
+  tag?: SimEnemy['tag'];
   x: number;
   y: number;
 }
 
 /** 적 공격 예고 (바닥에 그림). 예고 시작 때 자리와 방향이 정해지고 at에 판정 */
+/** 적 공격 판정 순간 (화면이 예고 자리에 실제 공격 그림을 그림) */
+export interface AttackImpact {
+  attack: EnemyAttackDef;
+  x: number;
+  y: number;
+  angle: number;
+  scale: number;
+  boss: boolean;
+}
+
 export interface Telegraph {
   id: number;
   enemyId: number;
@@ -75,6 +110,38 @@ export interface Telegraph {
   damage: number;
   /** 남은 반복 횟수 (연속 내려찍기) */
   repeatsLeft: number;
+  /** 한 번의 공격이 여러 예고(일제 포격, 여러 방향)일 때 반복·다음 공격·끌어당김 등을 맡는 예고 */
+  primary: boolean;
+  /** 안전지대(safe)의 빈 원 */
+  holes?: { x: number; y: number; r: number }[];
+  /** 이어지는 공격(followUp)이면 원래 공격의 쿨타임 */
+  cooldown?: number;
+}
+
+/** 판정 뒤 남는 위험 지대 (불길·지뢰·회전 빔·퍼지는 충격파): 닿으면 hazardInterval초마다 피해 */
+export interface Hazard {
+  id: number;
+  enemyId: number;
+  attack: EnemyAttackDef;
+  x: number;
+  y: number;
+  angle: number;
+  scale: number;
+  start: number;
+  until: number;
+  /** 지금 반지름·안쪽 반지름 (expand로 커짐) */
+  radius: number;
+  inner: number;
+  damage: number;
+  nextHitAt: number;
+}
+
+/** 화면이 그릴 적 이펙트 (순간이동·지원·소환 등, key는 data/visuals.json fx) */
+export interface EnemyFxEvent {
+  key: string;
+  x: number;
+  y: number;
+  radius: number;
 }
 
 /** 플레이어가 맞음 (화면 깜빡임·숫자) */
@@ -99,6 +166,8 @@ export interface DamageEvent {
   emphasis?: number;
   /** 손 조작 보너스를 받은 타격 (화면이 금색 숫자와 보너스 이펙트로 구분) */
   bonus?: boolean;
+  /** 보호막에 막힌 피해 (화면은 회색 숫자, 체력은 줄지 않음) */
+  shielded?: boolean;
 }
 
 /** 궁극기 버프 상태 (화면이 연격 수와 남은 시간을 표시, 그 동안 스킬 이펙트를 바꿈) */
@@ -157,6 +226,9 @@ export interface Effect {
 }
 
 /** 일정 시간 뒤 한 번 실행되는 효과 */
+/** 보스 겹침 판정 여유 (px): 이동 전 보스 자리와 이보다 더 겹쳐 있으면 캐릭터가 걸어 들어온 것 */
+const BOSS_CONTACT_EPS = 0.5;
+
 export class DelayedAction implements Effect {
   done = false;
   private left: number;
@@ -227,6 +299,12 @@ export class World {
     dodgeUntil: number;
     hurtUntil: number;
     dodgeReadyAt: number;
+    /** 피격이상: 이 시각까지 쓰러짐 (움직임·스킬 불가, 무적), 다음 기상기 가능 시각 */
+    downUntil: number;
+    wakeReadyAt: number;
+    /** 화면용: 쓰러진 시각, 기상기를 쓴 시각 (쓰러짐·기상 동작 재생) */
+    downAt: number;
+    wokeAt: number;
   };
   /** 적 공격 켜기 (던전은 켜고, 훈련장은 기본 꺼짐) */
   threats = false;
@@ -234,11 +312,21 @@ export class World {
   enemyDamageScale = 1;
   /** 진행 중인 적 공격 예고 */
   telegraphs: Telegraph[] = [];
+  /** 판정 뒤 남은 위험 지대 */
+  hazards: Hazard[] = [];
+  private pendingEnemyFx: EnemyFxEvent[] = [];
+  /** 적 공격의 무작위 배치용 (같은 판이면 같은 배치, 테스트가 흔들리지 않게) */
+  private seed = 20261204;
   private pendingPlayerHits: PlayerHit[] = [];
+  private pendingImpactsAttack: AttackImpact[] = [];
+  /** 화면이 가져갈 흡혈 회복량 (가져가면 0) */
+  private pendingHeal = 0;
   /** 궁극기 버프 (없으면 null) */
   ultimateBuff: UltimateBuffStatus | null = null;
   /** 이 시각까지 적이 멈춤 (궁극기 시간 정지, 화면은 흑백) */
   freezeUntil = 0;
+  /** 소탕 몰이를 다시 쓸 수 있는 시각 (behaviors gather interval) */
+  gatherReadyAt = 0;
   /** 플레이어 이동 속도 배율 (발도 자세처럼 기를 모으는 동안 느리게) */
   moveScale = 1;
   /** 화면이 가져갈 타격감 이벤트 (흔들림·순간 정지 단계 이름, data/visuals.json ultimate.impacts) */
@@ -284,6 +372,10 @@ export class World {
       dodgeUntil: 0,
       hurtUntil: 0,
       dodgeReadyAt: 0,
+      downUntil: 0,
+      wakeReadyAt: 0,
+      downAt: -Infinity,
+      wokeAt: -Infinity,
     };
     this.mode = this.findMode(modeId);
     this.spawnEnemies();
@@ -306,55 +398,147 @@ export class World {
     this.casts = [];
     this.ultimateBuff = null;
     this.freezeUntil = 0;
+    this.gatherReadyAt = 0;
     this.spawnEnemies();
     this.resetMeter();
   }
 
   // ── 적의 위협 ─────────────────────────────────────────────
 
-  /** 판 시작: 체력 가득, 예고 비움 */
+  /**
+   * 생존 모듈 (장비의 유틸리티 능력치, CharacterResult.utility): 최대 체력 %, 받는 피해 %(음수 = 줄임, threat.minDamageTaken 아래로는 안 줄어듦),
+   * 구르기 재사용 회복 속도 %, 구르기 무적 +초, 흡혈(적을 때리는 동안 초당 최대 체력 비율). 바꾸면 다음 판(resetPlayerHealth)부터 체력에 반영
+   */
+  playerUtility = { maxHp: 0, damageTaken: 0, dodgeRecovery: 0, dodgeInvuln: 0, lifesteal: 0 };
+  /** 흡혈 기준 DPS: 이만큼을 1초 동안 때리면 최대 체력 × 흡혈 비율만큼 회복 (전투력 = 보스전 평균 DPS, setLifestealReference) */
+  private lifestealRef = 0;
+  /** 흡혈 초당 상한 남은 몫 (최대 체력 비율, 초당 흡혈 비율 × threat.lifestealCap만큼 다시 참) */
+  private healBudget = 0;
+
+  setPlayerUtility(u: { maxHp: number; damageTaken: number; dodgeRecovery: number; dodgeInvuln: number; lifesteal: number }): void {
+    this.playerUtility = { maxHp: u.maxHp, damageTaken: u.damageTaken, dodgeRecovery: u.dodgeRecovery, dodgeInvuln: u.dodgeInvuln, lifesteal: u.lifesteal };
+  }
+
+  /** 흡혈 기준 DPS (보통 전투력): 이 DPS로 때리면 초당 최대 체력 × 흡혈 비율만큼 회복 */
+  setLifestealReference(dps: number): void {
+    this.lifestealRef = Math.max(0, dps);
+  }
+
+  /** 흡혈 상한 몫을 시간만큼 다시 채움 (초당 흡혈 비율 × lifestealCap, lifestealBank초 분량까지 쌓임: 쿨타임 긴 한 방도 회복이 잘리지 않게) */
+  private applyLifesteal(dt: number): void {
+    const capPerSec = this.playerUtility.lifesteal * this.config.threat.lifestealCap;
+    this.healBudget = Math.min(capPerSec * this.config.threat.lifestealBank, this.healBudget + capPerSec * dt);
+  }
+
+  /** 흡혈: 준 피해만큼 회복. 회복(최대 체력 비율) = 피해 ÷ 기준 DPS × 흡혈 비율, 초당 상한 안에서 */
+  private lifestealOnHit(amount: number): void {
+    const p = this.player;
+    const rate = this.playerUtility.lifesteal;
+    if (rate <= 0 || this.lifestealRef <= 0 || p.dead || p.hp >= p.maxHp) return;
+    const ratio = Math.min(this.healBudget, (amount / this.lifestealRef) * rate);
+    if (ratio <= 0) return;
+    this.healBudget -= ratio;
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * ratio);
+    this.pendingHeal += p.hp - before;
+  }
+
+  /** 흡혈로 찬 체력 (가져가면 0) */
+  drainPlayerHeal(): number {
+    const out = this.pendingHeal;
+    this.pendingHeal = 0;
+    return out;
+  }
+
+  /** 적 공격 판정 이벤트 (가져가면 비워짐) */
+  drainAttackImpacts(): AttackImpact[] {
+    const out = this.pendingImpactsAttack;
+    this.pendingImpactsAttack = [];
+    return out;
+  }
+
+  /** 판 시작: 체력 가득(생존 모듈 반영), 예고 비움 */
   resetPlayerHealth(): void {
     const p = this.player;
-    p.maxHp = this.config.threat.playerHp;
+    p.maxHp = this.config.threat.playerHp * (1 + this.playerUtility.maxHp);
     p.hp = p.maxHp;
     p.dead = false;
     p.invulnUntil = 0;
     p.dodgeUntil = 0;
     p.hurtUntil = 0;
     p.dodgeReadyAt = 0;
+    p.downUntil = 0;
+    p.wakeReadyAt = 0;
+    p.downAt = -Infinity;
+    p.wokeAt = -Infinity;
     this.telegraphs = [];
+    this.hazards = [];
+    this.healBudget = 0;
     for (const e of this.enemies) e.busyUntil = 0;
   }
 
   canDodge(): boolean {
+    // 쓰러져 있으면 구르기 키는 기상기
+    if (this.isDown()) return !this.player.dead && this.time >= this.player.wakeReadyAt && this.time >= this.freezeUntil;
     return !this.player.dead && this.time >= this.player.dodgeReadyAt && this.time >= this.freezeUntil;
+  }
+
+  /** 피격이상으로 쓰러져 있는지 */
+  isDown(): boolean {
+    return this.time < this.player.downUntil;
+  }
+
+  /** 기상기: 바로 일어나 angle 쪽으로 짧게 구르고 잠깐 무적 (쿨타임 = 구르기 × cooldownScale, 이동기 모듈 반영) */
+  private wakeUp(angle: number): boolean {
+    const w = this.config.threat.wakeUp;
+    const p = this.player;
+    p.downUntil = this.time;
+    p.wokeAt = this.time;
+    const delta = this.clampTravel(p.x, p.y, angle, w.distance);
+    this.startDash(delta.x, delta.y, w.duration);
+    p.invulnUntil = Math.max(p.invulnUntil, this.time + w.invuln + this.playerUtility.dodgeInvuln);
+    p.dodgeUntil = this.time + w.duration;
+    p.wakeReadyAt = this.time + (this.config.threat.dodge.cooldown * w.cooldownScale) / (1 + this.playerUtility.dodgeRecovery);
+    p.facing = angle;
+    return true;
   }
 
   /** 구르기: angle 쪽으로 짧게 이동하며 잠깐 무적 (진행 중인 돌진·따라붙기는 끊김) */
   startDodge(angle: number): boolean {
     if (!this.canDodge()) return false;
+    if (this.isDown()) return this.wakeUp(angle);
     const d = this.config.threat.dodge;
     const p = this.player;
     const delta = this.clampTravel(p.x, p.y, angle, d.distance);
     this.glide = null;
     this.holdUntil = 0;
     this.startDash(delta.x, delta.y, d.duration);
-    p.invulnUntil = Math.max(p.invulnUntil, this.time + d.invuln);
+    p.invulnUntil = Math.max(p.invulnUntil, this.time + d.invuln + this.playerUtility.dodgeInvuln);
     p.dodgeUntil = this.time + d.duration;
-    p.dodgeReadyAt = this.time + d.cooldown;
+    p.dodgeReadyAt = this.time + d.cooldown / (1 + this.playerUtility.dodgeRecovery);
     p.facing = angle;
     return true;
   }
 
   /** 플레이어 피해 (무적이면 없음). 체력이 0이 되면 쓰러짐 */
-  damagePlayer(amount: number, attackId: string): void {
+  damagePlayer(amount: number, attackId: string, knockdown = 0): boolean {
     const p = this.player;
-    if (p.dead || this.time < p.invulnUntil) return;
+    if (p.dead || this.time < p.invulnUntil) return false;
+    amount *= Math.max(this.config.threat.minDamageTaken, 1 + this.playerUtility.damageTaken);
     p.hp = Math.max(0, p.hp - amount);
     p.invulnUntil = this.time + this.config.threat.hitInvuln;
     p.hurtUntil = this.time + this.config.threat.hitInvuln;
     this.pendingPlayerHits.push({ amount, x: p.x, y: p.y, attackId });
     if (p.hp <= 0) p.dead = true;
+    // 피격이상: 쓰러짐 (그동안 무적, 진행 중인 이동은 멈춤)
+    if (knockdown > 0 && !p.dead) {
+      p.downUntil = this.time + knockdown;
+      p.downAt = this.time;
+      p.invulnUntil = Math.max(p.invulnUntil, p.downUntil);
+      this.dash = null;
+      this.glide = null;
+    }
+    return true;
   }
 
   drainPlayerHits(): PlayerHit[] {
@@ -364,65 +548,309 @@ export class World {
   }
 
   /** 예고가 지금 플레이어 자리를 덮는지 (판정과 같은 기준, 자동 회피에도 씀) */
-  telegraphCovers(t: Telegraph, x: number, y: number): boolean {
+  telegraphCovers(t: Pick<Telegraph, 'attack' | 'x' | 'y' | 'angle' | 'scale' | 'holes'>, x: number, y: number, radius?: number, inner?: number): boolean {
     const a = t.attack;
     const pad = this.player.radius * 0.5;
     const dx = x - t.x;
     const dy = y - t.y;
     const d = Math.hypot(dx, dy);
-    if (a.shape === 'circle') return d <= (a.radius ?? 0) * t.scale + pad;
-    if (a.shape === 'ring') return d >= (a.inner ?? 0) * t.scale - pad && d <= (a.radius ?? 0) * t.scale + pad;
+    const r = radius ?? (a.radius ?? 0) * t.scale;
+    if (a.shape === 'safe') return !(t.holes ?? []).some((h) => Math.hypot(x - h.x, y - h.y) <= h.r - pad);
+    if (a.shape === 'circle') return d <= r + pad;
+    if (a.shape === 'ring') return d >= (inner ?? (a.inner ?? 0) * t.scale) - pad && d <= r + pad;
     if (a.shape === 'cone') {
       const gap = Math.abs(normalizeAngle(Math.atan2(dy, dx) - t.angle));
-      return d <= (a.radius ?? 0) * t.scale + pad && gap <= ((a.angleDeg ?? 0) * Math.PI) / 360;
+      return d <= r + pad && gap <= ((a.angleDeg ?? 0) * Math.PI) / 360;
     }
+    const len = (a.length ?? 0) * t.scale;
     const along = dx * Math.cos(t.angle) + dy * Math.sin(t.angle);
     const across = Math.abs(-dx * Math.sin(t.angle) + dy * Math.cos(t.angle));
-    return along >= -pad && along <= (a.length ?? 0) * t.scale + pad && across <= ((a.width ?? 0) * t.scale) / 2 + pad;
+    const from = a.centered ? -len / 2 : 0;
+    return along >= from - pad && along <= from + len + pad && across <= ((a.width ?? 0) * t.scale) / 2 + pad;
   }
 
-  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number): void {
+  /** 위험 지대가 lookahead초 뒤 (x, y)를 덮는지 (퍼지는 충격파는 커진 크기로, 자동 회피) */
+  hazardCovers(h: Hazard, x: number, y: number, lookahead = 0): boolean {
+    if (this.time + lookahead >= h.until) return false;
+    const grow = (h.attack.expand ?? 0) * lookahead;
+    const turn = (((h.attack.rotateDeg ?? 0) * Math.PI) / 180) * lookahead;
+    return this.telegraphCovers({ ...h, angle: h.angle + turn }, x, y, h.radius + grow, h.inner + grow);
+  }
+
+  /** 화면이 가져갈 적 이펙트 (가져가면 비워짐) */
+  drainEnemyFx(): EnemyFxEvent[] {
+    const out = this.pendingEnemyFx;
+    this.pendingEnemyFx = [];
+    return out;
+  }
+
+  private rand(): number {
+    this.seed = (this.seed * 1103515245 + 12345) % 2147483648;
+    return this.seed / 2147483648;
+  }
+
+  /** 지원(aura)·광폭(enrage)으로 빨라진 이동 배율 */
+  speedBoost(e: SimEnemy): number {
+    const t = enemyTypes[e.type];
+    const enrage = t?.traits?.enrage;
+    return (e.typeSpeed ?? 1) * ((e.buffUntil ?? 0) > this.time ? (e.buffSpeed ?? 1) : 1) * (enrage && e.hp / e.maxHp < enrage.below ? enrage.speed : 1);
+  }
+
+  /** 공격 빈도 배율 (보스 단계·강화 드론 × 지원 × 광폭) */
+  private attackRateOf(e: SimEnemy): number {
+    const enrage = enemyTypes[e.type]?.traits?.enrage;
+    return (e.attackRate ?? 1) * ((e.buffUntil ?? 0) > this.time ? (e.buffRate ?? 1) : 1) * (enrage && e.hp / e.maxHp < enrage.below ? enrage.attackRate : 1);
+  }
+
+  /** 적 하나의 진행 중인 예고를 모두 취소 (그로기 등) */
+  cancelTelegraphs(enemyId: number): void {
+    this.telegraphs = this.telegraphs.filter((t) => t.enemyId !== enemyId);
+    const e = this.enemies.find((x) => x.id === enemyId);
+    if (e) e.busyUntil = 0;
+  }
+
+  /** 정해진 공격을 바로 예고 (던전 기믹: 보호막을 못 깨면 폭주 일격). 진행 중인 그 적의 예고는 취소 */
+  forceAttack(e: SimEnemy, a: EnemyAttackDef): void {
+    this.cancelTelegraphs(e.id);
+    this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
+  }
+
+  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number): void {
     const p = this.player;
+    const arena = this.config.arena;
+    // 순간이동: 예고 전에 자리를 옮김 (반복 공격은 처음 한 번만)
+    if (a.blink && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
+      const d = a.blinkDistance ?? 80;
+      const away = Math.atan2(e.y - p.y, e.x - p.x);
+      const angle = a.blink === 'behind' ? p.facing + Math.PI : away;
+      this.pendingEnemyFx.push({ key: 'enemy_blink', x: e.x, y: e.y, radius: e.radius * 2 });
+      e.x = clamp(p.x + Math.cos(angle) * d, e.radius, arena.width - e.radius);
+      e.y = clamp(p.y + Math.sin(angle) * d, e.radius, arena.height - e.radius);
+      this.pendingEnemyFx.push({ key: 'enemy_blink', x: e.x, y: e.y, radius: e.radius * 2 });
+    }
     const scale = e.sizeScale ?? 1;
     const anchor = a.anchor === 'player' ? { x: p.x, y: p.y } : { x: e.x, y: e.y };
-    this.telegraphs.push({
-      id: this.newId(),
-      enemyId: e.id,
-      attack: a,
-      x: anchor.x,
-      y: anchor.y,
-      angle: Math.atan2(p.y - e.y, p.x - e.x),
-      scale,
-      start: this.time,
-      at: this.time + a.windup,
-      damage: a.damage * (e.damageScale ?? 1) * this.enemyDamageScale,
-      repeatsLeft,
-    });
-    e.busyUntil = this.time + a.windup;
+    const toward = a.fixedAngleDeg !== undefined ? (a.fixedAngleDeg * Math.PI) / 180 : Math.atan2(p.y - e.y, p.x - e.x);
+    const damage = a.damage * (e.damageScale ?? 1) * this.enemyDamageScale;
+    // 예고 자리들: 일제 포격(여러 원), 여러 방향(spokes), 그 밖에는 하나
+    const spots: { x: number; y: number; angle: number; delay: number }[] = [];
+    const v = a.volley;
+    if (v?.pattern === 'checker') {
+      const n = v.size ?? 1;
+      const sp = v.spacing ?? 60;
+      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) spots.push({ x: anchor.x + i * sp, y: anchor.y + j * sp, angle: toward, delay: (((i + j) % 2) + 2) % 2 === 0 ? 0 : v.interval });
+    } else if (v) {
+      for (let i = 0; i < v.count; i++) {
+        if (v.pattern === 'line') {
+          const off = (i - (v.count - 1) / 2) * (v.spacing ?? 50);
+          spots.push({ x: anchor.x + Math.cos(toward) * off, y: anchor.y + Math.sin(toward) * off, angle: toward, delay: i * v.interval });
+        } else {
+          const ang = this.rand() * Math.PI * 2;
+          const r = (i === 0 ? 0 : Math.sqrt(this.rand())) * (v.spread ?? 100);
+          spots.push({ x: anchor.x + Math.cos(ang) * r, y: anchor.y + Math.sin(ang) * r, angle: toward, delay: i * v.interval });
+        }
+      }
+    } else {
+      const n = Math.max(1, a.spokes ?? 1);
+      const step = (a.centered ? Math.PI : Math.PI * 2) / n;
+      const off = ((a.spokeOffsetDeg ?? 0) * Math.PI) / 180;
+      for (let i = 0; i < n; i++) spots.push({ x: anchor.x, y: anchor.y, angle: toward + (n > 1 ? off : 0) + i * step, delay: 0 });
+    }
+    // 안전지대: 플레이어 둘레에 빈 원
+    const holes =
+      a.shape === 'safe'
+        ? Array.from({ length: a.holes ?? 1 }, () => {
+            const ang = this.rand() * Math.PI * 2;
+            const r = 70 + this.rand() * 90;
+            const hr = a.holeRadius ?? 50;
+            return { x: clamp(p.x + Math.cos(ang) * r, hr, arena.width - hr), y: clamp(p.y + Math.sin(ang) * r, hr, arena.height - hr), r: hr };
+          })
+        : undefined;
+    // 적 곁에는 깔지 않음 (minFromSelf)
+    if (a.minFromSelf) {
+      for (const sp of spots) {
+        const d = Math.hypot(sp.x - e.x, sp.y - e.y);
+        if (d >= a.minFromSelf) continue;
+        const ang = d > 0.001 ? Math.atan2(sp.y - e.y, sp.x - e.x) : this.rand() * Math.PI * 2;
+        sp.x = e.x + Math.cos(ang) * a.minFromSelf;
+        sp.y = e.y + Math.sin(ang) * a.minFromSelf;
+      }
+    }
+    const last = spots.reduce((m, sp) => Math.max(m, sp.delay), 0);
+    let primaryDone = false;
+    for (const sp of spots) {
+      const primary = !primaryDone && sp.delay === last;
+      if (primary) primaryDone = true;
+      this.telegraphs.push({
+        id: this.newId(),
+        enemyId: e.id,
+        attack: a,
+        x: clamp(sp.x, 0, arena.width),
+        y: clamp(sp.y, 0, arena.height),
+        angle: sp.angle,
+        scale,
+        start: this.time,
+        at: this.time + a.windup + sp.delay,
+        damage,
+        repeatsLeft,
+        primary,
+        ...(holes ? { holes } : {}),
+        ...(cooldown !== undefined ? { cooldown } : {}),
+      });
+    }
+    e.busyUntil = this.time + a.windup + last;
+  }
+
+  /** 판정 (맞았으면 끌어당김), 위험 지대, 그리고 한 공격의 마지막 예고면 반복·이어지는 공격·소환·자폭·돌진 */
+  private resolveTelegraph(t: Telegraph, e: SimEnemy): void {
+    const p = this.player;
+    const a = t.attack;
+    this.pendingImpactsAttack.push({ attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss' });
+    const hit = this.telegraphCovers(t, p.x, p.y) && this.damagePlayer(t.damage, a.id, a.knockdown ?? 0);
+    if (hit && a.pull) {
+      // 끌어당김(양수)·밀침(음수): 적 쪽으로 짧게 미끄러짐
+      const ang = Math.atan2(e.y - p.y, e.x - p.x);
+      const gap = Math.hypot(e.x - p.x, e.y - p.y) - e.radius - p.radius - 6;
+      const dist = a.pull > 0 ? Math.min(a.pull, Math.max(0, gap)) : a.pull;
+      if (dist !== 0) {
+        const delta = this.clampTravel(p.x, p.y, ang + (dist < 0 ? Math.PI : 0), Math.abs(dist));
+        this.startDash(delta.x, delta.y, 0.18);
+      }
+    }
+    if (a.persist) {
+      this.hazards.push({
+        id: this.newId(),
+        enemyId: e.id,
+        attack: a,
+        x: t.x,
+        y: t.y,
+        angle: t.angle,
+        scale: t.scale,
+        start: this.time,
+        until: this.time + a.persist,
+        radius: (a.radius ?? 0) * t.scale,
+        inner: (a.inner ?? 0) * t.scale,
+        damage: (a.hazardDamage ?? 0) * (e.damageScale ?? 1) * this.enemyDamageScale,
+        nextHitAt: this.time + (a.hazardInterval ?? 1) * 0.5,
+      });
+    }
+    if (!t.primary) return;
+    if (a.lunge) {
+      // 돌진: 판정 순간 직선 끝까지 짧게 돌진
+      const len = (a.length ?? 0) * t.scale;
+      const dur = 0.15;
+      e.pull = { vx: (Math.cos(t.angle) * len) / dur, vy: (Math.sin(t.angle) * len) / dur, until: this.time + dur };
+    }
+    if (a.selfStun) e.stunnedUntil = this.time + (a.lunge ? 0.15 : 0) + a.selfStun;
+    if (a.summon) {
+      const sm = a.summon;
+      const mine = this.enemies.filter((x) => x.alive && x.summonerId === e.id).length;
+      const type = enemyTypes[sm.type];
+      for (let i = 0; i < Math.min(sm.count, sm.max - mine); i++) {
+        const ang = this.rand() * Math.PI * 2;
+        const x = e.x + Math.cos(ang) * (e.radius + 40);
+        const y = e.y + Math.sin(ang) * (e.radius + 40);
+        this.addEnemy({ name: type?.name ?? sm.type, hp: e.maxHp * sm.hpRatio, radius: 14, stopDistance: 120, sprite: sm.type }, x, y, { summonerId: e.id });
+        this.pendingEnemyFx.push({ key: 'enemy_summon', x, y, radius: 30 });
+      }
+    }
+    if (a.selfDestruct) {
+      e.alive = false;
+      this.pendingKills.push({ enemyId: e.id, kind: e.kind, elite: e.elite, tag: e.tag, x: e.x, y: e.y });
+      e.respawnAt = this.time + this.config.respawnDelay;
+      return;
+    }
+    const follow = a.followUp ? this.config.threat.attacks[e.type]?.find((b) => b.id === a.followUp) : undefined;
+    if (t.repeatsLeft > 0) this.startTelegraph(e, a, t.repeatsLeft - 1, t.cooldown);
+    else if (follow) this.startTelegraph(e, follow, Math.max(0, (follow.repeat ?? 1) - 1), t.cooldown ?? a.cooldown);
+    else e.nextAttackAt = this.time + (t.cooldown ?? a.cooldown) / this.attackRateOf(e);
+  }
+
+  /** 위험 지대: 돌고(rotateDeg)·커지고(expand), 닿으면 hazardInterval초마다 피해. 끝나면 사라짐 */
+  private updateHazards(dt: number): void {
+    const p = this.player;
+    this.hazards = this.hazards.filter((h) => this.time < h.until);
+    for (const h of this.hazards) {
+      h.angle += (((h.attack.rotateDeg ?? 0) * Math.PI) / 180) * dt;
+      h.radius += (h.attack.expand ?? 0) * dt;
+      h.inner += (h.attack.expand ?? 0) * dt;
+      // 돌진·구르기로 실제로 이동하는 순간에는 바닥 위험 지대(장판·빔·충격파·지뢰)에 닿아도 피해 없음 (섬광 돌진이 장판을 뚫고 지나감, 2026-12-04 A안).
+      // 예고 공격은 그대로 맞음
+      if (this.dash && this.time < this.dash.until) continue;
+      if (this.time >= h.nextHitAt && this.hazardCovers(h, p.x, p.y)) {
+        h.nextHitAt = this.time + (h.attack.hazardInterval ?? 1);
+        if (this.damagePlayer(h.damage, h.attack.id) && h.attack.hazardOnce) h.until = this.time;
+      }
+    }
+  }
+
+  /** 적 특성: 지원(aura)은 interval초마다 둘레 아군을 회복·강화 */
+  private updateTraits(): void {
+    for (const e of this.enemies) {
+      const aura = e.alive ? enemyTypes[e.type]?.traits?.aura : undefined;
+      if (!aura) continue;
+      e.nextAuraAt ??= this.time + aura.interval * (0.5 + 0.5 * this.rand());
+      if (this.time < e.nextAuraAt || (e.stunnedUntil ?? 0) > this.time) continue;
+      e.nextAuraAt = this.time + aura.interval;
+      // 회복은 둘레에서 가장 많이 깎인 아군 하나만 (의무병이 여럿이어도 무리 전체가 차오르지 않게)
+      const near = this.enemies.filter((o) => o.alive && o !== e && Math.hypot(o.x - e.x, o.y - e.y) <= aura.radius);
+      const hurt = near.filter((o) => o.hp < o.maxHp).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      if (aura.heal && hurt) hurt.hp = Math.min(hurt.maxHp, hurt.hp + hurt.maxHp * aura.heal);
+      for (const o of near) {
+        if (aura.buffTime) {
+          o.buffUntil = this.time + aura.buffTime;
+          o.buffSpeed = aura.speed ?? 1;
+          o.buffRate = aura.attackRate ?? 1;
+        }
+      }
+      if (aura.fx) this.pendingEnemyFx.push({ key: aura.fx, x: e.x, y: e.y, radius: aura.radius });
+    }
   }
 
   /** 적 공격: 가까운 적이 예고를 시작하고, 예고가 끝나면 판정 (잡몹은 동시에 maxMobAttackers까지) */
   private updateThreats(dt: number): void {
     if (this.time < this.freezeUntil) {
-      // 시간이 멈춘 동안 예고·공격 대기도 멈춤
+      // 시간이 멈춘 동안 예고·공격 대기·위험 지대도 멈춤
       for (const t of this.telegraphs) {
         t.start += dt;
         t.at += dt;
       }
+      for (const h of this.hazards) {
+        h.until += dt;
+        h.nextHitAt += dt;
+      }
       for (const e of this.enemies) {
         if (e.nextAttackAt !== undefined) e.nextAttackAt += dt;
         if (e.busyUntil !== undefined) e.busyUntil += dt;
+        if (e.nextAuraAt !== undefined) e.nextAuraAt += dt;
+        if (e.buffUntil !== undefined) e.buffUntil += dt;
       }
       return;
     }
     if (!this.threats || this.player.dead) {
       this.telegraphs = [];
+      this.hazards = [];
       return;
     }
     const th = this.config.threat;
     const p = this.player;
-    // 판정
-    for (const t of [...this.telegraphs]) {
+    this.updateTraits();
+    // 추적 조준: 고정되기 전까지 플레이어를 따라감
+    for (const t of this.telegraphs) {
+      const a = t.attack;
+      if (!a.track || this.time >= t.at - a.track) continue;
+      const e = this.enemies.find((x) => x.id === t.enemyId);
+      if (a.anchor === 'player') {
+        t.x = p.x;
+        t.y = p.y;
+      } else if (e) {
+        t.x = e.x;
+        t.y = e.y;
+      }
+      if (e && a.fixedAngleDeg === undefined) t.angle = Math.atan2(p.y - e.y, p.x - e.x);
+    }
+    // 판정 (판정 시각 순서대로)
+    for (const t of [...this.telegraphs].sort((a, b) => a.at - b.at)) {
       const e = this.enemies.find((x) => x.id === t.enemyId);
       if (!e?.alive) {
         this.telegraphs = this.telegraphs.filter((x) => x !== t);
@@ -430,22 +858,16 @@ export class World {
       }
       if (this.time < t.at) continue;
       this.telegraphs = this.telegraphs.filter((x) => x !== t);
-      if (this.telegraphCovers(t, p.x, p.y)) this.damagePlayer(t.damage, t.attack.id);
-      if (t.attack.lunge) {
-        // 돌진 베기: 판정 순간 직선 끝까지 짧게 돌진
-        const len = (t.attack.length ?? 0) * t.scale;
-        const dur = 0.15;
-        e.pull = { vx: (Math.cos(t.angle) * len) / dur, vy: (Math.sin(t.angle) * len) / dur, until: this.time + dur };
-      }
-      if (t.repeatsLeft > 0) this.startTelegraph(e, t.attack, t.repeatsLeft - 1);
-      else e.nextAttackAt = this.time + t.attack.cooldown / (e.attackRate ?? 1);
+      this.resolveTelegraph(t, e);
     }
+    this.updateHazards(dt);
     // 새 공격 시작
-    let mobAttackers = this.telegraphs.filter((t) => this.enemies.find((e) => e.id === t.enemyId)?.kind !== 'boss').length;
+    let mobAttackers = new Set(this.telegraphs.map((t) => t.enemyId).filter((id) => this.enemies.find((e) => e.id === id)?.kind !== 'boss')).size;
     for (const e of this.enemies) {
-      const list = th.attacks[e.kind];
-      if (!e.alive || !list?.length || (e.busyUntil ?? 0) > this.time) continue;
-      const usable = list.filter((a) => (a.minPhase ?? 0) <= (e.phase ?? 0));
+      const list = th.attacks[e.type];
+      if (!e.alive || !list?.length || (e.busyUntil ?? 0) > this.time || (e.stunnedUntil ?? 0) > this.time) continue;
+      if (this.telegraphs.some((t) => t.enemyId === e.id)) continue;
+      const usable = list.filter((a) => (a.minPhase ?? 0) <= (e.phase ?? 0) && !a.followOnly);
       if (usable.length === 0) continue;
       const a = usable[(e.attackIndex ?? 0) % usable.length]!;
       // 처음 공격 시각은 적마다 조금씩 어긋나게 (동시에 몰아치지 않게)
@@ -461,11 +883,11 @@ export class World {
   }
 
   /** 적 하나를 그 자리에 추가 (소탕전의 새 무리). 죽은 적은 이때 목록에서 정리 */
-  addEnemy(g: Omit<EnemyGroup, 'count'>, x: number, y: number, extra: Pick<SimEnemy, 'sizeScale' | 'elite' | 'damageScale'> = {}): SimEnemy {
+  addEnemy(g: Omit<EnemyGroup, 'count'>, x: number, y: number, extra: Pick<SimEnemy, 'sizeScale' | 'elite' | 'damageScale' | 'tag' | 'anchor' | 'summonerId'> = {}): SimEnemy {
     this.enemies = this.enemies.filter((e) => e.alive);
     const enemy: SimEnemy = {
       id: this.nextEnemyId++,
-      kind: g.sprite,
+      ...typeFields(g.sprite, extra.sizeScale),
       x: clamp(x, g.radius, this.config.arena.width - g.radius),
       y: clamp(y, g.radius, this.config.arena.height - g.radius),
       radius: g.radius,
@@ -476,6 +898,7 @@ export class World {
       alive: true,
       respawnAt: 0,
       ...extra,
+      ...(extra.sizeScale !== undefined || enemyTypes[g.sprite]?.size ? { sizeScale: (extra.sizeScale ?? 1) * (enemyTypes[g.sprite]?.size ?? 1) } : {}),
     };
     this.enemies.push(enemy);
     return enemy;
@@ -494,7 +917,7 @@ export class World {
         const r = total > 1 ? this.config.crowdSpread : 0;
         return {
           id: this.nextEnemyId++,
-          kind: g.sprite,
+          ...typeFields(g.sprite),
           x: cx + Math.cos(angle) * r,
           y: cy + Math.sin(angle) * r,
           radius: g.radius,
@@ -513,7 +936,9 @@ export class World {
     this.time += dt;
     this.movePlayer(dt, input);
     this.moveEnemies(dt);
+    this.moveAnchored(dt);
     this.updateThreats(dt);
+    this.applyLifesteal(dt);
     this.respawn();
     // 업데이트 중 새로 추가된 효과는 다음 프레임부터 진행
     const current = this.effects;
@@ -581,7 +1006,7 @@ export class World {
   }
 
   private movePlayer(dt: number, input: PlayerInput): void {
-    if (this.player.dead) {
+    if (this.player.dead || (this.isDown() && !this.dash)) {
       this.player.moving = false;
       return;
     }
@@ -627,8 +1052,24 @@ export class World {
     this.player.y = clamp(this.player.y + (input.moveY / len) * speed * dt, radius, this.config.arena.height - radius);
   }
 
+  /** 다른 적 둘레를 도는 적 (강화 드론): 중심 적이 움직인 뒤 그 둘레 자리로 (시간이 멈추면 멈춤) */
+  private moveAnchored(dt: number): void {
+    if (this.time < this.freezeUntil) return;
+    for (const enemy of this.enemies) {
+      const a = enemy.anchor;
+      if (!enemy.alive || !a) continue;
+      const center = this.enemies.find((x) => x.id === a.enemyId && x.alive);
+      if (!center) continue;
+      a.angle += a.speed * dt;
+      enemy.x = center.x + Math.cos(a.angle) * a.radius;
+      enemy.y = center.y + Math.sin(a.angle) * a.radius;
+    }
+  }
+
   private moveEnemies(dt: number): void {
     if (this.time < this.freezeUntil) return;
+    // 이번 프레임에 움직이기 전 보스 자리 (캐릭터와 겹쳤을 때 누가 들어왔는지 가림)
+    const bossBefore = new Map(this.enemies.filter((x) => x.kind === 'boss').map((x) => [x.id, { x: x.x, y: x.y }]));
     // 몰이로 끌려오는 중인 적 (적 이동을 꺼 둔 훈련장에서도)
     for (const enemy of this.enemies) {
       if (enemy.alive && enemy.pull && this.time < enemy.pull.until) {
@@ -639,14 +1080,14 @@ export class World {
     if (!this.enemyMovement) return;
     const e = this.config.enemy;
     for (const enemy of this.enemies) {
-      if (!enemy.alive || (enemy.busyUntil ?? 0) > this.time) continue;
+      if (!enemy.alive || enemy.anchor || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) continue;
       const dx = this.player.x - enemy.x;
       const dy = this.player.y - enemy.y;
       const dist = Math.hypot(dx, dy) || 0.001;
       const desired = this.desiredDistance(enemy);
       // 플레이어가 이동 중이거나 원하는 거리보다 catchUpGap 넘게 멀어지면 빨리 따라붙음
       const fast = this.player.moving || dist > desired + e.catchUpGap;
-      const speed = e.baseSpeed * (fast ? e.catchUpMultiplier : 1) * (enemy.speedScale ?? 1);
+      const speed = e.baseSpeed * (fast ? e.catchUpMultiplier : 1) * (enemy.speedScale ?? 1) * this.speedBoost(enemy);
       if (dist > desired) {
         // 원하는 거리까지 다가옴
         const step = Math.min(speed * dt, dist - desired);
@@ -662,7 +1103,7 @@ export class World {
       const m = enemy.movement;
       if (m && dist <= desired + e.catchUpGap) {
         const dir = Math.floor(this.time / m.reverseEvery) % 2 === 0 ? 1 : -1;
-        const step = m.orbitSpeed * dt * dir * (enemy.speedScale ?? 1);
+        const step = m.orbitSpeed * dt * dir * (enemy.speedScale ?? 1) * this.speedBoost(enemy);
         enemy.x += (dy / dist) * step;
         enemy.y += (-dx / dist) * step;
       }
@@ -675,7 +1116,8 @@ export class World {
       for (let j = i + 1; j < this.enemies.length; j++) {
         const a = this.enemies[i]!;
         const b = this.enemies[j]!;
-        if (!a.alive || !b.alive) continue;
+        // 다른 적 둘레를 도는 적(강화 드론)은 밀지도 밀리지도 않음 (궤도 유지)
+        if (!a.alive || !b.alive || a.anchor || b.anchor) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.hypot(dx, dy) || 0.001;
@@ -689,7 +1131,7 @@ export class World {
         }
       }
     }
-    // 적은 플레이어 몸과 겹칠 수 없음 (돌진 중에는 통과)
+    // 적은 플레이어 몸과 겹칠 수 없음 (돌진 중에는 통과). 캐릭터가 보스에게 걸어 들어가면 캐릭터가 밀려나고, 그 외에는 적이 접촉 지점에서 멈춤
     if (this.dash) return;
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
@@ -698,8 +1140,16 @@ export class World {
       const dist = Math.hypot(dx, dy) || 0.001;
       const min = this.player.radius + enemy.radius;
       if (dist < min) {
-        enemy.x = this.player.x + (dx / dist) * min;
-        enemy.y = this.player.y + (dy / dist) * min;
+        const before = bossBefore.get(enemy.id);
+        if (before && Math.hypot(before.x - this.player.x, before.y - this.player.y) < min - BOSS_CONTACT_EPS) {
+          // 캐릭터가 보스 쪽으로 걸어 들어감: 보스는 캐릭터에게 밀리지 않고, 캐릭터가 보스 몸 밖으로 밀려남 (2026-12-05).
+          // 보스가 스스로 다가와 겹친 경우는 아래처럼 보스가 접촉 지점에서 멈춤 (캐릭터를 떠밀지 않음)
+          this.player.x = clamp(enemy.x - (dx / dist) * min, this.player.radius, this.config.arena.width - this.player.radius);
+          this.player.y = clamp(enemy.y - (dy / dist) * min, this.player.radius, this.config.arena.height - this.player.radius);
+        } else {
+          enemy.x = this.player.x + (dx / dist) * min;
+          enemy.y = this.player.y + (dy / dist) * min;
+        }
       }
     }
   }
@@ -767,14 +1217,30 @@ export class World {
     return this.nextId++;
   }
 
-  dealDamage(enemy: SimEnemy, amount: number, source: string, meta?: DamageMeta, emphasis?: number, bonus?: boolean): void {
-    if (!enemy.alive || amount <= 0) return;
+  /** 던전 단계 상성: 스킬 ID → 피해 배율 (궁극기 제외, 없으면 1, DungeonRun이 판마다 정함) */
+  skillAffinity: Record<string, number> = {};
+
+  dealDamage(enemy: SimEnemy, amount0: number, source: string, meta?: DamageMeta, emphasis?: number, bonus?: boolean): void {
+    if (!enemy.alive || amount0 <= 0) return;
+    const affinity = source !== 'ultimate' && meta ? (this.skillAffinity[meta.skillId] ?? 1) : 1;
+    let amount = amount0 * (enemy.damageTaken ?? 1) * affinity;
+    // 흡혈: 보호막에 막힌 피해도 때린 것으로 침
+    this.lifestealOnHit(amount);
+    // 보호막이 먼저 받아 냄 (막힌 피해는 회색 숫자, 체력은 그대로)
+    if (enemy.shield && enemy.shield > 0) {
+      const absorbed = Math.min(enemy.shield, amount);
+      enemy.shield -= absorbed;
+      amount -= absorbed;
+      this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount: absorbed, source, meta, shielded: true });
+      this.damageLog.push({ time: this.time, amount: absorbed, boss: enemy.kind === 'boss' });
+      if (amount <= 0) return;
+    }
     enemy.hp -= amount;
     this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount, source, meta, ...(emphasis ? { emphasis } : {}), ...(bonus ? { bonus } : {}) });
     this.damageLog.push({ time: this.time, amount, boss: enemy.kind === 'boss' });
     if (enemy.hp <= 0) {
       enemy.alive = false;
-      this.pendingKills.push({ enemyId: enemy.id, kind: enemy.kind, elite: enemy.elite, x: enemy.x, y: enemy.y });
+      this.pendingKills.push({ enemyId: enemy.id, kind: enemy.kind, elite: enemy.elite, tag: enemy.tag, x: enemy.x, y: enemy.y });
       enemy.respawnAt = this.time + this.config.respawnDelay;
     }
   }
@@ -927,4 +1393,10 @@ export function normalizeAngle(a: number): number {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
+}
+
+/** 적 종류 ID → SimEnemy의 역할·종류 필드 (보스면 kind 'boss') */
+function typeFields(sprite: string, _size?: number): Pick<SimEnemy, 'kind' | 'type' | 'typeSpeed'> {
+  const t = enemyTypes[sprite];
+  return { kind: t?.boss ? 'boss' : sprite, type: sprite, ...(t?.speed !== undefined ? { typeSpeed: t.speed } : {}) };
 }

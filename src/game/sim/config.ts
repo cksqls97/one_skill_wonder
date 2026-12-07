@@ -1,4 +1,5 @@
 import raw from '../../../data/sandbox.json';
+import enemiesRaw from '../../../data/enemies.json';
 
 /**
  * 전투 샌드박스 설정 (data/sandbox.json).
@@ -59,8 +60,8 @@ export interface SandboxMode {
 /** 자동 조준 방식 (controls.aimAssist) */
 export type AimAssistDef = { type: 'strongest' } | { type: 'cluster'; radius: number };
 
-/** 적 공격 판정 모양: circle(지점 원), cone(적 앞 부채꼴), line(적에서 플레이어 쪽 직선), ring(적 둘레 고리) */
-export type AttackShape = 'circle' | 'cone' | 'line' | 'ring';
+/** 적 공격 판정 모양: circle(지점 원), cone(적 앞 부채꼴), line(적에서 플레이어 쪽 직선), ring(적 둘레 고리), safe(경기장 전체, 빈 원만 안전) */
+export type AttackShape = 'circle' | 'cone' | 'line' | 'ring' | 'safe';
 
 /** 적 공격 하나 (예고 → 판정). 수치 설명은 data/sandbox.json threat._comment */
 export interface EnemyAttackDef {
@@ -81,16 +82,81 @@ export interface EnemyAttackDef {
   minPhase?: number;
   repeat?: number;
   lunge?: boolean;
+  /** 아래는 공격 부품 (data/enemies.json _comment) */
+  volley?: { count: number; pattern: 'random' | 'line' | 'checker'; spread?: number; spacing?: number; size?: number; interval: number };
+  spokes?: number;
+  spokeOffsetDeg?: number;
+  centered?: boolean;
+  fixedAngleDeg?: number;
+  track?: number;
+  persist?: number;
+  hazardDamage?: number;
+  hazardInterval?: number;
+  /** 위험 지대가 한 번 맞히면 사라짐 (지뢰) */
+  hazardOnce?: boolean;
+  /** 예고 자리가 공격한 적에게서 이 거리(px)보다 가까우면 그 거리까지 밀어냄 (보스가 제 발밑에 지뢰를 깔지 않게) */
+  minFromSelf?: number;
+  rotateDeg?: number;
+  expand?: number;
+  holes?: number;
+  holeRadius?: number;
+  blink?: 'behind' | 'far' | 'near';
+  blinkDistance?: number;
+  summon?: { type: string; count: number; hpRatio: number; max: number };
+  pull?: number;
+  selfDestruct?: boolean;
+  /** 맞으면 이 시간(초) 동안 쓰러짐 (피격이상, 기상기로 일어남). 보스의 큰 공격에만 */
+  knockdown?: number;
+  selfStun?: number;
+  followUp?: string;
+  /** 평소 공격 순번에 넣지 않음 (다른 공격의 followUp으로만) */
+  followOnly?: boolean;
 }
+
+/** 적 특성 (data/enemies.json traits) */
+export interface EnemyTraits {
+  /** interval초마다 radius 안 아군(자신 제외): 최대 체력 × heal 회복, buffTime초 동안 이동·공격 빈도 배율. fx: 화면 이펙트 키 */
+  aura?: { interval: number; radius: number; heal?: number; buffTime?: number; speed?: number; attackRate?: number; fx?: string };
+  /** 체력 비율이 below 아래면 이동·공격 빈도 배율 */
+  enrage?: { below: number; speed: number; attackRate: number };
+  /** 플레이어와 distance보다 멀면 반투명 (화면만) */
+  cloak?: { distance: number };
+}
+
+/** 적 종류 (data/enemies.json). 키 = 던전·샌드박스 적 그룹의 sprite */
+export interface EnemyTypeDef {
+  name: string;
+  sprite: string;
+  attackSheet: string;
+  boss?: boolean;
+  speed?: number;
+  size?: number;
+  traits?: EnemyTraits;
+  attacks: EnemyAttackDef[];
+}
+
+export const enemyTypes = (enemiesRaw as unknown as { enemies: Record<string, EnemyTypeDef> }).enemies;
+/** 보스 적 종류 ID (던전 검증) */
+export const bossKinds = Object.keys(enemyTypes).filter((k) => enemyTypes[k]!.boss);
 
 /** 적의 위협: 플레이어 체력·회피, 적 종류별 공격 */
 export interface ThreatConfig {
   playerHp: number;
   hitInvuln: number;
+  /** 생존 모듈로 받는 피해를 줄여도 이 배율 아래로는 안 줄어듦 (0~1) */
+  minDamageTaken: number;
+  /** 흡혈(생존 모듈) 초당 상한: 기준(전투력으로 때릴 때의 초당 회복)의 이 배수까지 (여러 마리를 동시에 벨 때 회복이 폭증하지 않게) */
+  lifestealCap: number;
+  /** 흡혈 상한 몫을 이 시간(초)만큼 모아 둠 (한 방형이 큰 한 방으로 한꺼번에 회복) */
+  lifestealBank: number;
   maxMobAttackers: number;
   minWindup: number;
   dodge: { distance: number; duration: number; invuln: number; cooldown: number };
+  /** 기상기: 쓰러진 동안 구르기 키로 바로 일어나 distance만큼 duration초에 굴러 빠져나가고 invuln초 무적. 쿨타임 = 구르기 쿨타임 × cooldownScale */
+  wakeUp: { cooldownScale: number; invuln: number; distance: number; duration: number };
   attacks: Record<string, EnemyAttackDef[]>;
+  /** 던전 기믹이 부르는 공격 (평소 순번에 없음, 키 = 공격 ID) */
+  specialAttacks: Record<string, EnemyAttackDef>;
 }
 
 export interface SandboxConfig {
@@ -141,6 +207,8 @@ export interface SandboxConfig {
     togglePanel: string;
     /** 던전·훈련장에서 정비소로 돌아가기 (던전 중간에 나가도 얻은 아이템은 남음), 던전 완료 화면 닫기 */
     exitToHub: string;
+    /** 던전 결과 화면에서 같은 던전·단계 다시 도전 */
+    retryRun: string;
     /** 구르기 (적의 위협) */
     dodge: string;
     /** 훈련장: 적 공격 켜기/끄기 */
@@ -161,10 +229,14 @@ export interface SandboxConfig {
     cloneLag: number;
     echoDelay: number;
     markDelay: number;
+    /** 소탕 몰이 연출은 이 거리(px)보다 멀리서 끌려오는 적이 있을 때만 (이미 곁에 있는 적까지 매 시전 그리면 번쩍임이 심함) */
+    gatherFxMinDistance: number;
     /** 집속: 추가 적중 사이 간격(초) */
     focusHitInterval: number;
-    /** 회귀 잔상: 갈래가 끝난 뒤 되돌아오기 시작하는 시간(초). 집속 추가 적중이 끝난 뒤여야 함 */
+    /** 연발 검기(예전 회귀 잔상): 갈래가 끝난 뒤 추가 검기를 쏘는 시간(초). 집속 추가 적중이 끝난 뒤여야 함 */
     returnDelay: number;
+    /** 연발 검기: 추가 검기끼리 출발 각도 간격(라디안, 부채꼴로 벌어졌다 대상으로 휘어 듦) */
+    volleySpread: number;
     /** 이중 일섬, 집중 천공: 마지막 타격 뒤 추가 일격까지(초) */
     followUpDelay: number;
     /** 정지 난무, 피니시 폭쇄: 마지막 타격 뒤 반복 시작까지(초). followUpDelay보다 길어야 추가 일격까지 반복함 */
@@ -185,11 +257,11 @@ export interface SandboxConfig {
     blinkTime: number;
     /** 점멸 연참 중 캐릭터 투명도 (그리기용) */
     blinkPlayerAlpha: number;
-    /** 병진 분신의 치명 일격(한 대상에 고정된 돌진일 때)이 보이는 시간(초, 그리기용) */
+    /** 협공 분신의 치명 일격(한 대상에 고정된 돌진일 때)이 보이는 시간(초, 그리기용) */
     lethalTime: number;
-    /** 병진 분신: 본체 직접 타격(관통 난무, 점멸 연참)이 모두 끝난 뒤 분신이 베기까지(초) */
+    /** 협공 분신: 본체 직접 타격(관통 난무, 점멸 연참)이 모두 끝난 뒤 분신이 베기까지(초) */
     parallelDelay: number;
-    /** 병진 분신: 본체 경로에서 옆으로 떨어진 거리(px) */
+    /** 협공 분신: 본체 경로에서 옆으로 떨어진 거리(px) */
     parallelOffset: number;
     /** 부유검: 비검이 도는 속도(라디안/초, 그리기용) */
     orbitSpin: number;
@@ -250,16 +322,24 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   const bound = Object.values(ctl.skillKeys ?? {});
   if (new Set(bound).size !== bound.length) errors.push('sandbox.controls.skillKeys: 같은 키에 스킬이 둘 이상 묶여 있음');
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
-  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
+  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
+  if (typeof ctl.retryRun !== 'string' || !ctl.retryRun) errors.push('sandbox.controls.retryRun가 없음');
   if (typeof ctl.dodge !== 'string' || !ctl.dodge) errors.push('sandbox.controls.dodge가 없음');
   if (typeof ctl.toggleThreat !== 'string' || !ctl.toggleThreat) errors.push('sandbox.controls.toggleThreat가 없음');
   const t = c.threat;
   positive('threat.playerHp', t?.playerHp);
   positive('threat.hitInvuln', t?.hitInvuln);
+  positive('threat.lifestealCap', t?.lifestealCap);
+  positive('threat.lifestealBank', t?.lifestealBank);
+  positive('effects.gatherFxMinDistance', c.effects?.gatherFxMinDistance);
+  if (!(typeof t?.minDamageTaken === 'number' && t.minDamageTaken > 0 && t.minDamageTaken <= 1)) errors.push('threat.minDamageTaken: 0보다 크고 1 이하');
   positive('threat.maxMobAttackers', t?.maxMobAttackers);
   positive('threat.minWindup', t?.minWindup);
   for (const k of ['distance', 'duration', 'invuln', 'cooldown'] as const) positive(`threat.dodge.${k}`, t?.dodge?.[k]);
-  for (const [kind, list] of Object.entries(t?.attacks ?? {})) {
+  for (const k of ['cooldownScale', 'invuln', 'distance', 'duration'] as const) positive(`threat.wakeUp.${k}`, t?.wakeUp?.[k]);
+  const special = Object.entries(t?.specialAttacks ?? {});
+  for (const [id, a] of special) if (a.id !== id) errors.push(`sandbox.threat.specialAttacks.${id}: id가 키와 같아야 함`);
+  for (const [kind, list] of [...Object.entries(t?.attacks ?? {}), ['special', special.map(([, a]) => a)] as [string, EnemyAttackDef[]]]) {
     for (const a of list) {
       const at = `threat.attacks.${kind}.${a.id}`;
       for (const k of ['trigger', 'damage', 'cooldown'] as const) positive(`${at}.${k}`, a[k]);
@@ -272,7 +352,14 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
         positive(`${at}.width`, a.width);
       }
       if (a.shape === 'ring' && !((a.radius ?? 0) > (a.inner ?? -1) && (a.inner ?? -1) >= 0)) errors.push(`sandbox.${at}: ring은 radius > inner >= 0`);
-      if (!['circle', 'cone', 'line', 'ring'].includes(a.shape)) errors.push(`sandbox.${at}.shape는 circle·cone·line·ring`);
+      if (!['circle', 'cone', 'line', 'ring', 'safe'].includes(a.shape)) errors.push(`sandbox.${at}.shape는 circle·cone·line·ring·safe`);
+      if (a.shape === 'safe' && !((a.holes ?? 0) >= 1 && (a.holeRadius ?? 0) > 0)) errors.push(`${at}: safe는 holes >= 1, holeRadius > 0`);
+      if (a.volley && !(a.volley.interval >= 0 && (a.volley.pattern === 'checker' ? (a.volley.spacing ?? 0) > 0 && (a.volley.size ?? 0) >= 1 : a.volley.count >= 1))) errors.push(`${at}.volley: count >= 1 (checker는 spacing > 0, size >= 1), interval >= 0`);
+      if (a.persist !== undefined && !(a.persist > 0 && (a.hazardDamage ?? 0) > 0 && (a.hazardInterval ?? 0) > 0)) errors.push(`${at}: persist는 hazardDamage·hazardInterval과 함께 (모두 0보다 큼)`);
+      if (a.track !== undefined && !(a.track > 0 && a.track < a.windup)) errors.push(`${at}.track: 0보다 크고 windup보다 작게 (고정된 뒤 피할 시간)`);
+      if (a.summon && !enemyTypes[a.summon.type]) errors.push(`${at}.summon.type ${a.summon.type}가 enemies.json에 없음`);
+      if (a.followUp && !list.some((b) => b.id === a.followUp)) errors.push(`${at}.followUp ${a.followUp}가 같은 적의 공격에 없음`);
+      if (a.knockdown !== undefined && !(a.knockdown > 0 && a.knockdown <= 3)) errors.push(`${at}.knockdown: 0보다 크고 3초 이하`);
       if (a.repeat !== undefined && !(Number.isInteger(a.repeat) && a.repeat >= 1)) errors.push(`sandbox.${at}.repeat는 1 이상 정수`);
     }
   }
@@ -298,7 +385,8 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   return errors;
 }
 
-export const sandboxConfig = raw as SandboxConfig;
+/** 적 공격은 data/enemies.json에서 (적 종류 → 공격 목록) */
+export const sandboxConfig = { ...(raw as unknown as SandboxConfig), threat: { ...(raw as unknown as SandboxConfig).threat, attacks: Object.fromEntries(Object.entries(enemyTypes).map(([id, t]) => [id, t.attacks])) } } as SandboxConfig;
 
 /** "#rrggbb" → 0xrrggbb */
 export function colorOf(config: SandboxConfig, key: string): number {

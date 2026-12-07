@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_wave",
+  "source": "1309",
+  "raw": "assets/raw/1309_fx_enemy_wave.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 6,
+  "density": 2
+}

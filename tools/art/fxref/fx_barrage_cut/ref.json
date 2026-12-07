@@ -1,0 +1,9 @@
+{
+  "name": "fx_barrage_cut",
+  "source": "592",
+  "raw": "assets/raw/592_fx_barrage_cut.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_buff",
+  "source": "1308",
+  "raw": "assets/raw/1308_fx_enemy_buff.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

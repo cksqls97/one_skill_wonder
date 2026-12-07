@@ -2,6 +2,9 @@ import { BEHAVIORS } from '../combat/behaviors';
 import { SKILL_STAT_IDS, STAT_RULES } from '../modifiers/statRules';
 import type { BehaviorType, ItemDef, ModifierDef, RawGameData, SetDef, SkillDef, StatId, UltimateCore } from './types';
 
+/** 모듈 부위 그룹 ID (data/slots.json groups, 장비 슬롯마다 붙는 소켓) */
+export const MODULE_GROUP = 'module';
+
 /**
  * 데이터 검증. 문제가 있으면 사람이 읽을 수 있는 오류 목록을 돌려줍니다.
  * 기획 규칙(세트 1피스는 기본 능력치만, 무기 그룹은 세트 없음 등)도 여기서 강제합니다.
@@ -162,6 +165,62 @@ export function validateGameData(raw: RawGameData): string[] {
   validateWeaponRoles(raw, err);
   validateUltimates(raw, err);
 
+  // 등급 (data/grades.json)
+  const gf = raw.grades;
+  const breakthroughCount = gf.grades.filter((g, i) => i > 0 && g.breakthrough).length;
+  checkUnique('등급', gf.grades.map((g) => g.id));
+  if (gf.grades.length < 2) err('등급: 2개 이상 필요함');
+  if (gf.grades[0] && (gf.grades[0].breakthrough || gf.grades[0].attack !== 0)) err('등급: 첫 등급(일반)은 돌파가 아니고 attack 0이어야 함');
+  gf.grades.forEach((g, i) => {
+    if (!/^#[0-9a-fA-F]{6}$/.test(g.color)) err(`등급 ${g.id}: color는 #rrggbb`);
+    if (i > 0 && !(g.attack > gf.grades[i - 1]!.attack)) err(`등급 ${g.id}: attack은 앞 등급보다 커야 함`);
+  });
+  const aw = gf.awakening;
+  if (!aw || !(aw.share >= 0 && aw.share < 1)) err('등급: awakening.share는 0 이상 1 미만');
+  for (const pair of aw?.pairs ?? []) {
+    if (pair.slotGroups.length < 2) err(`각성 묶음 ${pair.id}: 그룹이 2개 이상이어야 함`);
+    for (const gid of pair.slotGroups) {
+      const g = raw.slots.groups.find((x) => x.id === gid);
+      if (!g) err(`각성 묶음 ${pair.id}: 알 수 없는 장비 그룹 ${gid}`);
+      else if (gid === MODULE_GROUP || g.setTiers.length > 0) err(`각성 묶음 ${pair.id}: ${gid}는 모듈이나 세트 그룹이라 묶음에 넣을 수 없음 (세트는 세트 피스로 각성)`);
+    }
+  }
+  if (!(gf.stepGain > 1) || !(gf.breakthroughGain > 1) || !(gf.stepGainRange[0] < gf.stepGainRange[1])) err('등급: stepGain·breakthroughGain > 1, stepGainRange [최소, 최대]');
+  /** 돌파 수정자: 단계 수가 돌파 등급 수 이하, 능력치·형태 변화 파라미터만 (새 형태 변화는 붙이지 않음) */
+  const checkBreakthrough = (where: string, levels: ModifierDef[][]) => {
+    if (levels.length > breakthroughCount) err(`${where}: 돌파 단계 ${levels.length}개 > 돌파 등급 ${breakthroughCount}개`);
+    levels.forEach((mods, i) =>
+      mods.forEach((m, j) => {
+        const w = `${where} 돌파 ${i + 1}[${j}]`;
+        checkModifier(w, m);
+        if (m.kind === 'behavior') err(`${w}: 돌파에는 새 형태 변화를 붙일 수 없음 (능력치·형태 변화 파라미터만)`);
+        if (m.kind === 'stat' && m.stat === 'attack') err(`${w}: 공격력은 등급 attack으로 오름 (돌파에 넣지 않음)`);
+      }),
+    );
+  };
+  for (const item of raw.items) if (item.breakthrough) checkBreakthrough(`아이템 ${item.id}`, item.breakthrough);
+  // 모듈: 등급마다 수치 배율(1부터 커짐), 모듈은 모듈 부위(그룹 module)에만, 세트·방향·돌파 없음, 유틸리티 능력치는 global만
+  const ms = gf.moduleScale;
+  if (!(Array.isArray(ms) && ms.length === gf.grades.length && ms[0] === 1 && ms.every((x, i) => i === 0 || x > ms[i - 1]!))) err(`등급: moduleScale은 등급 수(${gf.grades.length})만큼, 1부터 커지는 수`);
+  const moduleSlotTypes = new Set(raw.slots.slots.filter((s) => s.group === MODULE_GROUP).map((s) => s.slotType));
+  for (const item of raw.items) {
+    const w = `아이템 ${item.id}`;
+    const inModuleSlot = moduleSlotTypes.has(item.slotType);
+    if (!!item.module !== inModuleSlot) err(`${w}: 모듈(module)은 모듈 부위에만, 모듈 부위에는 모듈만`);
+    if (item.module) {
+      if (!['fire', 'guard', 'farm'].includes(item.module.kind)) err(`${w}: module.kind는 fire·guard·farm`);
+      // 모듈 하나에 효과 하나 (모듈마다 개성이 뚜렷하게, 2026-12-04)
+      if (item.modifiers.length !== 1) err(`${w}: 모듈은 효과(modifiers) 하나만`);
+      if (item.setId || item.direction || item.breakthrough) err(`${w}: 모듈에는 세트·강화 방향·돌파가 없음`);
+    }
+  }
+  for (const set of raw.sets) {
+    for (const [tier, levels] of Object.entries(set.breakthrough ?? {})) {
+      if (!set.tiers[tier]) err(`세트 ${set.id}: breakthrough의 ${tier}피스 단계가 tiers에 없음`);
+      checkBreakthrough(`세트 ${set.id} ${tier}피스`, levels);
+    }
+  }
+
   // 세트
   for (const set of raw.sets) {
     const where = `세트 ${set.id}`;
@@ -315,8 +374,8 @@ function validateUltimates(raw: RawGameData, err: (msg: string) => void): void {
     if (!(u[k] > 0)) err(`ultimates.${k}는 0보다 커야 함`);
   if (!(u.hitJitter >= 0)) err('ultimates.hitJitter는 0 이상');
   const pf = u.patternFeel;
-  if (!pf || !(pf.hitEmphasis >= 1 && pf.finishEmphasis >= 1 && pf.hitRingRadius > 0 && pf.finishRingDelay > 0) || !Array.isArray(pf.finishRings) || pf.finishRings.some((r) => !(r > 0)))
-    err('ultimates.patternFeel: hitEmphasis·finishEmphasis는 1 이상, hitRingRadius·finishRingDelay·finishRings는 0보다 커야 함');
+  if (!pf || !(pf.hitEmphasis >= 1 && pf.finishEmphasis >= 1 && pf.hitRingRadius > 0 && pf.finishRingDelay > 0 && pf.finishOthersScale > 0 && pf.finishOthersScale <= 1) || !Array.isArray(pf.finishRings) || pf.finishRings.some((r) => !(r > 0)))
+    err('ultimates.patternFeel: hitEmphasis·finishEmphasis는 1 이상, hitRingRadius·finishRingDelay·finishRings는 0보다 커야 함, finishOthersScale은 0~1');
   const checkCore = (ult: UltimateCore, where: string) => {
     if (!ult.fx || !ult.finishFx) err(`${where}: fx, finishFx가 필요함`);
     const p = ult.pattern;
@@ -391,7 +450,7 @@ function validateUltimates(raw: RawGameData, err: (msg: string) => void): void {
       if (!(Array.isArray(p.waves) && p.waves.length >= 1 && p.waves.every((n) => Number.isInteger(n) && n >= 1))) err(`${where}: pattern.waves는 1 이상의 정수 목록`);
     } else if (p.type === 'phantom') {
       share();
-      positive('duration', 'interval', 'dashTime', 'overshoot', 'reachScale');
+      positive('duration', 'interval', 'dashTime', 'overshoot', 'minTravel', 'reachScale');
     } else err(`${where}: 알 수 없는 pattern.type`);
   };
   if (!u.base) err('ultimates.base(기본 궁극기)가 없음');

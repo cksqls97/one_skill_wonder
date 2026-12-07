@@ -1,6 +1,6 @@
 import manifestRaw from '../../../public/assets/sprites/manifest.json';
 import visualsRaw from '../../../data/visuals.json';
-import type { SandboxConfig } from '../sim/config';
+import { enemyTypes, type SandboxConfig } from '../sim/config';
 
 /**
  * 화면 설정 (data/visuals.json)과 스프라이트 목록 (public/assets/sprites/manifest.json, tools/art/process.mjs가 생성).
@@ -19,6 +19,8 @@ export interface SheetMeta {
   originY?: number;
   /** 그림 밀도: 게임 좌표 1칸에 도트 몇 개 (없으면 1). 화면은 1/밀도 크기로 그림 */
   density?: number;
+  /** 반복 이펙트의 초당 프레임 (pixelfx 시트: 예전 그림의 한 바퀴 시간에 맞춤, 없으면 visuals.json fxFps) */
+  fps?: number;
 }
 export type Manifest = Record<string, SheetMeta>;
 
@@ -63,7 +65,8 @@ export interface CastFxDef {
 export interface UltimateShowConfig {
   dim: { color: string; alpha: number; fade: number; hold: number };
   shake: { hit: number; finish: number; finishMs: number };
-  flash: { color: string; ms: number };
+  /** 마무리 섬광: alpha = 처음 진하기 (1이면 화면이 하얗게 덮임) */
+  flash: { color: string; ms: number; alpha: number };
   hitstop: { scale: number; ms: number };
   /** 시전 시간 동안 캐릭터 동작 반복 횟수 */
   motionRepeat: number;
@@ -232,6 +235,13 @@ export interface VisualsConfig {
     prefix: string;
     idleFps: number;
     runFps: number;
+    /** 달리기 한 바퀴(두 걸음)에 나아가는 거리(px): 재생 속도를 이동 속도에 맞춤 */
+    runCycleDistance: number;
+    /** 구르기 동작 (시트가 없으면 dash) */
+    dodgeMotion: string;
+    /** 피격이상 동작(wakeup 시트): 쓰러지는 시간, 일어나는 동작 시간(초) */
+    wakeFallTime: number;
+    wakeRiseTime: number;
     bodyHeight: number;
     skillMotions: Record<string, string>;
     skillMotionRepeat?: Record<string, number>;
@@ -252,8 +262,51 @@ export interface VisualsConfig {
     hurtTint: string;
     hitShake: number;
     hitShakeMs: number;
+    /** 흡혈 회복 숫자 색, healInterval초마다 모아서 한 번 (1 미만이면 다음으로 넘김) */
+    healColor: string;
+    healInterval: number;
+    /** 위험 지대(불길·지뢰·회전 빔·충격파): 채움 진하기, 공격 ID별 반복 그림(이펙트 키) */
+    hazardAlpha: number;
+    hazardFx: Record<string, string>;
+    /** 안전지대(safe) 빈 원 색 */
+    safeColor: string;
+    /** 위장(cloak) 적이 멀 때 투명도 */
+    cloakAlpha: number;
+    /** 적 이펙트 이벤트 키(sim) → 이펙트 키(fx), 없으면 같은 키 */
+    enemyFx: Record<string, string>;
+    /**
+     * 적 공격 판정 이펙트: 예고 자리에 실제 공격이 떨어짐. duration 이펙트 재생(초), flash 판정 범위가 flashSeconds초 동안 밝게 번쩍(flashColor, flashAlpha),
+     * fx 모양별 이펙트 키(V.fx), byAttack 공격 ID별 이펙트 키(모양별보다 우선), bossShake·bossShakeMs 보스 공격 판정 흔들림
+     */
+    impact: {
+      duration: number;
+      flashColor: string;
+      flashAlpha: number;
+      flashSeconds: number;
+      /** 잡몹 공격의 번쩍임 진하기 배율 (보스 공격보다 약하게, 무리가 동시에 쳐도 화면이 하얗게 덮이지 않게) */
+      mobFlashScale: number;
+      fx: Record<'circle' | 'ring' | 'cone' | 'line', string>;
+      byAttack: Record<string, string>;
+      bossShake: number;
+      bossShakeMs: number;
+      /** 채워진 그림은 이 반지름까지만, outlineFx(고리 그림)는 범위 그대로 */
+      maxFxRadius: number;
+      outlineFx: string[];
+      /** 번쩍임: 범위 넓이가 이보다 크면 옅게 */
+      flashAreaCap: number;
+    };
   };
   shadow: { alpha: number; widthRatio: number; heightRatio: number };
+  /** 눈 피로 줄이기: 이펙트 밀도 감쇠, 타격 이펙트·흰빛·피해 숫자 상한, 깜빡임 빠르기 */
+  /** 돌파 등급 이펙트 단계: 형태 변화 그림(keys → 출처)이 출처의 돌파 단계마다 커지고 진해짐 */
+  breakthroughFx: { scalePerLevel: number; alphaPerLevel: number; keys: Record<string, 'armor' | 'accessory' | 'weapon'> };
+  eyeComfort: { fxSoftCap: number; fxCoverCap: number; fxMinScale: number; hitFxMax: number; hitFxPerWindow: number; hitFxWindowMs: number; flashMax: number; damageNumbersPerSecond: number; blinkHz: number };
+  /** HUD 틀을 선명한 도형으로 (스킬 슬롯·체력바) */
+  crispUi: { slotFill: string; slotReady: string; slotCooldown: string; slotActive: string; slotEmpty: string; slotRadius: number; barFill: string; barBorder: string };
+  /** 보스 체력바: 여러 줄(×N), 줄마다 색, 깎인 만큼 흰 잔상, 전체 막대에 단계 표시, 무력화 게이지 */
+  bossBar: { width: number; height: number; lines: number; colors: string[]; trailColor: string; trailSpeed: number; totalHeight: number; totalColor: string; phaseMarkColor: string; groggyLabel: string; groggyBlinkHz: number };
+  /** 타격감 (그림만): 맞은 적 순간 정지·흰 번쩍임·밀림, 공격 방향 불꽃 + 작은 충격파 */
+  hitFeel: { hitstopMs: number; flashMs: number; flashEveryMs: number; flashAlpha: number; heavyRatio: number; knockback: number; heavyKnockback: number; sparkRadius: number; ringRadius: number; fxEveryMs: number; fxDuration: number; minScale: number; maxScale: number };
   /** 이펙트 키(sim 도형의 key) → 스프라이트 */
   fx: Record<string, FxDef>;
   /** 그리지 않을 이펙트 키 (다른 연출이 대신 보여줌) */
@@ -311,6 +364,19 @@ export interface VisualsConfig {
     top: number;
     columns: Record<'left' | 'mid' | 'right', number[]>;
     colors: Record<HubColor, string>;
+    /**
+     * 장비 아이콘: 부위 아이콘(slotIcons, 부위 slotType → 시트 키)을 아이템 색으로 물들임.
+     * 무기·보조무기와 스킬 세트 = skillTints[스킬], 상황 세트 = setTints[세트], 단일 장비 = singleTint. dungeonBanners: 던전 ID → 카드 그림 시트 키
+     */
+    items: {
+      slotIcons: Record<string, string>;
+      skillTints: Record<string, string>;
+      setTints: Record<string, string>;
+      singleTint: string;
+      /** 모듈 갈래 색 (fire 화력 · guard 생존 · farm 파밍) */
+      moduleTints: Record<'fire' | 'guard' | 'farm', string>;
+      dungeonBanners: Record<string, string>;
+    };
   };
   /** 던전 드랍 표시: 이름이 나온 자리에서 rise만큼 떠오르며 duration초 뒤 사라짐, 여러 개면 stagger초 간격 */
   drops: {
@@ -335,6 +401,31 @@ export interface VisualsConfig {
     cardHeight: number;
     cardGap: number;
     cardRevealSeconds: number;
+    /** 던전 기믹 화면 (분열 정예·송신기·드론 색, 보호막 원, 연결선, 그로기 게이지, 물결 화살표) */
+    gimmick: {
+      splitterTint: string;
+      transmitterTint: string;
+      droneTint: string;
+      shieldColor: string;
+      shieldAlpha: number;
+      tetherColor: string;
+      groggyColor: string;
+      groggyTint: string;
+      shieldNumberColor: string;
+      surgeArrowColor: string;
+      surgeArrowSeconds: number;
+      gaugeHeight: number;
+      shake: number;
+      shakeMs: number;
+    };
+  };
+  /**
+   * 외형 (2026-12-05): 고를 수 있는 캐릭터(시트 이름 앞부분 prefix가 다른 그림 묶음)와 염색.
+   * regions: 염색 영역마다 그 영역에 속한 팔레트 색 (주색·보조·네온), regionNames: 화면에 보일 영역 이름. dyes: 염색에 고를 수 있는 색
+   */
+  appearance: {
+    characters: { id: string; name: string; prefix: string; pending?: boolean; regions: Record<'main' | 'sub' | 'neon', string[]>; regionNames: Record<'main' | 'sub' | 'neon', string> }[];
+    dyes: { name: string; color: string }[];
   };
 }
 
@@ -346,6 +437,18 @@ export type HubColor = (typeof HUB_COLORS)[number];
 
 export const manifest = manifestRaw as unknown as Manifest;
 export const visualsConfig = visualsRaw as VisualsConfig;
+
+/**
+ * 적 종류(data/enemies.json)의 그림을 화면 설정에 연결. 아직 그림이 없는 종류는 임시로 1단계 적 그림
+ * (보스는 검귀, 나머지는 깡패)을 쓰고 missingEnemyArt에 남김
+ */
+export const missingEnemyArt: string[] = [];
+for (const [id, t] of Object.entries(enemyTypes)) {
+  const has = !!manifest[`${t.sprite}_idle_walk_down`] && ['down', 'right', 'up'].some((d) => manifest[`${t.attackSheet}_${d}`]);
+  if (!has) missingEnemyArt.push(id);
+  visualsConfig.enemies.sprites[id] ??= has ? t.sprite : t.boss ? 'enemy_boss' : 'enemy_melee';
+  visualsConfig.enemies.attackSheets[id] ??= has ? t.attackSheet : t.boss ? 'enemy_boss_slash' : 'enemy_melee_attack';
+}
 
 /** 시트의 그림 밀도 (게임 좌표 1칸에 도트 몇 개). 그림을 게임 좌표 크기로 그리려면 1/밀도로 줄임 */
 export const densityOf = (key: string): number => manifest[key]?.density ?? 1;
@@ -410,6 +513,17 @@ export function validateVisuals(
   for (const motion of motions) for (const dir of DIRECTIONS) need(playerSheet(v, motion, dir), 'character', `player.${motion}`);
   for (const id of skillIds) if (!v.player.skillMotions[id]) errors.push(`player.skillMotions: 스킬 ${id}의 동작 없음`);
   if (!(v.player.bodyHeight > 0)) errors.push('player.bodyHeight는 0보다 커야 함');
+  if (!(v.player.wakeFallTime > 0 && v.player.wakeRiseTime > 0)) errors.push('player.wakeFallTime·wakeRiseTime은 0보다 커야 함');
+  // 외형: 캐릭터마다 기본 동작 시트(idle·run·스킬 동작 × 기본 방향)가 있어야 함, 영역 색은 #rrggbb
+  const isHex = (c: string) => /^#[0-9a-f]{6}$/i.test(c);
+  if (!v.appearance.characters.length) errors.push('appearance.characters가 비어 있음');
+  if (v.appearance.characters[0] && v.appearance.characters[0].prefix !== 'player') errors.push('appearance.characters[0](기본 캐릭터)의 prefix는 player');
+  for (const ch of v.appearance.characters) {
+    // pending: 그림을 아직 만드는 중 (고를 수 없고 시트 검사도 건너뜀)
+    if (!ch.pending) for (const motion of motions) for (const dir of DIRECTIONS) need(`${ch.prefix}_${motion}_${dir}`, 'character', `appearance.${ch.id}.${motion}`);
+    for (const [r, list] of Object.entries(ch.regions)) for (const c of list) if (!isHex(c)) errors.push(`appearance.${ch.id}.regions.${r}: 색은 #rrggbb (${c})`);
+  }
+  for (const d of v.appearance.dyes) if (!isHex(d.color)) errors.push(`appearance.dyes: 색은 #rrggbb (${d.color})`);
   for (const id of v.player.faceMoveSkills ?? []) if (!skillIds.includes(id)) errors.push(`player.faceMoveSkills: 알 수 없는 스킬 ${id}`);
   if (v.player.faceMoveSkills?.length && !(v.player.faceHitWindow! > 0)) errors.push('player.faceHitWindow는 0보다 커야 함 (faceMoveSkills가 있을 때)');
   for (const [id, n] of Object.entries(v.player.skillMotionRepeat ?? {})) {
@@ -503,6 +617,9 @@ export function validateVisuals(
     errors.push('camera: followLerp·dashLerp 0 초과 1 이하, dashHold·focusMaxOffset >= 0, focusWeight 0~1');
   const fo = v.fxOpacity;
   if (!fo || !Array.isArray(fo.levels) || fo.levels.length === 0 || !fo.levels.every((x) => x > 0 && x <= 1)) errors.push('fxOpacity.levels: 0 초과 1 이하 값 1개 이상');
+  const bf = v.breakthroughFx;
+  if (!bf || !(bf.scalePerLevel >= 0 && bf.alphaPerLevel >= 0) || !Object.values(bf.keys ?? {}).every((x) => ['armor', 'accessory', 'weapon'].includes(x))) errors.push('breakthroughFx: scalePerLevel·alphaPerLevel 0 이상, keys 값은 armor·accessory·weapon');
+  for (const k of Object.keys(bf?.keys ?? {})) if (!v.fx[k]) errors.push(`breakthroughFx.keys: fx에 없는 키 ${k}`);
   const bcl = v.bossClarity;
   if (!bcl || !(bcl.coverAlpha >= 0 && bcl.coverAlpha <= 1) || !Array.isArray(bcl.outlineKinds) || !isColor(bcl.outlineColor) || ![bcl.outlineStrength, bcl.outlineDistance, bcl.outlineQuality].every((x) => x > 0) || !(bcl.outlineAlpha > 0 && bcl.outlineAlpha <= 1))
     errors.push('bossClarity: coverAlpha·outlineAlpha 0~1, outlineKinds 배열, outlineColor #rrggbb, outlineStrength·outlineDistance·outlineQuality > 0');
@@ -514,6 +631,7 @@ export function validateVisuals(
   if (!(u.hitstop.scale > 0 && u.hitstop.scale <= 1) || !(u.hitstop.ms >= 0)) errors.push('ultimate.hitstop: scale 0 초과 1 이하, ms >= 0');
   if (!(Number.isInteger(u.motionRepeat) && u.motionRepeat >= 1)) errors.push('ultimate.motionRepeat는 1 이상의 정수');
   if (!isColor(u.flash.color) || !isColor(u.banner.color) || !isColor(u.banner.subColor)) errors.push('ultimate: 색은 #rrggbb');
+  if (!(u.flash.alpha > 0 && u.flash.alpha <= 1)) errors.push('ultimate.flash.alpha: 0보다 크고 1 이하');
   for (const lvl of ['hit', 'finish']) {
     const im = u.impacts?.[lvl];
     if (!im || !(im.shake >= 0 && im.ms >= 0 && im.hitstopMs >= 0)) errors.push(`ultimate.impacts.${lvl}: shake·ms·hitstopMs는 0 이상`);
@@ -559,6 +677,14 @@ export function validateVisuals(
   for (const c of HUB_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(hub.colors[c] ?? '')) errors.push(`hub.colors.${c}는 #rrggbb`);
   if (!(hub.fontSize > 0 && hub.titleSize > 0 && hub.rowHeight >= hub.fontSize)) errors.push('hub: fontSize·titleSize > 0, rowHeight >= fontSize');
   if (!(hub.top >= 0 && hub.top < v.view.height)) errors.push('hub.top이 화면 밖');
+  const hexOk = (c: unknown) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+  const it = hub.items;
+  if (!it) errors.push('hub.items 필요');
+  else {
+    for (const [k, c] of [...Object.entries(it.skillTints), ...Object.entries(it.setTints), ...Object.entries(it.moduleTints ?? {}), ['singleTint', it.singleTint] as const]) if (!hexOk(c)) errors.push(`hub.items ${k}: #rrggbb`);
+    for (const k of ['fire', 'guard', 'farm']) if (!it.moduleTints?.[k as 'fire']) errors.push(`hub.items.moduleTints.${k} 필요`);
+    for (const [k, key] of [...Object.entries(it.slotIcons), ...Object.entries(it.dungeonBanners)]) if (typeof key !== 'string' || !key) errors.push(`hub.items ${k}: 시트 키 필요`);
+  }
   for (const [name, col] of Object.entries(hub.columns)) {
     const [x = -1, w = 0] = col;
     if (!(col.length === 2 && x >= 0 && w > 0 && x + w <= v.view.width)) errors.push(`hub.columns.${name}: [x, 폭]이 화면 안이어야 함`);
@@ -573,6 +699,13 @@ export function validateVisuals(
   const tv = v.threat;
   for (const k of ['telegraphColor', 'hpColor', 'hpBackColor', 'hurtTint'] as const) if (!/^#[0-9a-fA-F]{6}$/.test(tv[k])) errors.push(`threat.${k}는 #rrggbb`);
   if (!(tv.hpBarWidth > 0 && tv.hpBarHeight > 0 && tv.hpBarGap >= 0 && tv.fillAlpha >= 0 && tv.outlineAlpha >= 0 && tv.hitShake >= 0 && tv.hitShakeMs >= 0)) errors.push('threat: 크기는 0보다, 나머지는 0 이상');
+  if (!(tv.healInterval > 0 && typeof tv.healColor === 'string')) errors.push('threat.healInterval > 0, healColor 필요');
+  const im = tv.impact;
+  if (!(im && im.duration > 0 && im.flashSeconds >= 0 && im.flashAlpha >= 0 && im.bossShake >= 0 && im.bossShakeMs >= 0)) errors.push('threat.impact: duration > 0, 나머지 0 이상');
+  for (const key of [...Object.values(im?.fx ?? {}), ...Object.values(im?.byAttack ?? {})]) if (!v.fx[key]) errors.push(`threat.impact: 이펙트 키 ${key}가 fx에 없음`);
+  for (const shape of ['circle', 'ring', 'cone', 'line'] as const) if (!im?.fx?.[shape]) errors.push(`threat.impact.fx.${shape} 필요`);
+  for (const key of [...Object.values(tv.hazardFx ?? {}), ...Object.values(tv.enemyFx ?? {})]) if (!v.fx[key]) errors.push(`threat: 이펙트 키 ${key}가 fx에 없음`);
+  if (!(tv.hazardAlpha >= 0 && typeof tv.safeColor === 'string')) errors.push('threat.hazardAlpha >= 0, safeColor 필요');
   for (const [kind, sheet] of Object.entries(v.enemies.attackSheets)) {
     if (!['down', 'right', 'up'].some((d) => manifest[`${sheet}_${d}`])) errors.push(`enemies.attackSheets.${kind}: 시트 ${sheet}_down/right/up이 없음`);
   }
@@ -580,5 +713,10 @@ export function validateVisuals(
   if (!(rn.bannerDuration > 0 && rn.phaseShake >= 0 && rn.phaseShakeMs >= 0 && rn.cardRevealSeconds >= 0)) errors.push('run: bannerDuration > 0, phaseShake·phaseShakeMs·cardRevealSeconds >= 0');
   if (!/^#[0-9a-fA-F]{6}$/.test(rn.eliteTint)) errors.push('run.eliteTint는 #rrggbb');
   if (!(rn.cardWidth > 0 && rn.cardHeight > 0 && rn.cardGap >= 0)) errors.push('run: cardWidth·cardHeight > 0, cardGap >= 0');
+  const gm = rn.gimmick;
+  for (const k of ['splitterTint', 'transmitterTint', 'droneTint', 'shieldColor', 'tetherColor', 'groggyColor', 'groggyTint', 'shieldNumberColor', 'surgeArrowColor'] as const) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(gm?.[k] ?? '')) errors.push(`run.gimmick.${k}는 #rrggbb`);
+  }
+  if (!(gm && gm.shieldAlpha > 0 && gm.surgeArrowSeconds > 0 && gm.gaugeHeight > 0 && gm.shake >= 0 && gm.shakeMs >= 0)) errors.push('run.gimmick: shieldAlpha·surgeArrowSeconds·gaugeHeight > 0, shake·shakeMs >= 0');
   return errors;
 }

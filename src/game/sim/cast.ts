@@ -106,7 +106,7 @@ export class CastContext {
   chaseTarget: SimEnemy | undefined;
   /** 관통 난무가 뚫고 지나가는 대상 (돌진 시작 때 정함) */
   rushTarget: SimEnemy | undefined;
-  /** 본체 직접 타격(관통 난무, 점멸 연참)이 모두 끝나는 월드 시각. 병진 분신은 이 뒤에 그 피해를 반복 */
+  /** 본체 직접 타격(관통 난무, 점멸 연참)이 모두 끝나는 월드 시각. 협공 분신은 이 뒤에 그 피해를 반복 */
   directUntil = 0;
   /** 검진 포위: 포위할 대상을 고르는 함수 (있으면 비검이 플레이어 대신 대상 주변을 돎) */
   encircleTarget: (() => SimEnemy | undefined) | undefined;
@@ -251,6 +251,13 @@ class CastTracker implements Effect {
 
 /** 베기·찌르기 타격 표시 크기 (맞은 적 반지름 대비) */
 const ARC_MARK_SCALE = 1.8;
+/** 발도: 맞은 적 몸 위 베인 자국 크기 (몸 반지름 배), 캐릭터 앞 초승달의 기본 길이(기본 사거리 배)·벌어진 각·보이는 시간(초) */
+const IAIDO_MARK_SCALE = 2.4;
+/** 부유검: 비검이 꽂힌 적 몸 위 타격 크기 (몸 반지름 배) */
+const ORBIT_MARK_SCALE = 1.7;
+const IAIDO_SWING_REACH = 0.55;
+const IAIDO_SWING_SPREAD = (150 * Math.PI) / 180;
+const IAIDO_SWING_TIME = 0.32;
 /** 타격 표시 흩뜨림: 타격마다 돌리는 각도(황금각, 같은 자리가 겹치지 않게)와 세로 납작함(3/4 시점) */
 const JITTER_STEP = 2.4;
 const JITTER_FLATTEN = 0.7;
@@ -315,18 +322,25 @@ export function performAreaHit(ctx: CastContext, origin: Vec, damageScale: numbe
     const from = ctx.dashPath?.from ?? origin;
     visual = { shape: 'line', x1: from.x, y1: from.y, x2: origin.x, y2: origin.y, width: rt.width, color, alpha: 0.7 };
   } else if (rt.kind === 'orbit') {
-    visual = { shape: 'circle', x: origin.x, y: origin.y, radius: rt.radius, color, alpha: 0.15, outline: true };
+    // 부유검 (2026-12-05): 비검이 꽂힌 적 몸 위에 타격 (예전: 캐릭터 둘레 옅은 원뿐이라 보스에 남는 것이 없었음)
+    visual = first
+      ? { shape: 'circle', x: first.x, y: first.y, radius: first.radius * ORBIT_MARK_SCALE, angle, color, alpha: 0.95, body: { enemyId: first.id, lift: 1 } }
+      : { shape: 'circle', x: origin.x, y: origin.y, radius: rt.radius, color, alpha: 0.15, outline: true };
   } else if (rt.kind === 'line') {
-    const end = { x: origin.x + Math.cos(angle) * rt.length, y: origin.y + Math.sin(angle) * rt.length };
-    visual = { shape: 'line', x1: origin.x, y1: origin.y, x2: end.x, y2: end.y, width: rt.width, color, alpha: 0.7 };
+    // 발도 (2026-12-05): 선(레이저처럼 보임) 대신 맞은 적 몸 위에 베인 자국. 캐릭터 앞에는 칼을 뽑으며 긋는 가로 초승달을 따로 그림(아래 _swing)
+    visual = first
+      ? { shape: 'circle', x: first.x, y: first.y, radius: first.radius * IAIDO_MARK_SCALE, angle, color, alpha: 0.95, body: { enemyId: first.id, lift: 1 } }
+      : { shape: 'cone', x: origin.x, y: origin.y, radius: rt.length * IAIDO_SWING_REACH, angle, spread: IAIDO_SWING_SPREAD, color, alpha: 0.6 };
   } else if (rt.kind === 'arc') {
     // 베기·찌르기: 맞은 적의 몸 위에 그림 (캐릭터 발밑 기준 부채꼴로 그리면 위로 벨 때 캐릭터 머리에 겹쳐 보임)
     visual = first
       ? { shape: 'circle', x: first.x + jx * first.radius, y: first.y + jy * first.radius, radius: first.radius * ARC_MARK_SCALE, angle: markAngle, color, alpha: 0.9, body: { enemyId: first.id, lift: 1 } }
       : { shape: 'cone', x: origin.x, y: origin.y, radius: rt.radius, angle, spread: (rt.angleDeg * Math.PI) / 180, color, alpha: 0.45 };
   } else {
-    // 회전 등: 범위 배율(areaScale)만큼 이펙트도 커짐 (타격 범위와 같은 비율)
-    visual = { shape: 'circle', x: origin.x, y: origin.y, radius: rt.radius * ctx.areaScale, color, alpha: 0.3 };
+    // 회전 등: 범위 배율(areaScale)만큼 커지고, 가장 가까운 대상까지 닿게 (그림이 실제로 닿는 거리와 같게. 가장 먼 대상까지 키우면
+    // 다수기 연사에서 화면 가운데를 큰 소용돌이가 계속 덮어 눈이 피로함)
+    const nearest = [...targets].sort((a, b) => Math.hypot(a.x - origin.x, a.y - origin.y) - Math.hypot(b.x - origin.x, b.y - origin.y))[0];
+    visual = { shape: 'circle', x: origin.x, y: origin.y, radius: reachOf(origin, nearest ? [nearest] : [], rt.radius * ctx.areaScale, ctx.range), color, alpha: 0.3 };
   }
   const hit: AreaHit = { origin, radius: ctx.range, targets, damage: ctx.hitDamage * damageScale, bonus: [], visual };
   for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].modifyAreaHit?.(ctx, b.params, hit);
@@ -344,10 +358,13 @@ export function performAreaHit(ctx: CastContext, origin: Vec, damageScale: numbe
   ctx.flash(hit.visual);
   // 캐릭터 쪽 휘두르기: 본체 타격(분신·잔영 제외)마다 캐릭터 앞 가슴 높이에 공격 방향으로 큰 궤적 (맞은 적이 없어도)
   if (rt.kind === 'arc' && source === 'hit')
-    ctx.flash({ shape: 'cone', x: origin.x, y: origin.y, radius: rt.radius, angle, spread: (rt.angleDeg * Math.PI) / 180, color, alpha: 0.9, key: `${ctx.def.id}_swing`, playerBody: 1 });
-  // 베기·찌르기가 여러 적을 맞혔으면 나머지 적에게도 같은 타격 표시
+    ctx.flash({ shape: 'cone', x: origin.x, y: origin.y, radius: reachOf(origin, first ? [first] : [], rt.radius, ctx.range), angle, spread: (rt.angleDeg * Math.PI) / 180, color, alpha: 0.9, key: `${ctx.def.id}_swing`, playerBody: 1 });
+  // 발도: 캐릭터 앞에서 칼을 뽑으며 긋는 넓은 가로 초승달 (던파 웨펀마스터 발도처럼, 첫 대상 쪽으로 대상까지 닿게)
+  if (rt.kind === 'line' && source === 'hit')
+    ctx.flash({ shape: 'cone', x: origin.x, y: origin.y, radius: reachOf(origin, first ? [first] : [], rt.length * IAIDO_SWING_REACH, ctx.range), angle, spread: IAIDO_SWING_SPREAD, color, alpha: 1, key: `${ctx.def.id}_swing`, playerBody: 1 }, IAIDO_SWING_TIME);
+  // 베기·찌르기·발도가 여러 적을 맞혔으면 나머지 적에게도 같은 타격 표시
   const mark = hit.visual;
-  if (rt.kind === 'arc' && mark.shape === 'circle' && mark.body)
+  if ((rt.kind === 'arc' || rt.kind === 'line' || rt.kind === 'orbit') && mark.shape === 'circle' && mark.body)
     for (const e of hit.targets)
       if (e.id !== mark.body.enemyId) ctx.flash({ ...mark, x: e.x + jx * e.radius, y: e.y + jy * e.radius, radius: e.radius * ARC_MARK_SCALE, angle: Math.atan2(e.y - origin.y, e.x - origin.x) + (markAngle - angle), body: { enemyId: e.id, lift: 1 } });
 }
@@ -374,7 +391,10 @@ export function executeCast(
   if (rt.kind === 'dash') {
     // 조준 방향으로 돌진 (경기장 밖으로는 나가지 않음). 도착하면 사거리 안의 적을 벰
     const from = { x: world.player.x, y: world.player.y };
-    const delta = world.clampTravel(from.x, from.y, aimAngle, rt.distance);
+    // 조준선 위에 적이 있으면 그 적의 뒤쪽 가장자리를 passBeyond만큼만 지나 멈춤 (보스 바로 너머에서 벰, 멀리 빠져나가 보스 둘레 위험 지대에 서지 않게)
+    // 형태 변화의 최소 이동거리(연쇄 분신 minTravel): 가까운 적을 노려도 이만큼은 달려 돌진처럼 보이게 (2026-12-05)
+    const minTravel = Math.max(0, ...ctx.activeBehaviors().map((b) => b.params.minTravel ?? 0));
+    const delta = world.clampTravel(from.x, from.y, aimAngle, Math.max(minTravel, dashLength(world, from, aimAngle, rt)));
     const travel = skill.stats.castTime * rt.dashRatio;
     ctx.dashPath = { from, delta, travel };
     for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onDashStart?.(ctx, b.params);
@@ -654,4 +674,30 @@ export class Projectile implements Effect {
       { shape: 'circle', x: this.x, y: this.y, radius: this.radius, color, alpha: 0.9, angle: this.heading, key: this.ctx.def.id, age: this.age, playerBody: 1 },
     ];
   }
+}
+
+/** 돌진 거리: 조준선(폭 width) 위 가장 가까운 적의 뒤쪽 가장자리 + passBeyond까지, 없으면 distance (distance를 넘지 않음) */
+function dashLength(world: World, from: { x: number; y: number }, angle: number, rt: { distance: number; width: number; passBeyond?: number }): number {
+  if (rt.passBeyond === undefined) return rt.distance;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let best = rt.distance;
+  for (const e of world.aliveEnemies()) {
+    const dx = e.x - from.x;
+    const dy = e.y - from.y;
+    const along = dx * ux + dy * uy;
+    const across = Math.abs(-dx * uy + dy * ux);
+    if (along <= 0 || across > e.radius + rt.width / 2) continue;
+    best = Math.min(best, along + e.radius + rt.passBeyond);
+  }
+  return best;
+}
+
+/**
+ * 근접 그림이 닿을 거리: 기본 크기(base)보다 작지 않게, 맞은 적의 먼 쪽 몸 가장자리까지, 판정 사거리(range)를 넘지 않게
+ * (판정은 사거리 안 유도 타격이라, 그림을 실제로 맞은 적까지 늘려 멀리서 혼자 맞는 느낌을 없앰, 2026-12-04)
+ */
+function reachOf(origin: Vec, targets: SimEnemy[], base: number, range: number): number {
+  const far = targets.reduce((m, e) => Math.max(m, Math.hypot(e.x - origin.x, e.y - origin.y) + e.radius), 0);
+  return Math.max(base, Math.min(range, far));
 }

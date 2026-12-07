@@ -5,9 +5,10 @@ import type {
   ModifierScope,
   SkillDef,
   SkillStatId,
+  UtilityStatId,
 } from '../data/types';
 import type { SourcedModifier } from '../items/loadout';
-import { applyStat, SKILL_STAT_IDS } from './statRules';
+import { applyStat, SKILL_STAT_IDS, STAT_RULES, UTILITY_STAT_IDS } from './statRules';
 
 /**
  * 수정자 파이프라인.
@@ -43,6 +44,8 @@ export interface SkillResult {
 
 export interface CharacterResult {
   attack: number;
+  /** 유틸리티 능력치 합 (% 는 소수, 고정값은 그대로). 모듈의 생존·파밍 효과 */
+  utility: Record<UtilityStatId, number>;
   applied: AppliedModifier[];
 }
 
@@ -64,18 +67,23 @@ function sortByStage(list: AppliedModifier[]): AppliedModifier[] {
 export function computeCharacter(classDef: ClassDef, modifiers: SourcedModifier[]): CharacterResult {
   let flat = 0;
   const applied: AppliedModifier[] = [];
+  const utility = Object.fromEntries(UTILITY_STAT_IDS.map((s) => [s, 0])) as Record<UtilityStatId, number>;
   for (const m of modifiers) {
-    if (m.def.kind === 'stat' && m.def.stat === 'attack') {
+    if (m.def.kind !== 'stat') continue;
+    if (m.def.stat === 'attack') {
       flat += m.def.value;
+      applied.push({ ...m, stage: 'global', active: true });
+    } else if (STAT_RULES[m.def.stat].owner === 'utility') {
+      utility[m.def.stat as UtilityStatId] += m.def.value;
       applied.push({ ...m, stage: 'global', active: true });
     }
   }
-  return { attack: applyStat('attack', classDef.baseStats.attack, flat, 0), applied };
+  return { attack: applyStat('attack', classDef.baseStats.attack, flat, 0), utility, applied };
 }
 
 export function computeSkill(skill: SkillDef, modifiers: SourcedModifier[]): SkillResult {
   const relevant = modifiers.filter(
-    (m) => targets(m.def, skill) && !(m.def.kind === 'stat' && m.def.stat === 'attack'),
+    (m) => targets(m.def, skill) && !(m.def.kind === 'stat' && STAT_RULES[m.def.stat].owner !== 'skill'),
   );
   const applied: AppliedModifier[] = [];
 

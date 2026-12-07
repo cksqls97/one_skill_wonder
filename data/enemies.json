@@ -1,0 +1,204 @@
+{
+  "_comment": "적 종류 (2026-12-04 단계마다 다른 적). 키 = 적 종류 ID (던전·샌드박스 적 그룹의 sprite). sprite: 걷기 시트 이름 앞부분(_idle_walk_{방향}), attackSheet: 공격 시트 앞부분(_{방향}). boss: 보스(카메라·체력바·그로기 대상). speed: 이동 속도 배율, size: 화면 크기 배율(판정 반지름은 던전 그룹의 radius). traits: aura(interval초마다 radius 안 아군에게 heal = 최대 체력 비율 회복, speed·attackRate 배율을 buffTime초), enrage(체력 비율 below 아래면 speed·attackRate 배율), cloak(플레이어와 distance보다 멀면 반투명, 화면만). attacks: 예고 → 판정. 기본 필드는 아래 공격 설명, 부품: volley(count개 원을 pattern random(spread 안 무작위)·line(적→플레이어 방향으로 spacing 간격 줄)·checker(spacing 격자, size칸, 두 묶음이 interval 간격)으로, interval초 간격 차례로), spokes(같은 모양을 n방향으로, spokeOffsetDeg만큼 돌려), centered(직선 가운데가 기준점), fixedAngleDeg(방향 고정), track(예고가 플레이어를 따라오다 판정 track초 전에 고정), persist(판정 뒤 persist초 남는 위험 지대, hazardDamage를 hazardInterval초마다, rotateDeg 초당 회전, expand 초당 커짐), shape safe(경기장 전체가 위험하고 holes개 빈 원(holeRadius)만 안전), blink(behind 플레이어 뒤·far 멀리·near 곁으로 blinkDistance만큼 순간이동한 뒤 예고), summon(type 적 count마리, 체력 = 소환한 적 최대 체력 × hpRatio, 그 소환자 것 max마리까지), pull(맞으면 적 쪽으로 px만큼 끌려감, 음수면 밀려남), selfDestruct(판정 뒤 사라짐), selfStun(판정 뒤 초만큼 멈춤), followUp(판정 뒤 바로 이어지는 공격 ID, 순번에 넣지 않으려면 followOnly). 공격 설명: shape circle·cone·line·ring·safe, anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger 이 거리 안이면 공격 시작, windup 예고 시간(초, threat.minWindup 이상), damage 피해, cooldown 다음 공격까지(초), minPhase 보스 단계 이상에서만, repeat 예고 시간 간격으로 반복, lunge 판정 순간 직선 끝까지 돌진. 강도는 단계 배율(dungeons.json difficulties)을 그대로 따르고 종류마다 패턴만 다름",
+  "enemies": {
+    "melee": {
+      "name": "거리 깡패", "sprite": "enemy_melee", "attackSheet": "enemy_melee_attack",
+      "attacks": [
+        { "id": "melee_swing", "name": "휘두르기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.7, "damage": 3, "cooldown": 3, "radius": 70, "angleDeg": 100 }
+      ]
+    },
+    "ranged": {
+      "name": "총잡이", "sprite": "enemy_ranged", "attackSheet": "enemy_ranged_shoot",
+      "attacks": [
+        { "id": "ranged_shot", "name": "사격", "shape": "line", "anchor": "self", "trigger": 260, "windup": 0.8, "damage": 3, "cooldown": 3.5, "length": 260, "width": 22 }
+      ]
+    },
+    "boss": {
+      "name": "옥상의 검귀", "sprite": "enemy_boss", "attackSheet": "enemy_boss_slash", "boss": true,
+      "attacks": [
+        { "id": "boss_slam", "name": "내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 55, "knockdown": 1 },
+        { "id": "boss_lunge", "name": "돌진 베기", "shape": "line", "anchor": "self", "trigger": 320, "windup": 0.9, "damage": 25, "cooldown": 3.5, "length": 260, "width": 50, "lunge": true },
+        { "id": "boss_spin", "name": "회전 베기", "shape": "ring", "anchor": "self", "trigger": 220, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 140, "inner": 45, "minPhase": 1 },
+        { "id": "boss_triple", "name": "연속 내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 0.7, "damage": 20, "cooldown": 4, "radius": 50, "repeat": 3, "minPhase": 2 }
+      ]
+    },
+
+    "swarm_operator": {
+      "name": "스웜 오퍼레이터", "sprite": "enemy_swarm_operator", "attackSheet": "enemy_swarm_operator_attack", "boss": true,
+      "attacks": [
+        { "id": "swarm_bombing", "name": "드론 폭격", "shape": "circle", "anchor": "player", "trigger": 360, "windup": 0.9, "damage": 18, "cooldown": 3.5, "radius": 42, "volley": { "count": 5, "pattern": "line", "spacing": 55, "interval": 0.22 } },
+        { "id": "swarm_cross", "name": "십자 레이저", "shape": "line", "anchor": "self", "trigger": 360, "windup": 1.0, "damage": 22, "cooldown": 3.5, "length": 420, "width": 34, "spokes": 4, "spokeOffsetDeg": 0 },
+        { "id": "swarm_backstep", "name": "백스텝", "shape": "circle", "anchor": "self", "trigger": 90, "windup": 0.6, "damage": 12, "cooldown": 5, "radius": 70, "blink": "far", "blinkDistance": 170 },
+        { "id": "swarm_cross_diag", "name": "엇갈린 십자 레이저", "shape": "line", "anchor": "self", "trigger": 360, "windup": 0.8, "damage": 22, "cooldown": 4, "length": 420, "width": 34, "spokes": 4, "spokeOffsetDeg": 45, "minPhase": 2 }
+      ]
+    },
+    "heavy_crusher": {
+      "name": "헤비 크러셔", "sprite": "enemy_heavy_crusher", "attackSheet": "enemy_heavy_crusher_attack", "boss": true, "speed": 0.8,
+      "attacks": [
+        { "id": "crusher_quake", "name": "지진", "shape": "ring", "anchor": "self", "trigger": 320, "windup": 1.2, "damage": 22, "cooldown": 3.8, "radius": 230, "inner": 55, "knockdown": 1.2 },
+        { "id": "crusher_waves", "name": "3겹 충격파", "shape": "ring", "anchor": "self", "trigger": 320, "windup": 1.0, "damage": 12, "cooldown": 4.2, "radius": 40, "inner": 22, "repeat": 3, "persist": 1.4, "expand": 210, "hazardDamage": 12, "hazardInterval": 1 },
+        { "id": "crusher_throw", "name": "망치 던지기", "shape": "line", "anchor": "self", "trigger": 360, "windup": 0.9, "damage": 18, "cooldown": 3.5, "length": 380, "width": 46, "repeat": 2 }
+      ]
+    },
+    "twin_shadow": {
+      "name": "그림자 쌍검", "sprite": "enemy_twin_shadow", "attackSheet": "enemy_twin_shadow_attack", "boss": true, "speed": 1.2,
+      "attacks": [
+        { "id": "shadow_blink_slash", "name": "점멸 베기", "shape": "cone", "anchor": "self", "trigger": 400, "windup": 0.75, "damage": 22, "cooldown": 3.5, "radius": 110, "angleDeg": 120, "blink": "behind", "blinkDistance": 70 },
+        { "id": "shadow_x_dash", "name": "분신 X자 돌진", "shape": "line", "anchor": "player", "trigger": 400, "windup": 1.0, "damage": 22, "cooldown": 3.8, "length": 460, "width": 40, "centered": true, "spokes": 2, "spokeOffsetDeg": 45 },
+        { "id": "shadow_mark", "name": "표식 폭발", "shape": "circle", "anchor": "player", "trigger": 400, "windup": 1.6, "damage": 25, "cooldown": 4, "radius": 60, "track": 0.4, "knockdown": 1 }
+      ]
+    },
+    "railgun_sniper": {
+      "name": "레일건 스나이퍼", "sprite": "enemy_railgun_sniper", "attackSheet": "enemy_railgun_sniper_attack", "boss": true,
+      "attacks": [
+        { "id": "sniper_rail", "name": "레일건 조준", "shape": "line", "anchor": "self", "trigger": 600, "windup": 1.5, "damage": 25, "cooldown": 3.5, "length": 700, "width": 22, "track": 0.4 },
+        { "id": "sniper_mines", "name": "지뢰 설치", "shape": "circle", "anchor": "player", "trigger": 600, "windup": 0.8, "damage": 8, "cooldown": 4.5, "radius": 36, "volley": { "count": 2, "pattern": "random", "spread": 140, "interval": 0.1 }, "persist": 3, "hazardDamage": 8, "hazardInterval": 1.2, "hazardOnce": true, "minFromSelf": 110 },
+        { "id": "sniper_smoke", "name": "연막 재배치", "shape": "circle", "anchor": "self", "trigger": 120, "windup": 0.6, "damage": 10, "cooldown": 6, "radius": 80, "blink": "far", "blinkDistance": 190 }
+      ]
+    },
+    "plasma_priest": {
+      "name": "플라즈마 사제", "sprite": "enemy_plasma_priest", "attackSheet": "enemy_plasma_priest_attack", "boss": true,
+      "attacks": [
+        { "id": "priest_beams", "name": "회전 빔", "shape": "line", "anchor": "self", "trigger": 360, "windup": 1.0, "damage": 16, "cooldown": 5, "length": 360, "width": 26, "spokes": 2, "spokeOffsetDeg": 90, "persist": 2.2, "rotateDeg": 40, "hazardDamage": 8, "hazardInterval": 1.2},
+        { "id": "priest_lightning", "name": "연쇄 번개", "shape": "circle", "anchor": "player", "trigger": 400, "windup": 0.7, "damage": 15, "cooldown": 3.5, "radius": 48, "repeat": 3 },
+        { "id": "priest_blackout", "name": "정전 지대", "shape": "safe", "anchor": "player", "trigger": 400, "windup": 1.8, "damage": 22, "cooldown": 6, "holes": 1, "holeRadius": 60, "minPhase": 1 }
+      ]
+    },
+    "titan_walker": {
+      "name": "타이탄 워커", "sprite": "enemy_titan_walker", "attackSheet": "enemy_titan_walker_attack", "boss": true, "speed": 0.85,
+      "attacks": [
+        { "id": "titan_missiles", "name": "미사일 일제 사격", "shape": "circle", "anchor": "player", "trigger": 420, "windup": 0.9, "damage": 12, "cooldown": 4, "radius": 38, "volley": { "count": 10, "pattern": "random", "spread": 170, "interval": 0.08 } },
+        { "id": "titan_flamer", "name": "화염 방사", "shape": "cone", "anchor": "self", "trigger": 220, "windup": 0.9, "damage": 15, "cooldown": 4.5, "radius": 160, "angleDeg": 50, "persist": 1.6, "rotateDeg": 35, "hazardDamage": 7, "hazardInterval": 0.7 },
+        { "id": "titan_charge", "name": "전속 돌진", "shape": "line", "anchor": "self", "trigger": 420, "windup": 1.0, "damage": 25, "cooldown": 5, "length": 520, "width": 60, "lunge": true, "selfStun": 2, "knockdown": 1.2 }
+      ]
+    },
+    "glitch_queen": {
+      "name": "글리치 퀸", "sprite": "enemy_glitch_queen", "attackSheet": "enemy_glitch_queen_attack", "boss": true,
+      "attacks": [
+        { "id": "queen_turrets", "name": "포탑 소환", "shape": "circle", "anchor": "self", "trigger": 500, "windup": 0.8, "damage": 10, "cooldown": 9, "radius": 60, "summon": { "type": "turret", "count": 2, "hpRatio": 0.008, "max": 2 } },
+        { "id": "queen_grid", "name": "격자 붕괴", "shape": "circle", "anchor": "player", "trigger": 500, "windup": 1.0, "damage": 12, "cooldown": 4, "radius": 30, "volley": { "count": 0, "pattern": "checker", "spacing": 70, "size": 2, "interval": 0.7 } },
+        { "id": "queen_pull", "name": "데이터 흡입", "shape": "circle", "anchor": "self", "trigger": 260, "windup": 0.9, "damage": 6, "cooldown": 5, "radius": 230, "pull": 70, "followUp": "queen_burst" },
+        { "id": "queen_burst", "name": "데이터 폭발", "shape": "circle", "anchor": "self", "trigger": 260, "windup": 0.8, "damage": 16, "cooldown": 1, "radius": 80, "followOnly": true, "knockdown": 1 }
+      ]
+    },
+    "neon_shogun": {
+      "name": "네온 쇼군", "sprite": "enemy_neon_shogun", "attackSheet": "enemy_neon_shogun_attack", "boss": true,
+      "attacks": [
+        { "id": "shogun_cleave", "name": "대지 가르기", "shape": "line", "anchor": "self", "trigger": 420, "windup": 1.2, "damage": 26, "cooldown": 4.2, "length": 620, "width": 150, "knockdown": 1.2 },
+        { "id": "shogun_cross", "name": "이중 일섬", "shape": "line", "anchor": "player", "trigger": 420, "windup": 0.9, "damage": 20, "cooldown": 4, "length": 640, "width": 44, "centered": true, "fixedAngleDeg": 0, "followUp": "shogun_cross2" },
+        { "id": "shogun_cross2", "name": "이중 일섬", "shape": "line", "anchor": "player", "trigger": 420, "windup": 0.7, "damage": 20, "cooldown": 1, "length": 640, "width": 44, "centered": true, "fixedAngleDeg": 90, "followOnly": true },
+        { "id": "shogun_waves", "name": "퍼지는 검압", "shape": "ring", "anchor": "self", "trigger": 360, "windup": 0.9, "damage": 14, "cooldown": 4.2, "radius": 40, "inner": 22, "repeat": 2, "persist": 1.4, "expand": 230, "hazardDamage": 14, "hazardInterval": 1, "minPhase": 1 },
+        { "id": "shogun_beams", "name": "회전 검광", "shape": "line", "anchor": "self", "trigger": 360, "windup": 1.0, "damage": 16, "cooldown": 5, "length": 360, "width": 26, "spokes": 3, "spokeOffsetDeg": 0, "persist": 2.2, "rotateDeg": 55, "hazardDamage": 10, "hazardInterval": 1, "minPhase": 2 },
+        { "id": "shogun_rain", "name": "검우", "shape": "circle", "anchor": "player", "trigger": 420, "windup": 0.9, "damage": 12, "cooldown": 4, "radius": 38, "volley": { "count": 8, "pattern": "random", "spread": 160, "interval": 0.08 }, "minPhase": 2 }
+      ]
+    },
+
+    "suicide_drone": {
+      "name": "자폭 드론", "sprite": "enemy_suicide_drone", "attackSheet": "enemy_suicide_drone_attack", "speed": 1.7, "size": 0.85,
+      "attacks": [
+        { "id": "drone_explode", "name": "자폭", "shape": "circle", "anchor": "self", "trigger": 40, "windup": 0.8, "damage": 6, "cooldown": 3, "radius": 58, "selfDestruct": true }
+      ]
+    },
+    "riot_shield": {
+      "name": "폭동 방패병", "sprite": "enemy_riot_shield", "attackSheet": "enemy_riot_shield_attack", "speed": 0.7, "size": 1.1,
+      "attacks": [
+        { "id": "riot_bash", "name": "방패 밀치기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.8, "damage": 3, "cooldown": 3.2, "radius": 75, "angleDeg": 90, "pull": -70 }
+      ]
+    },
+    "hound_bot": {
+      "name": "사냥개 로봇", "sprite": "enemy_hound_bot", "attackSheet": "enemy_hound_bot_attack", "speed": 1.5, "size": 0.9,
+      "attacks": [
+        { "id": "hound_lunge", "name": "물어뜯기 돌진", "shape": "line", "anchor": "self", "trigger": 130, "windup": 0.7, "damage": 3, "cooldown": 3, "length": 130, "width": 30, "lunge": true }
+      ]
+    },
+    "molotov_thrower": {
+      "name": "화염병 투척꾼", "sprite": "enemy_molotov_thrower", "attackSheet": "enemy_molotov_thrower_attack",
+      "attacks": [
+        { "id": "molotov_throw", "name": "화염병", "shape": "circle", "anchor": "player", "trigger": 240, "windup": 0.9, "damage": 3, "cooldown": 4, "radius": 42, "persist": 3, "hazardDamage": 2, "hazardInterval": 1 }
+      ]
+    },
+    "chain_enforcer": {
+      "name": "쇠사슬 집행자", "sprite": "enemy_chain_enforcer", "attackSheet": "enemy_chain_enforcer_attack", "size": 1.1,
+      "attacks": [
+        { "id": "chain_hook", "name": "사슬 갈고리", "shape": "line", "anchor": "self", "trigger": 200, "windup": 0.8, "damage": 3, "cooldown": 3.6, "length": 200, "width": 22, "pull": 80 }
+      ]
+    },
+    "field_medic": {
+      "name": "야전 의무병", "sprite": "enemy_field_medic", "attackSheet": "enemy_field_medic_attack",
+      "traits": { "aura": { "interval": 4, "radius": 150, "heal": 0.25, "fx": "enemy_heal" } },
+      "attacks": [
+        { "id": "medic_shot", "name": "진정제 사격", "shape": "line", "anchor": "self", "trigger": 220, "windup": 0.8, "damage": 2, "cooldown": 4, "length": 220, "width": 18 }
+      ]
+    },
+    "cloak_assassin": {
+      "name": "위장 암살자", "sprite": "enemy_cloak_assassin", "attackSheet": "enemy_cloak_assassin_attack", "speed": 1.3,
+      "traits": { "cloak": { "distance": 110 } },
+      "attacks": [
+        { "id": "assassin_slash", "name": "연속 베기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.6, "damage": 2.5, "cooldown": 3.2, "radius": 70, "angleDeg": 110, "repeat": 2 }
+      ]
+    },
+    "turret_engineer": {
+      "name": "포탑 기술자", "sprite": "enemy_turret_engineer", "attackSheet": "enemy_turret_engineer_attack",
+      "attacks": [
+        { "id": "engineer_deploy", "name": "포탑 설치", "shape": "circle", "anchor": "self", "trigger": 260, "windup": 0.8, "damage": 2, "cooldown": 6, "radius": 50, "summon": { "type": "turret", "count": 1, "hpRatio": 0.5, "max": 1 } }
+      ]
+    },
+    "turret": {
+      "name": "포탑", "sprite": "enemy_turret", "attackSheet": "enemy_turret_attack", "speed": 0, "size": 0.85,
+      "attacks": [
+        { "id": "turret_burst", "name": "포탑 사격", "shape": "line", "anchor": "self", "trigger": 280, "windup": 0.8, "damage": 2, "cooldown": 3.5, "length": 280, "width": 20 }
+      ]
+    },
+    "shock_trooper": {
+      "name": "방전 기병", "sprite": "enemy_shock_trooper", "attackSheet": "enemy_shock_trooper_attack",
+      "attacks": [
+        { "id": "shock_discharge", "name": "고리 방전", "shape": "ring", "anchor": "self", "trigger": 90, "windup": 0.8, "damage": 3, "cooldown": 3.5, "radius": 95, "inner": 20 }
+      ]
+    },
+    "mortar_gunner": {
+      "name": "박격포병", "sprite": "enemy_mortar_gunner", "attackSheet": "enemy_mortar_gunner_attack",
+      "attacks": [
+        { "id": "mortar_volley", "name": "박격포", "shape": "circle", "anchor": "player", "trigger": 300, "windup": 1.0, "damage": 2.5, "cooldown": 4.5, "radius": 40, "volley": { "count": 3, "pattern": "random", "spread": 70, "interval": 0.3 } }
+      ]
+    },
+    "berserker": {
+      "name": "광전사 사이보그", "sprite": "enemy_berserker", "attackSheet": "enemy_berserker_attack", "speed": 1.1,
+      "traits": { "enrage": { "below": 0.5, "speed": 1.6, "attackRate": 1.5 } },
+      "attacks": [
+        { "id": "berserk_slash", "name": "광란 베기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.7, "damage": 3, "cooldown": 3, "radius": 72, "angleDeg": 110, "repeat": 2 }
+      ]
+    },
+    "sniper_drone": {
+      "name": "저격 드론", "sprite": "enemy_sniper_drone", "attackSheet": "enemy_sniper_drone_attack", "size": 0.85,
+      "attacks": [
+        { "id": "drone_snipe", "name": "조준 사격", "shape": "line", "anchor": "self", "trigger": 320, "windup": 1.2, "damage": 3.5, "cooldown": 4, "length": 340, "width": 16, "track": 0.35 }
+      ]
+    },
+    "heavy_infantry": {
+      "name": "중장갑 보병", "sprite": "enemy_heavy_infantry", "attackSheet": "enemy_heavy_infantry_attack", "speed": 0.6, "size": 1.3,
+      "attacks": [
+        { "id": "infantry_slam", "name": "파워 피스트", "shape": "circle", "anchor": "player", "trigger": 90, "windup": 0.9, "damage": 4, "cooldown": 3.5, "radius": 58 }
+      ]
+    },
+    "command_drone": {
+      "name": "지휘 드론", "sprite": "enemy_command_drone", "attackSheet": "enemy_command_drone_attack", "size": 0.85,
+      "traits": { "aura": { "interval": 4, "radius": 160, "buffTime": 3, "speed": 1.3, "attackRate": 1.3, "fx": "enemy_buff" } },
+      "attacks": [
+        { "id": "command_shot", "name": "신호탄", "shape": "line", "anchor": "self", "trigger": 220, "windup": 0.8, "damage": 2, "cooldown": 4, "length": 220, "width": 18 }
+      ]
+    },
+    "neon_ninja": {
+      "name": "네온 닌자", "sprite": "enemy_neon_ninja", "attackSheet": "enemy_neon_ninja_attack", "speed": 1.3,
+      "attacks": [
+        { "id": "ninja_x", "name": "점멸 X 베기", "shape": "cone", "anchor": "self", "trigger": 230, "windup": 0.7, "damage": 3, "cooldown": 3.8, "radius": 75, "angleDeg": 110, "blink": "behind", "blinkDistance": 55 }
+      ]
+    },
+    "mini_mech": {
+      "name": "소형 메카", "sprite": "enemy_mini_mech", "attackSheet": "enemy_mini_mech_attack", "speed": 0.9, "size": 1.1,
+      "attacks": [
+        { "id": "mech_missiles", "name": "미사일", "shape": "circle", "anchor": "player", "trigger": 280, "windup": 0.9, "damage": 2.5, "cooldown": 4.2, "radius": 36, "volley": { "count": 3, "pattern": "random", "spread": 60, "interval": 0.15 }, "followUp": "mech_flame" },
+        { "id": "mech_flame", "name": "짧은 화염", "shape": "cone", "anchor": "self", "trigger": 280, "windup": 0.6, "damage": 2, "cooldown": 1, "radius": 90, "angleDeg": 45, "followOnly": true }
+      ]
+    }
+  }
+}

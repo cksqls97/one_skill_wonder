@@ -3,12 +3,12 @@ import { loadGameData } from './core/data/gameData';
 import { rawGameData } from './core/data/rawData';
 import { validateDungeons } from './core/loot/dungeons';
 import { dungeonsFile } from './core/loot/rawDungeons';
-import { mountDebugPanel } from './debug/panel';
+import { mountDebugPanel, TOGGLE_PANEL_EVENT } from './debug/panel';
 import { ProgressStore } from './game/progressStore';
 import { DungeonScene } from './game/scenes/DungeonScene';
 import { HubScene } from './game/scenes/HubScene';
 import { manifest, validateVisuals, visualsConfig } from './game/scenes/visuals';
-import { sandboxConfig, validateSandboxConfig } from './game/sim/config';
+import { enemyTypes, sandboxConfig, validateSandboxConfig } from './game/sim/config';
 import { ultimateFxKeys, ultimatePatternFxKeys } from './game/sim/ultimate';
 
 /** 디버그 패널이 차지하는 최소 폭, 바깥 여백(위아래·좌우 합), 패널과 게임 사이 간격 (src/debug/debug.css와 맞춤) */
@@ -43,7 +43,7 @@ try {
   const ultimateIds = [data.raw.ultimates.base, ...data.raw.ultimates.ultimates].map((u) => u.id);
   const visualErrors = validateVisuals(visualsConfig, manifest, sandboxConfig, data.raw.classDef.skills, ultimateFx, ultimateIds);
   if (visualErrors.length > 0) throw new Error(`화면 설정 오류:\n- ${visualErrors.join('\n- ')}`);
-  const dungeonErrors = validateDungeons(data, dungeonsFile, Object.keys(visualsConfig.enemies.sprites));
+  const dungeonErrors = validateDungeons(data, dungeonsFile, Object.keys(visualsConfig.enemies.sprites), Object.keys(enemyTypes).filter((k) => enemyTypes[k]!.boss));
   if (dungeonErrors.length > 0) throw new Error(`던전 데이터 오류:\n- ${dungeonErrors.join('\n- ')}`);
   // 파밍 저장 (가진 아이템, 장비, 조각, 프리셋, 클리어 기록). 디버그 패널·정비소·던전이 같이 씀
   const store = new ProgressStore(data, dungeonsFile);
@@ -70,8 +70,20 @@ try {
   });
   mountDebugPanel(panelRoot, data, store, { resetCooldowns: () => scene.resetCooldowns() });
 
+  // 디버그 패널: 오른쪽 끝 탭(또는 P 키)으로 확장창처럼 열고 닫음. 닫으면 게임만 가운데에 (일반 유저가 보는 화면)
   let panelHidden = localStorage.getItem(PANEL_HIDDEN_STORAGE) === '1';
-  panelRoot.hidden = panelHidden;
+  const layout = document.getElementById('layout')!;
+  const toggle = document.createElement('button');
+  toggle.id = 'debug-toggle';
+  toggle.type = 'button';
+  document.body.appendChild(toggle);
+  const showPanel = (): void => {
+    panelRoot.hidden = panelHidden;
+    layout.classList.toggle('panel-closed', panelHidden);
+    toggle.textContent = panelHidden ? '◀ 디버그' : '디버그 ▶';
+    toggle.title = `디버그 패널 ${panelHidden ? '열기' : '닫기'} (${sandboxConfig.controls.togglePanel})`;
+  };
+  showPanel();
   const size = canvasSize(panelHidden);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -90,14 +102,26 @@ try {
     game.scale.resize(s.width, s.height);
   };
   window.addEventListener('resize', fit);
-  // 디버그 패널 숨기기/보이기 (sandbox.json controls.togglePanel): 숨기면 게임 화면이 커짐
+  // 디버그 패널 열기/닫기 (탭 클릭 또는 sandbox.json controls.togglePanel 키): 닫으면 게임 화면이 커지고 가운데로
+  const togglePanel = (): void => {
+    panelHidden = !panelHidden;
+    showPanel();
+    try {
+      localStorage.setItem(PANEL_HIDDEN_STORAGE, panelHidden ? '1' : '0');
+    } catch {
+      // 저장소를 못 쓰면 이번 실행에서만
+    }
+    fit();
+  };
+  window.addEventListener(TOGGLE_PANEL_EVENT, togglePanel);
+  toggle.addEventListener('click', () => {
+    togglePanel();
+    toggle.blur();
+  });
   window.addEventListener('keydown', (ev) => {
     if (ev.repeat || ev.key.toUpperCase() !== sandboxConfig.controls.togglePanel.toUpperCase()) return;
     if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLTextAreaElement) return;
-    panelHidden = !panelHidden;
-    panelRoot.hidden = panelHidden;
-    localStorage.setItem(PANEL_HIDDEN_STORAGE, panelHidden ? '1' : '0');
-    fit();
+    togglePanel();
   });
 } catch (e) {
   panelRoot.innerHTML = `<pre class="error">${String(e instanceof Error ? e.message : e)}</pre>`;

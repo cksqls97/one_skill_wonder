@@ -178,7 +178,8 @@
       "kind": "dash",
       "distance": 180,
       "width": 50,
-      "dashRatio": 0.5
+      "dashRatio": 0.5,
+      "passBeyond": 20
     },
     "mechanics": {
       "a": {

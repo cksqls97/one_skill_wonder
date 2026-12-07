@@ -1,0 +1,9 @@
+{
+  "name": "fx_hit_ring",
+  "source": "1402",
+  "raw": "assets/raw/1402_fx_hit_ring.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

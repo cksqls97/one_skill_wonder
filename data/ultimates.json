@@ -16,10 +16,8 @@
     "finishEmphasis": 2.8,
     "hitRingRadius": 56,
     "finishRingDelay": 0.09,
-    "finishRings": [
-      1.5,
-      2.1
-    ]
+    "finishRings": [],
+    "finishOthersScale": 0.45
   },
   "base": {
     "id": "ult_base",
@@ -219,6 +217,7 @@
         "interval": 0.35,
         "dashTime": 0.16,
         "overshoot": 40,
+        "minTravel": 240,
         "reachScale": 1.2,
         "finishShare": 0.1
       },

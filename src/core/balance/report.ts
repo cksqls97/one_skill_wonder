@@ -1,5 +1,6 @@
 import { damagePerCast, evaluate, type Evaluation } from '../combat/evaluate';
 import { emptyLoadout, resolveBuild, type GameData } from '../data/gameData';
+import type { ItemGrades } from '../data/types';
 
 /**
  * 튜닝 보고서: 스킬별 기본 DPS, 스킬별 세팅(보스 a/a, 파밍 b/b, 섞은 조합)의 상황별 DPS, 성장 단계별 증가폭.
@@ -54,12 +55,13 @@ export interface TuningReport {
   progressions: ProgressionRow[];
 }
 
-export function createBuildEvaluator(data: GameData): (buildId: string) => Evaluation {
+/** 빌드 평가 (grades: 아이템 등급, 없으면 모두 일반) */
+export function createBuildEvaluator(data: GameData, grades?: ItemGrades): (buildId: string) => Evaluation {
   const cache = new Map<string, Evaluation>();
   return (buildId) => {
     let ev = cache.get(buildId);
     if (!ev) {
-      ev = evaluate(data, resolveBuild(data, buildId));
+      ev = evaluate(data, resolveBuild(data, buildId), grades);
       cache.set(buildId, ev);
     }
     return ev;

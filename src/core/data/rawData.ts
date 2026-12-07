@@ -1,6 +1,7 @@
 // data/ 폴더의 JSON을 묶어서 가져옵니다. 형태 검증은 validate.ts에서 합니다.
 import balance from '../../../data/balance.json';
 import classDef from '../../../data/class_swordmaster.json';
+import grades from '../../../data/grades.json';
 import items from '../../../data/items.json';
 import scenarios from '../../../data/scenarios.json';
 import sets from '../../../data/sets.json';
@@ -20,4 +21,5 @@ export const rawGameData = {
   scenarios,
   balance,
   ultimates,
+  grades,
 } as unknown as RawGameData;

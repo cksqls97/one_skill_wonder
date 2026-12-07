@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_missile",
+  "source": "1302",
+  "raw": "assets/raw/1302_fx_enemy_missile.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 6,
+  "density": 2
+}

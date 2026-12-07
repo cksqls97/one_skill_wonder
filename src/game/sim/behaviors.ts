@@ -1,6 +1,6 @@
 import type { BehaviorType } from '../../core/data/types';
 import { performAreaHit, type AreaHit, type CastContext } from './cast';
-import { DelayedAction, type Effect, type SimEnemy, type Vec, type Visual, type World } from './world';
+import { DelayedAction, type Effect, type SimEnemy, type Vec, type Visual } from './world';
 
 /**
  * 형태 변화의 실제 전투 동작 (core/combat/behaviors.ts의 DPS 기대값과 짝).
@@ -39,41 +39,63 @@ export interface RuntimeBehavior {
 
 const color = (ctx: CastContext, key: string) => ctx.config.colors[key] ?? '#ffffff';
 
-/** 끝 위치에서 플레이어에게 되돌아오는 잔상 (그리기용. 피해는 되돌아오기 시작할 때 대상에게 바로 들어감) */
-class ReturnBlade implements Effect {
+/**
+ * 연발 검기 (2026-12-05, 회귀 잔상 대체): 캐릭터에서 대상에게 날아가는 추가 검기 한 발. 닿는 순간 damage를 넣음.
+ * 대상이 먼저 쓰러지면 마지막 위치까지 날아가 사라짐. 출발 각도는 조금씩 벌려(spread) 여러 발이 부채꼴로 보이게
+ */
+class VolleyBlade implements Effect {
   done = false;
   private x: number;
   private y: number;
   private age = 0;
-  private heading = 0;
+  private heading: number;
+  private tx: number;
+  private ty: number;
   constructor(
     private readonly ctx: CastContext,
     start: Vec,
+    private readonly target: SimEnemy,
     private readonly speed: number,
     private readonly radius: number,
+    private readonly damage: number,
+    private readonly pulse: number,
+    spread: number,
   ) {
     this.x = start.x;
     this.y = start.y;
+    this.tx = target.x;
+    this.ty = target.y;
+    this.heading = Math.atan2(this.ty - this.y, this.tx - this.x) + spread;
   }
-  update(dt: number, world: World): void {
+  update(dt: number): void {
     this.age += dt;
-    const p = world.player;
-    const dx = p.x - this.x;
-    const dy = p.y - this.y;
-    const dist = Math.hypot(dx, dy);
+    if (this.target.alive) {
+      this.tx = this.target.x;
+      this.ty = this.target.y;
+    }
+    // 유도: 처음엔 벌어진 각도로 나가 대상 쪽으로 휘어 들어감
+    const want = Math.atan2(this.ty - this.y, this.tx - this.x);
+    let d = want - this.heading;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.heading += d * Math.min(1, dt * VOLLEY_TURN);
     const step = this.speed * dt;
-    if (dist <= step) {
+    const dist = Math.hypot(this.tx - this.x, this.ty - this.y);
+    if (dist <= Math.max(step, this.target.radius)) {
       this.done = true;
+      if (this.damage > 0 && this.target.alive) this.ctx.deal(this.target, this.damage, 'return_strike', this.pulse);
       return;
     }
-    this.heading = Math.atan2(dy, dx);
-    this.x += (dx / dist) * step;
-    this.y += (dy / dist) * step;
+    this.x += Math.cos(this.heading) * step;
+    this.y += Math.sin(this.heading) * step;
   }
   visuals(): Visual[] {
-    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, 'return_strike'), alpha: 0.8, angle: this.heading, key: 'return_strike', age: this.age }];
+    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, 'return_strike'), alpha: 0.9, angle: this.heading, key: 'return_strike', age: this.age, playerBody: 1 }];
   }
 }
+/** 연발 검기가 대상 쪽으로 휘어 드는 빠르기 (1/초) */
+const VOLLEY_TURN = 10;
+/** 연발 검기는 본 검기와 거의 같이 도착 (벌어졌다 휘어 드는 만큼 조금 빠르게) */
+const VOLLEY_SPEED = 1.1;
 
 /**
  * 다수기 형태 변화 공통: 타격 1회가 사거리 안 적 targets마리에게, 피해 배율 damageRatio로.
@@ -406,10 +428,24 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   },
 
   return_strike: {
-    // 투사체 갈래마다 잠시 뒤 잔상이 되돌아오며, 그 갈래가 맞힌 적을 준 피해(집속 추가분 포함)의 비율만큼 다시 벰
-    onProjectileEnd(ctx, p, end, dealtByEnemy) {
+    // 연발 검기 (2026-12-05, 예전 회귀 잔상): 시전할 때 본 검기와 함께 추가 검기 blades발이 부채꼴로 나가 주 대상에게 휘어 꽂힘(그림).
+    // 피해는 갈래가 끝날 때 그 갈래가 맞힌 적마다 그 갈래가 준 피해(집속 추가분 포함) × damageRatio (이론 피해는 예전과 같음, 코드 ID는 그대로).
+    // (예전처럼 갈래가 끝난 뒤 캐릭터에서 다시 쏘면 검기가 한 번 더 오가는 것처럼 보였음)
+    onStart(ctx, p) {
       const rt = ctx.def.runtime;
       if (rt.kind !== 'projectile') return;
+      const target = ctx.selectTargets(ctx.world.player, 1)[0];
+      if (!target) return;
+      const blades = Math.max(1, Math.round(p.blades ?? 2));
+      const spreadStep = ctx.config.effects.volleySpread;
+      for (let i = 0; i < blades; i++) {
+        // 가운데(본 검기) 양옆으로 번갈아 벌림
+        const side = (i % 2 === 0 ? 1 : -1) * (Math.floor(i / 2) + 1);
+        ctx.spawn(new VolleyBlade(ctx, ctx.world.player, target, rt.speed * VOLLEY_SPEED, rt.radius, 0, 0, side * spreadStep));
+      }
+    },
+    onProjectileEnd(ctx, p, _end, dealtByEnemy) {
+      if (ctx.def.runtime.kind !== 'projectile') return;
       ctx.spawn(
         new DelayedAction(ctx.config.effects.returnDelay, (w) => {
           const pulse = ctx.newPulse();
@@ -417,7 +453,6 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
             const e = w.enemies.find((x) => x.id === id);
             if (e?.alive) ctx.deal(e, dmg * (p.damageRatio ?? 0), 'return_strike', pulse);
           }
-          ctx.spawn(new ReturnBlade(ctx, end, rt.speed, rt.radius));
         }),
       );
     },
@@ -520,14 +555,19 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   },
 
   gather: {
-    // 소탕 몰이: 본체 시전마다(잔상·분신 재시전 제외) 주변 잡몹을 캐릭터 쪽으로 끌어와 모음
+    // 소탕 몰이: 본체 시전 때(잔상·분신 재시전 제외, interval초에 한 번) 주변 잡몹을 캐릭터 쪽으로 끌어와 모음
     onStart(ctx, p) {
       if (!ctx.options.allowEcho) return;
+      // 다시 끌어오기까지 최소 간격 (2026-12-05: 연사형은 시전마다 당겨 쉬지 않고 끌려오던 문제)
+      if (ctx.world.time < ctx.world.gatherReadyAt) return;
+      ctx.world.gatherReadyAt = ctx.world.time + (p.interval ?? 0);
       const pl = ctx.world.player;
       const pulled = ctx.world.pullEnemies(pl, p.radius ?? 0, p.duration ?? 0, p.hold ?? 0, p.distance ?? 0);
-      if (pulled.length === 0) return;
+      // 연출은 멀리서 끌려오는 적에게만 (곁에 있던 적까지 매 시전 그리면 번쩍임이 심함, 끌어오기 자체는 그대로)
+      const far = pulled.filter((e) => Math.hypot(e.x - pl.x, e.y - pl.y) > ctx.config.effects.gatherFxMinDistance);
+      if (far.length === 0) return;
       ctx.flash({ shape: 'circle', x: pl.x, y: pl.y, radius: p.radius ?? 0, color: color(ctx, 'gather'), alpha: 0.35, outline: true, key: 'gather' }, p.duration ?? 0.3);
-      for (const e of pulled) ctx.flash({ shape: 'line', x1: e.x, y1: e.y, x2: pl.x, y2: pl.y, width: 3, color: color(ctx, 'gather'), alpha: 0.5, key: 'gather_line' }, p.duration ?? 0.3);
+      for (const e of far) ctx.flash({ shape: 'line', x1: e.x, y1: e.y, x2: pl.x, y2: pl.y, width: 3, color: color(ctx, 'gather'), alpha: 0.5, key: 'gather_line' }, p.duration ?? 0.3);
     },
   },
 

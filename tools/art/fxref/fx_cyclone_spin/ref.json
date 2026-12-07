@@ -1,0 +1,9 @@
+{
+  "name": "fx_cyclone_spin",
+  "source": "512",
+  "raw": "assets/raw/512_fx_cyclone_spin.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

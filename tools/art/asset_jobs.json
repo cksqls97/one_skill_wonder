@@ -8,7 +8,9 @@
     "enemy_ref": "The FIRST attached image shows this exact enemy. Use the first character in it as the design reference: keep the same design, face/head, hair or helmet, colors, weapon and proportions.\nThe SECOND attached image is an art style reference only (pixel scale, outline, palette). Do not draw that character.\n\nEnemy: {enemy}\nCreate a sprite strip facing {direction}: {strip}.\nAll frames in a single horizontal row, left to right in playback order. The enemy faces {direction} in EVERY frame.\nEach frame {size}x{size} pixels, each art pixel a {block}x{block} block, frames edge to edge with no gaps. Feet stay at the same position in every frame.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
     "icon": "Match the palette and pixel style of the attached image, but draw a skill icon only (no character from the image).\n\nCreate a skill icon, 32x32 pixels, each art pixel an 8x8 block (256x256 total).\nSkill: \"{title}\" - {desc}.\nMain color: {color}. Dark background inside the icon (#141a2e), no frame, no text.\nA single bold, readable symbol that shows the motion of the skill.\n\nIMPORTANT: Only this one icon, centered, large. No titles, labels or borders.",
     "effect": "Match the palette and pixel style of the attached image, but draw a visual effect only (no character).\n\nCreate a visual effect sprite strip. Effect: {desc}.\nMain color {color}, bright core #f2f5ff, it should look like glowing neon energy.\n{frames} frames in one row, left to right in playback order, each frame {size}x{size} pixels, each art pixel a {block}x{block} block, no gaps.\n\nIMPORTANT: This image contains ONLY this one strip, as large as possible across the full image width.\nNo titles, labels, frame numbers, headers, panels or borders.",
-    "prop": "Match the palette and pixel style of the attached image, but draw an environment prop only (no character).\n\nCreate ONE environment prop sprite for a top-down action game seen from a 3/4 view (camera looking down at about 45 degrees), standing on the ground.\nProp: {desc}.\nSize about {width}x{height} pixels, each art pixel a {block}x{block} block. Dark base colors with bright neon accents ({color}) that look like they glow.\nNo text, no letters, no numbers, no logos anywhere (use abstract glyph shapes instead of writing).\n\nIMPORTANT: Only this one prop, centered, as large as possible. No ground, no shadow on the background, no titles, labels or borders."
+    "prop": "Match the palette and pixel style of the attached image, but draw an environment prop only (no character).\n\nCreate ONE environment prop sprite for a top-down action game seen from a 3/4 view (camera looking down at about 45 degrees), standing on the ground.\nProp: {desc}.\nSize about {width}x{height} pixels, each art pixel a {block}x{block} block. Dark base colors with bright neon accents ({color}) that look like they glow.\nNo text, no letters, no numbers, no logos anywhere (use abstract glyph shapes instead of writing).\n\nIMPORTANT: Only this one prop, centered, as large as possible. No ground, no shadow on the background, no titles, labels or borders.",
+    "item_icon": "Match the palette and pixel style of the attached image, but draw an equipment icon only (no character from the image).\n\nCreate an inventory equipment icon, 32x32 pixels, each art pixel an 8x8 block (256x256 total).\nItem: \"{title}\" - {desc}.\nDraw the item itself in LIGHT neutral metal tones (#f2f5ff, #8b93b0, #2e3b5e for shading) so the game can color-tint it; only tiny accents may use {color}.\nDark background inside the icon (#141a2e) filling the square, no frame, no text.\nBold, readable silhouette, the item seen at a slight 3/4 angle.\n\nIMPORTANT: Only this one icon, centered, large. No titles, labels or borders.",
+    "banner": "Match the palette and pixel style of the attached image, but draw a location illustration only (no character).\n\nCreate a wide location banner for a dungeon selection card, about {width}x{height} pixels, each art pixel a {block}x{block} block.\nScene: {desc}.\nTop-down 3/4 view, dark base colors with bright neon accents ({color}) that glow. Fill the whole rectangle edge to edge with the scene (no transparent areas inside the rectangle).\nNo people, no text, no letters, no numbers, no logos (use abstract glyph shapes instead of writing).\n\nIMPORTANT: Only this one rectangular illustration, centered. No titles, labels or extra borders."
   },
   "motions": {
     "idle": {
@@ -16,8 +18,8 @@
       "motion": "Subtle breathing loop, coat edge sways slightly, katana held low, blade glow pulses."
     },
     "run": {
-      "frames": 6,
-      "motion": "Running loop, katana held back in one hand, coat trailing behind."
+      "frames": 8,
+      "motion": "Full running cycle with LONG strides (8 frames: contact, down, pass, up for the left leg, then the same for the right leg). The legs swing wide: at contact the front foot is far ahead of the body and the back foot far behind, knees clearly bending. The body leans forward and bobs up and down, katana held back in one hand, coat trailing behind. Seamless loop."
     },
     "slash": {
       "frames": 4,
@@ -54,6 +56,10 @@
     "flurry": {
       "frames": 6,
       "motion": "A blindingly fast flurry of katana slashes in front: each frame the blade is at a different angle (high, low, diagonal, horizontal), the sword arm blurred, translucent orange (#ff9e3d) phantom afterimages of extra blades and short slash arcs around the attack area."
+    },
+    "roll": {
+      "frames": 6,
+      "motion": "Combat dodge roll: frame 1 crouch and dive forward, frames 2-4 the body tucked into a tight ball rolling forward head over heels (shoulder down, legs tucked, katana held close to the body), frame 5 coming up onto one knee, frame 6 back on the feet in a low ready stance. No speed lines or effects."
     }
   },
   "directions": {
@@ -1197,7 +1203,8 @@
       "vars": {
         "desc": "a compressed thin cyan blade striking the same point again and again, stacked hit sparks at one point on the right",
         "color": "#05d9e8 (cyan)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1227,7 +1234,8 @@
       "vars": {
         "desc": "a translucent ghostly afterimage of the crescent blade flying back to the left, fragmented",
         "color": "#05d9e8 (cyan)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "32",
         "block": "8"
       },
@@ -1255,7 +1263,8 @@
       "vars": {
         "desc": "a full circular slash ring around an empty center, rotating, seen from above at 45 degrees",
         "color": "#b967ff (violet)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1300,7 +1309,8 @@
       "vars": {
         "desc": "a translucent ghost silhouette of a swordsman spinning in place, flickering violet",
         "color": "#b967ff (violet)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1328,7 +1338,8 @@
       "vars": {
         "desc": "a single straight horizontal gold slash line flashing across the frame from left to right",
         "color": "#ffd319 (gold)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1343,7 +1354,8 @@
       "vars": {
         "desc": "two gold slash lines crossing into a bright X shape",
         "color": "#ffd319 (gold)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1373,7 +1385,8 @@
       "vars": {
         "desc": "many thin gold and white slash lines rapidly crisscrossing around a single point, frozen-time effect",
         "color": "#ffd319 (gold)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1401,7 +1414,8 @@
       "vars": {
         "desc": "a horizontal mint speed streak with fading afterimages, moving to the right",
         "color": "#00ffd5 (mint)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1446,7 +1460,8 @@
       "vars": {
         "desc": "three parallel translucent mint swordsman silhouettes dashing side by side to the right",
         "color": "#00ffd5 (mint)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1547,7 +1562,8 @@
       "vars": {
         "desc": "a single small glowing pink floating blade, slowly rotating",
         "color": "#ff6ec7 (pink)",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "32",
         "block": "8"
       },
@@ -1562,7 +1578,8 @@
       "vars": {
         "desc": "several pink blades shooting toward one point and sticking into it",
         "color": "#ff6ec7 (pink)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1592,7 +1609,8 @@
       "vars": {
         "desc": "pink blades falling from above and exploding on the ground",
         "color": "#ff6ec7 (pink)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1607,7 +1625,8 @@
       "vars": {
         "desc": "a small X-shaped slash mark that flashes and bursts",
         "color": "#ff6ec7 (pink)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "32",
         "block": "8"
       },
@@ -1778,7 +1797,8 @@
       "vars": {
         "desc": "a tight purple spinning blade ring hugging one target, spinning fast and shaving it",
         "color": "#b967ff (purple)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1793,7 +1813,8 @@
       "vars": {
         "desc": "a small purple wind blade striking a target from the side, burst of wind slashes on impact",
         "color": "#b967ff (purple)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1808,7 +1829,8 @@
       "vars": {
         "desc": "a single sharp gold slash line appearing across a target in one instant, then fading",
         "color": "#ffd319 (gold)",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1823,7 +1845,8 @@
       "vars": {
         "desc": "several rapid mint slash lines crossing one target from different angles in quick succession",
         "color": "#00ffd5 (mint)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1881,7 +1904,8 @@
       "vars": {
         "desc": "a quick white-cyan katana slash arc sweeping to the right",
         "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1896,7 +1920,8 @@
       "vars": {
         "desc": "three fast white slash marks hitting the same point one after another",
         "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1911,7 +1936,8 @@
       "vars": {
         "desc": "a white-cyan sword wind crescent flying to the right and hitting with a gust burst",
         "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1926,13 +1952,15 @@
       "vars": {
         "desc": "a wide powerful katana swing trail seen from above: a thick bright white-cyan crescent arc sweeping from the lower left around to the upper right in front of the swordsman, with two thinner afterimage arcs trailing behind it and small sparks flying off the edge, then fading. The arc fills most of the frame",
         "color": "#05d9e8 (cyan) with #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
       "refs": [
         "001"
-      ]
+      ],
+      "remake": "2026-12-06 고해상도·고프레임: 원본(history v1)을 편집해 픽셀 2배 촘촘·프레임 2배(2줄)로 다시 그림"
     },
     {
       "id": "566",
@@ -1967,7 +1995,8 @@
       "vars": {
         "desc": "one single decisive killing blow: a huge mint-white katana cut splitting the center diagonally in one stroke, a blinding flash where it cuts, then the cut line bursts into mint sparks and fades",
         "color": "#00ffd5 (mint) with #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1982,7 +2011,8 @@
       "vars": {
         "desc": "a blink strike: a translucent mint swordsman afterimage flickers into view at the center, slashes across in one sharp crescent arc, then vanishes into a few mint pixels, very fast",
         "color": "#00ffd5 (mint) with #f2f5ff (white) slash",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -1997,7 +2027,8 @@
       "vars": {
         "desc": "a bright teal energy burst releasing forward to the right from a sword tip: a crescent-shaped muzzle flash with a ring of light and short speed streaks, then fading",
         "color": "#00ffd5 (teal) with #05d9e8 (cyan)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2012,7 +2043,8 @@
       "vars": {
         "desc": "a spinning violet whirlwind vortex seen from above at 45 degrees: curved wind slashes circling around an empty center where a swordsman would stand, rotating clockwise frame to frame, loopable",
         "color": "#b967ff (violet) with #7a04eb (deep purple)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2027,7 +2059,8 @@
       "vars": {
         "desc": "golden energy gathering inward toward the center: thin gold light lines and sparks converging into a bright glowing point, building up tension, loopable",
         "color": "#ffd319 (gold) with #ff9e3d (orange)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2042,7 +2075,8 @@
       "vars": {
         "desc": "a mint burst of speed at a starting point: a round shockwave ring with streaks shooting off to the right and pixel sparks, as if someone vanished at blinding speed",
         "color": "#00ffd5 (mint)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2072,7 +2106,8 @@
       "vars": {
         "desc": "a pink magic summoning circle on the ground seen from above at 45 degrees (an ellipse): glowing rings with small blade-shaped glyphs around it, appearing and pulsing outward",
         "color": "#ff6ec7 (pink) with #ff2a6d (magenta)",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2162,7 +2197,8 @@
       "vars": {
         "desc": "one razor-sharp slash cut line flashing diagonally across the center: a thin bright white core with orange glow, slightly curved, with a faint afterimage line and a few tiny sparks at both ends, appearing instantly then thinning out and fading. No sword, no weapon, only the cut line",
         "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2177,7 +2213,8 @@
       "vars": {
         "desc": "a finishing burst of slash cuts: a dense star of many thin bright orange-white cut lines crossing through the center from every angle at once, then a bright flash and scattering sparks. No swords, only cut lines",
         "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2192,7 +2229,8 @@
       "vars": {
         "desc": "many thin orange slash cut lines spiral inward and converge into one glowing point at the center, the point flares, then bursts outward in an orange explosion of sparks. No swords, only light",
         "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2207,7 +2245,8 @@
       "vars": {
         "desc": "one huge vertical orange-white slash line cleaves straight down through the center, then splits into a bright cross-shaped flash with sparks. No swords, only the cut and light",
         "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2222,7 +2261,8 @@
       "vars": {
         "desc": "rapid sharp slash cut lines flashing in front of a swordsman toward the right: thin razor-thin straight and slightly curved orange-white lines crossing at different angles in a narrow wedge pointing right, each frame different lines, sharp pointed tips, a few tiny sparks. Angular and sharp, NO round shapes, NO circles, NO orbs, NO swords, only cut lines, loopable",
         "color": "#ff9e3d (orange) with #ffd319 (gold) edges and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2245,13 +2285,15 @@
     },
     {
       "id": "621",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_wave_a",
       "template": "effect",
       "vars": {
         "desc": "twelve thin cyan crescent blades slamming into one point in rapid succession, ending in a bright cyan starburst",
         "color": "#05d9e8 (cyan)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2273,13 +2315,15 @@
     },
     {
       "id": "622",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_wave_b",
       "template": "effect",
       "vars": {
         "desc": "a cascade of small cyan crescent blades raining down and bursting, wide spread",
         "color": "#05d9e8 (cyan)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2301,13 +2345,15 @@
     },
     {
       "id": "623",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_whirl_a",
       "template": "effect",
       "vars": {
         "desc": "a purple spinning ring of blades tightening around a center point and exploding inward",
         "color": "#b967ff (purple)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2329,13 +2375,15 @@
     },
     {
       "id": "624",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_whirl_b",
       "template": "effect",
       "vars": {
         "desc": "a huge purple tornado of wind blades growing and sweeping outward",
         "color": "#b967ff (purple)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2357,13 +2405,15 @@
     },
     {
       "id": "625",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_iaido_a",
       "template": "effect",
       "vars": {
         "desc": "two huge gold slashes crossing in an X over a crescent moon shape, then shattering into afterimage cuts",
         "color": "#ffd319 (gold)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2385,13 +2435,15 @@
     },
     {
       "id": "626",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_iaido_b",
       "template": "effect",
       "vars": {
         "desc": "dozens of thin gold flash slash lines appearing across the whole frame at once, then fading",
         "color": "#ffd319 (gold)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2413,13 +2465,15 @@
     },
     {
       "id": "627",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_barrage_a",
       "template": "effect",
       "vars": {
         "desc": "many orange thrust lines converging into a single point that collapses and implodes with a bright burst",
         "color": "#ff9e3d (orange)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2441,13 +2495,15 @@
     },
     {
       "id": "628",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_barrage_b",
       "template": "effect",
       "vars": {
         "desc": "a downpour of orange energy needles falling and bursting into small sparks across the frame",
         "color": "#ff9e3d (orange)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2469,13 +2525,15 @@
     },
     {
       "id": "629",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_dash_a",
       "template": "effect",
       "vars": {
         "desc": "mint dash streaks crossing through one center point from many directions, forming a star of streaks",
         "color": "#00ffd5 (mint)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2497,13 +2555,15 @@
     },
     {
       "id": "630",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_dash_b",
       "template": "effect",
       "vars": {
         "desc": "mint afterimage clones zigzagging between points, leaving a chain of bright streak lines",
         "color": "#00ffd5 (mint)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2525,13 +2585,15 @@
     },
     {
       "id": "631",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_orbit_a",
       "template": "effect",
       "vars": {
         "desc": "a dense ring of pink blades closing in on one center point from all sides and stabbing it",
         "color": "#ff6ec7 (pink)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2553,13 +2615,15 @@
     },
     {
       "id": "632",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_orbit_b",
       "template": "effect",
       "vars": {
         "desc": "many pink blades falling from above and exploding on impact, wide spread",
         "color": "#ff6ec7 (pink)",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2581,13 +2645,15 @@
     },
     {
       "id": "633",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_basic_a",
       "template": "effect",
       "vars": {
         "desc": "an endless flurry of white-cyan slash arcs striking one center point from all angles",
         "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2622,13 +2688,15 @@
     },
     {
       "id": "634",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_basic_b",
       "template": "effect",
       "vars": {
         "desc": "white-cyan sword wind crescents spinning outward from the center in every direction",
         "color": "#f2f5ff (white) with #05d9e8 (cyan) edges",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2637,13 +2705,15 @@
     },
     {
       "id": "635",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_base",
       "template": "effect",
       "vars": {
         "desc": "three fast neon katana slashes crossing over one point, then a bright horizontal draw-cut flash bursting into neon sparks",
         "color": "#ff2a6d (neon magenta) with #05d9e8 (cyan) edges",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "112",
         "block": "4"
       },
       "refs": [
@@ -2687,7 +2757,8 @@
       "vars": {
         "desc": "a tight ring of sharp blade arcs spinning around an empty center, thick and aggressive, seen from above at 45 degrees",
         "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2702,7 +2773,8 @@
       "vars": {
         "desc": "a wide swirling ring of wind with many thin gust lines and leaves of light, spinning around an empty center, seen from above at 45 degrees",
         "color": "#00ffd5 (mint) with #05d9e8 (cyan) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2717,7 +2789,8 @@
       "vars": {
         "desc": "a single thick crescent-moon shaped slash cut flashing across the frame from left to right, heavy and deadly, with a blood-red glow",
         "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2732,7 +2805,8 @@
       "vars": {
         "desc": "a forked lightning slash line flashing across the frame from left to right, splitting into several thin branches like electricity",
         "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2747,7 +2821,8 @@
       "vars": {
         "desc": "a narrow piercing spear-like red speed streak moving to the right, a sharp bright point at the front and a thin trailing tail",
         "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2762,7 +2837,8 @@
       "vars": {
         "desc": "a speed streak made of three overlapping translucent ghost afterimage silhouettes of a swordsman dashing to the right",
         "color": "#b967ff (violet) with #7a04eb (deep purple) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2777,7 +2853,8 @@
       "vars": {
         "desc": "one heavy deep stab-cut line flashing across the center, thick, with a bright core and a red glow and a burst of sparks at its middle, then fading",
         "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2792,7 +2869,8 @@
       "vars": {
         "desc": "three thin parallel slash cut lines flashing diagonally across the center at once, like claw marks, bright and cold, then fading",
         "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
-        "frames": "5",
+        "frames": "10",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2807,7 +2885,8 @@
       "vars": {
         "desc": "a single heavy floating broadsword blade, golden, glowing, slowly rotating",
         "color": "#ffd319 (gold) with #ff9e3d (orange) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "32",
         "block": "8"
       },
@@ -2822,7 +2901,8 @@
       "vars": {
         "desc": "a single small thin floating needle-like dagger blade, cyan, glowing, slowly rotating",
         "color": "#05d9e8 (cyan) with #00ffd5 (mint) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "32",
         "block": "8"
       },
@@ -2837,7 +2917,8 @@
       "vars": {
         "desc": "two quick crossing slash arcs, a fast double cut, sharp and aggressive, sweeping to the right",
         "color": "#ff3b3b (red) with #ff2a6d (crimson) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2852,7 +2933,8 @@
       "vars": {
         "desc": "a slash arc made of wind: a crescent of swirling air with thin gust lines sweeping to the right",
         "color": "#00ffd5 (mint) with #05d9e8 (cyan) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2867,7 +2949,8 @@
       "vars": {
         "desc": "a large glowing crescent energy blade flying to the right, thick bright core, sharp tips, crackling edge and short motion streaks behind it, slight flicker",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2882,7 +2965,8 @@
       "vars": {
         "desc": "a large heavy spearhead-shaped compressed energy blade flying to the right, very dense bright core, sharp point, motion streaks behind, slight flicker",
         "color": "#ff2a6d (crimson) with #ff3b3b (red) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2897,7 +2981,8 @@
       "vars": {
         "desc": "a large thin crescent energy blade made of crackling lightning flying to the right, branching sparks along its edge, slight flicker",
         "color": "#b967ff (violet) with #7a04eb (deep purple) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2912,7 +2997,8 @@
       "vars": {
         "desc": "an energy blade slamming into the center: a big crescent slash burst cutting across, a bright flash, a shockwave ring and flying shards, then fading",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2927,7 +3013,8 @@
       "vars": {
         "desc": "a tall pillar of swirling neon energy rising around an empty center where a hero stands, spiraling light streams and rising sparks, a power-up aura, loopable",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2937,13 +3024,15 @@
     },
     {
       "id": "802",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_shockwave",
       "template": "effect",
       "vars": {
         "desc": "a huge expanding shockwave ring on the ground seen from above at 45 degrees (an ellipse), with a bright leading edge, cracks of light and debris sparks, expanding then fading",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "80",
         "block": "4"
       },
       "refs": [
@@ -2952,13 +3041,15 @@
     },
     {
       "id": "803",
+      "remake2": "2026-12-06 궁극기 마무리 고해상도: 화면에 크게 보이는 그림이라 4프레임씩 2×2로 다시 그려(프레임당 약 1.7배) 3줄 × 4칸으로 이음 (이전 그림 history v2)",
       "name": "fx_ult_pillar",
       "template": "effect",
       "vars": {
         "desc": "a massive vertical beam of light crashing down onto the center from above, then exploding into a blinding burst with rays, then fading",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "6",
-        "size": "64",
+        "frames": "12",
+        "rows": "3",
+        "size": "80",
         "block": "4"
       },
       "refs": [
@@ -2972,7 +3063,8 @@
       "vars": {
         "desc": "an overpowered ultimate katana swing seen from above, far stronger than a normal slash: a huge thick crescent of blazing energy sweeping from the lower left around to the upper right, a razor-sharp white-hot cutting edge, three layered afterimage arcs stacked behind it, electric sparks and glowing embers spraying off the blade tip, a faint shock ripple trailing the arc, then the arc shatters into sparkles and fades. The arc fills the whole frame",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "6",
+        "frames": "12",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
@@ -2987,13 +3079,3915 @@
       "vars": {
         "desc": "a single razor-thin, extremely long straight sword slash line cutting horizontally across the entire frame width from left edge to right edge: a needle-sharp white-hot core line with a thin glowing rim, a small bright spark burst at the center where it cuts, the line flashes on instantly at full length then splits into two hairlines and fades. Very thin: it occupies only a narrow band through the vertical middle of the frame, the top and bottom of each frame stay empty",
         "color": "#05d9e8 (cyan) with #00ffd5 (teal) and #f2f5ff (white) core",
-        "frames": "4",
+        "frames": "8",
+        "rows": "2",
         "size": "64",
         "block": "4"
       },
       "refs": [
         "001"
       ]
+    },
+    {
+      "id": "411",
+      "name": "item_icon_helmet",
+      "template": "item_icon",
+      "vars": {
+        "title": "Helmet",
+        "desc": "a sleek cyber samurai helmet with a visor slit",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "412",
+      "name": "item_icon_chest",
+      "template": "item_icon",
+      "vars": {
+        "title": "Body Armor",
+        "desc": "a light armored chest piece with layered plates",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "413",
+      "name": "item_icon_gloves",
+      "template": "item_icon",
+      "vars": {
+        "title": "Gloves",
+        "desc": "a pair of armored gauntlets",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "414",
+      "name": "item_icon_boots",
+      "template": "item_icon",
+      "vars": {
+        "title": "Boots",
+        "desc": "a pair of armored boots",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "415",
+      "name": "item_icon_necklace",
+      "template": "item_icon",
+      "vars": {
+        "title": "Necklace",
+        "desc": "a pendant on a chain with a hexagonal chip",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "416",
+      "name": "item_icon_ring",
+      "template": "item_icon",
+      "vars": {
+        "title": "Ring",
+        "desc": "a thick ring with a small gem socket",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "417",
+      "name": "item_icon_earring",
+      "template": "item_icon",
+      "vars": {
+        "title": "Earring",
+        "desc": "a single hanging earring with an angular crystal",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "418",
+      "name": "item_icon_weapon",
+      "template": "item_icon",
+      "vars": {
+        "title": "Katana",
+        "desc": "a katana drawn diagonally, blade up",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "419",
+      "name": "item_icon_subweapon",
+      "template": "item_icon",
+      "vars": {
+        "title": "Scabbard",
+        "desc": "a katana scabbard drawn diagonally",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "421",
+      "name": "banner_back_alley",
+      "template": "banner",
+      "vars": {
+        "desc": "a narrow neon back alley at night, wet ground, signs, pipes and trash bins, puddles reflecting magenta and cyan light",
+        "width": "160",
+        "height": "64",
+        "block": "4",
+        "color": "#ff2a6d (magenta) and #05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "422",
+      "name": "banner_rooftop",
+      "template": "banner",
+      "vars": {
+        "desc": "a high-rise rooftop duel arena at night, helipad markings, antennas and a city skyline glowing far below",
+        "width": "160",
+        "height": "64",
+        "block": "4",
+        "color": "#ffd319 (gold) and #7a04eb (purple)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "420",
+      "name": "item_icon_module",
+      "template": "item_icon",
+      "vars": {
+        "title": "Module",
+        "desc": "a small square cybernetic implant chip with circuit traces and a glowing core, plugged into a socket",
+        "color": "#05d9e8 (cyan)"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "431",
+      "name": "fx_enemy_slam",
+      "template": "effect",
+      "vars": {
+        "desc": "a heavy ground smash impact seen from above at 45 degrees: a cracked crater bursting open with a flat elliptical shockwave ring, flying rock debris and sparks, then dust fading",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "12",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "432",
+      "name": "fx_enemy_lunge",
+      "template": "effect",
+      "vars": {
+        "desc": "a huge heavy blade slash wave tearing horizontally to the right, a thick crescent-edged streak with a jagged torn trail and sparks, fading at the end",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "433",
+      "name": "fx_enemy_spin",
+      "template": "effect",
+      "vars": {
+        "desc": "a whirling circular blade sweep seen from above at 45 degrees: a full elliptical ring of slashing energy spinning around an empty center, with motion arcs and sparks, then dissipating",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "12",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "434",
+      "name": "fx_enemy_swing",
+      "template": "effect",
+      "vars": {
+        "desc": "a wide fan-shaped electric baton swing arc sweeping to the right, crackling with small lightning sparks",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "435",
+      "name": "fx_enemy_shot",
+      "template": "effect",
+      "vars": {
+        "desc": "a thin straight plasma bullet tracer beam firing to the right with a muzzle burst at the left end and a small spark at the right end, fading",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1001",
+      "name": "enemy_swarm_operator_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1002",
+      "name": "enemy_swarm_operator_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1001",
+        "001"
+      ]
+    },
+    {
+      "id": "1003",
+      "name": "enemy_swarm_operator_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1001",
+        "001"
+      ]
+    },
+    {
+      "id": "1004",
+      "name": "enemy_swarm_operator_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "raises the wrist controller and commands drones, arm thrust forward with a bright flash (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1001",
+        "001"
+      ]
+    },
+    {
+      "id": "1005",
+      "name": "enemy_swarm_operator_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. raises the wrist controller and commands drones, arm thrust forward with a bright flash (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1001",
+        "001"
+      ]
+    },
+    {
+      "id": "1006",
+      "name": "enemy_swarm_operator_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. raises the wrist controller and commands drones, arm thrust forward with a bright flash (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1001",
+        "001"
+      ]
+    },
+    {
+      "id": "1007",
+      "name": "enemy_swarm_operator_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1003",
+        "001"
+      ]
+    },
+    {
+      "id": "1008",
+      "name": "enemy_swarm_operator_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a lean hacker in a dark hooded tech jacket with a large drone-pod backpack, a glowing wrist controller and visor, cyan (#05d9e8) and magenta (#ff2a6d) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1003",
+        "001"
+      ]
+    },
+    {
+      "id": "1011",
+      "name": "enemy_heavy_crusher_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1012",
+      "name": "enemy_heavy_crusher_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1011",
+        "001"
+      ]
+    },
+    {
+      "id": "1013",
+      "name": "enemy_heavy_crusher_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1011",
+        "001"
+      ]
+    },
+    {
+      "id": "1014",
+      "name": "enemy_heavy_crusher_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "lifts the hydraulic hammer arm high and smashes it down onto the ground (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1011",
+        "001"
+      ]
+    },
+    {
+      "id": "1015",
+      "name": "enemy_heavy_crusher_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. lifts the hydraulic hammer arm high and smashes it down onto the ground (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1011",
+        "001"
+      ]
+    },
+    {
+      "id": "1016",
+      "name": "enemy_heavy_crusher_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. lifts the hydraulic hammer arm high and smashes it down onto the ground (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1011",
+        "001"
+      ]
+    },
+    {
+      "id": "1017",
+      "name": "enemy_heavy_crusher_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1013",
+        "001"
+      ]
+    },
+    {
+      "id": "1018",
+      "name": "enemy_heavy_crusher_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a gigantic hunched cyborg demolition worker with a massive hydraulic hammer arm, yellow (#ffd319) and orange (#ff9e3d) hazard stripes and glowing vents. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1013",
+        "001"
+      ]
+    },
+    {
+      "id": "1021",
+      "name": "enemy_twin_shadow_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1022",
+      "name": "enemy_twin_shadow_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1021",
+        "001"
+      ]
+    },
+    {
+      "id": "1023",
+      "name": "enemy_twin_shadow_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1021",
+        "001"
+      ]
+    },
+    {
+      "id": "1024",
+      "name": "enemy_twin_shadow_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "crossing slash with both blades in an X (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1021",
+        "001"
+      ]
+    },
+    {
+      "id": "1025",
+      "name": "enemy_twin_shadow_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. crossing slash with both blades in an X (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1021",
+        "001"
+      ]
+    },
+    {
+      "id": "1026",
+      "name": "enemy_twin_shadow_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. crossing slash with both blades in an X (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1021",
+        "001"
+      ]
+    },
+    {
+      "id": "1027",
+      "name": "enemy_twin_shadow_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1023",
+        "001"
+      ]
+    },
+    {
+      "id": "1028",
+      "name": "enemy_twin_shadow_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a tall ninja in a black optical-camouflage suit with violet (#b967ff) glowing seams, a mask with a single slit visor, two short energy blades. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1023",
+        "001"
+      ]
+    },
+    {
+      "id": "1031",
+      "name": "enemy_railgun_sniper_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1032",
+      "name": "enemy_railgun_sniper_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1031",
+        "001"
+      ]
+    },
+    {
+      "id": "1033",
+      "name": "enemy_railgun_sniper_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1031",
+        "001"
+      ]
+    },
+    {
+      "id": "1034",
+      "name": "enemy_railgun_sniper_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "braces and fires the railgun with a bright muzzle flash and recoil (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1031",
+        "001"
+      ]
+    },
+    {
+      "id": "1035",
+      "name": "enemy_railgun_sniper_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. braces and fires the railgun with a bright muzzle flash and recoil (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1031",
+        "001"
+      ]
+    },
+    {
+      "id": "1036",
+      "name": "enemy_railgun_sniper_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. braces and fires the railgun with a bright muzzle flash and recoil (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1031",
+        "001"
+      ]
+    },
+    {
+      "id": "1037",
+      "name": "enemy_railgun_sniper_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1033",
+        "001"
+      ]
+    },
+    {
+      "id": "1038",
+      "name": "enemy_railgun_sniper_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a tall armored sniper in a long dark coat with a long heavy railgun, mint (#00ffd5) energy coils on the rifle, a single glowing red (#ff3b3b) scope eye. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1033",
+        "001"
+      ]
+    },
+    {
+      "id": "1041",
+      "name": "enemy_plasma_priest_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1042",
+      "name": "enemy_plasma_priest_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1041",
+        "001"
+      ]
+    },
+    {
+      "id": "1043",
+      "name": "enemy_plasma_priest_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1041",
+        "001"
+      ]
+    },
+    {
+      "id": "1044",
+      "name": "enemy_plasma_priest_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "raises both hands and releases a burst of electric arcs (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1041",
+        "001"
+      ]
+    },
+    {
+      "id": "1045",
+      "name": "enemy_plasma_priest_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. raises both hands and releases a burst of electric arcs (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1041",
+        "001"
+      ]
+    },
+    {
+      "id": "1046",
+      "name": "enemy_plasma_priest_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. raises both hands and releases a burst of electric arcs (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1041",
+        "001"
+      ]
+    },
+    {
+      "id": "1047",
+      "name": "enemy_plasma_priest_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1043",
+        "001"
+      ]
+    },
+    {
+      "id": "1048",
+      "name": "enemy_plasma_priest_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a robed priest android hovering slightly above the ground, a glowing halo ring behind the head, crackling electric cyan (#05d9e8) arcs, white and gold (#ffd319) robes. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1043",
+        "001"
+      ]
+    },
+    {
+      "id": "1051",
+      "name": "enemy_titan_walker_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1052",
+      "name": "enemy_titan_walker_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1051",
+        "001"
+      ]
+    },
+    {
+      "id": "1053",
+      "name": "enemy_titan_walker_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1051",
+        "001"
+      ]
+    },
+    {
+      "id": "1054",
+      "name": "enemy_titan_walker_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "fires the shoulder missiles and the flamethrower arm with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1051",
+        "001"
+      ]
+    },
+    {
+      "id": "1055",
+      "name": "enemy_titan_walker_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. fires the shoulder missiles and the flamethrower arm with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1051",
+        "001"
+      ]
+    },
+    {
+      "id": "1056",
+      "name": "enemy_titan_walker_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. fires the shoulder missiles and the flamethrower arm with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1051",
+        "001"
+      ]
+    },
+    {
+      "id": "1057",
+      "name": "enemy_titan_walker_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1053",
+        "001"
+      ]
+    },
+    {
+      "id": "1058",
+      "name": "enemy_titan_walker_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a bipedal combat mech walker with a boxy armored cockpit, missile pods on the shoulders and a flamethrower arm, orange (#ff9e3d) and red (#ff3b3b) lights. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1053",
+        "001"
+      ]
+    },
+    {
+      "id": "1061",
+      "name": "enemy_glitch_queen_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1062",
+      "name": "enemy_glitch_queen_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1061",
+        "001"
+      ]
+    },
+    {
+      "id": "1063",
+      "name": "enemy_glitch_queen_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1061",
+        "001"
+      ]
+    },
+    {
+      "id": "1064",
+      "name": "enemy_glitch_queen_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "sweeps one arm and casts a glitch burst of pixels (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1061",
+        "001"
+      ]
+    },
+    {
+      "id": "1065",
+      "name": "enemy_glitch_queen_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. sweeps one arm and casts a glitch burst of pixels (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1061",
+        "001"
+      ]
+    },
+    {
+      "id": "1066",
+      "name": "enemy_glitch_queen_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. sweeps one arm and casts a glitch burst of pixels (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1061",
+        "001"
+      ]
+    },
+    {
+      "id": "1067",
+      "name": "enemy_glitch_queen_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1063",
+        "001"
+      ]
+    },
+    {
+      "id": "1068",
+      "name": "enemy_glitch_queen_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a hacker queen in a flowing holographic cape with glitchy pink (#ff6ec7) and cyan pixel tears, a crown of floating data shards. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1063",
+        "001"
+      ]
+    },
+    {
+      "id": "1071",
+      "name": "enemy_neon_shogun_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1072",
+      "name": "enemy_neon_shogun_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1071",
+        "001"
+      ]
+    },
+    {
+      "id": "1073",
+      "name": "enemy_neon_shogun_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1071",
+        "001"
+      ]
+    },
+    {
+      "id": "1074",
+      "name": "enemy_neon_shogun_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "overhead greatsword cleave down with full force (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1071",
+        "001"
+      ]
+    },
+    {
+      "id": "1075",
+      "name": "enemy_neon_shogun_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. overhead greatsword cleave down with full force (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1071",
+        "001"
+      ]
+    },
+    {
+      "id": "1076",
+      "name": "enemy_neon_shogun_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. overhead greatsword cleave down with full force (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1071",
+        "001"
+      ]
+    },
+    {
+      "id": "1077",
+      "name": "enemy_neon_shogun_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1073",
+        "001"
+      ]
+    },
+    {
+      "id": "1078",
+      "name": "enemy_neon_shogun_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "an armored shogun warlord in heavy layered neon samurai armor and a horned helmet, wielding a gigantic glowing gold (#ffd319) greatsword, magenta (#ff2a6d) trims. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1073",
+        "001"
+      ]
+    },
+    {
+      "id": "1081",
+      "name": "enemy_suicide_drone_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1082",
+      "name": "enemy_suicide_drone_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1081",
+        "001"
+      ]
+    },
+    {
+      "id": "1083",
+      "name": "enemy_suicide_drone_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1081",
+        "001"
+      ]
+    },
+    {
+      "id": "1084",
+      "name": "enemy_suicide_drone_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "glows brighter and swells before exploding (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1081",
+        "001"
+      ]
+    },
+    {
+      "id": "1085",
+      "name": "enemy_suicide_drone_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. glows brighter and swells before exploding (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1081",
+        "001"
+      ]
+    },
+    {
+      "id": "1086",
+      "name": "enemy_suicide_drone_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. glows brighter and swells before exploding (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1081",
+        "001"
+      ]
+    },
+    {
+      "id": "1087",
+      "name": "enemy_suicide_drone_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1083",
+        "001"
+      ]
+    },
+    {
+      "id": "1088",
+      "name": "enemy_suicide_drone_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a small hovering spherical bomb drone with a blinking red (#ff3b3b) core and tiny propellers",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1083",
+        "001"
+      ]
+    },
+    {
+      "id": "1091",
+      "name": "enemy_riot_shield_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1092",
+      "name": "enemy_riot_shield_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1091",
+        "001"
+      ]
+    },
+    {
+      "id": "1093",
+      "name": "enemy_riot_shield_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1091",
+        "001"
+      ]
+    },
+    {
+      "id": "1094",
+      "name": "enemy_riot_shield_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "bashes forward with the shield (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1091",
+        "001"
+      ]
+    },
+    {
+      "id": "1095",
+      "name": "enemy_riot_shield_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. bashes forward with the shield (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1091",
+        "001"
+      ]
+    },
+    {
+      "id": "1096",
+      "name": "enemy_riot_shield_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. bashes forward with the shield (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1091",
+        "001"
+      ]
+    },
+    {
+      "id": "1097",
+      "name": "enemy_riot_shield_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1093",
+        "001"
+      ]
+    },
+    {
+      "id": "1098",
+      "name": "enemy_riot_shield_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a riot police cyborg holding a large rectangular energy shield in front, helmet with a magenta (#ff2a6d) visor",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1093",
+        "001"
+      ]
+    },
+    {
+      "id": "1101",
+      "name": "enemy_hound_bot_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1102",
+      "name": "enemy_hound_bot_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1101",
+        "001"
+      ]
+    },
+    {
+      "id": "1103",
+      "name": "enemy_hound_bot_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1101",
+        "001"
+      ]
+    },
+    {
+      "id": "1104",
+      "name": "enemy_hound_bot_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "lunges forward biting (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1101",
+        "001"
+      ]
+    },
+    {
+      "id": "1105",
+      "name": "enemy_hound_bot_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. lunges forward biting (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1101",
+        "001"
+      ]
+    },
+    {
+      "id": "1106",
+      "name": "enemy_hound_bot_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. lunges forward biting (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1101",
+        "001"
+      ]
+    },
+    {
+      "id": "1107",
+      "name": "enemy_hound_bot_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1103",
+        "001"
+      ]
+    },
+    {
+      "id": "1108",
+      "name": "enemy_hound_bot_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a four-legged robot attack dog, sleek dark metal body with glowing orange (#ff9e3d) eyes",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1103",
+        "001"
+      ]
+    },
+    {
+      "id": "1111",
+      "name": "enemy_molotov_thrower_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1112",
+      "name": "enemy_molotov_thrower_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1111",
+        "001"
+      ]
+    },
+    {
+      "id": "1113",
+      "name": "enemy_molotov_thrower_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1111",
+        "001"
+      ]
+    },
+    {
+      "id": "1114",
+      "name": "enemy_molotov_thrower_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "throws a firebomb overhand (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1111",
+        "001"
+      ]
+    },
+    {
+      "id": "1115",
+      "name": "enemy_molotov_thrower_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. throws a firebomb overhand (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1111",
+        "001"
+      ]
+    },
+    {
+      "id": "1116",
+      "name": "enemy_molotov_thrower_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. throws a firebomb overhand (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1111",
+        "001"
+      ]
+    },
+    {
+      "id": "1117",
+      "name": "enemy_molotov_thrower_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1113",
+        "001"
+      ]
+    },
+    {
+      "id": "1118",
+      "name": "enemy_molotov_thrower_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a street punk with a mohawk and a bandolier of glowing firebombs, orange (#ff9e3d) flame accents",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1113",
+        "001"
+      ]
+    },
+    {
+      "id": "1121",
+      "name": "enemy_chain_enforcer_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1122",
+      "name": "enemy_chain_enforcer_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1121",
+        "001"
+      ]
+    },
+    {
+      "id": "1123",
+      "name": "enemy_chain_enforcer_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1121",
+        "001"
+      ]
+    },
+    {
+      "id": "1124",
+      "name": "enemy_chain_enforcer_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "hurls the chain hook forward (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1121",
+        "001"
+      ]
+    },
+    {
+      "id": "1125",
+      "name": "enemy_chain_enforcer_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. hurls the chain hook forward (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1121",
+        "001"
+      ]
+    },
+    {
+      "id": "1126",
+      "name": "enemy_chain_enforcer_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. hurls the chain hook forward (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1121",
+        "001"
+      ]
+    },
+    {
+      "id": "1127",
+      "name": "enemy_chain_enforcer_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1123",
+        "001"
+      ]
+    },
+    {
+      "id": "1128",
+      "name": "enemy_chain_enforcer_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a hulking enforcer in a gas mask holding a glowing magenta (#ff2a6d) energy chain with a hook",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1123",
+        "001"
+      ]
+    },
+    {
+      "id": "1131",
+      "name": "enemy_field_medic_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1132",
+      "name": "enemy_field_medic_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1131",
+        "001"
+      ]
+    },
+    {
+      "id": "1133",
+      "name": "enemy_field_medic_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1131",
+        "001"
+      ]
+    },
+    {
+      "id": "1134",
+      "name": "enemy_field_medic_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "raises a healing injector emitting a mint pulse (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1131",
+        "001"
+      ]
+    },
+    {
+      "id": "1135",
+      "name": "enemy_field_medic_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. raises a healing injector emitting a mint pulse (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1131",
+        "001"
+      ]
+    },
+    {
+      "id": "1136",
+      "name": "enemy_field_medic_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. raises a healing injector emitting a mint pulse (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1131",
+        "001"
+      ]
+    },
+    {
+      "id": "1137",
+      "name": "enemy_field_medic_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1133",
+        "001"
+      ]
+    },
+    {
+      "id": "1138",
+      "name": "enemy_field_medic_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a field medic android in a white and mint (#00ffd5) armored coat with a medical backpack that has a glowing cross-shaped light",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1133",
+        "001"
+      ]
+    },
+    {
+      "id": "1141",
+      "name": "enemy_cloak_assassin_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1142",
+      "name": "enemy_cloak_assassin_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1141",
+        "001"
+      ]
+    },
+    {
+      "id": "1143",
+      "name": "enemy_cloak_assassin_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1141",
+        "001"
+      ]
+    },
+    {
+      "id": "1144",
+      "name": "enemy_cloak_assassin_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "two quick dagger slashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1141",
+        "001"
+      ]
+    },
+    {
+      "id": "1145",
+      "name": "enemy_cloak_assassin_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. two quick dagger slashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1141",
+        "001"
+      ]
+    },
+    {
+      "id": "1146",
+      "name": "enemy_cloak_assassin_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. two quick dagger slashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1141",
+        "001"
+      ]
+    },
+    {
+      "id": "1147",
+      "name": "enemy_cloak_assassin_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1143",
+        "001"
+      ]
+    },
+    {
+      "id": "1148",
+      "name": "enemy_cloak_assassin_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a slim assassin in a shimmering semi-transparent camouflage suit with a violet (#b967ff) eye slit and a curved dagger",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1143",
+        "001"
+      ]
+    },
+    {
+      "id": "1151",
+      "name": "enemy_turret_engineer_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1152",
+      "name": "enemy_turret_engineer_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1151",
+        "001"
+      ]
+    },
+    {
+      "id": "1153",
+      "name": "enemy_turret_engineer_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1151",
+        "001"
+      ]
+    },
+    {
+      "id": "1154",
+      "name": "enemy_turret_engineer_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "kneels and deploys a device with a wrench (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1151",
+        "001"
+      ]
+    },
+    {
+      "id": "1155",
+      "name": "enemy_turret_engineer_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. kneels and deploys a device with a wrench (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1151",
+        "001"
+      ]
+    },
+    {
+      "id": "1156",
+      "name": "enemy_turret_engineer_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. kneels and deploys a device with a wrench (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1151",
+        "001"
+      ]
+    },
+    {
+      "id": "1157",
+      "name": "enemy_turret_engineer_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1153",
+        "001"
+      ]
+    },
+    {
+      "id": "1158",
+      "name": "enemy_turret_engineer_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a stocky engineer with a welding mask, a tool belt and a turret case on the back, yellow (#ffd319) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1153",
+        "001"
+      ]
+    },
+    {
+      "id": "1161",
+      "name": "enemy_shock_trooper_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1162",
+      "name": "enemy_shock_trooper_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1161",
+        "001"
+      ]
+    },
+    {
+      "id": "1163",
+      "name": "enemy_shock_trooper_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1161",
+        "001"
+      ]
+    },
+    {
+      "id": "1164",
+      "name": "enemy_shock_trooper_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "crouches and discharges electricity in all directions (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1161",
+        "001"
+      ]
+    },
+    {
+      "id": "1165",
+      "name": "enemy_shock_trooper_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. crouches and discharges electricity in all directions (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1161",
+        "001"
+      ]
+    },
+    {
+      "id": "1166",
+      "name": "enemy_shock_trooper_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. crouches and discharges electricity in all directions (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1161",
+        "001"
+      ]
+    },
+    {
+      "id": "1167",
+      "name": "enemy_shock_trooper_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1163",
+        "001"
+      ]
+    },
+    {
+      "id": "1168",
+      "name": "enemy_shock_trooper_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "an armored trooper with tesla coils on the shoulders crackling with cyan (#05d9e8) electricity",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1163",
+        "001"
+      ]
+    },
+    {
+      "id": "1171",
+      "name": "enemy_mortar_gunner_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1172",
+      "name": "enemy_mortar_gunner_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1171",
+        "001"
+      ]
+    },
+    {
+      "id": "1173",
+      "name": "enemy_mortar_gunner_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1171",
+        "001"
+      ]
+    },
+    {
+      "id": "1174",
+      "name": "enemy_mortar_gunner_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "plants the mortar and fires upward with a puff of smoke (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1171",
+        "001"
+      ]
+    },
+    {
+      "id": "1175",
+      "name": "enemy_mortar_gunner_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. plants the mortar and fires upward with a puff of smoke (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1171",
+        "001"
+      ]
+    },
+    {
+      "id": "1176",
+      "name": "enemy_mortar_gunner_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. plants the mortar and fires upward with a puff of smoke (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1171",
+        "001"
+      ]
+    },
+    {
+      "id": "1177",
+      "name": "enemy_mortar_gunner_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1173",
+        "001"
+      ]
+    },
+    {
+      "id": "1178",
+      "name": "enemy_mortar_gunner_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a soldier in dark armor carrying a portable mortar tube on the shoulder, orange (#ff9e3d) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1173",
+        "001"
+      ]
+    },
+    {
+      "id": "1181",
+      "name": "enemy_berserker_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1182",
+      "name": "enemy_berserker_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1181",
+        "001"
+      ]
+    },
+    {
+      "id": "1183",
+      "name": "enemy_berserker_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1181",
+        "001"
+      ]
+    },
+    {
+      "id": "1184",
+      "name": "enemy_berserker_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "frenzied double blade-arm slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1181",
+        "001"
+      ]
+    },
+    {
+      "id": "1185",
+      "name": "enemy_berserker_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. frenzied double blade-arm slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1181",
+        "001"
+      ]
+    },
+    {
+      "id": "1186",
+      "name": "enemy_berserker_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. frenzied double blade-arm slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1181",
+        "001"
+      ]
+    },
+    {
+      "id": "1187",
+      "name": "enemy_berserker_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1183",
+        "001"
+      ]
+    },
+    {
+      "id": "1188",
+      "name": "enemy_berserker_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a feral cyborg berserker with exposed red (#ff3b3b) glowing muscle cables and two blade arms",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1183",
+        "001"
+      ]
+    },
+    {
+      "id": "1191",
+      "name": "enemy_sniper_drone_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1192",
+      "name": "enemy_sniper_drone_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1191",
+        "001"
+      ]
+    },
+    {
+      "id": "1193",
+      "name": "enemy_sniper_drone_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1191",
+        "001"
+      ]
+    },
+    {
+      "id": "1194",
+      "name": "enemy_sniper_drone_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "charges and fires a laser shot (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1191",
+        "001"
+      ]
+    },
+    {
+      "id": "1195",
+      "name": "enemy_sniper_drone_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. charges and fires a laser shot (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1191",
+        "001"
+      ]
+    },
+    {
+      "id": "1196",
+      "name": "enemy_sniper_drone_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. charges and fires a laser shot (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1191",
+        "001"
+      ]
+    },
+    {
+      "id": "1197",
+      "name": "enemy_sniper_drone_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1193",
+        "001"
+      ]
+    },
+    {
+      "id": "1198",
+      "name": "enemy_sniper_drone_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a hovering sniper drone with a long barrel and a red (#ff3b3b) laser sight lens",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1193",
+        "001"
+      ]
+    },
+    {
+      "id": "1201",
+      "name": "enemy_heavy_infantry_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1202",
+      "name": "enemy_heavy_infantry_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1201",
+        "001"
+      ]
+    },
+    {
+      "id": "1203",
+      "name": "enemy_heavy_infantry_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1201",
+        "001"
+      ]
+    },
+    {
+      "id": "1204",
+      "name": "enemy_heavy_infantry_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "raises the power fist and slams the ground (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1201",
+        "001"
+      ]
+    },
+    {
+      "id": "1205",
+      "name": "enemy_heavy_infantry_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. raises the power fist and slams the ground (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1201",
+        "001"
+      ]
+    },
+    {
+      "id": "1206",
+      "name": "enemy_heavy_infantry_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. raises the power fist and slams the ground (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1201",
+        "001"
+      ]
+    },
+    {
+      "id": "1207",
+      "name": "enemy_heavy_infantry_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1203",
+        "001"
+      ]
+    },
+    {
+      "id": "1208",
+      "name": "enemy_heavy_infantry_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a massive bulky heavily armored infantry cyborg in thick grey plates with orange (#ff9e3d) lights and a big power fist",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1203",
+        "001"
+      ]
+    },
+    {
+      "id": "1211",
+      "name": "enemy_command_drone_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1212",
+      "name": "enemy_command_drone_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1211",
+        "001"
+      ]
+    },
+    {
+      "id": "1213",
+      "name": "enemy_command_drone_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1211",
+        "001"
+      ]
+    },
+    {
+      "id": "1214",
+      "name": "enemy_command_drone_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "emits a pulsing signal ring (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1211",
+        "001"
+      ]
+    },
+    {
+      "id": "1215",
+      "name": "enemy_command_drone_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. emits a pulsing signal ring (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1211",
+        "001"
+      ]
+    },
+    {
+      "id": "1216",
+      "name": "enemy_command_drone_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. emits a pulsing signal ring (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1211",
+        "001"
+      ]
+    },
+    {
+      "id": "1217",
+      "name": "enemy_command_drone_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1213",
+        "001"
+      ]
+    },
+    {
+      "id": "1218",
+      "name": "enemy_command_drone_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a small command drone with an antenna array and a glowing gold (#ffd319) signal ring",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1213",
+        "001"
+      ]
+    },
+    {
+      "id": "1221",
+      "name": "enemy_neon_ninja_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1222",
+      "name": "enemy_neon_ninja_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1221",
+        "001"
+      ]
+    },
+    {
+      "id": "1223",
+      "name": "enemy_neon_ninja_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1221",
+        "001"
+      ]
+    },
+    {
+      "id": "1224",
+      "name": "enemy_neon_ninja_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "quick X-shaped double slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1221",
+        "001"
+      ]
+    },
+    {
+      "id": "1225",
+      "name": "enemy_neon_ninja_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. quick X-shaped double slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1221",
+        "001"
+      ]
+    },
+    {
+      "id": "1226",
+      "name": "enemy_neon_ninja_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. quick X-shaped double slash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1221",
+        "001"
+      ]
+    },
+    {
+      "id": "1227",
+      "name": "enemy_neon_ninja_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1223",
+        "001"
+      ]
+    },
+    {
+      "id": "1228",
+      "name": "enemy_neon_ninja_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "an agile neon ninja with a glowing magenta (#ff2a6d) scarf and a short katana, low crouched stance",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1223",
+        "001"
+      ]
+    },
+    {
+      "id": "1231",
+      "name": "enemy_mini_mech_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1232",
+      "name": "enemy_mini_mech_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1231",
+        "001"
+      ]
+    },
+    {
+      "id": "1233",
+      "name": "enemy_mini_mech_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1231",
+        "001"
+      ]
+    },
+    {
+      "id": "1234",
+      "name": "enemy_mini_mech_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "fires the missile rack with flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1231",
+        "001"
+      ]
+    },
+    {
+      "id": "1235",
+      "name": "enemy_mini_mech_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. fires the missile rack with flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1231",
+        "001"
+      ]
+    },
+    {
+      "id": "1236",
+      "name": "enemy_mini_mech_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. fires the missile rack with flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1231",
+        "001"
+      ]
+    },
+    {
+      "id": "1237",
+      "name": "enemy_mini_mech_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1233",
+        "001"
+      ]
+    },
+    {
+      "id": "1238",
+      "name": "enemy_mini_mech_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a small two-legged mech about the size of a person, with a missile rack and a flamer nozzle, orange (#ff9e3d) and red (#ff3b3b) lights",
+        "strip": "idle (2 frames) then walk (4 frames), 6 frames total",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1233",
+        "001"
+      ]
+    },
+    {
+      "id": "1250",
+      "name": "enemy_turret_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "idle (2 frames, sensor blinking) then the gun head turning slightly (4 frames), 6 frames total, the tripod does not move",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1251",
+      "name": "enemy_turret_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames) then the gun head turning slightly (4 frames), 6 frames total, the tripod does not move",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1250",
+        "001"
+      ]
+    },
+    {
+      "id": "1252",
+      "name": "enemy_turret_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames) then the gun head turning slightly (4 frames), 6 frames total, the tripod does not move",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1250",
+        "001"
+      ]
+    },
+    {
+      "id": "1253",
+      "name": "enemy_turret_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "firing a burst with muzzle flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1250",
+        "001"
+      ]
+    },
+    {
+      "id": "1254",
+      "name": "enemy_turret_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. firing a burst with muzzle flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1250",
+        "001"
+      ]
+    },
+    {
+      "id": "1255",
+      "name": "enemy_turret_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small automated security turret on a tripod base with a twin-barrel gun head and a yellow (#ffd319) sensor light",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. firing a burst with muzzle flashes (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1250",
+        "001"
+      ]
+    },
+    {
+      "id": "1301",
+      "name": "fx_enemy_laser",
+      "template": "effect",
+      "vars": {
+        "desc": "a straight thick laser beam firing to the right, bright white core with crackling edges, flaring at both ends",
+        "color": "#05d9e8 (electric cyan) with #ff2a6d (magenta) edges",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1302",
+      "name": "fx_enemy_missile",
+      "template": "effect",
+      "vars": {
+        "desc": "a missile impact explosion seen from above at 45 degrees: a fiery round blast with a dark smoke ring and debris",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "12",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1303",
+      "name": "fx_enemy_lightning",
+      "template": "effect",
+      "vars": {
+        "desc": "a lightning bolt striking down from the sky onto a spot, with a bright impact flash and electric sparks spreading on the ground",
+        "color": "#05d9e8 (electric cyan) with #b967ff (violet)",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1304",
+      "name": "fx_enemy_flames",
+      "template": "effect",
+      "vars": {
+        "desc": "a patch of burning flames on the ground seen from above at 45 degrees, flickering in a seamless loop",
+        "color": "#ff2a3d (hostile red) with #ff8a3d (hot orange) and #fff1e0 (white-hot) core",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1305",
+      "name": "fx_enemy_mine",
+      "template": "effect",
+      "vars": {
+        "desc": "a small round land mine on the ground with a blinking red light, seen from above, blinking in a loop",
+        "color": "#ff3b3b (red) with #8b93b0 (grey metal)",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1306",
+      "name": "fx_enemy_chain",
+      "template": "effect",
+      "vars": {
+        "desc": "a glowing energy chain with a hook flying straight to the right, links stretched in a line",
+        "color": "#ff2a6d (magenta) with #ff6ec7 (pink)",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1307",
+      "name": "fx_enemy_heal",
+      "template": "effect",
+      "vars": {
+        "desc": "a soft healing pulse: an expanding mint ring with small plus-shaped sparkles rising",
+        "color": "#00ffd5 (mint) with #f2f5ff (white)",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1308",
+      "name": "fx_enemy_buff",
+      "template": "effect",
+      "vars": {
+        "desc": "a pulsing golden signal ring expanding outward with small chevron arrows pointing up",
+        "color": "#ffd319 (gold) with #ff9e3d (orange)",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1309",
+      "name": "fx_enemy_wave",
+      "template": "effect",
+      "vars": {
+        "desc": "a thin expanding shockwave ring on the ground seen from above at 45 degrees (an ellipse outline), crackling energy along the edge",
+        "color": "#ff2a6d (magenta) with #ff8a3d (orange)",
+        "frames": "12",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1310",
+      "name": "fx_enemy_grid",
+      "template": "effect",
+      "vars": {
+        "desc": "a square floor tile seen from above bursting with energy: cracks of light then a square pillar of light shooting up",
+        "color": "#ff6ec7 (pink) with #05d9e8 (cyan)",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1311",
+      "name": "fx_enemy_vortex",
+      "template": "effect",
+      "vars": {
+        "desc": "a swirling vortex of data pixels pulling inward to the center, seen from above",
+        "color": "#ff6ec7 (pink) with #b967ff (violet)",
+        "frames": "12",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1312",
+      "name": "fx_enemy_cleave",
+      "template": "effect",
+      "vars": {
+        "desc": "a gigantic greatsword cleave: a very wide heavy blade arc slashing horizontally to the right with a blinding edge and debris",
+        "color": "#ffd319 (gold) with #ff2a6d (magenta)",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1313",
+      "name": "fx_enemy_mark",
+      "template": "effect",
+      "vars": {
+        "desc": "a targeting reticle mark on the ground seen from above: rotating red brackets closing in on the center, blinking",
+        "color": "#ff3b3b (red) with #f2f5ff (white)",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "155",
+      "name": "player_roll_down",
+      "template": "player_anim",
+      "motion": "roll",
+      "direction": "down",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "156",
+      "name": "player_roll_up",
+      "template": "player_anim",
+      "motion": "roll",
+      "direction": "up",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "157",
+      "name": "player_roll_right",
+      "template": "player_anim",
+      "motion": "roll",
+      "direction": "right",
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "158",
+      "name": "player_roll_down_right",
+      "template": "player_anim",
+      "motion": "roll",
+      "direction": "down_right",
+      "refs": [
+        "001",
+        "157"
+      ]
+    },
+    {
+      "id": "159",
+      "name": "player_roll_up_right",
+      "template": "player_anim",
+      "motion": "roll",
+      "direction": "up_right",
+      "refs": [
+        "001",
+        "157"
+      ]
+    },
+    {
+      "id": "1401",
+      "name": "fx_hit_spark",
+      "template": "effect",
+      "vars": {
+        "desc": "a sharp directional hit spark burst flying to the right: bright streaks and tiny shards spraying in a cone from a white-hot impact point at the left, fading quickly",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan) and #ffd319 (gold) sparks",
+        "frames": "10",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1402",
+      "name": "fx_hit_ring",
+      "template": "effect",
+      "vars": {
+        "desc": "a small crisp impact shockwave ring seen from above at 45 degrees (an ellipse), a bright thin ring expanding outward with a flash in the center, then vanishing",
+        "color": "#f2f5ff (white) with #05d9e8 (cyan)",
+        "frames": "8",
+        "rows": "2",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "597",
+      "name": "fx_iaido_draw",
+      "template": "effect",
+      "vars": {
+        "desc": "iaido quick-draw slash in front of the swordsman, facing RIGHT: as the katana is drawn from its sheath, a wide, thin, sharp horizontal crescent slash sweeps across the frame, its curve bulging toward the right (the attack direction), with long razor-sharp pointed ends. Gold #ffd319 with a bright white #f2f5ff core edge and dark outline. Frames: a thin spark line appears at the left, the crescent sweeps open very fast to full width, holds a bright flash, then splits into thin gold slivers and sparks that fade out.",
+        "color": "#ffd319 (gold)",
+        "frames": "12",
+        "rows": "2",
+        "size": "64"
+      },
+      "refs": ["523"],
+      "remake": "2026-12-06 원본 스타일로 새로 그림(Codex, 12프레임 2줄). 예전에는 pixelfx 전용"
+    },
+    {
+      "id": "598",
+      "name": "fx_orbit_hit",
+      "template": "effect",
+      "vars": {
+        "desc": "a pink flying sword hits a target at the center of the frame: a slim pointed pink glowing blade #ff6ec7 with white core streaks in from the upper left and stabs into the center, then a sharp pink star burst with small sparkle shards bursts out around the impact point and fades; the blade fades away last. Centered impact, compact.",
+        "color": "#ff6ec7 (pink)",
+        "frames": "12",
+        "rows": "2",
+        "size": "64"
+      },
+      "refs": ["555"],
+      "remake": "2026-12-06 원본 스타일로 새로 그림(Codex, 12프레임 2줄). 예전에는 pixelfx 전용"
     }
   ]
 }

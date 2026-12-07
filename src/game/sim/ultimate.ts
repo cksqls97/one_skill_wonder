@@ -188,9 +188,16 @@ function finishMarks(w: World, file: UltimatesFile, ult: UltimateCore, t: SimEne
   w.addEffect(new Flash({ shape: 'circle', ...at, radius: file.finishRadius, color: '#ffffff', alpha: 1, key: ult.finishFx, body: { enemyId: t.id, lift: 1 } }, ttl));
 }
 
+/** 주 대상이 아닌 적의 마무리: 작은 마무리 그림만 (대상마다 큰 연출을 겹치면 화면이 하얗게 덮임) */
+function finishMarkSmall(w: World, file: UltimatesFile, ult: UltimateCore, t: SimEnemy): void {
+  const r = file.finishRadius * file.patternFeel.finishOthersScale;
+  w.addEffect(new Flash({ shape: 'circle', x: t.x, y: t.y, radius: r, color: '#ffffff', alpha: 1, key: ult.finishFx, body: { enemyId: t.id, lift: 1 } }, w.config.effects.flashTime * FINISH_TTL));
+}
+
 /**
  * 패턴 궁극기의 강한 마무리: 큰 피해 숫자, 마무리 연출 + 겹쳐 퍼지는 충격파, 큰 타격감.
- * 대상이 여럿이어도 타격감 이벤트는 한 번
+ * 대상이 여럿이어도 타격감 이벤트는 한 번, 큰 연출(빛기둥·충격파)은 주 대상(첫 대상)에만, 나머지는 작은 마무리 그림
+ * (대상마다 큰 연출을 겹치면 빛처럼 더해져 화면이 하얗게 덮였음)
  */
 function heavyFinish(w: World, file: UltimatesFile, ult: UltimateCore, targets: SimEnemy[], amount: number, castId: number): void {
   const f = file.patternFeel;
@@ -198,8 +205,12 @@ function heavyFinish(w: World, file: UltimatesFile, ult: UltimateCore, targets: 
   if (alive.length === 0) return;
   const pulseId = w.newId();
   const wave = ultimateFxKeys(ult).wave;
-  for (const t of alive) {
+  alive.forEach((t, k) => {
     if (amount > 0) w.dealDamage(t, amount, 'ultimate', { skillId: ult.id, castId, pulseId }, f.finishEmphasis);
+    if (k > 0) {
+      finishMarkSmall(w, file, ult, t);
+      return;
+    }
     finishMarks(w, file, ult, t);
     const at = { x: t.x, y: t.y };
     f.finishRings.forEach((scale, i) =>
@@ -209,7 +220,7 @@ function heavyFinish(w: World, file: UltimatesFile, ult: UltimateCore, targets: 
         ),
       ),
     );
-  }
+  });
   w.emitImpact('finish');
 }
 
@@ -319,7 +330,7 @@ function executeBurst({ world, file, ult, damage, targets, castId }: PatternCall
     );
   }
   const finishAt = file.windup + duration;
-  world.addEffect(new DelayedAction(finishAt, (w) => targets.forEach((t) => t.alive && finishMarks(w, file, ult, t))));
+  world.addEffect(new DelayedAction(finishAt, (w) => targets.filter((t) => t.alive).forEach((t, k) => (k === 0 ? finishMarks : finishMarkSmall)(w, file, ult, t))));
   return { pattern: 'burst', lock: file.castTime, hitsFrom: file.windup, hitsUntil: finishAt, finishAt, dimUntil: finishAt };
 }
 
@@ -1106,7 +1117,7 @@ class PhantomDash implements Effect {
   }
 }
 
-/** 분신 질주 (다수, 지속): interval마다 사거리 안 적마다 분신이 나타나 그 적을 꿰뚫고 지나감 (그동안 캐릭터는 자유). 끝에 모두 터짐 */
+/** 분신 질주 (다수, 지속): interval마다 사거리 안 적마다 분신이 나타나 그 적을 꿰뚫고 지나가고, 캐릭터도 첫 대상을 꿰뚫고 함께 달림. 끝에 모두 터짐 */
 function executePhantom({ world, file, ult, damage, env, castId }: PatternCall, p: UltimatePhantomPattern): UltimateTiming {
   const reach = reachOf(env, ult) * p.reachScale;
   const ticks = countIn(p.duration, p.interval);
@@ -1119,11 +1130,22 @@ function executePhantom({ world, file, ult, damage, env, castId }: PatternCall, 
       new DelayedAction(file.windup + k * p.interval, (w) => {
         const hit = nearbyTargets(w, file, reach);
         if (hit.length > 0) landed++;
+        // 캐릭터도 분신과 함께 달림 (2026-12-05): 주기마다 첫 대상을 꿰뚫고 그 너머까지 같은 시간에 돌진 (경기장 밖으로는 안 나감)
+        const lead = hit[0];
+        if (lead && !w.isDashing()) {
+          const pl = w.player;
+          const ang = Math.atan2(lead.y - pl.y, lead.x - pl.x);
+          const run = Math.max(p.minTravel, Math.hypot(lead.x - pl.x, lead.y - pl.y) + lead.radius + p.overshoot);
+          const delta = w.clampTravel(pl.x, pl.y, ang, run);
+          w.startDash(delta.x, delta.y, p.dashTime);
+          pl.facing = ang;
+        }
         hit.forEach((t, j) => {
           const i = n++;
           // 방향은 주기와 대상마다 돌려 사방에서 꿰뚫음
           const a = (k * 2 + j) * JITTER_STEP;
-          const d = t.radius + p.overshoot;
+          // 대상 너머 overshoot, 한 번에 적어도 minTravel만큼 달림
+          const d = Math.max(t.radius + p.overshoot, p.minTravel / 2);
           const from = { x: t.x - Math.cos(a) * d, y: t.y - Math.sin(a) * d };
           const to = { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
           w.addEffect(

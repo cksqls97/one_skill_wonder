@@ -1,8 +1,8 @@
 import { evaluate, type Evaluation } from '../core/combat/evaluate';
 import type { GameData } from '../core/data/gameData';
-import type { Loadout } from '../core/data/types';
+import type { ItemGrades, Loadout } from '../core/data/types';
 import type { DungeonsFile } from '../core/loot/dungeons';
-import { grantItem, newProgress, sanitizeProgress, type GrantResult, type ProgressState } from '../core/progress/progress';
+import { grantItem, sanitizeProgress, startingProgress, type GrantResult, type ProgressState } from '../core/progress/progress';
 
 /** 브라우저 저장소 키 (저장 형식 버전은 ProgressState.version) */
 const SAVE_STORAGE = 'projectone.save';
@@ -26,14 +26,20 @@ export class ProgressStore {
     } catch {
       // 저장소를 못 쓰거나 깨졌으면 새로 시작 (읽을 수 없는 값은 버림)
     }
-    this.state = sanitizeProgress(data, raw);
+    this.state = sanitizeProgress(data, raw, dungeons);
   }
 
   /** 지금 장비의 최종 수치 (장비가 바뀔 때만 다시 계산) */
-  private evalCache: { loadout: Loadout; ev: Evaluation } | null = null;
+  private evalCache: { loadout: Loadout; grades: ItemGrades; ev: Evaluation } | null = null;
   evaluation(): Evaluation {
-    if (this.evalCache?.loadout !== this.state.loadout) this.evalCache = { loadout: this.state.loadout, ev: evaluate(this.data, this.state.loadout) };
+    const { loadout, grades } = this.state;
+    if (this.evalCache?.loadout !== loadout || this.evalCache.grades !== grades) this.evalCache = { loadout, grades, ev: evaluate(this.data, loadout, grades) };
     return this.evalCache.ev;
+  }
+
+  /** 아이템 등급 (없으면 일반) */
+  gradeOf(itemId: string): number {
+    return this.state.grades[itemId] ?? 0;
   }
 
   subscribe(fn: (s: ProgressState) => void): void {
@@ -62,11 +68,20 @@ export class ProgressStore {
   }
 
   /** 드랍 받기 (바로 저장되어 던전 중간에 나가도 잃지 않음) */
-  grant(itemId: string): GrantResult {
-    const { state, result } = grantItem(this.data, this.dungeons, this.state, itemId);
+  /** 드랍 받기 (바로 저장되어 던전 중간에 나가도 잃지 않음). shardScale: 중복 조각 배율 (파밍 모듈) */
+  grant(itemId: string, grade = 0, shardScale = 1): GrantResult {
+    const { state, result } = grantItem(this.data, this.dungeons, this.state, itemId, grade, shardScale);
     this.set(state);
     return result;
   }
+
+  /** 조각 받기 (소탕전 상자 조각) */
+  addShards(amount: number): void {
+    this.set({ ...this.state, shards: this.state.shards + Math.max(0, Math.round(amount)) });
+  }
+
+  /** 마지막으로 들어간 던전·단계 (정비소 위쪽 바 바로가기, 저장하지 않음) */
+  lastRun: { dungeonId: string; difficultyId: string } | null = null;
 
   /** 정비소에서 새로 켜진 세트 효과 이름 (다음 던전 입장 때 안내하고 비움, 저장하지 않음) */
   private highlights: string[] = [];
@@ -84,8 +99,8 @@ export class ProgressStore {
     this.set({ ...this.state, target: buildId });
   }
 
-  /** 디버그: 저장 초기화 (개발용) */
+  /** 디버그: 저장 초기화 (개발용): 처음 시작한 상태 (일반 풀세트 지급) */
   reset(): void {
-    this.set(newProgress(this.data));
+    this.set(startingProgress(this.data));
   }
 }

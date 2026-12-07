@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_laser",
+  "source": "1301",
+  "raw": "assets/raw/1301_fx_enemy_laser.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

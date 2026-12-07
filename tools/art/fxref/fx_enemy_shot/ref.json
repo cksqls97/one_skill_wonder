@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_shot",
+  "source": "435",
+  "raw": "assets/raw/435_fx_enemy_shot.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

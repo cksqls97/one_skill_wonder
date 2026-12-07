@@ -1,5 +1,5 @@
 import type { GameData } from '../data/gameData';
-import type { Loadout, ScenarioDef, UltimateCore } from '../data/types';
+import type { ItemGrades, Loadout, ScenarioDef, UltimateCore } from '../data/types';
 import { collectModifiers, getSetStatuses, skillInvestment, type SetStatus } from '../items/loadout';
 import { computeCharacter, computeSkill, type CharacterResult, type SkillResult } from '../modifiers/pipeline';
 import { BEHAVIOR_ORDER, BEHAVIORS, directTotal, type CastAccumulator } from './behaviors';
@@ -79,9 +79,9 @@ function ultimateFor(data: GameData, loadout: Loadout, combatPower: number): Eva
   return { def: file.base, damage: combatPower * file.base.burstSeconds, burstSeconds: file.base.burstSeconds, isBase: true };
 }
 
-/** 장비 상태 하나를 평가합니다. 장착/해제할 때만 호출하고 매 프레임 호출하지 않습니다. */
-export function evaluate(data: GameData, loadout: Loadout): Evaluation {
-  const modifiers = collectModifiers(data, loadout);
+/** 장비 상태 하나를 평가합니다(grades: 아이템 등급, 없으면 모두 일반). 장착/해제할 때만 호출하고 매 프레임 호출하지 않습니다. */
+export function evaluate(data: GameData, loadout: Loadout, grades?: ItemGrades): Evaluation {
+  const modifiers = collectModifiers(data, loadout, grades);
   const { classDef, scenarios } = data.raw;
   const character = computeCharacter(classDef, modifiers);
   const skills = classDef.skills.map((id) => computeSkill(data.skills.get(id)!, modifiers));
@@ -103,7 +103,7 @@ export function evaluate(data: GameData, loadout: Loadout): Evaluation {
   return {
     character,
     skills,
-    sets: getSetStatuses(data, loadout),
+    sets: getSetStatuses(data, loadout, grades),
     scenarios: scenarioResults,
     combatPower: cp.rotation.dps,
     weaponDirection: weaponDirection(data, loadout),

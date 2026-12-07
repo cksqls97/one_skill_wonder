@@ -25,7 +25,7 @@
           "target": "skill_sword_wave",
           "stat": "cooldown",
           "op": "percent",
-          "value": 9.2
+          "value": 3.22
         }
       ],
       "4": [
@@ -35,9 +35,108 @@
           "target": "skill_sword_wave",
           "behavior": "return_strike",
           "params": {
-            "damageRatio": 1.78
+            "damageRatio": 1.78,
+            "blades": 2
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_sword_wave",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 5.98
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.089
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.089
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.089
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.089
+          }
+        ]
       ]
     }
   },
@@ -67,7 +166,7 @@
           "target": "skill_whirlwind",
           "stat": "cooldown",
           "op": "percent",
-          "value": 12.34
+          "value": 1.85
         }
       ],
       "4": [
@@ -80,7 +179,105 @@
             "spins": 3,
             "damageRatio": 0.29
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_whirlwind",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 10.49
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "afterimage",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0145
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "afterimage",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0145
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "afterimage",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0145
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "afterimage",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0145
+          }
+        ]
       ]
     }
   },
@@ -127,6 +324,82 @@
             "othersRatio": 0.3
           }
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.015
+          },
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "othersRatio",
+            "op": "flat",
+            "value": 0.06
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.015
+          },
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "othersRatio",
+            "op": "flat",
+            "value": 0.06
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.015
+          },
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "othersRatio",
+            "op": "flat",
+            "value": 0.06
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.015
+          },
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "param": "othersRatio",
+            "op": "flat",
+            "value": 0.06
+          }
+        ]
       ]
     }
   },
@@ -180,10 +453,55 @@
           "params": {
             "radius": 300,
             "duration": 0.25,
-            "hold": 1.5,
-            "distance": 60
+            "hold": 3,
+            "distance": 60,
+            "interval": 2.5
           }
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "spread",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.03
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "spread",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.03
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "spread",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.03
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "global",
+            "behavior": "spread",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.03
+          }
+        ]
       ]
     }
   },
@@ -213,7 +531,7 @@
           "target": "skill_iaido",
           "stat": "hitCount",
           "op": "flat",
-          "value": 2
+          "value": 1
         }
       ],
       "4": [
@@ -226,7 +544,105 @@
             "slashes": 3,
             "damageRatio": 0.21
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_iaido",
+          "stat": "hitCount",
+          "op": "flat",
+          "value": 1
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "flurry",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0105
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "flurry",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0105
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "flurry",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0105
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "flurry",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0105
+          }
+        ]
       ]
     }
   },
@@ -256,7 +672,7 @@
           "target": "skill_barrage",
           "stat": "hitCount",
           "op": "flat",
-          "value": 7
+          "value": 3
         }
       ],
       "4": [
@@ -268,7 +684,105 @@
           "params": {
             "damageRatio": 0.89
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_barrage",
+          "stat": "hitCount",
+          "op": "flat",
+          "value": 4
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "stat": "cooldown",
+            "op": "percent",
+            "value": 0.025
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "finisher",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0445
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "finisher",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0445
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "finisher",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0445
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "finisher",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0445
+          }
+        ]
       ]
     }
   },
@@ -298,7 +812,7 @@
           "target": "skill_flash_dash",
           "stat": "cooldown",
           "op": "percent",
-          "value": 18.86
+          "value": 2.83
         }
       ],
       "4": [
@@ -311,7 +825,105 @@
             "clones": 2,
             "damageRatio": 0.33
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_flash_dash",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 16.03
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "parallel",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0165
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "parallel",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0165
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "parallel",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0165
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "parallel",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.0165
+          }
+        ]
       ]
     }
   },
@@ -355,6 +967,96 @@
           }
         }
       ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_rain",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.1
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_rain",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.1
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_rain",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.1
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_rain",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.1
+          }
+        ]
+      ]
     }
   },
   {
@@ -383,7 +1085,7 @@
           "target": "skill_basic_attack",
           "stat": "castTime",
           "op": "percent",
-          "value": 1.5
+          "value": 0.6
         }
       ],
       "4": [
@@ -396,7 +1098,105 @@
             "repeats": 1,
             "damageRatio": 0.56
           }
+        },
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "skill_basic_attack",
+          "stat": "castTime",
+          "op": "percent",
+          "value": 0.9
         }
+      ]
+    },
+    "breakthrough": {
+      "3": [
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ],
+        [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "stat": "castTime",
+            "op": "percent",
+            "value": 0.02
+          }
+        ]
+      ],
+      "4": [
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "echo",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.028
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "echo",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.028
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "echo",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.028
+          }
+        ],
+        [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "echo",
+            "param": "damageRatio",
+            "op": "flat",
+            "value": 0.028
+          }
+        ]
       ]
     }
   }

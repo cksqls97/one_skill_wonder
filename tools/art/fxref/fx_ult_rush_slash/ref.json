@@ -1,0 +1,9 @@
+{
+  "name": "fx_ult_rush_slash",
+  "source": "805",
+  "raw": "assets/raw/805_fx_ult_rush_slash.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

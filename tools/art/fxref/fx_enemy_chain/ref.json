@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_chain",
+  "source": "1306",
+  "raw": "assets/raw/1306_fx_enemy_chain.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 4,
+  "density": 2
+}

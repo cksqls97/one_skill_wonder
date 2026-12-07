@@ -102,6 +102,8 @@ describe('실제 플레이 연출', () => {
           world.drainDamageEvents();
           for (const e of world.effects)
             for (const v of e.visuals(world)) {
+              // ghost: 도형이 아니라 캐릭터 분신 그림으로 그림 (DungeonScene drawPhantom)
+              if (v.ghost) continue;
               if (v.key && (visualsConfig.fx[v.key] || visualsConfig.hidden.includes(v.key))) continue;
               missing.add(`${v.key ?? '(키 없음)'} ${v.shape} (${build ?? '장비 없음'})`);
             }

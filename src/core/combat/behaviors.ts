@@ -151,9 +151,10 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       chains: '차례로 다른 적을 추적해 베는 분신 수',
       damageRatio: '분신 하나의 피해 (시전 1회 직접 피해 대비)',
       overflow: '추적할 다른 적이 없어 이미 벤 적을 다시 벨 때의 피해 비율',
+      minTravel: '돌진 최소 이동거리 (px, 가까운 적을 노려도 이만큼은 달림, 화면용)',
     },
     apply(acc, p) {
-      // 본체가 가장 많이 벤 적을 뺀 다른 적 수만큼은 제 피해, 나머지 분신은 overflow 비율
+      // 본체가 가장 많이 벤 다른 적 수만큼은 제 피해, 나머지 분신은 overflow 비율
       const chains = Math.round(p.chains ?? 0);
       const fresh = Math.min(chains, Math.max(0, acc.targets - 1));
       acc.directExtra += acc.castDamage * (p.damageRatio ?? 0) * (fresh + (chains - fresh) * (p.overflow ?? 0));
@@ -274,12 +275,13 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     },
   },
   return_strike: {
-    name: '회귀 잔상',
+    name: '연발 검기',
     params: {
-      damageRatio: '되돌아오는 잔상의 피해 (그 갈래가 준 직접 피해 대비)',
+      damageRatio: '추가 검기들이 넣는 피해 합 (그 갈래가 준 직접 피해 대비)',
+      blades: '갈래가 맞힌 적마다 날아가는 추가 검기 수 (피해는 나눠 가짐, 화면용)',
     },
     apply(acc, p) {
-      // 갈래마다 잔상이 돌아와, 그 갈래가 맞힌 적을 준 직접 피해(집속 포함)의 비율만큼 다시 벰 → 곱해짐
+      // 갈래가 적을 맞히면 추가 검기가 그 적들에게 날아가, 그 갈래가 준 직접 피해(집속 포함)의 비율만큼 넣음 → 곱해짐 (2026-12-05: 예전 회귀 잔상, 계산 같음)
       acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0);
     },
   },
@@ -295,7 +297,7 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     },
   },
   parallel: {
-    name: '병진 분신',
+    name: '협공 분신',
     params: {
       clones: '함께 돌진하는 분신 수',
       damageRatio: '분신 하나의 피해 (그 적이 이번 시전에 받은 직접 피해 대비)',
@@ -355,6 +357,7 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       duration: '모이는 거리까지 끌려오는 시간 (초)',
       hold: '끌려온 뒤 가까이 머무는 시간 (초)',
       distance: '모이는 거리 (캐릭터 기준 px, 원거리 적도 이 거리까지)',
+      interval: '다시 끌어오기까지 최소 간격 (초, 없으면 시전마다)',
     },
     apply() {
       // 적 위치만 바꾸는 편의 기능이라 DPS 기대값에는 영향 없음 (군집 상황은 이미 사거리 안에 적이 모여 있다고 봄)

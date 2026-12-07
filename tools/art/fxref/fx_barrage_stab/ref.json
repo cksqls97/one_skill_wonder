@@ -1,0 +1,9 @@
+{
+  "name": "fx_barrage_stab",
+  "source": "542",
+  "raw": "assets/raw/542_fx_barrage_stab.png",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "frames": 4,
+  "density": 2
+}

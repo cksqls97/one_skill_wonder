@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_spin",
+  "source": "433",
+  "raw": "assets/raw/433_fx_enemy_spin.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 6,
+  "density": 2
+}

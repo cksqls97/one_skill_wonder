@@ -1,0 +1,9 @@
+{
+  "name": "fx_enemy_grid",
+  "source": "1310",
+  "raw": "assets/raw/1310_fx_enemy_grid.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frames": 5,
+  "density": 2
+}

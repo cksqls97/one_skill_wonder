@@ -1,0 +1,9 @@
+{
+  "name": "fx_wave_projectile_a",
+  "source": "701",
+  "raw": "assets/raw/701_fx_wave_projectile_a.png",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "frames": 4,
+  "density": 2
+}

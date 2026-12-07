@@ -154,7 +154,7 @@ export function makeFixture(): RawGameData {
       hitJitter: 1,
       finishRadius: 100,
       shockRadius: 150,
-      patternFeel: { hitEmphasis: 1.5, finishEmphasis: 2.5, hitRingRadius: 50, finishRingDelay: 0.1, finishRings: [1.5] },
+      patternFeel: { hitEmphasis: 1.5, finishEmphasis: 2.5, hitRingRadius: 50, finishRingDelay: 0.1, finishRings: [1.5], finishOthersScale: 0.5 },
       ultimates: [
         { id: 'ult_bolt_a', name: '볼트 a', skillId: 'skill_bolt', dir: 'a', type: 'single', hits: 2, duration: 0.5, fx: 'mark', finishFx: 'mark', description: '' },
         { id: 'ult_bolt_b', name: '볼트 b', skillId: 'skill_bolt', dir: 'b', type: 'multi', hits: 2, duration: 0.5, fx: 'mark', finishFx: 'mark', description: '' },
@@ -180,6 +180,19 @@ export function makeFixture(): RawGameData {
       builds: [],
       skills: [],
       progressions: [],
+    },
+    grades: {
+      stepGain: 1.2,
+      breakthroughGain: 1.1,
+      stepGainRange: [0.1, 0.3],
+      moduleScale: [1, 1.2, 1.4, 1.6],
+      awakening: { share: 0, pairs: [] },
+      grades: [
+        { id: 'common', name: '일반', color: '#aaaaaa', breakthrough: false, attack: 0 },
+        { id: 'rare', name: '희귀', color: '#4488ff', breakthrough: true, attack: 10 },
+        { id: 'epic', name: '영웅', color: '#aa66ff', breakthrough: false, attack: 20 },
+        { id: 'legendary', name: '전설', color: '#ff9933', breakthrough: true, attack: 30 },
+      ],
     },
   };
 }

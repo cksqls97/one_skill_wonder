@@ -8,25 +8,15 @@
     "speed": 220
   },
   "threat": {
-    "_comment": "적의 위협 (개편 4단계). playerHp 판마다 가득 차서 시작, 판 안 회복 없음. hitInvuln: 맞은 뒤 잠깐 무적(초). maxMobAttackers: 동시에 공격(예고) 중일 수 있는 잡몹 수. dodge: 구르기 이동 거리(px)·시간·무적·재사용(초), 시전 중에도 쓰고 그 시전은 끊김. attacks: 적 종류(sprite)별 공격. shape circle(anchor 지점 원)·cone(적 앞 부채꼴)·line(적에서 플레이어 쪽 직선)·ring(적 둘레 고리), anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger: 이 거리 안이면 공격 시작, windup 예고 시간(초, 0.6 이상), damage 체력 피해, cooldown 다음 공격까지(초), minPhase 보스 단계(0부터) 이상에서만, repeat 같은 공격을 예고 시간 간격으로 반복, lunge 판정 순간 적이 직선 끝까지 돌진",
+    "_comment": "적의 위협 (개편 4단계). playerHp 판마다 가득 차서 시작, 판 안 회복은 생존 모듈 흡혈뿐. 흡혈: 준 피해만큼 회복, 회복(최대 체력 비율) = 피해 ÷ 전투력(보스전 평균 DPS) × 흡혈 비율 (보스를 평소 화력으로 때리면 초당 최대 체력 × 흡혈 비율). lifestealCap: 초당 회복 상한 = 그 기준의 이 배수 (여러 마리를 동시에 벨 때), 상한 몫은 lifestealBank초만큼 모아 둠(쿨타임 긴 한 방이 한꺼번에 회복). hitInvuln: 맞은 뒤 잠깐 무적(초). minDamageTaken: 생존 모듈로 받는 피해를 줄여도 이 배율 아래로는 안 줄어듦. maxMobAttackers: 동시에 공격(예고) 중일 수 있는 잡몹 수. dodge: 구르기 이동 거리(px)·시간·무적·재사용(초), 시전 중에도 쓰고 그 시전은 끊김. 피격이상(2026-12-04): 공격의 knockdown초 동안 쓰러짐(움직임·스킬 불가, 무적). wakeUp: 쓰러진 동안 구르기 키로 기상기(바로 일어나 짧게 구르고 잠깐 무적), 쿨타임 = 구르기 × cooldownScale. 이동기 모듈(구르기 재사용·무적)은 구르기와 기상기 모두에. 적 종류별 공격은 data/enemies.json(아래 형식, 그 파일 _comment에 부품 설명). shape circle(anchor 지점 원)·cone(적 앞 부채꼴)·line(적에서 플레이어 쪽 직선)·ring(적 둘레 고리), anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger: 이 거리 안이면 공격 시작, windup 예고 시간(초, 0.6 이상), damage 체력 피해, cooldown 다음 공격까지(초), minPhase 보스 단계(0부터) 이상에서만, repeat 같은 공격을 예고 시간 간격으로 반복, lunge 판정 순간 적이 직선 끝까지 돌진. specialAttacks: 평소 공격 순번에 들어가지 않고 던전 기믹이 부르는 공격(data/dungeons.json gimmicks의 failAttack, 키 = 공격 ID), 형식은 attacks와 같음",
     "playerHp": 100,
-    "hitInvuln": 0.35,
+    "hitInvuln": 0.35, "minDamageTaken": 0.4, "lifestealCap": 2, "lifestealBank": 3,
     "maxMobAttackers": 2,
     "minWindup": 0.6,
     "dodge": { "distance": 80, "duration": 0.3, "invuln": 0.25, "cooldown": 1 },
-    "attacks": {
-      "melee": [
-        { "id": "melee_swing", "name": "휘두르기", "shape": "cone", "anchor": "self", "trigger": 70, "windup": 0.7, "damage": 3, "cooldown": 3, "radius": 70, "angleDeg": 100 }
-      ],
-      "ranged": [
-        { "id": "ranged_shot", "name": "사격", "shape": "line", "anchor": "self", "trigger": 260, "windup": 0.8, "damage": 3, "cooldown": 3.5, "length": 260, "width": 22 }
-      ],
-      "boss": [
-        { "id": "boss_slam", "name": "내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 55 },
-        { "id": "boss_lunge", "name": "돌진 베기", "shape": "line", "anchor": "self", "trigger": 320, "windup": 0.9, "damage": 25, "cooldown": 3.5, "length": 260, "width": 50, "lunge": true },
-        { "id": "boss_spin", "name": "회전 베기", "shape": "ring", "anchor": "self", "trigger": 220, "windup": 1, "damage": 25, "cooldown": 3.5, "radius": 140, "inner": 45, "minPhase": 1 },
-        { "id": "boss_triple", "name": "연속 내려찍기", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 0.7, "damage": 20, "cooldown": 4, "radius": 50, "repeat": 3, "minPhase": 2 }
-      ]
+    "wakeUp": { "cooldownScale": 5, "invuln": 0.4, "distance": 45, "duration": 0.2 },
+    "specialAttacks": {
+      "boss_overload": { "id": "boss_overload", "name": "폭주 일격", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 1.5, "damage": 45, "cooldown": 3.5, "radius": 220, "knockdown": 1.5 }
     }
   },
   "enemy": {
@@ -91,6 +81,7 @@
     "toggleFxOpacity": "B",
     "togglePanel": "P",
     "exitToHub": "ESC",
+    "retryRun": "ENTER",
     "dodge": "SPACE",
     "toggleThreat": "H",
     "modeKeys": [
@@ -203,8 +194,10 @@
     "cloneLag": 0.06,
     "echoDelay": 0.35,
     "markDelay": 0.2,
+    "gatherFxMinDistance": 120,
     "focusHitInterval": 0.08,
     "returnDelay": 0.35,
+    "volleySpread": 0.35,
     "followUpDelay": 0.06,
     "repeatDelay": 0.12,
     "rainDelay": 0.05,

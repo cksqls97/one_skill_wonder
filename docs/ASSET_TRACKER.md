@@ -20,15 +20,20 @@
 | 플레이어 (1xx) | 33 | 33 | 0 | 0 | 0 |
 | 적 (2xx) | 18 | 18 | 0 | 0 | 0 |
 | 타일·환경 (3xx) | 13 | 13 | 0 | 0 | 0 |
-| UI (4xx) | 1 | 1 | 0 | 0 | 0 |
+| UI (4xx) | 13 | 13 | 0 | 0 | 0 |
+| 적 공격 이펙트 (431~435) | 5 | 5 | 0 | 0 | 0 |
+| 타격 이펙트 (1401·1402) | 2 | 2 | 0 | 0 | 0 |
+| 단계별 적·공격 이펙트·구르기 (155~159, 1001~1313) | 216 | 216 | 0 | 0 | 0 |
 | 스킬 (5xx) | 74 | 74 | 0 | 0 | 0 |
 | 궁극기 (6xx) | 30 | 30 | 0 | 0 | 0 |
 | 세팅별 변형 (7xx) | 18 | 18 | 0 | 0 | 0 |
 | 궁극기 공통 (8xx) | 5 | 5 | 0 | 0 | 0 |
 | 8방향 대각선 | 22 | 22 | 0 | 0 | 0 |
-| **합계** | **215** | **215** | **0** | **0** | **0** |
+| 기상기 동작 네온 바이저 검객 (160~162) | 3 | 0 | 0 | 3 | 0 |
+| 네온 검무희 동작 (1501~, 51장) | 51 | 0 | 0 | 51 | 0 |
+| **합계** | **504** | **450** | **0** | **54** | **0** |
 
-전체 215개 중 215개 완료 (100%). 이 밖에 색 바꾼 시트 145개(궁극기·스킬 아이콘 포함)는 tools/art/sprites.json recolors로 자동 생성. 2026-11-29: 후처리에 정리 단계(팔레트 맞춤, 잡색·외딴 점 제거)를 넣어 전체를 다시 처리함(바닥 타일 제외). 2026-11-28에 스킬 기본/a/b 이미지 세트와 궁극기 에셋 52개를 추가했습니다.
+전체 504개 중 450개 완료 (89%). **2026-12-05 캐릭터 그림 보류:** 검객 2dimg2motion 시트 48장과 기상기 1장(160)은 만들었지만 검무희·기상기가 다 만들어질 때까지 게임에 넣지 않음(assets/raw는 예전 그림으로 되돌림, 새 시트는 생성 폴더 보관). 지금 게임에 들어간 재작업은 이펙트(pixelfx)뿐. **2026-12-05 재작업:** (1) 플레이어(네온 바이저 검객) 동작 시트 48장(대기·달리기·베기·시전·회전·발도·돌진·소환·구르기·피격 × 방향)을 2dimg2motion 방식(기준 그림 1장 → 핵심 자세 4장 → 사이 프레임 8장, 대기·달리기 13장 반복·나머지 14장, Codex 생성, 시트마다 기준 셀로 배율 맞춤)으로 다시 만듦. 이전 그림은 assets/raw/history. 기상기(160~162)와 네온 검무희(1501~)는 ChatGPT 그림 생성 사용 한도에 걸려 남음(한도가 풀리면 이어서). (2) 이펙트 111종은 원본 그림을 기반으로 pixelfx가 강화(자료 tools/art/fxref, pixelfx 이펙트 osw/enhance: 원본 픽셀 그대로 + 번짐 사이 프레임·하얀 심·불꽃·잔상·빛, 목록 tools/art/pixelfx.json). 그 가운데 107종은 원본을 참고해 같은 컨셉으로 pixelfx로 새로 그림(기본 베기 6종 tools/pixelfx/src/fx/osw/basic-*.js, 나머지 101종 공통 엔진 osw/compose + pixelfx.json 설계), 사람 형체가 그려진 4종만 원본 기반 강화. 2026-12-04: 플레이어 달리기(104~106, 136, 137)를 보폭 큰 8프레임으로 다시 생성(이전 그림은 git 기록에 남아 있음). 이 밖에 색 바꾼 시트 145개(궁극기·스킬 아이콘 포함)는 tools/art/sprites.json recolors로 자동 생성. 2026-11-29: 후처리에 정리 단계(팔레트 맞춤, 잡색·외딴 점 제거)를 넣어 전체를 다시 처리함(바닥 타일 제외). 2026-11-28에 스킬 기본/a/b 이미지 세트와 궁극기 에셋 52개를 추가했습니다.
 
 **디자인 기준 이미지:** 플레이어 001, 근접 적 201, 원거리 적 211, 보스 221. 같은 대상을 다시 만들 때 첫 번째로 첨부합니다(`asset_jobs.json`의 `enemy_ref` 템플릿).
 
@@ -108,6 +113,241 @@
 | 번호 | 에셋 | 상태 | 비고 |
 |---|---|---|---|
 | 401 | UI 틀 시트 (스킬 슬롯 3상태, 체력바, 패널, 적 체력바) | ✅ | Codex 생성 |
+| 411 | 장비 아이콘 · 투구 | ✅ | 2026-12-03 UI 개편. 밝은 금속색으로 그려 게임에서 아이템 색으로 물들임 (item_icon 템플릿) |
+| 412 | 장비 아이콘 · 갑옷 | ✅ | 〃 |
+| 413 | 장비 아이콘 · 장갑 | ✅ | 〃 |
+| 414 | 장비 아이콘 · 신발 | ✅ | 〃 |
+| 415 | 장비 아이콘 · 목걸이 | ✅ | 〃 |
+| 416 | 장비 아이콘 · 반지 | ✅ | 〃 |
+| 417 | 장비 아이콘 · 귀걸이 | ✅ | 〃 |
+| 418 | 장비 아이콘 · 무기(카타나) | ✅ | 〃 |
+| 419 | 장비 아이콘 · 보조무기(칼집) | ✅ | 〃 |
+| 420 | 모듈 아이콘 (칩) | ✅ | 2026-12-03 모듈 소켓. 갈래 색으로 물들이고 부위 아이콘을 배지로 |
+| 421 | 던전 카드 그림 · 네온 뒷골목 | ✅ | banner 템플릿, 정비소 던전 탭 카드 위쪽 |
+| 422 | 던전 카드 그림 · 고층 옥상 결투장 | ✅ | 〃 |
+| 431 | fx_enemy_slam · 적 내려찍기 착탄 (땅이 깨지며 충격파) | ✅ | effect 템플릿, 원·연속 내려찍기·폭주 일격 판정, 일반 합성(어두운 파편이 보이게) |
+| 432 | fx_enemy_lunge · 보스 돌진 베기 검풍 | ✅ | 〃, 돌진 베기 직선 판정 |
+| 433 | fx_enemy_spin · 보스 회전 베기 고리 | ✅ | 〃, 고리 판정 |
+| 434 | fx_enemy_swing · 잡몹 휘두르기 부채꼴 | ✅ | 〃, 부채꼴 판정 |
+| 435 | fx_enemy_shot · 잡몹 사격 탄환 | ✅ | 〃, 직선 판정 |
+| 1401 | fx_hit_spark · 타격 불꽃 (공격 방향) | ✅ | 타격감, 맞은 자리에서 공격 방향으로 |
+| 1402 | fx_hit_ring · 타격 작은 충격파 | ✅ | 〃 |
+| 1001 | enemy_swarm_operator_idle_walk_down | ✅ | 결투 보스 |
+| 1002 | enemy_swarm_operator_idle_walk_up | ✅ | 결투 보스 |
+| 1003 | enemy_swarm_operator_idle_walk_right | ✅ | 결투 보스 |
+| 1004 | enemy_swarm_operator_attack_down | ✅ | 결투 보스 |
+| 1005 | enemy_swarm_operator_attack_up | ✅ | 결투 보스 |
+| 1006 | enemy_swarm_operator_attack_right | ✅ | 결투 보스 |
+| 1007 | enemy_swarm_operator_idle_walk_down_right | ✅ | 결투 보스 |
+| 1008 | enemy_swarm_operator_idle_walk_up_right | ✅ | 결투 보스 |
+| 1011 | enemy_heavy_crusher_idle_walk_down | ✅ | 결투 보스 |
+| 1012 | enemy_heavy_crusher_idle_walk_up | ✅ | 결투 보스 |
+| 1013 | enemy_heavy_crusher_idle_walk_right | ✅ | 결투 보스 |
+| 1014 | enemy_heavy_crusher_attack_down | ✅ | 결투 보스 |
+| 1015 | enemy_heavy_crusher_attack_up | ✅ | 결투 보스 |
+| 1016 | enemy_heavy_crusher_attack_right | ✅ | 결투 보스 |
+| 1017 | enemy_heavy_crusher_idle_walk_down_right | ✅ | 결투 보스 |
+| 1018 | enemy_heavy_crusher_idle_walk_up_right | ✅ | 결투 보스 |
+| 1021 | enemy_twin_shadow_idle_walk_down | ✅ | 결투 보스 |
+| 1022 | enemy_twin_shadow_idle_walk_up | ✅ | 결투 보스 |
+| 1023 | enemy_twin_shadow_idle_walk_right | ✅ | 결투 보스 |
+| 1024 | enemy_twin_shadow_attack_down | ✅ | 결투 보스 |
+| 1025 | enemy_twin_shadow_attack_up | ✅ | 결투 보스 |
+| 1026 | enemy_twin_shadow_attack_right | ✅ | 결투 보스 |
+| 1027 | enemy_twin_shadow_idle_walk_down_right | ✅ | 결투 보스 |
+| 1028 | enemy_twin_shadow_idle_walk_up_right | ✅ | 결투 보스 |
+| 1031 | enemy_railgun_sniper_idle_walk_down | ✅ | 결투 보스 |
+| 1032 | enemy_railgun_sniper_idle_walk_up | ✅ | 결투 보스 |
+| 1033 | enemy_railgun_sniper_idle_walk_right | ✅ | 결투 보스 |
+| 1034 | enemy_railgun_sniper_attack_down | ✅ | 결투 보스 |
+| 1035 | enemy_railgun_sniper_attack_up | ✅ | 결투 보스 |
+| 1036 | enemy_railgun_sniper_attack_right | ✅ | 결투 보스 |
+| 1037 | enemy_railgun_sniper_idle_walk_down_right | ✅ | 결투 보스 |
+| 1038 | enemy_railgun_sniper_idle_walk_up_right | ✅ | 결투 보스 |
+| 1041 | enemy_plasma_priest_idle_walk_down | ✅ | 결투 보스 |
+| 1042 | enemy_plasma_priest_idle_walk_up | ✅ | 결투 보스 |
+| 1043 | enemy_plasma_priest_idle_walk_right | ✅ | 결투 보스 |
+| 1044 | enemy_plasma_priest_attack_down | ✅ | 결투 보스 |
+| 1045 | enemy_plasma_priest_attack_up | ✅ | 결투 보스 |
+| 1046 | enemy_plasma_priest_attack_right | ✅ | 결투 보스 |
+| 1047 | enemy_plasma_priest_idle_walk_down_right | ✅ | 결투 보스 |
+| 1048 | enemy_plasma_priest_idle_walk_up_right | ✅ | 결투 보스 |
+| 1051 | enemy_titan_walker_idle_walk_down | ✅ | 결투 보스 |
+| 1052 | enemy_titan_walker_idle_walk_up | ✅ | 결투 보스 |
+| 1053 | enemy_titan_walker_idle_walk_right | ✅ | 결투 보스 |
+| 1054 | enemy_titan_walker_attack_down | ✅ | 결투 보스 |
+| 1055 | enemy_titan_walker_attack_up | ✅ | 결투 보스 |
+| 1056 | enemy_titan_walker_attack_right | ✅ | 결투 보스 |
+| 1057 | enemy_titan_walker_idle_walk_down_right | ✅ | 결투 보스 |
+| 1058 | enemy_titan_walker_idle_walk_up_right | ✅ | 결투 보스 |
+| 1061 | enemy_glitch_queen_idle_walk_down | ✅ | 결투 보스 |
+| 1062 | enemy_glitch_queen_idle_walk_up | ✅ | 결투 보스 |
+| 1063 | enemy_glitch_queen_idle_walk_right | ✅ | 결투 보스 |
+| 1064 | enemy_glitch_queen_attack_down | ✅ | 결투 보스 |
+| 1065 | enemy_glitch_queen_attack_up | ✅ | 결투 보스 |
+| 1066 | enemy_glitch_queen_attack_right | ✅ | 결투 보스 |
+| 1067 | enemy_glitch_queen_idle_walk_down_right | ✅ | 결투 보스 |
+| 1068 | enemy_glitch_queen_idle_walk_up_right | ✅ | 결투 보스 |
+| 1071 | enemy_neon_shogun_idle_walk_down | ✅ | 결투 보스 |
+| 1072 | enemy_neon_shogun_idle_walk_up | ✅ | 결투 보스 |
+| 1073 | enemy_neon_shogun_idle_walk_right | ✅ | 결투 보스 |
+| 1074 | enemy_neon_shogun_attack_down | ✅ | 결투 보스 |
+| 1075 | enemy_neon_shogun_attack_up | ✅ | 결투 보스 |
+| 1076 | enemy_neon_shogun_attack_right | ✅ | 결투 보스 |
+| 1077 | enemy_neon_shogun_idle_walk_down_right | ✅ | 결투 보스 |
+| 1078 | enemy_neon_shogun_idle_walk_up_right | ✅ | 결투 보스 |
+| 1081 | enemy_suicide_drone_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1082 | enemy_suicide_drone_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1083 | enemy_suicide_drone_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1084 | enemy_suicide_drone_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1085 | enemy_suicide_drone_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1086 | enemy_suicide_drone_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1087 | enemy_suicide_drone_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1088 | enemy_suicide_drone_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1091 | enemy_riot_shield_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1092 | enemy_riot_shield_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1093 | enemy_riot_shield_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1094 | enemy_riot_shield_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1095 | enemy_riot_shield_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1096 | enemy_riot_shield_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1097 | enemy_riot_shield_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1098 | enemy_riot_shield_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1101 | enemy_hound_bot_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1102 | enemy_hound_bot_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1103 | enemy_hound_bot_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1104 | enemy_hound_bot_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1105 | enemy_hound_bot_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1106 | enemy_hound_bot_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1107 | enemy_hound_bot_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1108 | enemy_hound_bot_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1111 | enemy_molotov_thrower_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1112 | enemy_molotov_thrower_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1113 | enemy_molotov_thrower_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1114 | enemy_molotov_thrower_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1115 | enemy_molotov_thrower_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1116 | enemy_molotov_thrower_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1117 | enemy_molotov_thrower_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1118 | enemy_molotov_thrower_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1121 | enemy_chain_enforcer_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1122 | enemy_chain_enforcer_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1123 | enemy_chain_enforcer_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1124 | enemy_chain_enforcer_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1125 | enemy_chain_enforcer_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1126 | enemy_chain_enforcer_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1127 | enemy_chain_enforcer_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1128 | enemy_chain_enforcer_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1131 | enemy_field_medic_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1132 | enemy_field_medic_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1133 | enemy_field_medic_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1134 | enemy_field_medic_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1135 | enemy_field_medic_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1136 | enemy_field_medic_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1137 | enemy_field_medic_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1138 | enemy_field_medic_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1141 | enemy_cloak_assassin_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1142 | enemy_cloak_assassin_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1143 | enemy_cloak_assassin_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1144 | enemy_cloak_assassin_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1145 | enemy_cloak_assassin_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1146 | enemy_cloak_assassin_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1147 | enemy_cloak_assassin_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1148 | enemy_cloak_assassin_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1151 | enemy_turret_engineer_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1152 | enemy_turret_engineer_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1153 | enemy_turret_engineer_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1154 | enemy_turret_engineer_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1155 | enemy_turret_engineer_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1156 | enemy_turret_engineer_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1157 | enemy_turret_engineer_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1158 | enemy_turret_engineer_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1161 | enemy_shock_trooper_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1162 | enemy_shock_trooper_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1163 | enemy_shock_trooper_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1164 | enemy_shock_trooper_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1165 | enemy_shock_trooper_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1166 | enemy_shock_trooper_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1167 | enemy_shock_trooper_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1168 | enemy_shock_trooper_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1171 | enemy_mortar_gunner_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1172 | enemy_mortar_gunner_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1173 | enemy_mortar_gunner_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1174 | enemy_mortar_gunner_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1175 | enemy_mortar_gunner_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1176 | enemy_mortar_gunner_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1177 | enemy_mortar_gunner_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1178 | enemy_mortar_gunner_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1181 | enemy_berserker_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1182 | enemy_berserker_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1183 | enemy_berserker_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1184 | enemy_berserker_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1185 | enemy_berserker_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1186 | enemy_berserker_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1187 | enemy_berserker_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1188 | enemy_berserker_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1191 | enemy_sniper_drone_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1192 | enemy_sniper_drone_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1193 | enemy_sniper_drone_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1194 | enemy_sniper_drone_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1195 | enemy_sniper_drone_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1196 | enemy_sniper_drone_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1197 | enemy_sniper_drone_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1198 | enemy_sniper_drone_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1201 | enemy_heavy_infantry_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1202 | enemy_heavy_infantry_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1203 | enemy_heavy_infantry_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1204 | enemy_heavy_infantry_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1205 | enemy_heavy_infantry_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1206 | enemy_heavy_infantry_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1207 | enemy_heavy_infantry_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1208 | enemy_heavy_infantry_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1211 | enemy_command_drone_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1212 | enemy_command_drone_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1213 | enemy_command_drone_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1214 | enemy_command_drone_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1215 | enemy_command_drone_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1216 | enemy_command_drone_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1217 | enemy_command_drone_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1218 | enemy_command_drone_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1221 | enemy_neon_ninja_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1222 | enemy_neon_ninja_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1223 | enemy_neon_ninja_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1224 | enemy_neon_ninja_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1225 | enemy_neon_ninja_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1226 | enemy_neon_ninja_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1227 | enemy_neon_ninja_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1228 | enemy_neon_ninja_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1231 | enemy_mini_mech_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1232 | enemy_mini_mech_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1233 | enemy_mini_mech_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1234 | enemy_mini_mech_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1235 | enemy_mini_mech_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1236 | enemy_mini_mech_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1237 | enemy_mini_mech_idle_walk_down_right | ✅ | 소탕 잡몹·소환물 |
+| 1238 | enemy_mini_mech_idle_walk_up_right | ✅ | 소탕 잡몹·소환물 |
+| 1250 | enemy_turret_idle_walk_down | ✅ | 소탕 잡몹·소환물 |
+| 1251 | enemy_turret_idle_walk_up | ✅ | 소탕 잡몹·소환물 |
+| 1252 | enemy_turret_idle_walk_right | ✅ | 소탕 잡몹·소환물 |
+| 1253 | enemy_turret_attack_down | ✅ | 소탕 잡몹·소환물 |
+| 1254 | enemy_turret_attack_up | ✅ | 소탕 잡몹·소환물 |
+| 1255 | enemy_turret_attack_right | ✅ | 소탕 잡몹·소환물 |
+| 1301 | fx_enemy_laser | ✅ | 적 공격 이펙트 |
+| 1302 | fx_enemy_missile | ✅ | 적 공격 이펙트 |
+| 1303 | fx_enemy_lightning | ✅ | 적 공격 이펙트 |
+| 1304 | fx_enemy_flames | ✅ | 적 공격 이펙트 |
+| 1305 | fx_enemy_mine | ✅ | 적 공격 이펙트 |
+| 1306 | fx_enemy_chain | ✅ | 적 공격 이펙트 |
+| 1307 | fx_enemy_heal | ✅ | 적 공격 이펙트 |
+| 1308 | fx_enemy_buff | ✅ | 적 공격 이펙트 |
+| 1309 | fx_enemy_wave | ✅ | 적 공격 이펙트 |
+| 1310 | fx_enemy_grid | ✅ | 적 공격 이펙트 |
+| 1311 | fx_enemy_vortex | ✅ | 적 공격 이펙트 |
+| 1312 | fx_enemy_cleave | ✅ | 적 공격 이펙트 |
+| 1313 | fx_enemy_mark | ✅ | 적 공격 이펙트 |
+| 155 | player_roll_down | ✅ | 구르기 (Space) |
+| 156 | player_roll_up | ✅ | 구르기 (Space) |
+| 157 | player_roll_right | ✅ | 구르기 (Space) |
+| 158 | player_roll_down_right | ✅ | 구르기 (Space) |
+| 159 | player_roll_up_right | ✅ | 구르기 (Space) |
 
 ## 5xx 스킬 (아이콘 32×32, 이펙트 32 또는 64)
 스킬마다 아이콘, 기본 이펙트, a 단일화 무기, b 광역화 무기, 방어구 4피스 순서입니다. 스킬 설계는 기획 브리프 3.7.
@@ -133,7 +373,7 @@
 | 532 | 섬광 돌진 | 돌진 잔상 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
 | 533 | 섬광 돌진 | a 추적 돌진 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
 | 534 | 섬광 돌진 | b 잔광 궤적 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
-| 535 | 섬광 돌진 | 4피스 병진 분신 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
+| 535 | 섬광 돌진 | 4피스 협공 분신 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
 | 541 | 천공 연격 | 아이콘 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
 | 542 | 천공 연격 | 찌르기 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
 | 543 | 천공 연격 | a 집중 천공 | ✅ | Codex 생성. 게임에 입힌 뒤 최종 확인 |
