@@ -1,7 +1,8 @@
 import raw from '../../../data/calibration.json';
-import { evaluate } from '../../core/combat/evaluate';
-import { emptyLoadout, resolveBuild, type GameData } from '../../core/data/gameData';
+import type { GameData } from '../../core/data/gameData';
 import type { BehaviorType } from '../../core/data/types';
+import { expeditionFile, laddersFile } from '../../core/expedition/raw';
+import { evaluateSetup, ladderOf, type Dir, type SetupSpec } from '../../core/expedition/state';
 import type { SandboxConfig } from './config';
 import { SkillController } from './controller';
 import { combatMovementInput } from './movement';
@@ -12,6 +13,7 @@ import { World, type DamageEvent } from './world';
  * 다수기 규칙에서 core의 DPS 계산은 "타격 1회에 min(적 수, 최대 대상 수)마리가 맞는다"고 봅니다.
  * 이 도구는 샌드박스(예상 던전 배치)에서 그 스킬만 자동으로 써서 실제로 몇 마리가 맞는지 재고,
  * 데이터의 최대 대상 수와 비교합니다 (사거리 밖으로 벗어나는 적이 많으면 어긋남).
+ * 이론이 보는 값은 min(그 배치 상황의 적 수, 데이터 값)이라 그것과 비교 (2026-12-07: 유도 분열 8갈래를 적 5마리 배치에서 잴 때).
  */
 
 export type CalibrationMeasure =
@@ -20,16 +22,16 @@ export type CalibrationMeasure =
   /** 시전 1회에 그 출처로 맞은 서로 다른 적 수의 평균 (유도 분열처럼 갈래마다 묶음이 따로인 경우) */
   | { type: 'targetsPerCast'; source: string };
 
+/** 비교할 데이터 값: 스킬 기본값, 또는 형태 사다리 단계(1·2는 방향)의 형태 변화 파라미터 */
 export type CalibrationParam =
   | { type: 'skillBase'; skillId: string; stat: 'maxTargets' }
-  | { type: 'behavior'; owner: string; behavior: BehaviorType; param: string };
+  | { type: 'behavior'; skillId: string; step: 1 | 2 | 3; dir?: Dir; behavior: BehaviorType; param: string };
 
 export interface CalibrationEntry {
   name: string;
   mode: string;
-  build: string | null;
-  /** 빌드에서 빼고 잴 부위 (예: 무기 형태 변화 없이 기본 범위를 잴 때) */
-  unequip?: string[];
+  /** 잴 세팅 (주력 스킬·방향·형태 단계, v2) */
+  setup: SetupSpec;
   skillId: string;
   measure: CalibrationMeasure;
   param: CalibrationParam;
@@ -62,18 +64,15 @@ export function recordCombat(
   data: GameData,
   config: SandboxConfig,
   mode: string,
-  build: string | null,
+  setup: SetupSpec,
   warmup: number,
   seconds: number,
-  unequip: string[] = [],
   only?: string[],
   moving = false,
 ) {
   const world = new World(config, mode);
   const controller = new SkillController(data);
-  const loadout = build ? resolveBuild(data, build) : emptyLoadout(data);
-  for (const slot of unequip) loadout[slot] = null;
-  const ev = evaluate(data, loadout);
+  const ev = evaluateSetup(data, expeditionFile, laddersFile, setup);
   controller.setEvaluation(ev);
   if (only) controller.restrictTo(only);
   const idle = { moveX: 0, moveY: 0 };
@@ -104,17 +103,17 @@ function targetsPerPulse(events: DamageEvent[], skillId: string, source: string)
 
 function currentValue(data: GameData, p: CalibrationParam): number {
   if (p.type === 'skillBase') return data.skills.get(p.skillId)!.base[p.stat];
-  const item = data.items.get(p.owner);
-  const mods = item ? item.modifiers : Object.values(data.sets.get(p.owner)?.tiers ?? {}).flat();
+  const forms = ladderOf(laddersFile, p.skillId).forms;
+  const mods = p.step === 3 ? forms['3'] : forms[p.step][p.dir ?? 'a'];
   const grant = mods.find((m) => m.kind === 'behavior' && m.behavior === p.behavior);
-  if (!grant || grant.kind !== 'behavior') throw new Error(`보정 대상 ${p.owner}에 ${p.behavior} 형태 변화가 없음`);
+  if (!grant || grant.kind !== 'behavior') throw new Error(`보정 대상 ${p.skillId} 형태 ${p.step}에 ${p.behavior} 형태 변화가 없음`);
   return grant.params[p.param]!;
 }
 
 export function runCalibration(data: GameData, config: SandboxConfig, file: CalibrationFile = calibrationFile): CalibrationResult[] {
   return file.entries.map((entry): CalibrationResult => {
     // 측정하는 스킬만 써서 다른 스킬(특히 돌진)이 배치를 바꾸지 않게 함
-    const { events } = recordCombat(data, config, entry.mode, entry.build, file.warmup, file.seconds, entry.unequip, [entry.skillId], file.moving);
+    const { events } = recordCombat(data, config, entry.mode, entry.setup, file.warmup, file.seconds, [entry.skillId], file.moving);
     let measured = 0;
     let samples = 0;
     const m = entry.measure;
@@ -130,7 +129,10 @@ export function runCalibration(data: GameData, config: SandboxConfig, file: Cali
       samples = sizes.length;
       measured = sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : 0;
     }
-    const current = currentValue(data, entry.param);
+    // 이론이 보는 값: 그 배치 상황(scenarios.json)의 적 수보다 많이 맞을 수는 없음
+    const scenarioId = config.modes.find((md) => md.id === entry.mode)?.scenario;
+    const scenarioTargets = data.raw.scenarios.scenarios.find((sc) => sc.id === scenarioId)?.targets ?? Infinity;
+    const current = Math.min(scenarioTargets, currentValue(data, entry.param));
     const allowed = Math.max(file.tolerance.absolute, file.tolerance.relative * current);
     return { entry, measured, current, pass: samples > 0 && Math.abs(measured - current) <= allowed, samples };
   });

@@ -1,0 +1,710 @@
+import * as Phaser from 'phaser';
+import type { GameData } from '../../core/data/gameData';
+import type { TreeNodeDef } from '../../core/expedition/data';
+import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
+import {
+  automationActive,
+  buyNode,
+  doubleUnlocked,
+  fusionLoadoutOf,
+  fusionSlotCount,
+  graduate,
+  graduateBlock,
+  legacyOf,
+  nodeBlock,
+  nodeCost,
+  setFusionDouble,
+  setFusionSlot,
+  skillProgress,
+  toggleAutomation,
+} from '../../core/meta/meta';
+import type { MetaStore } from '../metaStore';
+import { sandboxConfig } from '../sim/config';
+import type { ExpeditionScene } from './ExpeditionScene';
+import { formatDamage, skillIcon, visualsConfig as V } from './visuals';
+
+/**
+ * 귀환 화면 (v2, 정비소 대신). 게임은 여기서 시작합니다. 2026-12-07 UI 개편(플레이 피드백 "UI가 매우 쓰레기").
+ * - 위: 검혼(이 스킬의 쓸 수 있는 양)과 누적 보너스(번 검혼 × %)
+ * - 왼쪽: 지난 출정 (최고 깊이 크게, 새 기록, 받은 검혼, 관문 돌파 수, 방향, 진화 단계, 시간)과 기록
+ * - 가운데: 검혼 트리 (갈래별 노드 카드, 누르면 삼, 마우스를 올리면 아래에 설명)
+ * - 오른쪽: 다음 출정 (시작 깊이·기, 자동화 조건과 켜기/끄기, 출정·훈련장)
+ * 상태는 MetaStore(core/meta 규칙)에 있고, 이 화면은 그리기와 입력만 합니다.
+ */
+
+const PAD = 8;
+/** 잘린 모서리 크기 */
+const CUT = 5;
+/** 배치 (화면 좌표 px) */
+const COL = { top: 30, height: 304, left: { x: 8, w: 180 }, mid: { x: 196, w: 286 }, right: { x: 490, w: 142 } };
+/** 트리 노드 카드 크기·간격 */
+const NODE = { w: 74, h: 62, gap: 8 };
+/** 로그아웃 화면에서 융합 체험 훈련장으로 가는 키 */
+const FUSION_LAB_KEY = 'Y';
+/** 업로드 판을 여닫는 키 */
+const BOARD_KEY = 'U';
+/** 업로드 판 배치 (화면 좌표 px): 판, 펌웨어 회로 칸, 혼종 칸 */
+const BOARD = { x: 16, y: 22, w: 608, h: 320, node: { w: 80, h: 84, gap: 4 }, slot: { w: 128, h: 46, gap: 8 } };
+/** 혼종이 강한 상황 이름 */
+const SIDE_NAMES = { sweep: '무리', duel: '방화벽', both: '균형' } as const;
+/** 주력 스킬 고르기 아이콘 크기 (판 폭이 모자라면 줄어듦) */
+const SKILL_PICK_SIZE = 18;
+/** 레벨 칸을 그리는 노드의 최대 레벨 (이보다 많으면 숫자만) */
+const LEVEL_PIPS_MAX = 12;
+/** 갈래 이름 (data/expedition.json tree[].branch) */
+const BRANCH_NAMES: Record<TreeNodeDef['branch'], string> = { power: '화력', form: '진화', engrave: '각인', start: '출발', train: '단련' };
+const hex = (color: string) => parseInt(color.slice(1), 16);
+
+function formatTime(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export class ReturnScene extends Phaser.Scene {
+  private objs: Phaser.GameObjects.GameObject[] = [];
+  private message = '';
+  /** 마우스를 올린 노드 (아래 설명) */
+  private hoverNode: string | null = null;
+  private detail: Phaser.GameObjects.Text | null = null;
+  /** 업로드 판 (2026-12-08): 열림, 고른 칸(혼종 칸 번호 또는 이중 칸), 마우스를 올린 펌웨어 */
+  private board = { open: false, slot: null as number | 'double' | null, hover: null as string | null };
+  private boardMessage = '';
+  private boardDetailText: Phaser.GameObjects.Text | null = null;
+
+  constructor(
+    private readonly gameData: GameData,
+    private readonly meta: MetaStore,
+  ) {
+    super('ReturnScene');
+  }
+
+  private get zoom(): number {
+    return this.scale.height / V.view.height;
+  }
+
+  private get c() {
+    return V.expedition.ui;
+  }
+
+  create(): void {
+    const fit = () => {
+      this.cameras.main.setSize(this.scale.width, this.scale.height).setZoom(this.zoom).centerOn(V.view.width / 2, V.view.height / 2);
+      this.render();
+    };
+    this.cameras.main.setBackgroundColor(V.hub.colors.background);
+    this.input.mouse?.disableContextMenu();
+    this.scale.on(Phaser.Scale.Events.RESIZE, fit);
+    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      this.message = '';
+      this.input.keyboard?.resetKeys();
+      this.render();
+    });
+    this.meta.subscribe(() => {
+      if (this.scene.isActive()) this.render();
+    });
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (!this.scene.isActive()) return;
+      if (e.key.toUpperCase() === BOARD_KEY || (this.board.open && e.key === 'Escape')) {
+        this.toggleBoard(!this.board.open && e.key !== 'Escape');
+        return;
+      }
+      if (this.board.open) return;
+      if (e.key === 'Enter') this.go('expedition');
+      else if (e.key === 't' || e.key === 'T') this.go('training');
+      else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
+    });
+    fit();
+  }
+
+  private toggleBoard(open: boolean): void {
+    this.board = { open, slot: null, hover: null };
+    this.boardMessage = '';
+    this.render();
+  }
+
+  /** 출정 또는 훈련장으로 */
+  private go(where: 'expedition' | 'training' | 'fusion'): void {
+    const scene = this.scene.get('ExpeditionScene') as ExpeditionScene;
+    this.scene.wake('ExpeditionScene');
+    if (where === 'expedition') scene.startExpedition();
+    else if (where === 'fusion') scene.startFusionLab();
+    else scene.startTraining();
+    this.scene.sleep();
+  }
+
+  // ── 그리기 도우미 ──
+
+  private style(size: number, color: string, bold = false): Phaser.Types.GameObjects.Text.TextStyle {
+    return { fontFamily: 'sans-serif', fontSize: `${size}px`, color, resolution: this.zoom, fontStyle: bold ? 'bold' : 'normal' };
+  }
+
+  private text(x: number, y: number, s: string | string[], color = this.c.text, size = V.hub.fontSize, bold = false): Phaser.GameObjects.Text {
+    const t = this.add.text(x, y, s, this.style(size, color, bold));
+    this.objs.push(t);
+    return t;
+  }
+
+  private gfx(): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    this.objs.push(g);
+    return g;
+  }
+
+  private cutRect(x: number, y: number, w: number, h: number, cut = CUT): Phaser.Math.Vector2[] {
+    const V2 = Phaser.Math.Vector2;
+    return [new V2(x + cut, y), new V2(x + w, y), new V2(x + w, y + h - cut), new V2(x + w - cut, y + h), new V2(x, y + h), new V2(x, y + cut)];
+  }
+
+  /** 네온 패널: 어두운 판 + 얇은 테두리 + 위쪽 강조선 + 제목 */
+  private panel(x: number, y: number, w: number, h: number, title: string, accent: string): void {
+    const g = this.gfx();
+    const pts = this.cutRect(x, y, w, h);
+    g.fillStyle(hex(this.c.panel), 0.96).fillPoints(pts, true);
+    g.lineStyle(1, hex(this.c.border), 1).strokePoints(pts, true, true);
+    g.lineStyle(2, hex(accent), 0.9).lineBetween(x + CUT + 2, y + 1, x + Math.min(w * 0.4, 100), y + 1);
+    g.fillStyle(hex(accent), 1).fillRect(x + PAD, y + 7, 2, 9);
+    this.text(x + PAD + 6, y + 5, title, this.c.text, V.hub.fontSize + 1, true);
+  }
+
+  /** 버튼 (마우스를 올리면 밝아짐). tone = 테두리·강조 색, filled = 강조 버튼 */
+  private button(x: number, y: number, w: number, h: number, label: string, onClick: () => void, opts: { tone?: string; filled?: boolean; size?: number; disabled?: boolean } = {}): void {
+    const c = this.c;
+    const tone = opts.disabled ? c.dim : (opts.tone ?? c.ki);
+    const g = this.gfx();
+    const t = this.text(0, 0, label, opts.disabled ? c.dim : opts.filled ? '#05060c' : tone, opts.size ?? V.hub.fontSize, true).setOrigin(0.5);
+    const draw = (hover: boolean) => {
+      g.clear();
+      const pts = this.cutRect(x, y, w, h, 4);
+      if (opts.filled) g.fillStyle(hex(tone), hover ? 1 : 0.85).fillPoints(pts, true);
+      else g.fillStyle(hex(V.hub.colors.hover), hover ? 1 : 0.7).fillPoints(pts, true);
+      g.lineStyle(1, hex(tone), opts.disabled ? 0.4 : hover ? 1 : 0.75).strokePoints(pts, true, true);
+    };
+    draw(false);
+    t.setPosition(x + w / 2, y + h / 2);
+    if (opts.disabled) return;
+    const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.objs.push(z);
+    z.on('pointerover', () => draw(true));
+    z.on('pointerout', () => draw(false));
+    z.on('pointerup', onClick);
+  }
+
+  /** 검혼 마름모 */
+  private diamond(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, color: string): void {
+    const V2 = Phaser.Math.Vector2;
+    g.fillStyle(hex(color), 1).fillPoints([new V2(cx, cy - r), new V2(cx + r * 0.8, cy), new V2(cx, cy + r), new V2(cx - r * 0.8, cy)], true);
+  }
+
+  private render(): void {
+    for (const o of this.objs) o.destroy();
+    this.objs = [];
+    this.detail = null;
+    this.boardDetailText = null;
+    const c = this.c;
+    const file = this.meta.file;
+    const s = this.meta.state;
+    const skillId = s.current;
+    const skillName = this.gameData.skills.get(skillId)?.name ?? skillId;
+    const p = skillProgress(s, skillId);
+    const num = (n: number) => formatDamage(n, 'short');
+    const W = V.view.width;
+
+    // 위쪽 바: 제목, 검혼과 누적 보너스
+    const title = this.text(PAD, 6, '로그아웃', c.ki, V.hub.titleSize + 1, true);
+    this.text(PAD + title.width + 8, 10, `원 스킬 원더 · ${skillName}`, c.dim, V.hub.fontSize, false);
+    const g = this.gfx();
+    const soulT = this.text(W - PAD, 4, num(p.soul), c.soul, V.hub.titleSize + 3, true).setOrigin(1, 0);
+    this.text(W - PAD - soulT.width - 6, 9, '코어', c.soul, V.hub.fontSize + 1, true).setOrigin(1, 0);
+    this.diamond(g, W - PAD - soulT.width - 40, 15, 5, c.soul);
+    const bonus = soulBonus(file, p.soulEarned);
+    this.text(W - PAD - soulT.width - 50, 10, `번 코어 ${num(p.soulEarned)} × ${Math.round(file.soul.bonusPerSoul * 100)}% → 모든 피해 ×${bonus.toFixed(2)}`, c.dim, V.hub.fontSize - 0.5).setOrigin(1, 0);
+
+    this.renderLastRun(num);
+    this.renderTree(num);
+    this.renderNext(num);
+
+    // 아래: 한 줄 안내
+    this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.', c.dim, V.hub.fontSize - 1);
+    if (this.board.open) this.renderBoard();
+  }
+
+  /** 왼쪽: 지난 출정 요약과 기록 */
+  private renderLastRun(num: (n: number) => string): void {
+    const c = this.c;
+    const file = this.meta.file;
+    const s = this.meta.state;
+    const p = skillProgress(s, s.current);
+    const { x, w } = COL.left;
+    const y = COL.top;
+    this.panel(x, y, w, COL.height, '지난 다이브', c.ki);
+    const run = s.lastRun;
+    if (!run) {
+      this.text(x + PAD, y + 26, ['아직 다이브 기록이 없습니다.', '', '끝없이 깊어지는 도시로 다이브해', '스킬 하나만 키우세요.', '', '벽에 막히면 로그아웃해 코어로', '더 강해져 다시 내려갑니다.'], c.text, V.hub.fontSize + 0.5).setLineSpacing(3);
+    } else {
+      const name = this.gameData.skills.get(run.skillId)?.name ?? run.skillId;
+      this.text(x + PAD, y + 24, `${name} · ${formatTime(run.time)}`, c.dim, V.hub.fontSize);
+      // 최고 깊이 크게
+      this.text(x + PAD, y + 38, '최고 깊이', c.dim, V.hub.fontSize);
+      const big = this.text(x + PAD, y + 48, String(run.maxDepth), c.text, 30, true);
+      if (run.record) {
+        const g = this.gfx();
+        const bx = x + PAD + big.width + 8;
+        g.fillStyle(hex(c.gold), 0.18).fillRoundedRect(bx, y + 58, 50, 14, 2);
+        g.lineStyle(1, hex(c.gold), 0.9).strokeRoundedRect(bx + 0.5, y + 58.5, 49, 13, 2);
+        this.text(bx + 25, y + 60, '★ 새 기록', c.gold, V.hub.fontSize, true).setOrigin(0.5, 0);
+      }
+      const g = this.gfx();
+      this.diamond(g, x + PAD + 4, y + 99, 4.5, c.soul);
+      this.text(x + PAD + 12, y + 92, `코어 +${num(run.soul)}`, c.soul, V.hub.fontSize + 3, true);
+      const gates = Math.max(0, Math.floor((run.maxDepth - 1) / file.gate.every));
+      const evo = (d: 'a' | 'b') => (run.formSteps[d] > 0 ? `${run.formSteps[d]}단계 · ${stepDef(file, run.formSteps[d]).name}` : '기본 형태');
+      const rows: [string, string, string][] = [
+        ['방화벽 돌파', `${gates}개`, c.text],
+        ['소탕 진화', evo('b'), c.sweep],
+        ['결투 진화', evo('a'), c.duel],
+      ];
+      rows.forEach(([k, v, col], i) => {
+        this.text(x + PAD, y + 116 + i * 15, k, c.dim, V.hub.fontSize);
+        this.text(x + w - PAD, y + 116 + i * 15, v, col, V.hub.fontSize, true).setOrigin(1, 0);
+      });
+      for (const [i, id] of run.automation.entries()) {
+        const a = file.automation.find((x2) => x2.id === id);
+        if (a) this.text(x + PAD, y + 166 + i * 13, `자동화 해금: ${a.name}`, c.ki, V.hub.fontSize, true);
+      }
+    }
+    // 계승 (기록 위): 정수·계정 배수, 졸업 조건 또는 졸업 버튼
+    this.renderLegacy(x, y + COL.height - 108, w);
+    // 기록 (아래)
+    const ry = y + COL.height - 58;
+    const g2 = this.gfx();
+    g2.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, ry, x + w - PAD, ry);
+    this.text(x + PAD, ry + 6, '기록', c.dim, V.hub.fontSize, true);
+    this.text(x + PAD, ry + 20, `최고 깊이 ${p.bestDepth}`, c.text, V.hub.fontSize + 1, true);
+    this.text(x + w - PAD, ry + 20, `다이브 ${p.runs}번`, c.text, V.hub.fontSize + 1).setOrigin(1, 0);
+    this.text(x + PAD, ry + 36, '이번 다이브에서 산 것은 다음 다이브에 남지 않음', c.dim, V.hub.fontSize - 1);
+  }
+
+  /** 가운데: 검혼 트리 (갈래마다 한 열, 노드 카드) */
+  private renderTree(num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const skillId = s.current;
+    const { x, w } = COL.mid;
+    const y = COL.top;
+    this.panel(x, y, w, COL.height, `코어 트리 · ${this.gameData.skills.get(skillId)?.name ?? skillId}`, c.soul);
+    const branches = [...new Set(file.tree.map((n) => n.branch))];
+    // 갈래가 늘면(2026-12-08 단련) 판 폭에 맞춰 노드를 좁힘
+    const colW = Math.min(NODE.w, Math.floor((w - PAD * 2 - (branches.length - 1) * NODE.gap) / branches.length));
+    const left = x + (w - (branches.length * colW + (branches.length - 1) * NODE.gap)) / 2;
+    const g = this.gfx();
+    // 노드 세로 간격: 가장 긴 갈래가 아래 설명 줄 위에 들어가게 (최대 18)
+    const rows = Math.max(...branches.map((br) => file.tree.filter((n) => n.branch === br).length));
+    const vgap = rows > 1 ? Math.min(18, Math.floor((COL.height - 62 - 38 - 4 - rows * NODE.h) / (rows - 1))) : 18;
+    branches.forEach((br, bi) => {
+      const bx = left + bi * (colW + NODE.gap);
+      this.text(bx + colW / 2, y + 24, BRANCH_NAMES[br], c.dim, V.hub.fontSize, true).setOrigin(0.5, 0);
+      const nodes = file.tree.filter((n) => n.branch === br);
+      nodes.forEach((node, ni) => {
+        const ny = y + 38 + ni * (NODE.h + vgap);
+        // 같은 갈래 노드 사이 연결선
+        if (ni > 0) g.lineStyle(1, hex(c.border), 1).lineBetween(bx + colW / 2, ny - vgap, bx + colW / 2, ny);
+        this.renderNode(node, bx, ny, colW, num);
+      });
+    });
+    // 아래: 고른 노드 설명 (마우스를 올리면)
+    const dy = y + COL.height - 62;
+    g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, dy, x + w - PAD, dy);
+    this.detail = this.text(x + PAD, dy + 6, '', c.text, V.hub.fontSize).setWordWrapWidth(w - PAD * 2, true).setLineSpacing(2);
+    this.showDetail(this.hoverNode ? file.tree.find((n) => n.id === this.hoverNode) : undefined);
+    if (this.message) this.text(x + w - PAD, y + 6, this.message, c.good, V.hub.fontSize, true).setOrigin(1, 0);
+  }
+
+  private renderNode(node: TreeNodeDef, x: number, y: number, nw: number, num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const skillId = s.current;
+    const lv = skillProgress(s, skillId).tree[node.id] ?? 0;
+    const block = nodeBlock(file, s, skillId, node.id);
+    const done = block === 'max';
+    const can = block === null;
+    const tone = done ? c.good : can ? c.soul : lv > 0 ? c.soul : c.border;
+    const g = this.gfx();
+    const draw = (hover: boolean) => {
+      g.clear();
+      const pts = this.cutRect(x, y, nw, NODE.h, 4);
+      g.fillStyle(hex(done ? c.good : can ? c.soul : c.panel), done ? 0.14 : can ? (hover ? 0.24 : 0.12) : 0.9).fillPoints(pts, true);
+      g.lineStyle(hover ? 1.5 : 1, hex(tone), can || done ? 0.95 : 0.7).strokePoints(pts, true, true);
+      // 레벨 칸 (레벨이 많은 단련 노드는 칸 대신 상태 줄의 숫자로)
+      if (node.maxLevel > 1 && node.maxLevel <= LEVEL_PIPS_MAX) {
+        const pw = (nw - 12 - (node.maxLevel - 1) * 2) / node.maxLevel;
+        for (let i = 0; i < node.maxLevel; i++) g.fillStyle(hex(i < lv ? c.soul : c.border), 1).fillRect(x + 6 + i * (pw + 2), y + NODE.h - 22, pw, 3);
+      }
+    };
+    draw(false);
+    this.text(x + nw / 2, y + 6, node.name, done ? c.good : c.text, V.hub.fontSize, true).setOrigin(0.5, 0).setWordWrapWidth(nw - 8, true).setAlign('center');
+    // 효과 한 줄 요약 (자세한 설명은 마우스를 올리면 아래에)
+    this.text(x + nw / 2, y + 19, node.desc, c.dim, V.hub.fontSize - 1.5).setOrigin(0.5, 0).setWordWrapWidth(nw - 8, true).setAlign('center').setMaxLines(node.maxLevel > 1 ? 2 : 3);
+    const status = done ? (node.maxLevel > 1 ? `${lv}/${node.maxLevel} 완료` : '보유') : `◆ ${num(nodeCost(node, lv))}${node.maxLevel > 1 ? `  (${lv}/${node.maxLevel})` : ''}`;
+    this.text(x + nw / 2, y + NODE.h - 15, status, done ? c.good : can ? c.soul : c.dim, V.hub.fontSize, true).setOrigin(0.5, 0);
+    const z = this.add.zone(x, y, nw, NODE.h).setOrigin(0).setInteractive({ useHandCursor: can });
+    this.objs.push(z);
+    z.on('pointerover', () => {
+      draw(true);
+      this.hoverNode = node.id;
+      this.showDetail(node);
+    });
+    z.on('pointerout', () => draw(false));
+    z.on('pointerup', () => {
+      if (meta.apply(buyNode(file, meta.state, skillId, node.id))) this.message = `${node.name} ${node.maxLevel > 1 ? `${lv + 1}레벨` : '해금'}!`;
+    });
+  }
+
+  /** 노드 설명 (트리 아래) */
+  private showDetail(node: TreeNodeDef | undefined): void {
+    if (!this.detail) return;
+    const c = this.c;
+    if (!node) {
+      this.detail.setText(['노드에 마우스를 올리면 설명, 누르면 삽니다.', '코어는 이 스킬의 다이브로만 벌고 이 스킬의 트리에만 씁니다.']).setColor(c.dim);
+      return;
+    }
+    const lv = skillProgress(this.meta.state, this.meta.state.current).tree[node.id] ?? 0;
+    const lines = [`${node.name}${node.maxLevel > 1 ? ` (${lv}/${node.maxLevel})` : ''}`, node.desc];
+    if (node.startKi) lines.push(`레벨마다 다이브 시작 데이터: ${node.startKi.map((k) => formatDamage(k, 'short')).join(' → ')}`);
+    this.detail.setText(lines).setColor(c.text);
+  }
+
+  /** 오른쪽: 다음 출정 (시작 깊이·기, 자동화, 출정·훈련장) */
+  /** 계승: 정수 n/7, 계정 피해 배수, 지금 스킬의 졸업 조건 또는 졸업 버튼 (2026-12-08 4단계) */
+  private renderLegacy(x: number, y: number, w: number): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const inh = file.inheritance;
+    const legacy = legacyOf(file, s);
+    const g = this.gfx();
+    g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, y, x + w - PAD, y);
+    this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}`, c.gold, V.hub.fontSize, true);
+    this.text(x + w - PAD, y + 5, `모든 피해 ×${legacy.accountMult}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
+    const name = this.gameData.skills.get(s.current)?.name ?? s.current;
+    const block = graduateBlock(file, s, s.current);
+    const best = skillProgress(s, s.current).bestDepth;
+    if (block === null) {
+      this.button(x + PAD, y + 20, w - PAD * 2, 16, `업로드 · ${inh.essences[s.current]?.name ?? '펌웨어'} 얻기`, () => {
+        const next = graduate(file, meta.state, s.current);
+        if (next && meta.apply(next)) {
+          this.message = `${name} 업로드! ${inh.essences[s.current]?.name ?? ''}`;
+          // 업로드 판을 열어 새 펌웨어·마일스톤을 보여 줌
+          this.toggleBoard(true);
+        }
+      }, { tone: c.gold, filled: true });
+    } else {
+      const why =
+        block === 'done'
+          ? `${name} 업로드함 · ${inh.essences[s.current]?.name ?? ''}`
+          : block === 'depth'
+            ? `업로드: 최고 깊이 ${inh.depth} (지금 ${best})`
+            : `업로드: 코어 트리 '${file.tree.find((n) => n.id === inh.unlock)?.name ?? inh.unlock}' 필요`;
+      this.text(x + PAD, y + 22, why, block === 'done' ? c.good : c.dim, V.hub.fontSize);
+    }
+    // 업로드 판: 혼종 칸 끼운 수/칸 수
+    const slots = fusionSlotCount(file, legacy.essences.length);
+    const used = s.fusionSlots.filter((id) => !!id).length;
+    const label = legacy.essences.length ? `업로드 판 [${BOARD_KEY}] · 혼종 칸 ${used}/${slots}` : `업로드 판 [${BOARD_KEY}] · 펌웨어 미리 보기`;
+    this.button(x + PAD, y + 38, w - PAD * 2, 13, label, () => this.toggleBoard(true), { tone: c.gold, size: V.hub.fontSize - 1 });
+  }
+
+  /**
+   * 업로드 판 (2026-12-08, 사용자 결정: 펌웨어 7개를 모으게 하는 동기): 펌웨어 7칸 회로(얻은 칸은 혼종으로 켜지고 못 얻은 칸은 미리 보기),
+   * 펌웨어 수 마일스톤(혼종 칸 +1, 7개 = 이중 융합), 혼종 칸·이중 칸 끼우기 (칸을 누른 뒤 펌웨어를 누름, 고른 칸을 다시 누르면 뺌)
+   */
+  private renderBoard(): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const fu = file.fusion;
+    const ids = file.mainSkills;
+    const n = s.graduated.length;
+    const { x, y, w, h } = BOARD;
+    // 뒤를 가리고 아래 화면 입력을 막음
+    const shade = this.gfx();
+    shade.fillStyle(0x000000, 0.6).fillRect(0, 0, V.view.width, V.view.height);
+    const block = this.add.zone(0, 0, V.view.width, V.view.height).setOrigin(0).setInteractive();
+    this.objs.push(block);
+    block.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      const wx = pt.worldX;
+      const wy = pt.worldY;
+      if (wx < x || wx > x + w || wy < y || wy > y + h) this.toggleBoard(false);
+    });
+    this.panel(x, y, w, h, `업로드 판 · 펌웨어 ${n}/${ids.length}`, c.gold);
+    const acc = Math.pow(file.inheritance.accountMult, n);
+    this.text(x + w - PAD, y + 5, `모든 피해 ×${acc}  ·  [${BOARD_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
+    const loadout = fusionLoadoutOf(file, s);
+    const shares = fusionShares(file, s.current, loadout);
+    const shareOf = (id: string) => shares.slots.find((x2) => x2.pick.partner === id)?.share ?? (shares.double?.pick.partner === id ? shares.double.share : 0);
+    const where = (id: string) => {
+      const i = s.fusionSlots.indexOf(id);
+      return i >= 0 ? `칸 ${i + 1}` : s.fusionDouble === id ? '이중' : '';
+    };
+
+    // ── 펌웨어 회로 (7칸) ──
+    const N = BOARD.node;
+    const rowW = ids.length * N.w + (ids.length - 1) * N.gap;
+    const nx0 = x + (w - rowW) / 2;
+    const ny = y + 24;
+    const g = this.gfx();
+    g.lineStyle(2, hex(c.border), 1).lineBetween(nx0 + N.w / 2, ny + N.h / 2, nx0 + rowW - N.w / 2, ny + N.h / 2);
+    ids.forEach((id, i) => {
+      const nx = nx0 + i * (N.w + N.gap);
+      const owned = s.graduated.includes(id);
+      const hy = fu.hybrids[id]!;
+      const sideColor = hy.side === 'sweep' ? c.sweep : hy.side === 'duel' ? c.duel : c.ki;
+      const best = skillProgress(s, id).bestDepth;
+      const at = where(id);
+      const ng = this.gfx();
+      const draw = (hover: boolean) => {
+        ng.clear();
+        const pts = this.cutRect(nx, ny, N.w, N.h, 4);
+        ng.fillStyle(hex(owned ? c.gold : c.panel), owned ? (hover ? 0.26 : 0.16) : 1).fillPoints(pts, true);
+        ng.lineStyle(at ? 1.5 : 1, hex(at ? c.good : owned ? c.gold : c.border), owned || hover ? 1 : 0.7).strokePoints(pts, true, true);
+      };
+      draw(false);
+      const icon = skillIcon(V, id);
+      if (icon) this.objs.push(this.add.image(nx + 13, ny + 13, icon).setDisplaySize(18, 18).setAlpha(owned ? 1 : 0.4));
+      this.text(nx + 25, ny + 5, (this.gameData.skills.get(id)?.name ?? id).replace(' ', '\n'), owned ? c.text : c.dim, V.hub.fontSize - 1.5, true).setLineSpacing(-1);
+      this.text(nx + N.w / 2, ny + 28, hy.name, owned ? c.gold : c.dim, V.hub.fontSize - 0.5, true).setOrigin(0.5, 0);
+      this.text(nx + N.w / 2, ny + 42, SIDE_NAMES[hy.side], sideColor, V.hub.fontSize - 1.5, true).setOrigin(0.5, 0).setAlpha(owned ? 1 : 0.6);
+      const v = fusionVersion(file, best);
+      const status = owned ? `v${v} · ${fusionTargets(file, id, v)}마리` : id === s.current ? `주력 · ${best}/${file.inheritance.depth}` : `깊이 ${best}/${file.inheritance.depth}`;
+      this.text(nx + N.w / 2, ny + 56, status, owned ? c.text : c.dim, V.hub.fontSize - 1.5).setOrigin(0.5, 0);
+      if (at) this.text(nx + N.w / 2, ny + 69, `${at}${id === s.current ? ' · 주력이라 쉼' : ` · ${Math.round(shareOf(id) * 100)}%`}`, c.good, V.hub.fontSize - 1.5, true).setOrigin(0.5, 0);
+      const z = this.add.zone(nx, ny, N.w, N.h).setOrigin(0).setInteractive({ useHandCursor: owned });
+      this.objs.push(z);
+      z.on('pointerover', () => {
+        draw(true);
+        this.board.hover = id;
+        this.boardDetail(id);
+      });
+      z.on('pointerout', () => draw(false));
+      z.on('pointerup', () => {
+        if (!owned) return;
+        const sel = this.board.slot ?? (s.fusionSlots.indexOf(null) >= 0 ? s.fusionSlots.indexOf(null) : null);
+        if (sel === null) {
+          this.boardMessage = '끼울 칸을 먼저 누르세요';
+          this.render();
+          return;
+        }
+        const next = sel === 'double' ? setFusionDouble(file, meta.state, id) : setFusionSlot(file, meta.state, sel, id);
+        if (next) {
+          this.board.slot = null;
+          this.boardMessage = '';
+          meta.set(next);
+        }
+      });
+    });
+
+    // ── 마일스톤 (펌웨어 수) ──
+    const my = ny + N.h + 18;
+    const mx0 = x + PAD * 3;
+    const mw = w - PAD * 6;
+    const posOf = (k: number) => mx0 + (mw * k) / ids.length;
+    const mg = this.gfx();
+    mg.lineStyle(3, hex(c.border), 1).lineBetween(mx0, my, mx0 + mw, my);
+    mg.lineStyle(3, hex(c.gold), 1).lineBetween(mx0, my, posOf(n), my);
+    for (let k = 1; k <= ids.length; k++) mg.fillStyle(hex(k <= n ? c.gold : c.border), 1).fillCircle(posOf(k), my, 2);
+    this.text(mx0, my + 4, '펌웨어', c.dim, V.hub.fontSize - 1.5);
+    for (const m of fu.milestones) {
+      const px = posOf(m.at);
+      const got = n >= m.at;
+      this.diamond(mg, px, my, 6, got ? c.gold : c.border);
+      const last = m.at === ids.length;
+      const label = this.text(px, my + 9, `${m.at}개 · ${m.name}`, got ? c.gold : last ? c.text : c.dim, V.hub.fontSize - 0.5, true).setOrigin(last ? 1 : 0.5, 0);
+      this.text(label.x, my + 22, m.desc, got ? c.text : c.dim, V.hub.fontSize - 1.5).setOrigin(last ? 1 : 0.5, 0).setWordWrapWidth(last ? 150 : 120, true).setAlign(last ? 'right' : 'center');
+    }
+
+    // ── 혼종 칸 · 이중 칸 ──
+    const sy = my + 62;
+    const S = BOARD.slot;
+    const maxSlots = fusionSlotCount(file, ids.length);
+    const slots = fusionSlotCount(file, n);
+    const hasDouble = fu.milestones.some((m) => m.double);
+    const cells: { key: number | 'double'; open: boolean; id: string | null; lock: string }[] = [];
+    for (let i = 0; i < maxSlots; i++) {
+      const need = this.slotUnlockAt(i);
+      cells.push({ key: i, open: i < slots, id: s.fusionSlots[i] ?? null, lock: `펌웨어 ${need}개에 열림` });
+    }
+    if (hasDouble) cells.push({ key: 'double', open: doubleUnlocked(file, n), id: s.fusionDouble, lock: `펌웨어 ${fu.milestones.find((m) => m.double)!.at}개에 열림` });
+    const cellsW = cells.length * S.w + (cells.length - 1) * S.gap;
+    const cx0 = x + (w - cellsW) / 2;
+    this.text(x + PAD, sy - 14, '혼종 칸  ·  칸을 누른 뒤 위의 펌웨어를 누르면 끼움 (고른 칸을 다시 누르면 뺌)', c.dim, V.hub.fontSize - 1);
+    cells.forEach((cell, i) => {
+      const cx = cx0 + i * (S.w + S.gap);
+      const isDouble = cell.key === 'double';
+      const sel = this.board.slot === cell.key;
+      const cg = this.gfx();
+      const pts = this.cutRect(cx, sy, S.w, S.h, 4);
+      const tone = !cell.open ? c.border : sel ? c.good : isDouble ? c.soul : c.gold;
+      cg.fillStyle(hex(cell.open && cell.id ? tone : c.panel), cell.open && cell.id ? 0.16 : 1).fillPoints(pts, true);
+      cg.lineStyle(sel ? 2 : 1, hex(tone), cell.open ? 1 : 0.6).strokePoints(pts, true, true);
+      this.text(cx + 6, sy + 4, isDouble ? fu.double.name : `혼종 칸 ${(cell.key as number) + 1}`, cell.open ? tone : c.dim, V.hub.fontSize - 1, true);
+      if (!cell.open) {
+        this.text(cx + S.w / 2, sy + 22, cell.lock, c.dim, V.hub.fontSize - 1).setOrigin(0.5, 0);
+      } else if (cell.id) {
+        const hy = fu.hybrids[cell.id]!;
+        this.text(cx + 6, sy + 17, hy.name, c.text, V.hub.fontSize, true);
+        const rest = cell.id === s.current ? '주력과 같아 쉼' : `몫 ${Math.round(shareOf(cell.id) * 100)}% · ${SIDE_NAMES[hy.side]}`;
+        this.text(cx + 6, sy + 31, rest, cell.id === s.current ? c.dim : c.good, V.hub.fontSize - 1.5);
+      } else this.text(cx + S.w / 2, sy + 22, sel ? '펌웨어를 누르세요' : '비어 있음', sel ? c.good : c.dim, V.hub.fontSize - 1).setOrigin(0.5, 0);
+      if (!cell.open) return;
+      const z = this.add.zone(cx, sy, S.w, S.h).setOrigin(0).setInteractive({ useHandCursor: true });
+      this.objs.push(z);
+      z.on('pointerup', () => {
+        if (sel && cell.id) {
+          // 고른 칸을 다시 누르면 뺌
+          const next = isDouble ? setFusionDouble(file, meta.state, null) : setFusionSlot(file, meta.state, cell.key as number, null);
+          this.board.slot = null;
+          if (next) meta.set(next);
+          return;
+        }
+        this.board.slot = sel ? null : cell.key;
+        this.boardMessage = '';
+        this.render();
+      });
+    });
+
+    // ── 아래: 합계와 설명 ──
+    const by = sy + S.h + 8;
+    const g2 = this.gfx();
+    g2.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, by, x + w - PAD, by);
+    const mainName = this.gameData.skills.get(s.current)?.name ?? s.current;
+    const total = shares.total;
+    this.text(
+      x + PAD,
+      by + 5,
+      n === 0
+        ? '아직 펌웨어가 없습니다. 스킬 하나를 깊이 100까지 키우고 극의를 해금하면 업로드할 수 있습니다.'
+        : `${mainName}에 섞이는 혼종 몫 ${Math.round(total * 100)}% (상한 ${Math.round(fu.cap * 100)}%)  ·  주력 몫 ${Math.round(100 / (1 + total))}%  ·  업로드할 때마다 모든 피해 ×${file.inheritance.accountMult}`,
+      n === 0 ? c.dim : c.text,
+      V.hub.fontSize,
+      true,
+    );
+    this.boardDetailText = this.text(x + PAD, by + 20, '', c.dim, V.hub.fontSize - 0.5).setWordWrapWidth(w - PAD * 2, true);
+    this.boardDetail(this.board.hover);
+    if (this.boardMessage) this.text(x + w - PAD, by + 5, this.boardMessage, c.gold, V.hub.fontSize, true).setOrigin(1, 0);
+  }
+
+  /** 업로드 판 아래 설명 (마우스를 올린 펌웨어) */
+  private boardDetail(id: string | null): void {
+    const t = this.boardDetailText;
+    if (!t) return;
+    const file = this.meta.file;
+    if (!id) {
+      t.setText('펌웨어에 마우스를 올리면 혼종 설명. 펌웨어 버전은 그 스킬의 최고 깊이로 오릅니다 (100 → 125 → 150 …): 업로드한 스킬로 다시 다이브할 이유.');
+      return;
+    }
+    const hy = file.fusion.hybrids[id]!;
+    const owned = this.meta.state.graduated.includes(id);
+    const best = skillProgress(this.meta.state, id).bestDepth;
+    const v = fusionVersion(file, best);
+    const nextAt = file.inheritance.depth + file.fusion.versionEvery * v;
+    const ver = owned ? (v < file.fusion.maxVersion ? `v${v} → v${v + 1}: 이 스킬로 깊이 ${nextAt}` : `v${v} (최고)`) : '업로드하면 얻음';
+    t.setText(`${this.gameData.skills.get(id)?.name ?? id} → ${hy.name} (${SIDE_NAMES[hy.side]}): ${hy.desc}  ·  ${ver}`);
+  }
+
+  /** 혼종 칸 i가 열리는 펌웨어 수 */
+  private slotUnlockAt(i: number): number {
+    let acc = 0;
+    for (const m of this.meta.file.fusion.milestones) {
+      acc += m.slots ?? 0;
+      if (acc > i) return m.at;
+    }
+    return this.meta.file.mainSkills.length;
+  }
+
+  /** 주력 스킬 고르기: 아이콘 한 줄 (누르면 그 스킬이 주력, 지금 스킬은 테두리) */
+  private renderSkillPicker(x: number, y: number, w: number): void {
+    const c = this.c;
+    const meta = this.meta;
+    const ids = meta.file.mainSkills;
+    const gap = 2;
+    const size = Math.min(SKILL_PICK_SIZE, Math.floor((w - gap * (ids.length - 1)) / ids.length));
+    const g = this.gfx();
+    ids.forEach((id, i) => {
+      const ix = x + i * (size + gap);
+      const current = id === meta.state.current;
+      const key = skillIcon(V, id);
+      if (key) this.objs.push(this.add.image(ix + size / 2, y + size / 2, key).setDisplaySize(size - 2, size - 2).setAlpha(current ? 1 : 0.55));
+      const draw = (hover: boolean) => {
+        g.lineStyle(current ? 1.5 : 1, hex(current ? c.good : hover ? c.ki : c.border), 1).strokeRect(ix + 0.5, y + 0.5, size - 1, size - 1);
+      };
+      draw(false);
+      const z = this.add.zone(ix, y, size, size).setOrigin(0).setInteractive({ useHandCursor: !current });
+      this.objs.push(z);
+      z.on('pointerover', () => draw(true));
+      z.on('pointerup', () => {
+        if (!current) meta.set({ ...meta.state, current: id });
+      });
+    });
+  }
+
+  private renderNext(num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const skillId = s.current;
+    const p = skillProgress(s, skillId);
+    const { x, w } = COL.right;
+    const y = COL.top;
+    this.panel(x, y, w, COL.height, '다음 다이브', c.good);
+    const icon = skillIcon(V, skillId);
+    if (icon) {
+      const im = this.add.image(x + PAD + 16, y + 42, icon).setDisplaySize(32, 32);
+      this.objs.push(im);
+    }
+    this.text(x + PAD + 38, y + 28, this.gameData.skills.get(skillId)?.name ?? skillId, c.text, V.hub.fontSize + 2, true);
+    this.text(x + PAD + 38, y + 44, `주력 스킬 · 최고 깊이 ${p.bestDepth}`, c.dim, V.hub.fontSize - 0.5);
+    // 주력 스킬 고르기 (2026-12-08 3단계: 7개 중 자유, 검혼·트리·기록은 스킬마다 따로)
+    this.renderSkillPicker(x + PAD, y + 62, w - PAD * 2);
+    const start = newExpedition(file, skillId, p.tree, p.bestDepth, legacyOf(file, s));
+    const rows: [string, string][] = [
+      ['시작 깊이', String(start.depth)],
+      ['시작 데이터', start.ki > 0 ? num(start.ki) : '0'],
+      ['피해 (코어 누적)', `×${soulBonus(file, p.soulEarned).toFixed(2)}`],
+    ];
+    rows.forEach(([k, v], i) => {
+      this.text(x + PAD, y + 84 + i * 14, k, c.dim, V.hub.fontSize);
+      this.text(x + w - PAD, y + 84 + i * 14, v, c.text, V.hub.fontSize, true).setOrigin(1, 0);
+    });
+    // 자동화
+    let ay = y + 132;
+    this.text(x + PAD, ay, '자동화', c.dim, V.hub.fontSize, true);
+    ay += 14;
+    for (const a of file.automation) {
+      const unlocked = s.automation.includes(a.id);
+      if (unlocked) {
+        const on = automationActive(s, a.id);
+        this.button(x + PAD, ay, w - PAD * 2, 16, `${a.name} · ${on ? '켜짐' : '꺼짐'}`, () => meta.set(toggleAutomation(meta.state, a.id)), { tone: on ? c.good : c.dim });
+        this.text(x + PAD, ay + 19, `다이브 중 [${sandboxConfig.controls.toggleAutoBuy}]로도 켜고 끔`, c.dim, V.hub.fontSize - 1);
+        ay += 34;
+      } else {
+        this.text(x + PAD, ay, `${a.name} (잠김)`, c.dim, V.hub.fontSize, true);
+        this.text(x + PAD, ay + 12, `처음 깊이 ${a.depth}에 닿으면 해금`, c.dim, V.hub.fontSize - 0.5);
+        ay += 30;
+      }
+    }
+    // 출정·훈련장
+    const by = y + COL.height - 58;
+    this.button(x + PAD, by, w - PAD * 2, 26, '다이브  ▶  [Enter]', () => this.go('expedition'), { tone: c.good, filled: true, size: V.hub.fontSize + 3 });
+    // 훈련장 | 융합 체험 (2026-12-08: 업로드 전에 지금 주력에 각 스킬을 섞어 보는 맛보기)
+    const half = (w - PAD * 2 - 4) / 2;
+    this.button(x + PAD, by + 32, half, 16, '훈련장 [T]', () => this.go('training'), { tone: c.ki });
+    this.button(x + PAD + half + 4, by + 32, half, 16, `융합 체험 [${FUSION_LAB_KEY}]`, () => this.go('fusion'), { tone: c.gold });
+  }
+}

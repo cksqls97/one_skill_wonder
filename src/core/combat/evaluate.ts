@@ -1,7 +1,6 @@
 import type { GameData } from '../data/gameData';
-import type { ItemGrades, Loadout, ScenarioDef, UltimateCore } from '../data/types';
-import { collectModifiers, getSetStatuses, skillInvestment, type SetStatus } from '../items/loadout';
-import { computeCharacter, computeSkill, type CharacterResult, type SkillResult } from '../modifiers/pipeline';
+import type { ScenarioDef, UltimateCore } from '../data/types';
+import { computeCharacter, computeSkill, type CharacterResult, type SkillResult, type SourcedModifier } from '../modifiers/pipeline';
 import { BEHAVIOR_ORDER, BEHAVIORS, directTotal, type CastAccumulator } from './behaviors';
 import { computeRotation, type RotationResult } from './rotation';
 
@@ -12,21 +11,41 @@ export interface ScenarioResult {
   rotation: RotationResult;
 }
 
+/** 주력 스킬과 고른 방향 (형태 사다리 단계 1 이후). 이펙트 변형·자동 조준·손 조작이 이것을 봄 */
+export interface SkillDirection {
+  skillId: string;
+  dir: 'a' | 'b';
+}
+
 export interface Evaluation {
   character: CharacterResult;
   skills: SkillResult[];
-  sets: SetStatus[];
   scenarios: ScenarioResult[];
   /** 전투력 = 기준 상황의 로테이션 전체 DPS */
   combatPower: number;
-  /** 스킬별 투자 장비 수 (주력 스킬 표시에 씀, skillInvestment 참고) */
-  investment: Record<string, number>;
-  /** 장착한 무기의 강화 방향 (무기가 없으면 undefined) */
+  /** 주력 스킬 (출정에서 고른 스킬, 없으면 undefined) */
+  mainSkillId?: string;
+  /** 고른 방향 (방향을 아직 고르지 않았으면 undefined) */
   weaponDirection?: 'a' | 'b';
-  /** 장착한 무기가 강화하는 스킬과 방향 (무기가 없으면 undefined) */
-  weapon?: { skillId: string; dir: 'a' | 'b' };
-  /** 장착한 무기의 궁극기와 대상 하나당 피해 (= 전투력 × burstSeconds). 무기가 없으면 undefined */
-  ultimate: { def: UltimateCore; damage: number; burstSeconds: number; isBase: boolean };
+  /** 주력 스킬과 고른 방향 (v1의 무기 자리: 이펙트 변형·자동 조준·손 조작이 봄) */
+  weapon?: SkillDirection;
+  /** 지금 형태의 진화 단계 (출정 평가만, 0 = 기본 형태). 화면이 이펙트 색을 고름 (2026-12-08) */
+  formStep?: number;
+  /** 쓸 수 있는 궁극기와 대상 하나당 피해 (= 전투력 × burstSeconds). 극의 전에는 null */
+  ultimate: { def: UltimateCore; damage: number; burstSeconds: number; isBase: boolean } | null;
+}
+
+export interface EvaluateOptions {
+  /** 이번에 쓰는 스킬 (없으면 클래스의 모든 스킬) */
+  skills?: string[];
+  /** 주력 스킬 (형태 사다리를 오르는 스킬) */
+  mainSkillId?: string;
+  /** 주력 스킬의 방향 (단계 1에서 고름) */
+  dir?: 'a' | 'b';
+  /** 지금 형태의 진화 단계 (화면 이펙트 색, 수치와 무관) */
+  formStep?: number;
+  /** 궁극기: 'direction'이면 주력·방향의 궁극기(극의), 'base'면 기본 궁극기, 없으면 궁극기 없음 */
+  ultimate?: 'direction' | 'base';
 }
 
 /** 시전 1회 기대 피해 = (타수 × 타격 피해 × 대상 수 + 추가 피해) × 시전 배율 */
@@ -53,38 +72,26 @@ export function damagePerCast(skill: SkillResult, attack: number, targets: numbe
   return (directTotal(acc) + acc.extraPerCast) * acc.castMultiplier;
 }
 
-function weaponItem(data: GameData, loadout: Loadout, slotType = 'weapon') {
-  for (const slot of data.slots) {
-    const itemId = loadout[slot.id];
-    if (slot.slotType === slotType && itemId) return data.items.get(itemId);
+/** 궁극기 (전투력에 비례). 극의를 열면 주력·방향의 궁극기, 'base'면 기본 궁극기 */
+function ultimateFor(data: GameData, opts: EvaluateOptions, combatPower: number): Evaluation['ultimate'] {
+  const file = data.raw.ultimates;
+  if (opts.ultimate === 'direction' && opts.mainSkillId && opts.dir) {
+    const def = file.ultimates.find((u) => u.skillId === opts.mainSkillId && u.dir === opts.dir);
+    if (def) return { def, damage: combatPower * file.burstSeconds, burstSeconds: file.burstSeconds, isBase: false };
   }
-  return undefined;
-}
-
-function weaponDirection(data: GameData, loadout: Loadout): 'a' | 'b' | undefined {
-  return weaponItem(data, loadout)?.direction?.dir;
+  if (opts.ultimate) return { def: file.base, damage: combatPower * file.base.burstSeconds, burstSeconds: file.base.burstSeconds, isBase: true };
+  return null;
 }
 
 /**
- * 궁극기 (장비로 강화되지 않고, 전투력에 비례). 같은 스킬·방향의 무기와 보조무기를 함께 끼면
- * 그 방향의 a/b 궁극기, 그 외 모든 상황(무기 없음, 보조무기 없음, 방향이 다름)에는 기본 궁극기.
+ * 수정자 목록 하나를 평가합니다 (출정 구매·형태 단계·검혼 트리가 바뀔 때만 호출하고 매 프레임 호출하지 않습니다).
+ * 수정자는 출정 상태가 만듦 (core/expedition의 expeditionModifiers).
  */
-function ultimateFor(data: GameData, loadout: Loadout, combatPower: number): Evaluation['ultimate'] {
-  const file = data.raw.ultimates;
-  const w = weaponItem(data, loadout)?.direction;
-  const s = weaponItem(data, loadout, 'subweapon')?.direction;
-  const matched = w && s && w.skillId === s.skillId && w.dir === s.dir;
-  const def = matched ? file.ultimates.find((u) => u.skillId === w.skillId && u.dir === w.dir) : undefined;
-  if (def) return { def, damage: combatPower * file.burstSeconds, burstSeconds: file.burstSeconds, isBase: false };
-  return { def: file.base, damage: combatPower * file.base.burstSeconds, burstSeconds: file.base.burstSeconds, isBase: true };
-}
-
-/** 장비 상태 하나를 평가합니다(grades: 아이템 등급, 없으면 모두 일반). 장착/해제할 때만 호출하고 매 프레임 호출하지 않습니다. */
-export function evaluate(data: GameData, loadout: Loadout, grades?: ItemGrades): Evaluation {
-  const modifiers = collectModifiers(data, loadout, grades);
+export function evaluate(data: GameData, modifiers: SourcedModifier[], opts: EvaluateOptions = {}): Evaluation {
   const { classDef, scenarios } = data.raw;
   const character = computeCharacter(classDef, modifiers);
-  const skills = classDef.skills.map((id) => computeSkill(data.skills.get(id)!, modifiers));
+  const skillIds = opts.skills ?? classDef.skills;
+  const skills = skillIds.map((id) => computeSkill(data.skills.get(id)!, modifiers));
 
   const scenarioResults = scenarios.scenarios.map((scenario): ScenarioResult => {
     const dpc = Object.fromEntries(skills.map((s) => [s.skillId, damagePerCast(s, character.attack, scenario.targets)]));
@@ -100,15 +107,16 @@ export function evaluate(data: GameData, loadout: Loadout, grades?: ItemGrades):
   });
 
   const cp = scenarioResults.find((r) => r.scenario.id === scenarios.combatPowerScenario)!;
+  const weapon = opts.mainSkillId && opts.dir ? { skillId: opts.mainSkillId, dir: opts.dir } : undefined;
   return {
     character,
     skills,
-    sets: getSetStatuses(data, loadout, grades),
     scenarios: scenarioResults,
     combatPower: cp.rotation.dps,
-    weaponDirection: weaponDirection(data, loadout),
-    weapon: weaponItem(data, loadout)?.direction,
-    ultimate: ultimateFor(data, loadout, cp.rotation.dps),
-    investment: skillInvestment(data, loadout),
+    mainSkillId: opts.mainSkillId,
+    weaponDirection: weapon?.dir,
+    weapon,
+    ...(opts.formStep !== undefined ? { formStep: opts.formStep } : {}),
+    ultimate: ultimateFor(data, opts, cp.rotation.dps),
   };
 }

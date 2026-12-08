@@ -1,3 +1,4 @@
+import { FUSION_HYBRID_TYPES } from '../../core/combat/behaviors';
 import type { BehaviorType } from '../../core/data/types';
 import { performAreaHit, type AreaHit, type CastContext } from './cast';
 import { DelayedAction, type Effect, type SimEnemy, type Vec, type Visual } from './world';
@@ -60,6 +61,13 @@ class VolleyBlade implements Effect {
     private readonly damage: number,
     private readonly pulse: number,
     spread: number,
+    /** 피해 출처·그림 키 (융합 혼종이 다른 그림으로 같은 날아가는 칼날을 씀) */
+    private readonly source = 'return_strike',
+    private readonly key = 'return_strike',
+    /** 날아가기 전에 캐릭터 둘레를 hold초 동안 돎 (궤도 비검, 융합) */
+    private readonly orbit?: { hold: number; angle: number; radius: number },
+    /** 피해 숫자 크기 배율 (융합 혼종) */
+    private readonly emphasis?: number,
   ) {
     this.x = start.x;
     this.y = start.y;
@@ -73,27 +81,47 @@ class VolleyBlade implements Effect {
       this.tx = this.target.x;
       this.ty = this.target.y;
     }
-    // 유도: 처음엔 벌어진 각도로 나가 대상 쪽으로 휘어 들어감
+    // 궤도 비검: 날아가기 전에는 캐릭터 둘레를 돎 (다 돌면 그 자리에서 대상 쪽으로 출발)
+    const o = this.orbit;
+    if (o && this.age < o.hold) {
+      const pl = this.ctx.world.player;
+      const a = o.angle + this.age * ORBIT_SPIN;
+      this.x = pl.x + Math.cos(a) * o.radius;
+      this.y = pl.y + Math.sin(a) * o.radius;
+      this.heading = a + Math.PI / 2;
+      return;
+    }
+    const flight = this.age - (o?.hold ?? 0);
+    // 유도: 처음엔 벌어진 각도로 나가 대상 쪽으로 휘어 들어가고, VOLLEY_CURVE초 뒤에는 곧장 대상에게
+    // (돌 수 있는 빠르기에 한계가 있으면 대상 둘레를 끝없이 맴돌 수 있었음: 2026-12-07 플레이 피드백 '제자리서 빙글빙글 도는 투사체')
     const want = Math.atan2(this.ty - this.y, this.tx - this.x);
-    let d = want - this.heading;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.heading += d * Math.min(1, dt * VOLLEY_TURN);
+    if (flight >= VOLLEY_CURVE) this.heading = want;
+    else {
+      let d = want - this.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.heading += d * Math.min(1, dt * VOLLEY_TURN);
+    }
     const step = this.speed * dt;
     const dist = Math.hypot(this.tx - this.x, this.ty - this.y);
-    if (dist <= Math.max(step, this.target.radius)) {
+    // 안전장치: VOLLEY_MAX_AGE초가 지나면 그 자리에서 끝 (피해는 대상이 살아 있으면 넣음)
+    if (dist <= Math.max(step, this.target.radius) || flight >= VOLLEY_MAX_AGE) {
       this.done = true;
-      if (this.damage > 0 && this.target.alive) this.ctx.deal(this.target, this.damage, 'return_strike', this.pulse);
+      if (this.damage > 0 && this.target.alive) this.ctx.deal(this.target, this.damage, this.source, this.pulse, false, this.emphasis);
       return;
     }
     this.x += Math.cos(this.heading) * step;
     this.y += Math.sin(this.heading) * step;
   }
   visuals(): Visual[] {
-    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, 'return_strike'), alpha: 0.9, angle: this.heading, key: 'return_strike', age: this.age, playerBody: 1 }];
+    return [{ shape: 'circle', x: this.x, y: this.y, radius: this.radius, color: color(this.ctx, this.key), alpha: 0.9, angle: this.heading, key: this.key, age: this.age, playerBody: 1 }];
   }
 }
 /** 연발 검기가 대상 쪽으로 휘어 드는 빠르기 (1/초) */
 const VOLLEY_TURN = 10;
+/** 연발 검기가 휘어 드는 시간(초): 그 뒤에는 곧장 대상에게 */
+const VOLLEY_CURVE = 0.2;
+/** 연발 검기가 남아 있을 수 있는 최대 시간(초, 안전장치) */
+const VOLLEY_MAX_AGE = 2;
 /** 연발 검기는 본 검기와 거의 같이 도착 (벌어졌다 휘어 드는 만큼 조금 빠르게) */
 const VOLLEY_SPEED = 1.1;
 
@@ -112,6 +140,468 @@ const multiTargets = (key: string, impact = true): RuntimeBehavior => ({
     if (impact) for (const e of hit.targets) ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 1.3, color: color(ctx, key), alpha: 0.7, key }, 0.2);
   },
 });
+
+/**
+ * 융합 혼종이 시전 사이에 모아 두는 피해 (월드마다): 발도는 시전 FUSION_IAIDO_EVERY번마다 한 방, 천공은 같은 적을 FUSION_MARKS번 맞히면 폭쇄.
+ * marksShown: 천공 표식을 적 몸 위에 그리는 효과가 이미 떠 있는지
+ */
+const fusionBanks = new WeakMap<object, { casts: number; bank: number; marks: Map<number, { hits: number; bank: number }>; marksShown: boolean }>();
+function fusionBank(world: object) {
+  let b = fusionBanks.get(world);
+  if (!b) {
+    b = { casts: 0, bank: 0, marks: new Map(), marksShown: false };
+    fusionBanks.set(world, b);
+  }
+  return b;
+}
+const FUSION_IAIDO_EVERY = 4;
+const FUSION_MARKS = 5;
+/** 혼종 피해 숫자 크기 (주력 숫자와 구분), 모았다 터뜨리는 한 방(발도·천공)은 더 크게 */
+const FUSION_EMPHASIS = 1.3;
+const FUSION_BURST_EMPHASIS = 2.1;
+/** 도탄 검기: 빠르기(px/초), 크기, 다음 적을 찾는 거리, 같은 적만 남으면 튕겨 나갔다 돌아오는 거리, 안전장치 시간(초) */
+const RICOCHET_SPEED = 640;
+const RICOCHET_RADIUS = 24;
+const RICOCHET_REACH = 280;
+const RICOCHET_BOUNCE = 80;
+const RICOCHET_MAX_AGE = 4;
+/** 칼바람 소용돌이: 반지름(px, 축척 범위 배율을 곱함), 지속(초), 타격 수, 한 바퀴 그림 시간(초) */
+const VORTEX_RADIUS = 125;
+const VORTEX_TIME = 1.2;
+const VORTEX_TICKS = 4;
+const VORTEX_CYCLE = 0.4;
+/** 섬광 분신 질주: 빠르기(px/초), 마지막 적 너머로 지나가는 거리(px), 꼬리 길이(초) */
+const PHANTOM_SPEED = 900;
+const PHANTOM_OVERSHOOT = 60;
+const PHANTOM_TRAIL = 0.12;
+/** 궤도 비검: 캐릭터 둘레를 도는 반지름(px)·시간(초)·회전 빠르기(라디안/초), 날아가는 빠르기·크기 */
+const ORBIT_HOLD_RADIUS = 40;
+const ORBIT_HOLD = 0.3;
+const ORBIT_SPIN = 9;
+const ORBIT_BLADE_SPEED = 600;
+const ORBIT_BLADE_RADIUS = 18;
+/** 잔영 베기: 시전이 끝나고 잔영이 나타나기까지(초), 잔영이 보이는 시간(초) */
+const ECHO_DELAY = 0.15;
+const ECHO_TIME = 0.32;
+
+/** 이 시전의 직접 피해 합, 맞은 적(살아 있는 것)을 피해 큰 순으로 */
+function castHits(ctx: CastContext): { total: number; hit: { e: SimEnemy; dmg: number }[] } {
+  let total = 0;
+  const hit: { e: SimEnemy; dmg: number }[] = [];
+  for (const [id, dmg] of ctx.directByEnemy) {
+    total += dmg;
+    const e = ctx.world.enemies.find((x) => x.id === id && x.alive);
+    if (e) hit.push({ e, dmg });
+  }
+  hit.sort((a, b) => b.dmg - a.dmg);
+  return { total, hit };
+}
+
+/** from에서 가까운 살아 있는 적 (사거리 안, exclude 제외) */
+function nearestFrom(ctx: CastContext, from: Vec, n: number, exclude: ReadonlySet<number> = new Set()): SimEnemy[] {
+  const pl = ctx.world.player;
+  return ctx.world
+    .aliveEnemies()
+    .filter((e) => !exclude.has(e.id) && Math.hypot(e.x - pl.x, e.y - pl.y) <= ctx.range + e.radius)
+    .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
+    .slice(0, n);
+}
+
+/**
+ * 도탄 검기 (검기 융합): 캐릭터에서 큰 검기 하나가 날아가 적에서 적으로 hops번 튕김 (튕길 때마다 피해 per).
+ * 다른 적이 없으면 옆으로 튕겨 나갔다 같은 적에게 돌아옴. 대상이 쓰러지면 가까운 적으로, 아무도 없으면 남은 피해는 잃음
+ */
+class RicochetWave implements Effect {
+  done = false;
+  private x: number;
+  private y: number;
+  private heading = 0;
+  private age = 0;
+  private hop = 0;
+  private bounce: Vec | null = null;
+  private readonly visited = new Set<number>();
+  constructor(
+    private readonly ctx: CastContext,
+    private target: SimEnemy,
+    private readonly hops: number,
+    private readonly per: number,
+    private readonly pulse: number,
+  ) {
+    this.x = ctx.world.player.x;
+    this.y = ctx.world.player.y;
+  }
+  private nextTarget(): SimEnemy | undefined {
+    const alive = this.ctx.world.aliveEnemies();
+    const from = { x: this.x, y: this.y };
+    const near = (list: SimEnemy[]) => list.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
+    return near(alive.filter((e) => !this.visited.has(e.id) && Math.hypot(e.x - from.x, e.y - from.y) <= RICOCHET_REACH)) ?? near(alive.filter((e) => Math.hypot(e.x - from.x, e.y - from.y) <= RICOCHET_REACH));
+  }
+  update(dt: number): void {
+    this.age += dt;
+    if (!this.target.alive) {
+      const t = this.nextTarget();
+      if (!t) {
+        this.done = true;
+        return;
+      }
+      this.target = t;
+    }
+    // 안전장치: 남은 튕김 피해를 지금 대상에게 한꺼번에
+    if (this.age >= RICOCHET_MAX_AGE) {
+      this.ctx.deal(this.target, this.per * (this.hops - this.hop), 'fusion', this.pulse, false, FUSION_EMPHASIS);
+      this.done = true;
+      return;
+    }
+    const goal = this.bounce ?? this.target;
+    const dx = goal.x - this.x;
+    const dy = goal.y - this.y;
+    const dist = Math.hypot(dx, dy);
+    const step = RICOCHET_SPEED * dt;
+    this.heading = Math.atan2(dy, dx);
+    const reach = this.bounce ? step : Math.max(step, this.target.radius);
+    if (dist > reach) {
+      this.x += (dx / dist) * step;
+      this.y += (dy / dist) * step;
+      return;
+    }
+    if (this.bounce) {
+      this.bounce = null;
+      return;
+    }
+    // 적중: 피해, 착탄 그림, 다음 적으로 (없으면 옆으로 튕겨 나갔다 돌아옴)
+    const e = this.target;
+    this.ctx.deal(e, this.per, 'fusion', this.pulse, false, FUSION_EMPHASIS);
+    this.ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 1.9, angle: this.heading, color: color(this.ctx, 'skill_sword_wave'), alpha: 1, key: 'skill_sword_wave_impact', body: { enemyId: e.id, lift: 1 } }, 0.3);
+    this.visited.add(e.id);
+    this.hop++;
+    if (this.hop >= this.hops) {
+      this.done = true;
+      return;
+    }
+    const next = this.nextTarget() ?? e;
+    if (next.id === e.id) {
+      const a = this.heading + Math.PI * 0.75 * (this.hop % 2 ? 1 : -1);
+      this.bounce = { x: e.x + Math.cos(a) * RICOCHET_BOUNCE, y: e.y + Math.sin(a) * RICOCHET_BOUNCE };
+    }
+    this.target = next;
+  }
+  visuals(): Visual[] {
+    return [{ shape: 'circle', x: this.x, y: this.y, radius: RICOCHET_RADIUS, color: color(this.ctx, 'skill_sword_wave'), alpha: 1, angle: this.heading, key: 'skill_sword_wave', age: this.age, playerBody: 1 }];
+  }
+}
+
+/** 칼바람 소용돌이 (회오리 융합): 캐릭터를 따라다니는 큰 회오리가 VORTEX_TIME초 동안 VORTEX_TICKS번 둘레의 적(최대 n)을 벰 */
+class FusionVortex implements Effect {
+  done = false;
+  private age = 0;
+  private ticks = 0;
+  constructor(
+    private readonly ctx: CastContext,
+    private readonly radius: number,
+    private readonly n: number,
+    private readonly perTick: number,
+  ) {}
+  update(dt: number): void {
+    this.age += dt;
+    const due = Math.min(VORTEX_TICKS, Math.floor((this.age / VORTEX_TIME) * VORTEX_TICKS + 0.5));
+    while (this.ticks < due) {
+      this.ticks++;
+      const pl = this.ctx.world.player;
+      const targets = this.ctx.world
+        .aliveEnemies()
+        .filter((e) => Math.hypot(e.x - pl.x, e.y - pl.y) <= this.radius + e.radius)
+        .sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))
+        .slice(0, this.n);
+      if (targets.length === 0) continue;
+      const pulse = this.ctx.newPulse();
+      for (const e of targets) {
+        this.ctx.deal(e, this.perTick / targets.length, 'fusion', pulse, false, FUSION_EMPHASIS);
+        this.ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 1.5, angle: Math.atan2(e.y - pl.y, e.x - pl.x), color: color(this.ctx, 'gale'), alpha: 0.9, key: 'gale', body: { enemyId: e.id, lift: 1 } }, 0.22);
+      }
+    }
+    if (this.age >= VORTEX_TIME) this.done = true;
+  }
+  visuals(): Visual[] {
+    const pl = this.ctx.world.player;
+    const fade = Math.min(1, (VORTEX_TIME - this.age) / 0.25);
+    return [{ shape: 'circle', x: pl.x, y: pl.y, radius: this.radius, color: color(this.ctx, 'skill_whirlwind'), alpha: 0.85 * fade, angle: this.age * 12, key: 'skill_whirlwind', t: (this.age % VORTEX_CYCLE) / VORTEX_CYCLE, age: this.age, playerBody: 0.5 }];
+  }
+}
+
+/** 섬광 분신 질주 (섬광 돌진 융합): 캐릭터 분신이 적들을 차례로 꿰뚫고 지나감 (지나는 적마다 per) */
+class PhantomRun implements Effect {
+  done = false;
+  private age = 0;
+  private x: number;
+  private y: number;
+  private heading = 0;
+  private leg = 0;
+  private readonly path: { x: number; y: number; enemy?: SimEnemy }[];
+  private readonly trail: { x: number; y: number; at: number }[] = [];
+  constructor(
+    private readonly ctx: CastContext,
+    targets: SimEnemy[],
+    private readonly per: number,
+    private readonly pulse: number,
+  ) {
+    const pl = ctx.world.player;
+    this.x = pl.x;
+    this.y = pl.y;
+    this.path = targets.map((e) => ({ x: e.x, y: e.y, enemy: e }));
+    const last = targets[targets.length - 1]!;
+    const prev = targets.length > 1 ? targets[targets.length - 2]! : pl;
+    const a = Math.atan2(last.y - prev.y, last.x - prev.x);
+    this.path.push({ x: last.x + Math.cos(a) * (last.radius + PHANTOM_OVERSHOOT), y: last.y + Math.sin(a) * (last.radius + PHANTOM_OVERSHOOT) });
+  }
+  update(dt: number): void {
+    this.age += dt;
+    let step = PHANTOM_SPEED * dt;
+    while (step > 0 && this.leg < this.path.length) {
+      const goal = this.path[this.leg]!;
+      // 살아 있는 적은 움직인 자리로 따라감
+      if (goal.enemy?.alive) {
+        goal.x = goal.enemy.x;
+        goal.y = goal.enemy.y;
+      }
+      const dx = goal.x - this.x;
+      const dy = goal.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0) this.heading = Math.atan2(dy, dx);
+      if (dist > step) {
+        this.x += (dx / dist) * step;
+        this.y += (dy / dist) * step;
+        step = 0;
+        break;
+      }
+      this.x = goal.x;
+      this.y = goal.y;
+      step -= dist;
+      this.leg++;
+      const e = goal.enemy;
+      if (e?.alive) {
+        this.ctx.deal(e, this.per, 'fusion', this.pulse, false, FUSION_EMPHASIS);
+        this.ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 1.8, angle: this.heading, color: color(this.ctx, 'rush'), alpha: 1, key: 'rush', body: { enemyId: e.id, lift: 1 } }, 0.25);
+      }
+    }
+    this.trail.push({ x: this.x, y: this.y, at: this.age });
+    while (this.trail.length > 1 && this.age - this.trail[0]!.at > PHANTOM_TRAIL) this.trail.shift();
+    if (this.leg >= this.path.length) this.done = true;
+  }
+  visuals(): Visual[] {
+    const tail = this.trail[0] ?? { x: this.x, y: this.y };
+    return [
+      { shape: 'line', x1: tail.x, y1: tail.y, x2: this.x, y2: this.y, width: 10, color: color(this.ctx, 'chain'), alpha: 0.9, key: 'chain_streak', playerBody: 0.6 },
+      { shape: 'circle', x: this.x, y: this.y, radius: 1, angle: this.heading, color: '#ffffff', alpha: 0.9, t: (this.age % 0.3) / 0.3, ghost: { ultId: 'ult_dash_a', motion: 'dash' } },
+    ];
+  }
+}
+
+/** 천공 표식 (천공 융합): 표식이 쌓인 적의 몸 위에 표식을 그림 (쌓일수록 크고 진하게). 표식이 모두 없어지면 사라짐 */
+class FusionMarks implements Effect {
+  done = false;
+  private age = 0;
+  constructor(
+    private readonly ctx: CastContext,
+    private readonly bank: ReturnType<typeof fusionBank>,
+  ) {}
+  update(dt: number): void {
+    this.age += dt;
+    for (const [id] of this.bank.marks) if (!this.ctx.world.enemies.some((e) => e.id === id && e.alive)) this.bank.marks.delete(id);
+    if (this.bank.marks.size === 0) {
+      this.done = true;
+      this.bank.marksShown = false;
+    }
+  }
+  visuals(): Visual[] {
+    const out: Visual[] = [];
+    for (const [id, m] of this.bank.marks) {
+      const e = this.ctx.world.enemies.find((x) => x.id === id && x.alive);
+      if (!e) continue;
+      const k = m.hits / FUSION_MARKS;
+      out.push({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * (0.9 + 0.9 * k), angle: this.age * 2, color: color(this.ctx, 'mark'), alpha: 0.35 + 0.6 * k, key: 'mark', age: this.age, t: (this.age % 0.6) / 0.6, body: { enemyId: e.id, lift: 1 } });
+    }
+    return out;
+  }
+}
+
+/**
+ * 융합 혼종 7종 (2026-12-08 설계안 최소판, 같은 날 '체감이 미미함' 피드백으로 다시 만듦): 상대 스킬이 주력 시전에 섞임.
+ * 모두 시전이 끝나면(하위 효과까지) 그 시전의 직접 피해 × damageRatio만큼을 상대 스킬의 방식(때·대상·그림)으로 넣음.
+ * 상대마다 동작이 확실히 다르게: 도탄(검기), 따라다니는 소용돌이(회오리), 충전 뒤 한 방(발도), 분신 질주(섬광 돌진), 보이는 표식 폭쇄(천공),
+ * 궤도에서 사출(부유검), 잔영 분신(기본 베기). 혼종 피해 숫자는 크게(FUSION_EMPHASIS). 발도·천공은 모아 두었다가 한꺼번에
+ * (평균은 이론과 같고, 천공은 적이 먼저 쓰러지면 모은 피해를 잃음 = 방화벽 강세)
+ */
+/** 이중 융합: 혼종 피해가 다 들어오기를 기다리는 최대 시간(초, 안전장치) */
+const CHAIN_MAX_WAIT = 5;
+
+/**
+ * 이중 융합 (2026-12-08, 업로드 판 7개): 시전이 끝난 뒤 그 시전의 다른 혼종(하위 효과)이 모두 끝나면,
+ * 그 혼종들이 적마다 준 피해(fusionByEnemy)를 '시전 직접 피해'처럼 넘겨 이중 칸 혼종을 한 번 발동 (혼종 위에 혼종).
+ * 이중 칸 혼종은 그 피해 × chainRatio를 자기 방식(때·대상·그림)으로 넣음. 이론 = 주력 직접 피해 × 끼운 혼종 몫 합 × ratio
+ */
+class FusionChain implements Effect {
+  done = false;
+  visuals(): Visual[] {
+    return [];
+  }
+  private age = 0;
+  constructor(
+    private readonly ctx: CastContext,
+    private readonly self: Effect | null,
+    private readonly fire: () => void,
+  ) {}
+  update(dt: number): void {
+    this.age += dt;
+    const waiting = !this.ctx.completed || this.ctx.children.some((c) => c !== this.self && !c.done);
+    if (waiting && this.age < CHAIN_MAX_WAIT) return;
+    this.done = true;
+    this.fire();
+  }
+}
+
+const FUSION_RUNTIME: Partial<Record<BehaviorType, RuntimeBehavior>> = {
+  // 검기: 큰 검기가 적에서 적으로 튕김 (무리 강세)
+  fusion_wave: {
+    onComplete(ctx, p) {
+      const { total, hit } = castHits(ctx);
+      const hops = Math.max(1, Math.round(p.targets ?? 1));
+      if (!(total > 0) || hit.length === 0) return;
+      ctx.spawn(new RicochetWave(ctx, hit[0]!.e, hops, (total * (p.damageRatio ?? 0)) / hops, ctx.newPulse()));
+    },
+  },
+  // 회오리: 캐릭터를 따라다니는 칼바람 소용돌이가 둘레의 적을 여러 번 벰 (무리 강세)
+  fusion_whirl: {
+    onComplete(ctx, p) {
+      const { total } = castHits(ctx);
+      if (!(total > 0)) return;
+      ctx.spawn(new FusionVortex(ctx, VORTEX_RADIUS * ctx.areaScale, Math.max(1, Math.round(p.targets ?? 1)), (total * (p.damageRatio ?? 0)) / VORTEX_TICKS));
+    },
+  },
+  // 발도: 시전마다 금빛 기운이 모이고(커짐), 몇 번마다 가장 강한 적에게 모아 둔 일섬 한 방 (방화벽 강세)
+  fusion_iaido: {
+    onComplete(ctx, p) {
+      const b = fusionBank(ctx.world);
+      b.bank += castHits(ctx).total * (p.damageRatio ?? 0);
+      b.casts++;
+      const pl = ctx.world.player;
+      const charge = b.casts % FUSION_IAIDO_EVERY;
+      if (charge !== 0 || !(b.bank > 0)) {
+        // 충전 중: 캐릭터 둘레에 금빛 기운 (모일수록 큼)
+        ctx.flash({ shape: 'circle', x: pl.x, y: pl.y, radius: 22 + 14 * charge, color: color(ctx, 'skill_iaido'), alpha: 0.5 + 0.15 * charge, key: 'cast_iaido', playerBody: 1 }, 0.6);
+        return;
+      }
+      const target = ctx.world
+        .aliveEnemies()
+        .filter((e) => Math.hypot(e.x - pl.x, e.y - pl.y) <= ctx.range + e.radius)
+        .sort((a, c) => c.hp - a.hp)[0];
+      if (!target) return;
+      const ang = Math.atan2(target.y - pl.y, target.x - pl.x);
+      ctx.flash({ shape: 'circle', x: pl.x, y: pl.y, radius: 80, angle: ang, color: color(ctx, 'skill_iaido'), alpha: 1, key: 'skill_iaido_swing', playerBody: 1 }, 0.35);
+      ctx.flash({ shape: 'circle', x: target.x, y: target.y, radius: target.radius * 3.4, angle: ang, color: color(ctx, 'cross_slash'), alpha: 1, key: 'cross_slash', body: { enemyId: target.id, lift: 1 } }, 0.45);
+      ctx.deal(target, b.bank, 'fusion', ctx.newPulse(), false, FUSION_BURST_EMPHASIS);
+      b.bank = 0;
+    },
+  },
+  // 섬광 돌진: 캐릭터 분신이 가까운 적들을 차례로 꿰뚫고 지나감
+  fusion_dash: {
+    onComplete(ctx, p) {
+      const { total } = castHits(ctx);
+      if (!(total > 0)) return;
+      const pl = ctx.world.player;
+      // 가까운 적부터 차례로 (다음 적은 지금 적에서 가장 가까운 적)
+      const pool = nearestFrom(ctx, pl, Number.POSITIVE_INFINITY);
+      const n = Math.min(pool.length, Math.max(1, Math.round(p.targets ?? 1)));
+      if (n === 0) return;
+      const order: SimEnemy[] = [];
+      let from: Vec = pl;
+      while (order.length < n) {
+        pool.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+        const next = pool.shift()!;
+        order.push(next);
+        from = next;
+      }
+      ctx.spawn(new PhantomRun(ctx, order, (total * (p.damageRatio ?? 0)) / n, ctx.newPulse()));
+    },
+  },
+  // 천공: 같은 적을 맞힐 때마다 몸 위에 표식이 쌓이고, FUSION_MARKS개면 모아 둔 피해로 폭쇄 (방화벽 강세)
+  fusion_barrage: {
+    onComplete(ctx, p) {
+      const b = fusionBank(ctx.world);
+      for (const [id] of b.marks) if (!ctx.world.enemies.some((e) => e.id === id && e.alive)) b.marks.delete(id);
+      for (const [id, dmg] of ctx.directByEnemy) {
+        const e = ctx.world.enemies.find((x) => x.id === id && x.alive);
+        if (!e) continue;
+        const m = b.marks.get(id) ?? { hits: 0, bank: 0 };
+        m.hits++;
+        m.bank += dmg * (p.damageRatio ?? 0);
+        if (m.hits >= FUSION_MARKS) {
+          ctx.deal(e, m.bank, 'fusion', ctx.newPulse(), false, FUSION_BURST_EMPHASIS);
+          ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 3.4, color: color(ctx, 'finisher'), alpha: 1, key: 'skill_barrage_finish', body: { enemyId: e.id, lift: 1 } }, 0.5);
+          b.marks.delete(id);
+        } else b.marks.set(id, m);
+      }
+      if (b.marks.size > 0 && !b.marksShown) {
+        b.marksShown = true;
+        ctx.world.addEffect(new FusionMarks(ctx, b));
+      }
+    },
+  },
+  // 부유검: 비검이 캐릭터 둘레에 나타나 잠깐 돈 뒤 주력이 맞힌 적들에게 사출 (균형)
+  fusion_orbit: {
+    onComplete(ctx, p) {
+      const { total, hit } = castHits(ctx);
+      if (!(total > 0) || hit.length === 0) return;
+      const n = Math.max(1, Math.round(p.targets ?? 1));
+      const pulse = ctx.newPulse();
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        ctx.spawn(new VolleyBlade(ctx, ctx.world.player, hit[i % hit.length]!.e, ORBIT_BLADE_SPEED, ORBIT_BLADE_RADIUS, (total * (p.damageRatio ?? 0)) / n, pulse, 0.4, 'fusion', 'orbit_blade', { hold: ORBIT_HOLD, angle: a, radius: ORBIT_HOLD_RADIUS }, FUSION_EMPHASIS));
+      }
+    },
+  },
+  // 이중 융합: 이중 칸 혼종(partner = FUSION_HYBRID_TYPES 번호)이 이 시전의 다른 혼종 피해에서 발동
+  fusion_chain: {
+    onComplete(ctx, p) {
+      const type = FUSION_HYBRID_TYPES[Math.round(p.partner ?? -1)];
+      const hybrid = type ? FUSION_RUNTIME[type] : undefined;
+      if (!hybrid?.onComplete) return;
+      const watcher: FusionChain = new FusionChain(ctx, null, () => {
+        if (ctx.fusionByEnemy.size === 0) return;
+        // 혼종 피해를 직접 피해처럼 넘기는 대리 시전 (나머지는 원래 시전과 같음)
+        const proxy = Object.create(ctx) as CastContext;
+        Object.defineProperty(proxy, 'directByEnemy', { value: new Map(ctx.fusionByEnemy) });
+        hybrid.onComplete!(proxy, { damageRatio: p.chainRatio ?? 0, targets: p.targets ?? 1 });
+      });
+      ctx.linger(watcher);
+    },
+  },
+  // 기본 베기: 맞은 적마다 잔영 분신이 나타나 한 번 더 벰 (그 적이 받은 피해에 비례, 균형)
+  fusion_basic: {
+    onComplete(ctx, p) {
+      const { total, hit } = castHits(ctx);
+      const chosen = hit.slice(0, Math.max(1, Math.round(p.targets ?? 1)));
+      const sum = chosen.reduce((a, h) => a + h.dmg, 0);
+      if (!(total > 0) || !(sum > 0)) return;
+      const amounts = chosen.map((h) => ({ e: h.e, amount: total * (p.damageRatio ?? 0) * (h.dmg / sum) }));
+      ctx.spawn(
+        new DelayedAction(ECHO_DELAY, () => {
+          const pl = ctx.world.player;
+          const pulse = ctx.newPulse();
+          for (const { e, amount } of amounts) {
+            if (!e.alive) continue;
+            const ang = Math.atan2(e.y - pl.y, e.x - pl.x);
+            // 잔영은 적 바로 앞(캐릭터 쪽)에 나타나 벰
+            const gx = e.x - Math.cos(ang) * (e.radius + 14);
+            const gy = e.y - Math.sin(ang) * (e.radius + 14);
+            ctx.flash({ shape: 'circle', x: gx, y: gy, radius: 1, angle: ang, color: '#ffffff', alpha: 0.9, ghost: { ultId: 'ult_basic_a', motion: 'slash' } }, ECHO_TIME);
+            ctx.flash({ shape: 'circle', x: e.x, y: e.y, radius: e.radius * 2.6, angle: ang, color: color(ctx, 'combo'), alpha: 1, key: 'skill_basic_attack_swing', body: { enemyId: e.id, lift: 1 } }, 0.28);
+            ctx.deal(e, amount, 'fusion', pulse, false, FUSION_EMPHASIS);
+          }
+        }),
+      );
+    },
+  },
+};
 
 export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   spin_chase: {
@@ -586,4 +1076,12 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
       }
     },
   },
+  fusion_wave: FUSION_RUNTIME.fusion_wave!,
+  fusion_whirl: FUSION_RUNTIME.fusion_whirl!,
+  fusion_iaido: FUSION_RUNTIME.fusion_iaido!,
+  fusion_dash: FUSION_RUNTIME.fusion_dash!,
+  fusion_barrage: FUSION_RUNTIME.fusion_barrage!,
+  fusion_orbit: FUSION_RUNTIME.fusion_orbit!,
+  fusion_basic: FUSION_RUNTIME.fusion_basic!,
+  fusion_chain: FUSION_RUNTIME.fusion_chain!,
 };

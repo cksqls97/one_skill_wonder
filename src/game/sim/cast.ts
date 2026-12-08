@@ -85,6 +85,8 @@ export class CastContext {
   readonly damageByEnemy = new Map<number, number>();
   /** 이 시전으로 적마다 입힌 직접 피해 (타격 + 집속/이중 일섬 등). 정지 난무, 피니시 폭쇄 등이 이만큼 반복 */
   readonly directByEnemy = new Map<number, number>();
+  /** 이 시전에 붙은 융합 혼종이 적마다 입힌 피해 (이중 융합이 이 피해에서 발동) */
+  readonly fusionByEnemy = new Map<number, number>();
   /**
    * 시전 중 대상 고정: 시전을 시작할 때 사거리 안에 있던 적과 이 시전에 맞은 적.
    * 이 시전이 끝날 때까지는 플레이어나 적이 움직여 사거리 밖으로 벗어나도 계속 고를 수 있음
@@ -178,16 +180,18 @@ export class CastContext {
     for (const e of pickTargets(this.world, origin, this.aimAngle, this.range, Number.POSITIVE_INFINITY)) this.locked.add(e.id);
   }
 
-  deal(enemy: SimEnemy, amount: number, source: string, pulseId: number, bonusHit = false): void {
+  /** emphasis: 피해 숫자를 이 배율로 크게 (융합 혼종처럼 따로 보여 줄 피해) */
+  deal(enemy: SimEnemy, amount: number, source: string, pulseId: number, bonusHit = false, emphasis?: number): void {
     if (!enemy.alive) return;
     this.locked.add(enemy.id);
     const bonus = bonusHit || !!this.options.bonus;
-    this.world.dealDamage(enemy, amount, source, { skillId: this.skill.skillId, castId: this.castId, pulseId, rootCastId: this.rootCastId }, undefined, bonus);
+    this.world.dealDamage(enemy, amount, source, { skillId: this.skill.skillId, castId: this.castId, pulseId, rootCastId: this.rootCastId }, emphasis, bonus);
     // 보너스 타격은 금빛 타격 이펙트를 더해 실패한 타격과 구분 (본체 직접 타격만, 형태 변화 피해까지 겹치지 않게)
     if (bonus && DIRECT_SOURCES.has(source))
       this.world.addEffect(new Flash({ shape: 'circle', x: enemy.x, y: enemy.y, radius: enemy.radius * BONUS_MARK_SCALE, angle: pulseId, color: '#ffffff', alpha: 1, key: BONUS_FX_KEY, body: { enemyId: enemy.id, lift: 1 } }, this.config.effects.flashTime));
     if (source !== 'mark') this.damageByEnemy.set(enemy.id, (this.damageByEnemy.get(enemy.id) ?? 0) + amount);
     if (DIRECT_SOURCES.has(source)) this.directByEnemy.set(enemy.id, (this.directByEnemy.get(enemy.id) ?? 0) + amount);
+    if (source === 'fusion') this.fusionByEnemy.set(enemy.id, (this.fusionByEnemy.get(enemy.id) ?? 0) + amount);
   }
 
   /** 이번 시전에서 직접 피해를 가장 많이 받은 살아 있는 적 (이중 일섬, 집중 천공의 대상) */

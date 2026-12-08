@@ -80,6 +80,10 @@ export interface EnemyAttackDef {
   length?: number;
   width?: number;
   minPhase?: number;
+  /** 이 보스 단계(0 = 처음, 1 = 2단계, 2 = 3단계)에서만 순번에 들어옴 (있으면 minPhase 대신, 2026-12-08 단계마다 다른 패턴) */
+  phases?: number[];
+  /** 이 단계의 대표기: 순번에 넣지 않고 그 단계가 시작될 때 한 번 (0 = 방화벽 시작, 1·2 = 단계 잠금 재구성) */
+  opener?: number;
   repeat?: number;
   lunge?: boolean;
   /** 아래는 공격 부품 (data/enemies.json _comment) */
@@ -136,6 +140,11 @@ export interface EnemyTypeDef {
 }
 
 export const enemyTypes = (enemiesRaw as unknown as { enemies: Record<string, EnemyTypeDef> }).enemies;
+/** 보스 단계 phase에서 순번에 들어오는 공격인지 (phases가 있으면 그 단계만, 없으면 minPhase 이상) */
+export function attackInPhase(a: EnemyAttackDef, phase: number): boolean {
+  return a.phases ? a.phases.includes(phase) : (a.minPhase ?? 0) <= phase;
+}
+
 /** 보스 적 종류 ID (던전 검증) */
 export const bossKinds = Object.keys(enemyTypes).filter((k) => enemyTypes[k]!.boss);
 
@@ -205,10 +214,21 @@ export interface SandboxConfig {
     toggleFxOpacity: string;
     /** 디버그 패널 숨기기/보이기 (숨기면 게임 화면이 남는 공간을 모두 씀, 브라우저에 저장) */
     togglePanel: string;
-    /** 던전·훈련장에서 정비소로 돌아가기 (던전 중간에 나가도 얻은 아이템은 남음), 던전 완료 화면 닫기 */
+    /** 출정: 귀환 확인 창 열기·닫기, 훈련장: 귀환 화면으로 */
     exitToHub: string;
-    /** 던전 결과 화면에서 같은 던전·단계 다시 도전 */
+    /** 출정: 귀환 확인, 관문 다시 도전 */
     retryRun: string;
+    /** 출정: 구매 라인 키 (라인 순서대로, 앞의 두 키는 방향 a/b 고르기). 훈련장의 배치 키와 같아도 됨 (출정에서만 씀) */
+    buyKeys: string[];
+    /** 출정: 이 키를 누른 채 구매 키를 누르면 살 수 있는 만큼 */
+    buyMaxModifier: string;
+    /** 출정: 자동 구매 켜기/끄기 (자동화가 해금된 뒤) */
+    toggleAutoBuy: string;
+    /** 융합 체험 훈련장: 융합 상대 바꾸기, 펌웨어 버전 바꾸기 */
+    fusionNext: string;
+    fusionVersion: string;
+    /** 융합 체험 훈련장: 융합 켜기/끄기 (같은 배치에서 비교) */
+    fusionToggle: string;
     /** 구르기 (적의 위협) */
     dodge: string;
     /** 훈련장: 적 공격 켜기/끄기 */
@@ -324,6 +344,13 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
   const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
   if (typeof ctl.retryRun !== 'string' || !ctl.retryRun) errors.push('sandbox.controls.retryRun가 없음');
+  if (!Array.isArray(ctl.buyKeys) || ctl.buyKeys.length < 2) errors.push('sandbox.controls.buyKeys: 구매 라인 키 (방향 고르기에 앞의 두 키, 2개 이상)');
+  else for (const k of ctl.buyKeys) if (all.filter((x) => x === k).length > 0 && !ctl.modeKeys.includes(k)) errors.push(`sandbox.controls.buyKeys: ${k}가 다른 키와 겹침 (훈련장 배치 키만 같아도 됨)`);
+  if (typeof ctl.buyMaxModifier !== 'string' || all.includes(ctl.buyMaxModifier)) errors.push('sandbox.controls.buyMaxModifier가 없거나 다른 키와 겹침');
+  if (typeof ctl.toggleAutoBuy !== 'string' || !ctl.toggleAutoBuy || all.includes(ctl.toggleAutoBuy) || ctl.buyKeys?.includes(ctl.toggleAutoBuy) || ctl.toggleAutoBuy === ctl.buyMaxModifier)
+    errors.push('sandbox.controls.toggleAutoBuy가 없거나 다른 키와 겹침');
+  for (const k of ['fusionNext', 'fusionVersion', 'fusionToggle'] as const)
+    if (typeof ctl[k] !== 'string' || !ctl[k] || all.includes(ctl[k]) || ctl.buyKeys?.includes(ctl[k]) || ctl[k] === ctl.toggleAutoBuy) errors.push(`sandbox.controls.${k}가 없거나 다른 키와 겹침`);
   if (typeof ctl.dodge !== 'string' || !ctl.dodge) errors.push('sandbox.controls.dodge가 없음');
   if (typeof ctl.toggleThreat !== 'string' || !ctl.toggleThreat) errors.push('sandbox.controls.toggleThreat가 없음');
   const t = c.threat;
@@ -361,6 +388,9 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
       if (a.followUp && !list.some((b) => b.id === a.followUp)) errors.push(`${at}.followUp ${a.followUp}가 같은 적의 공격에 없음`);
       if (a.knockdown !== undefined && !(a.knockdown > 0 && a.knockdown <= 3)) errors.push(`${at}.knockdown: 0보다 크고 3초 이하`);
       if (a.repeat !== undefined && !(Number.isInteger(a.repeat) && a.repeat >= 1)) errors.push(`sandbox.${at}.repeat는 1 이상 정수`);
+      if (a.phases !== undefined && !(a.phases.length > 0 && a.phases.every((n) => Number.isInteger(n) && n >= 0))) errors.push(`${at}.phases: 0 이상 정수 목록`);
+      if (a.opener !== undefined && !(Number.isInteger(a.opener) && a.opener >= 0)) errors.push(`${at}.opener: 0 이상 정수`);
+      if (a.opener !== undefined && list.filter((b) => b.opener === a.opener).length > 1) errors.push(`${at}.opener: 같은 단계의 대표기가 둘`);
     }
   }
   if (typeof ctl.toggleNumberFormat !== 'string' || !ctl.toggleNumberFormat) errors.push('sandbox.controls.toggleNumberFormat가 없음');

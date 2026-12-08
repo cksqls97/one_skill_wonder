@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { damagePerCast, evaluate } from '../src/core/combat/evaluate';
 import { computeRotation } from '../src/core/combat/rotation';
-import { emptyLoadout, loadGameData } from '../src/core/data/gameData';
-import { equip } from '../src/core/items/loadout';
+import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import type { BehaviorType } from '../src/core/data/types';
 import type { SkillResult } from '../src/core/modifiers/pipeline';
-import { makeFixture } from './fixture';
+import { makeFixture, sourced, sourcedDefs } from './fixture';
 
 describe('최적 로테이션', () => {
   it('효율이 높은 스킬을 쿨타임마다 쓰고 남는 시간은 기본 공격으로 채운다', () => {
@@ -39,7 +38,7 @@ describe('시전 1회 피해와 형태 변화', () => {
   const data = loadGameData(makeFixture());
 
   it('유도 분열은 갈래 수만큼 서로 다른 적에게 꽂히므로, 단일 대상에서는 1갈래, 다수 대상에서는 갈래 수만큼', () => {
-    const e = evaluate(data, equip(data, emptyLoadout(data), 'weapon', 'item_split_staff'));
+    const e = evaluate(data, sourced('split'));
     const bolt = e.skills.find((s) => s.skillId === 'skill_bolt')!;
     // 공격력 100 × 계수 2 = 200
     expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(200);
@@ -47,20 +46,14 @@ describe('시전 1회 피해와 형태 변화', () => {
   });
 
   it('검흔과 잔상은 시전 전체(장판, 방출 포함)에 곱해지고, 방출은 범위 안 적 수만큼 더해진다', () => {
-    const raw = makeFixture();
-    raw.items.push({
-      id: 'item_test_ring',
-      name: '시험 반지',
-      slotType: 'ring',
-      modifiers: [
+    const ringMods = sourcedDefs([
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'nova', params: { damageRatio: 1, burstTargets: 3 } },
         // 태그 단위 형태 변화: fire 태그를 가진 모든 스킬에 검흔
         { kind: 'behavior', scope: 'tag', target: 'fire', behavior: 'mark', params: { damageRatio: 0.5 } },
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'echo', params: { repeats: 1, damageRatio: 1 } },
-      ],
-    });
-    const d = loadGameData(raw);
-    const bolt = evaluate(d, equip(d, emptyLoadout(d), 'ring_1', 'item_test_ring')).skills.find((s) => s.skillId === 'skill_bolt')!;
+    ]);
+    const d = data;
+    const bolt = evaluate(d, ringMods).skills.find((s) => s.skillId === 'skill_bolt')!;
     // 단일: (직접 200 + 방출 200×1) × 검흔 1.5 × 잔상 2 = 1200
     expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(1200);
     // 5명: (직접 200×1 + 방출 200×3) × 1.5 × 2 = 2400
@@ -68,19 +61,12 @@ describe('시전 1회 피해와 형태 변화', () => {
   });
 
   it('연발 검기(예전 회귀 잔상)는 갈래마다 이번 시전의 직접 피해(갈래 포함)에 비율만큼 곱해지고, 방출은 반복하지 않는다', () => {
-    const raw = makeFixture();
-    raw.items.push({
-      id: 'item_test_ring',
-      name: '시험 반지',
-      slotType: 'ring',
-      modifiers: [
+    const ringMods = sourcedDefs([
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'return_strike', params: { damageRatio: 2, blades: 2 } },
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'nova', params: { damageRatio: 1, burstTargets: 1 } },
-      ],
-    });
-    const d = loadGameData(raw);
-    const loadout = equip(d, equip(d, emptyLoadout(d), 'ring_1', 'item_test_ring'), 'weapon', 'item_split_staff');
-    const bolt = evaluate(d, loadout).skills.find((s) => s.skillId === 'skill_bolt')!;
+    ]);
+    const d = data;
+    const bolt = evaluate(d, [...ringMods, ...sourced('split')]).skills.find((s) => s.skillId === 'skill_bolt')!;
     // 단일: 직접 200×1갈래 = 200, 방출 200, 회귀 200×2 = 400 → 800
     expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(800);
     // 5명: 직접 200×3갈래 = 600, 방출 200, 회귀 600×2 = 1200 → 2000
@@ -88,17 +74,11 @@ describe('시전 1회 피해와 형태 변화', () => {
   });
 
   it('잔상 분신은 이번 시전의 직접 타격을 회전 횟수만큼 그대로 반복한다', () => {
-    const raw = makeFixture();
-    raw.items.push({
-      id: 'item_test_ring',
-      name: '시험 반지',
-      slotType: 'ring',
-      modifiers: [
+    const ringMods = sourcedDefs([
         { kind: 'behavior', scope: 'skill', target: 'skill_bolt', behavior: 'afterimage', params: { spins: 3, damageRatio: 0.5 } },
-      ],
-    });
-    const d = loadGameData(raw);
-    const bolt = evaluate(d, equip(d, emptyLoadout(d), 'ring_1', 'item_test_ring')).skills.find((s) => s.skillId === 'skill_bolt')!;
+    ]);
+    const d = data;
+    const bolt = evaluate(d, ringMods).skills.find((s) => s.skillId === 'skill_bolt')!;
     // 단일: 200 + 200×0.5×3회 = 500
     expect(damagePerCast(bolt, 100, 1)).toBeCloseTo(500);
     // 5명: 볼트는 1명만 맞히므로 같음 (분신은 원래 타격을 그대로 반복)
@@ -106,7 +86,7 @@ describe('시전 1회 피해와 형태 변화', () => {
   });
 
   it('전투력은 기준 상황의 로테이션 DPS다', () => {
-    const e = evaluate(data, emptyLoadout(data));
+    const e = evaluate(data, []);
     // 볼트: 0.25회/초 × 200 = 50, 남는 0.75초 × 기본 100 = 75
     expect(e.combatPower).toBeCloseTo(125);
   });

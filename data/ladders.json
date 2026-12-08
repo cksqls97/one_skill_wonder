@@ -1,0 +1,705 @@
+{
+  "_comment": "스킬마다 형태 사다리 (v2, 2026-12-07). forms.1 = 형태 a(결투)·b(소탕) (v1 a/b 무기의 형태 변화), forms.2 = 형태 강화 (같은 형태 v1 보조무기의 형태 파라미터·범위), forms.3 = 각성 형태 (v1 방어구 4피스, 두 형태 공통). 극의(4단계)는 data/ultimates.json의 그 스킬·형태 궁극기. mutation = 변이 단계마다 한 번 더해지는 형태 변화(2026-12-08, 소탕은 대상·갈래 +1). tune = 형태마다 늘 붙는 주력 피해 배수(스킬 사이 균형, 페이싱 시뮬레이션으로 맞춤). lines = 스킬별 구매 라인 바꿈(예: 쿨타임이 없는 기본 베기는 쿨타임 단축 대신 공격 속도). 소탕 형태는 무리를 한 번에 쓸도록 대상 8(형태 강화 +4, 2026-12-08, 섬광 돌진 연쇄는 5·+2). 공격력·쿨타임·피해 % 같은 수치는 구매 라인(data/expedition.json lines)이 맡음",
+  "ladders": [
+    {
+      "skillId": "skill_basic_attack",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "combo",
+              "params": {
+                "splashRatio": 1.88,
+                "extraHits": 3,
+                "damageRatio": 0.6
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "sweep",
+              "params": {
+                "targets": 8,
+                "damageRatio": 1.46,
+                "overflow": 0.21
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "combo",
+              "param": "extraHits",
+              "op": "flat",
+              "value": 1
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "sweep",
+              "param": "targets",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "echo",
+            "params": {
+              "repeats": 1,
+              "damageRatio": 0.56
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_basic_attack",
+            "behavior": "sweep",
+            "param": "targets",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "lines": {
+        "rapid": {
+          "name": "공격 속도",
+          "desc": "기본 베기 공격 속도 +10% (쿨타임이 없는 스킬)",
+          "perBuy": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "castTime",
+              "op": "percent",
+              "value": 0.1
+            }
+          ],
+          "milestoneModifiers": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "castTime",
+              "op": "mult",
+              "value": 1.25
+            }
+          ]
+        }
+      },
+      "tune": {
+        "a": 0.55,
+        "b": 0.57
+      }
+    },
+    {
+      "skillId": "skill_sword_wave",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "focus_strike",
+              "params": {
+                "splashRatio": 0.9,
+                "extraHits": 3,
+                "damageRatio": 0.5
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "split",
+              "params": {
+                "overflow": 0.01,
+                "count": 8,
+                "damageRatio": 1.2
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "focus_strike",
+              "param": "extraHits",
+              "op": "flat",
+              "value": 1
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "split",
+              "param": "count",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "params": {
+              "damageRatio": 1.78,
+              "blades": 2
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "return_strike",
+            "param": "blades",
+            "op": "flat",
+            "value": 1
+          }
+        ],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_sword_wave",
+            "behavior": "split",
+            "param": "count",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "skillId": "skill_whirlwind",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "spin_chase",
+              "params": {
+                "splashRatio": 2.69,
+                "damageRatio": 4.04,
+                "chaseSpeed": 0
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "gale",
+              "params": {
+                "targets": 8,
+                "damageRatio": 1.92,
+                "overflow": 0.19
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "spin_chase",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.53
+            }
+          ],
+          "b": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "stat": "areaScale",
+              "op": "percent",
+              "value": 0.4
+            },
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "gale",
+              "param": "targets",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "afterimage",
+            "params": {
+              "spins": 3,
+              "damageRatio": 0.29
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_whirlwind",
+            "behavior": "gale",
+            "param": "targets",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "tune": {
+        "a": 0.89,
+        "b": 0.84
+      }
+    },
+    {
+      "skillId": "skill_iaido",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_iaido",
+              "behavior": "cross_slash",
+              "params": {
+                "splashRatio": 0.7,
+                "damageRatio": 2.2
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_iaido",
+              "behavior": "multi_slash",
+              "params": {
+                "overflow": 0.08,
+                "mainRatio": 0.31,
+                "targets": 8,
+                "damageRatio": 0.1
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_iaido",
+              "behavior": "cross_slash",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.7
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_iaido",
+              "behavior": "multi_slash",
+              "param": "targets",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "flurry",
+            "params": {
+              "slashes": 3,
+              "damageRatio": 0.21
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "multi_slash",
+            "param": "targets",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "tune": {
+        "a": 1.03,
+        "b": 13.0
+      },
+      "lines": {
+        "rapid": {
+          "name": "일격 강화",
+          "desc": "주력 피해 +20% (한 방형: 쿨타임 대신 한 방이 커짐, 차징·결정타 손 조작이 맞게)",
+          "perBuy": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "damage",
+              "op": "percent",
+              "value": 0.2
+            }
+          ],
+          "milestoneModifiers": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "damage",
+              "op": "mult",
+              "value": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "skillId": "skill_barrage",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_barrage",
+              "behavior": "implode",
+              "params": {
+                "splashRatio": 0.86,
+                "damageRatio": 3.22
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_barrage",
+              "behavior": "scatter",
+              "params": {
+                "targets": 8,
+                "damageRatio": 0.35,
+                "overflow": 0.26
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_barrage",
+              "behavior": "implode",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.75
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_barrage",
+              "behavior": "scatter",
+              "param": "targets",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "finisher",
+            "params": {
+              "damageRatio": 0.89
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "scatter",
+            "param": "targets",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "tune": {
+        "a": 0.6,
+        "b": 3.47
+      },
+      "lines": {
+        "rapid": {
+          "name": "일격 강화",
+          "desc": "주력 피해 +20% (한 방형: 쿨타임 대신 한 방이 커짐, 차징·결정타 손 조작이 맞게)",
+          "perBuy": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "damage",
+              "op": "percent",
+              "value": 0.2
+            }
+          ],
+          "milestoneModifiers": [
+            {
+              "kind": "stat",
+              "scope": "skill",
+              "target": "$main",
+              "stat": "damage",
+              "op": "mult",
+              "value": 1.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "skillId": "skill_flash_dash",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_flash_dash",
+              "behavior": "rush",
+              "params": {
+                "splashRatio": 1.69,
+                "slashes": 4,
+                "damageRatio": 0.459
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_flash_dash",
+              "behavior": "chain",
+              "params": {
+                "chains": 5,
+                "damageRatio": 1.07,
+                "overflow": 0.413,
+                "minTravel": 140
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_flash_dash",
+              "behavior": "rush",
+              "param": "slashes",
+              "op": "flat",
+              "value": 1
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_flash_dash",
+              "behavior": "chain",
+              "param": "chains",
+              "op": "flat",
+              "value": 2
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "parallel",
+            "params": {
+              "clones": 2,
+              "damageRatio": 0.33
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "chain",
+            "param": "chains",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "tune": {
+        "a": 1.7,
+        "b": 2.92
+      }
+    },
+    {
+      "skillId": "skill_orbit_blades",
+      "forms": {
+        "1": {
+          "a": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_orbit_blades",
+              "behavior": "encircle",
+              "params": {
+                "splashRatio": 1.13,
+                "damageRatio": 1.81,
+                "extraBlades": 0,
+                "bladeRatio": 0.22
+              }
+            }
+          ],
+          "b": [
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_orbit_blades",
+              "behavior": "swarm",
+              "params": {
+                "targets": 8,
+                "damageRatio": 0.89,
+                "overflow": 0.21
+              }
+            }
+          ]
+        },
+        "2": {
+          "a": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_orbit_blades",
+              "behavior": "encircle",
+              "param": "extraBlades",
+              "op": "flat",
+              "value": 1
+            }
+          ],
+          "b": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_orbit_blades",
+              "behavior": "swarm",
+              "param": "targets",
+              "op": "flat",
+              "value": 4
+            }
+          ]
+        },
+        "3": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_rain",
+            "params": {
+              "damageRatio": 2
+            }
+          }
+        ]
+      },
+      "mutation": {
+        "a": [],
+        "b": [
+          {
+            "kind": "behaviorParam",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "swarm",
+            "param": "targets",
+            "op": "flat",
+            "value": 1
+          }
+        ]
+      },
+      "tune": {
+        "a": 4.04,
+        "b": 3.81
+      }
+    }
+  ]
+}

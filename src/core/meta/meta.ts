@@ -1,0 +1,263 @@
+import type { AutomationDef, ExpeditionFile, TreeNodeDef } from '../expedition/data';
+import { curveValue, formStep, fusionVersion, soulFor, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
+
+/**
+ * 영구 진행 (v2 층 1·2, Phaser·브라우저 없음). 저장은 src/game/metaStore.ts가 함.
+ * - 검혼은 스킬마다 따로: 그 스킬의 출정으로 벌고 그 스킬의 트리에만 씀 (다음 스킬이 처음부터 오르게, 돌아오면 그대로).
+ * - 자동화는 계정 해금 (어느 스킬로든 처음 그 깊이에 닿으면).
+ * - 여기 있는 것은 잃지 않음 (설계 원칙 1). 함수는 상태를 바꾸지 않고 새 상태를 돌려줍니다.
+ */
+
+/** 3 (2026-12-08): 계승 graduated 추가. 4 (같은 날): 혼종 칸 fusionSlots·이중 칸 fusionDouble */
+export const META_VERSION = 4;
+
+export interface SkillProgress {
+  /** 쓸 수 있는 검혼 */
+  soul: number;
+  /** 지금까지 번 검혼 합 */
+  soulEarned: number;
+  /** 검혼 트리 노드 레벨 */
+  tree: TreeLevels;
+  /** 가장 깊이 닿은 깊이 */
+  bestDepth: number;
+  /** 귀환한 출정 수 */
+  runs: number;
+}
+
+/** 마지막 출정 요약 (귀환 화면) */
+export interface RunSummary {
+  skillId: string;
+  maxDepth: number;
+  soul: number;
+  time: number;
+  /** 형태마다 끝날 때 진화 단계 (a 결투, b 소탕) */
+  formSteps: Record<Dir, number>;
+  /** 이번에 새로 해금한 자동화 */
+  automation: string[];
+  /** 최고 기록을 넘음 */
+  record: boolean;
+}
+
+export interface MetaState {
+  version: number;
+  skills: Record<string, SkillProgress>;
+  /** 해금한 자동화 ID */
+  automation: string[];
+  /** 켜 둔 자동화 (해금했어도 끌 수 있음) */
+  automationOn: string[];
+  /** 다음 출정의 주력 스킬 */
+  current: string;
+  /** 졸업한 스킬 (계승, 졸업한 순서). 그 스킬의 정수가 이후 모든 주력 스킬에 붙음 */
+  graduated: string[];
+  /** 혼종 칸에 끼운 펌웨어 (칸 번호 순, 빈 칸 null, 칸 수는 펌웨어 수의 마일스톤) */
+  fusionSlots: (string | null)[];
+  /** 이중 칸에 끼운 펌웨어 (이중 융합 해금 뒤) */
+  fusionDouble: string | null;
+  lastRun: RunSummary | null;
+}
+
+export function emptySkillProgress(): SkillProgress {
+  return { soul: 0, soulEarned: 0, tree: {}, bestDepth: 0, runs: 0 };
+}
+
+export function newMeta(file: ExpeditionFile): MetaState {
+  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, lastRun: null };
+}
+
+/** 펌웨어 n개일 때 혼종 칸 수 (업로드 판 마일스톤) */
+export function fusionSlotCount(file: ExpeditionFile, firmwares: number): number {
+  return file.fusion.milestones.filter((m) => m.at <= firmwares).reduce((a, m) => a + (m.slots ?? 0), 0);
+}
+
+/** 펌웨어 n개면 이중 융합이 열림 */
+export function doubleUnlocked(file: ExpeditionFile, firmwares: number): boolean {
+  return file.fusion.milestones.some((m) => m.double && m.at <= firmwares);
+}
+
+/** 끼운 펌웨어 (버전은 그 스킬의 최고 깊이) */
+export function fusionLoadoutOf(file: ExpeditionFile, meta: MetaState): FusionLoadout {
+  const pick = (id: string) => ({ partner: id, version: fusionVersion(file, skillProgress(meta, id).bestDepth) });
+  return {
+    slots: meta.fusionSlots.filter((id): id is string => !!id).map(pick),
+    double: meta.fusionDouble && doubleUnlocked(file, meta.graduated.length) ? pick(meta.fusionDouble) : null,
+  };
+}
+
+/** 계승으로 얻은 것: 정수(졸업한 스킬), 계정 배수(졸업마다 accountMult), 끼운 혼종 */
+export function legacyOf(file: ExpeditionFile, meta: MetaState): Legacy {
+  return { essences: [...meta.graduated], accountMult: Math.pow(file.inheritance.accountMult, meta.graduated.length), fusion: fusionLoadoutOf(file, meta) };
+}
+
+/** 칸 수에 맞춰 혼종 칸을 정리: 업로드한 펌웨어만, 겹치지 않게, 칸 수만큼 (빈 칸 null) */
+function tidyFusion(file: ExpeditionFile, meta: MetaState): MetaState {
+  const n = fusionSlotCount(file, meta.graduated.length);
+  const used = new Set<string>();
+  const ok = (id: string | null | undefined): id is string => !!id && meta.graduated.includes(id) && !used.has(id);
+  const slots: (string | null)[] = [];
+  for (let i = 0; i < n; i++) {
+    const id = meta.fusionSlots[i];
+    if (ok(id)) {
+      used.add(id);
+      slots.push(id);
+    } else slots.push(null);
+  }
+  const double = doubleUnlocked(file, meta.graduated.length) && ok(meta.fusionDouble) ? meta.fusionDouble : null;
+  return { ...meta, fusionSlots: slots, fusionDouble: double };
+}
+
+/** 혼종 칸 index에 펌웨어를 끼움 (null이면 뺌). 다른 칸·이중 칸에 있던 같은 펌웨어는 옮겨 옴. 못 하면 null */
+export function setFusionSlot(file: ExpeditionFile, meta: MetaState, index: number, id: string | null): MetaState | null {
+  const n = fusionSlotCount(file, meta.graduated.length);
+  if (index < 0 || index >= n || (id !== null && !meta.graduated.includes(id))) return null;
+  const slots = Array.from({ length: n }, (_, i) => meta.fusionSlots[i] ?? null).map((x) => (x === id ? null : x));
+  slots[index] = id;
+  return tidyFusion(file, { ...meta, fusionSlots: slots, fusionDouble: meta.fusionDouble === id ? null : meta.fusionDouble });
+}
+
+/** 이중 칸에 펌웨어를 끼움 (null이면 뺌, 혼종 칸에 있던 같은 펌웨어는 옮겨 옴). 이중 융합이 잠겨 있으면 null */
+export function setFusionDouble(file: ExpeditionFile, meta: MetaState, id: string | null): MetaState | null {
+  if (!doubleUnlocked(file, meta.graduated.length) || (id !== null && !meta.graduated.includes(id))) return null;
+  return tidyFusion(file, { ...meta, fusionSlots: meta.fusionSlots.map((x) => (x === id ? null : x)), fusionDouble: id });
+}
+
+/** 졸업할 수 없는 이유: done 이미 졸업, depth 최고 깊이 부족, unlock 극의 해금 노드 없음 (할 수 있으면 null) */
+export function graduateBlock(file: ExpeditionFile, meta: MetaState, skillId: string): 'done' | 'depth' | 'unlock' | null {
+  if (meta.graduated.includes(skillId)) return 'done';
+  const p = skillProgress(meta, skillId);
+  if (p.bestDepth < file.inheritance.depth) return 'depth';
+  if ((p.tree[file.inheritance.unlock] ?? 0) <= 0) return 'unlock';
+  return null;
+}
+
+/** 졸업 (계승): 그 스킬의 정수를 얻음. 검혼·트리·기록은 그대로 남고 그 스킬로 다시 출정할 수 있음 */
+export function graduate(file: ExpeditionFile, meta: MetaState, skillId: string): MetaState | null {
+  if (graduateBlock(file, meta, skillId)) return null;
+  // 새 펌웨어는 빈 혼종 칸에 저절로 (칸이 다 찼으면 끼우지 않음, 업로드 판에서 바꿈)
+  const next = tidyFusion(file, { ...meta, graduated: [...meta.graduated, skillId] });
+  const empty = next.fusionSlots.indexOf(null);
+  return empty >= 0 ? (setFusionSlot(file, next, empty, skillId) ?? next) : next;
+}
+
+export function skillProgress(meta: MetaState, skillId: string): SkillProgress {
+  return meta.skills[skillId] ?? emptySkillProgress();
+}
+
+export function treeOf(meta: MetaState, skillId: string): TreeLevels {
+  return skillProgress(meta, skillId).tree;
+}
+
+function withSkill(meta: MetaState, skillId: string, p: SkillProgress): MetaState {
+  return { ...meta, skills: { ...meta.skills, [skillId]: p } };
+}
+
+/** 노드 다음 레벨 비용 (이미 level까지 샀을 때) */
+export function nodeCost(node: TreeNodeDef, level: number): number {
+  return Math.ceil(curveValue(node.cost, level));
+}
+
+/** 노드를 살 수 없는 이유: max 최대 레벨, soul 검혼 부족 (살 수 있으면 null) */
+export function nodeBlock(file: ExpeditionFile, meta: MetaState, skillId: string, nodeId: string): 'max' | 'soul' | null {
+  const node = file.tree.find((n) => n.id === nodeId);
+  if (!node) throw new Error(`알 수 없는 노드: ${nodeId}`);
+  const p = skillProgress(meta, skillId);
+  const lv = p.tree[nodeId] ?? 0;
+  if (lv >= node.maxLevel) return 'max';
+  if (p.soul < nodeCost(node, lv)) return 'soul';
+  return null;
+}
+
+/** 검혼으로 노드 한 레벨 (살 수 없으면 null) */
+export function buyNode(file: ExpeditionFile, meta: MetaState, skillId: string, nodeId: string): MetaState | null {
+  if (nodeBlock(file, meta, skillId, nodeId)) return null;
+  const node = file.tree.find((n) => n.id === nodeId)!;
+  const p = skillProgress(meta, skillId);
+  const lv = p.tree[nodeId] ?? 0;
+  return withSkill(meta, skillId, { ...p, soul: p.soul - nodeCost(node, lv), tree: { ...p.tree, [nodeId]: lv + 1 } });
+}
+
+/** 그 깊이에 닿으면 새로 해금되는 자동화 */
+export function newAutomation(file: ExpeditionFile, meta: MetaState, depth: number): AutomationDef[] {
+  return file.automation.filter((a) => depth >= a.depth && !meta.automation.includes(a.id));
+}
+
+/**
+ * 자동화 해금. 해금해도 꺼진 채로 시작하고 사람이 켬 (출정 화면 [F]·귀환 화면): 2026-12-07 플레이 피드백 —
+ * 해금과 동시에 켜져 어느 순간부터 기가 저절로 쓰이는데 기준을 몰랐음. 구매는 출정의 핵심 결정이라 넘길지는 사람이 정함 (자기결정이론 자율성)
+ */
+export function unlockAutomation(meta: MetaState, ids: string[], file?: ExpeditionFile): MetaState {
+  const add = ids.filter((id) => !meta.automation.includes(id));
+  if (add.length === 0) return meta;
+  // 해금되면 켜진 채로 시작하는 자동화 (기록 구간 질주)
+  const on = add.filter((id) => file?.automation.find((a) => a.id === id)?.defaultOn && !meta.automationOn.includes(id));
+  return { ...meta, automation: [...meta.automation, ...add], automationOn: [...meta.automationOn, ...on] };
+}
+
+export function automationActive(meta: MetaState, id: string): boolean {
+  return meta.automation.includes(id) && meta.automationOn.includes(id);
+}
+
+export function toggleAutomation(meta: MetaState, id: string): MetaState {
+  if (!meta.automation.includes(id)) return meta;
+  const on = meta.automationOn.includes(id);
+  return { ...meta, automationOn: on ? meta.automationOn.filter((x) => x !== id) : [...meta.automationOn, id] };
+}
+
+/** 귀환: 검혼 받기, 기록, 자동화 해금 */
+export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState): { meta: MetaState; summary: RunSummary } {
+  const p = skillProgress(meta, state.skillId);
+  const soul = soulFor(file, state.maxDepth);
+  const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
+  const summary: RunSummary = {
+    skillId: state.skillId,
+    maxDepth: state.maxDepth,
+    soul,
+    time: state.time,
+    formSteps: { a: formStep(file, state, p.tree, 'a'), b: formStep(file, state, p.tree, 'b') },
+    automation: autos,
+    record: state.maxDepth > p.bestDepth,
+  };
+  let next = withSkill(meta, state.skillId, {
+    ...p,
+    soul: p.soul + soul,
+    soulEarned: p.soulEarned + soul,
+    bestDepth: Math.max(p.bestDepth, state.maxDepth),
+    runs: p.runs + 1,
+  });
+  next = unlockAutomation(next, autos, file);
+  return { meta: { ...next, lastRun: summary }, summary };
+}
+
+const num = (x: unknown, min = 0): number => (typeof x === 'number' && Number.isFinite(x) ? Math.max(min, x) : min);
+
+/** 저장에서 읽은 값 정리 (모르는 스킬·노드·자동화는 버림) */
+export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: string[]): MetaState {
+  const base = newMeta(file);
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
+  const skills: Record<string, SkillProgress> = {};
+  if (r.skills && typeof r.skills === 'object') {
+    for (const [id, v] of Object.entries(r.skills as Record<string, unknown>)) {
+      if (!skillIds.includes(id) || !v || typeof v !== 'object') continue;
+      const s = v as Record<string, unknown>;
+      const tree: TreeLevels = {};
+      if (s.tree && typeof s.tree === 'object') {
+        for (const [nid, lv] of Object.entries(s.tree as Record<string, unknown>)) {
+          const node = file.tree.find((n) => n.id === nid);
+          if (node) tree[nid] = Math.min(node.maxLevel, Math.floor(num(lv)));
+        }
+      }
+      skills[id] = { soul: Math.floor(num(s.soul)), soulEarned: Math.floor(num(s.soulEarned)), tree, bestDepth: Math.floor(num(s.bestDepth)), runs: Math.floor(num(s.runs)) };
+    }
+  }
+  const autoIds = file.automation.map((a) => a.id);
+  const automation = Array.isArray(r.automation) ? r.automation.filter((x): x is string => typeof x === 'string' && autoIds.includes(x)) : [];
+  // 버전 2(2026-12-07)부터 자동화는 해금돼도 꺼진 채로 시작: 버전 1 저장은 해금과 함께 저절로 켜졌던 것이라 한 번 끔 (해금은 그대로)
+  const fromV1 = typeof r.version !== 'number' || r.version < 2;
+  const automationOn = !fromV1 && Array.isArray(r.automationOn) ? r.automationOn.filter((x): x is string => typeof x === 'string' && automation.includes(x)) : [];
+  const current = typeof r.current === 'string' && file.mainSkills.includes(r.current) ? r.current : base.current;
+  const graduated = Array.isArray(r.graduated) ? [...new Set(r.graduated.filter((x): x is string => typeof x === 'string' && file.mainSkills.includes(x)))] : [];
+  // 버전 4 전 저장(혼종 칸 없음)은 업로드한 순서대로 칸을 채움
+  const fusionSlots = Array.isArray(r.fusionSlots) ? r.fusionSlots.map((x) => (typeof x === 'string' ? x : null)) : graduated;
+  const fusionDouble = typeof r.fusionDouble === 'string' ? r.fusionDouble : null;
+  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, lastRun: null });
+}

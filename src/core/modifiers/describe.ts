@@ -1,10 +1,14 @@
 import { BEHAVIORS } from '../combat/behaviors';
 import type { GameData } from '../data/gameData';
 import type { ModifierDef, StatId } from '../data/types';
-import { STAT_RULES } from '../modifiers/statRules';
-import { tagName } from './labels';
+import { STAT_RULES } from './statRules';
 
-/** 능력치 표시 이름 (디버그 패널, 정비소) */
+/** 태그 표시 이름 */
+export function tagName(data: GameData, tagId: string): string {
+  return data.tags.get(tagId)?.name ?? tagId;
+}
+
+/** 능력치 표시 이름 (디버그 패널, 출정 화면) */
 export const STAT_NAMES: Record<StatId, string> = {
   attack: '공격력',
   damage: '피해 계수',
@@ -18,8 +22,6 @@ export const STAT_NAMES: Record<StatId, string> = {
   dodgeRecovery: '이동기 재사용(구르기·기상기)',
   dodgeInvuln: '이동기 무적(초, 구르기·기상기)',
   lifesteal: '흡혈(준 피해 비례, 평소 화력 1초에 최대 체력)',
-  shardGain: '조각 획득',
-  targetDiscount: '목표 세팅 승급 효율(승급 비용 ÷)',
 };
 
 const num = (x: number, digits = 2) => (Number.isInteger(x) ? String(x) : x.toFixed(digits));
@@ -39,8 +41,12 @@ export function describeModifier(data: GameData, m: ModifierDef): string {
   if (m.kind === 'behaviorParam') return `${target}${BEHAVIORS[m.behavior].name}.${m.param} +${num(m.value)}`;
   const statName = STAT_NAMES[m.stat];
   const value =
-    m.op === 'flat'
-      ? `${m.value >= 0 ? '+' : ''}${num(m.value)}`
+    m.op === 'mult'
+      ? STAT_RULES[m.stat].percentMode === 'speed'
+        ? `속도 ×${num(m.value)}`
+        : `×${num(m.value)}`
+      : m.op === 'flat'
+        ? `${m.value >= 0 ? '+' : ''}${num(m.value)}`
       : STAT_RULES[m.stat].percentMode === 'speed'
         ? `속도 +${num(m.value * 100, 1)}%`
         : `${m.value >= 0 ? '+' : ''}${num(m.value * 100, 1)}%`;

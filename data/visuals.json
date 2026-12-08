@@ -53,16 +53,6 @@
     "widthRatio": 1.4,
     "heightRatio": 0.45
   },
-  "breakthroughFx": {
-    "_comment": "돌파 등급 이펙트 단계 (2026-12-07, 가독성: 돌파로 형태 변화가 세지면 그림도 커지게). keys의 형태 변화 그림은 출처(armor = 방어구 4피스, accessory = 장신구 3피스, weapon = 무기)의 돌파 단계(희귀·전설·신격·불멸, 0~4)마다 크기 × (1 + scalePerLevel × 단계), 진하기 × (1 + alphaPerLevel × 단계, 최대 1). 세트 단계 등급 = 그 단계 피스 중 가장 낮은 등급, 무기는 무기 등급. 판정·수치 영향 없음",
-    "scalePerLevel": 0.07,
-    "alphaPerLevel": 0.05,
-    "keys": {
-      "return_strike": "armor", "afterimage": "armor", "afterimage_clone": "armor", "flurry": "armor", "finisher": "armor", "parallel": "armor", "parallel_lethal": "armor", "blade_rain": "armor",
-      "duel_mark": "accessory", "spread": "accessory", "spread_hit": "accessory", "gather": "accessory", "gather_line": "accessory",
-      "focus_strike": "weapon", "spin_chase": "weapon", "cross_slash": "weapon", "implode": "weapon", "encircle": "weapon", "multi_slash": "weapon", "scatter": "weapon", "rush": "weapon", "chain": "weapon", "chain_streak": "weapon", "gale": "weapon", "combo": "weapon", "sweep": "weapon"
-    }
-  },
   "eyeComfort": {
     "_comment": "눈 피로 줄이기 (2026-12-04, 뒷골목 파밍 세팅에서 이펙트 초당 130~180개·동시 30~60개·피해 숫자 초당 최대 170개였음). fxSoftCap: 동시에 보이는 이펙트가 이보다 많으면 투명도 × √(fxSoftCap ÷ 개수), fxMinScale 아래로는 안 내려감. fxCoverCap: 이펙트가 덮는 넓이(투명도 반영, 화면 대비)가 이보다 크면 투명도 × √(fxCoverCap ÷ 넓이) (큰 이펙트 몇 개가 겹칠 때). hitFxMax: 타격 불꽃·충격파 동시 최대, hitFxPerWindow개를 hitFxWindowMs마다까지. flashMax: 흰빛 동시에 번쩍이는 적 수. damageNumbersPerSecond: 개별 피해 숫자 초당 최대(합계 숫자는 모두). blinkHz: 깜빡이는 표시(그로기 게이지·물결 화살표)의 초당 깜빡임(3 이하 권장)",
     "fxSoftCap": 12,
@@ -391,11 +381,40 @@
       "scale": 0.6,
       "alpha": 0.9
     },
-    "duel_mark": { "sheet": "fx_mark_burst__duel", "mode": "once", "scale": 0.8, "alpha": 0.95 },
-    "spread": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "alpha": 0.35, "thickness": 0.25 },
-    "spread_hit": { "sheet": "fx_dash_blink_b__sweep", "mode": "once", "scale": 0.5, "alpha": 0.35 },
-    "gather": { "sheet": "fx_ult_shockwave__whirl_b", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.22 },
-    "gather_line": { "sheet": "fx_dash_streak__sweep", "mode": "once", "scale": 1, "layer": "ground", "alpha": 0.25, "thickness": 0.2 },
+    "duel_mark": {
+      "sheet": "fx_mark_burst__duel",
+      "mode": "once",
+      "scale": 0.8,
+      "alpha": 0.95
+    },
+    "spread": {
+      "sheet": "fx_dash_streak__sweep",
+      "mode": "once",
+      "scale": 1,
+      "alpha": 0.35,
+      "thickness": 0.25
+    },
+    "spread_hit": {
+      "sheet": "fx_dash_blink_b__sweep",
+      "mode": "once",
+      "scale": 0.5,
+      "alpha": 0.35
+    },
+    "gather": {
+      "sheet": "fx_ult_shockwave__whirl_b",
+      "mode": "once",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.22
+    },
+    "gather_line": {
+      "sheet": "fx_dash_streak__sweep",
+      "mode": "once",
+      "scale": 1,
+      "layer": "ground",
+      "alpha": 0.25,
+      "thickness": 0.2
+    },
     "gale": {
       "sheet": "fx_cyclone_gale_b",
       "mode": "once",
@@ -1035,6 +1054,19 @@
       "lift": 0
     }
   },
+  "evolutionColors": {
+    "_comment": "진화 단계 색 (2026-12-08 사용자 결정: 결투/소탕 형태의 색 차이 대신 진화 단계마다 색). 출정에서 지금 형태의 진화 단계가 0이면 스킬 기본 그림·기본 색, 1 이상이면 그 형태의 변형 그림(variants, 모양은 형태마다 다름)을 단계 색으로 바꿔 그림. 두 형태가 같은 단계면 같은 색. steps[n-1] = n단계(1 형태 변화, 2 형태 강화, 3 각성 형태, 4 극의), 그 뒤 변이 단계는 mutation. 색 바꾸기는 세팅 색 시트(이름이 __스킬_a|b로 끝나는 시트, 궁극기 포함)에만, 런타임에 색조만 바꾼 사본(tools/art/process.mjs recolors와 같은 규칙: 채도 minSaturation·밝기 minLightness 미만은 그대로, 밝기 단계 사이 splitShare에서 어두운 쪽 primary·밝은 쪽 secondary). 훈련장(출정 밖)은 예전처럼 세팅 색",
+    "minSaturation": 0.25,
+    "minLightness": 0.22,
+    "splitShare": 0.5,
+    "steps": [
+      { "name": "형태 변화", "primary": "#00b4ff", "secondary": "#9ff3ff" },
+      { "name": "형태 강화", "primary": "#8a3dff", "secondary": "#e6b8ff" },
+      { "name": "각성 형태", "primary": "#ff9a1a", "secondary": "#fff07a" },
+      { "name": "극의", "primary": "#ff1f4f", "secondary": "#ffb0c4" }
+    ],
+    "mutation": { "name": "변이", "primary": "#ff2bd6", "secondary": "#4dfff0" }
+  },
   "variants": {
     "skill_sword_wave": {
       "a": {
@@ -1081,19 +1113,23 @@
     "skill_whirlwind": {
       "a": {
         "skill_whirlwind": {
-          "sheet": "fx_cyclone_spin_a__whirl_a"
+          "sheet": "fx_cyclone_spin_a__whirl_a",
+          "alpha": 0.82
         },
         "afterimage": {
-          "sheet": "fx_cyclone_spin_a__whirl_a"
+          "sheet": "fx_cyclone_spin_a__whirl_a",
+          "alpha": 0.82
         },
         "cast_whirl": {
           "sheet": "fx_cast_whirl__whirl_a"
         },
         "spin_chase": {
-          "sheet": "fx_cyclone_dance_a__whirl_a"
+          "sheet": "fx_cyclone_dance_a__whirl_a",
+          "alpha": 1
         },
         "afterimage_clone": {
-          "sheet": "fx_cyclone_clone_4pc__whirl_a"
+          "sheet": "fx_cyclone_clone_4pc__whirl_a",
+          "alpha": 0.9
         }
       },
       "b": {
@@ -1613,12 +1649,9 @@
     }
   },
   "hub": {
-    "_comment": "정비소 화면 (HubScene, 기준 화면 좌표). columns: [x, 폭]. 아이템 이름 색: set 세트, weapon 무기·보조무기, single 단일 장비",
+    "_comment": "화면 글자 크기·색 (귀환 화면, 출정 HUD 안내 글이 같이 씀)",
     "fontSize": 8,
     "titleSize": 13,
-    "rowHeight": 13,
-    "top": 40,
-    "columns": { "left": [8, 204], "mid": [218, 208], "right": [432, 200] },
     "colors": {
       "background": "#0b0d14",
       "panel": "#121626",
@@ -1634,74 +1667,22 @@
       "weapon": "#4ff0ff",
       "single": "#e8ecf4",
       "shards": "#c69cff"
-    },
-    "_itemsComment": "장비 아이콘: 부위 아이콘(slotIcons, 밝은 금속색 그림)을 아이템 색으로 물들임. 색은 무기·보조무기와 스킬 세트 = 그 스킬 색(skillTints), 상황 세트 = setTints, 단일 장비 = singleTint, 모듈 = 갈래 색(moduleTints: fire 화력·guard 생존·farm 파밍, 아이콘은 모듈 칩). 아이콘이 없으면 부위 이름 글자로 대신 그림. dungeonBanners: 던전 카드 그림(없으면 색 그라데이션)",
-    "items": {
-      "slotIcons": {
-        "helmet": "item_icon_helmet",
-        "chest": "item_icon_chest",
-        "gloves": "item_icon_gloves",
-        "boots": "item_icon_boots",
-        "necklace": "item_icon_necklace",
-        "ring": "item_icon_ring",
-        "earring": "item_icon_earring",
-        "weapon": "item_icon_weapon",
-        "subweapon": "item_icon_subweapon",
-        "module_helmet": "item_icon_module",
-        "module_chest": "item_icon_module",
-        "module_gloves": "item_icon_module",
-        "module_boots": "item_icon_module",
-        "module_necklace": "item_icon_module",
-        "module_ring": "item_icon_module",
-        "module_earring": "item_icon_module",
-        "module_weapon": "item_icon_module",
-        "module_subweapon": "item_icon_module"
-      },
-      "moduleTints": {
-        "fire": "#ff7a45",
-        "guard": "#3dffb5",
-        "farm": "#c69cff"
-      },
-      "skillTints": {
-        "skill_sword_wave": "#2fe3e3",
-        "skill_whirlwind": "#b46bff",
-        "skill_iaido": "#ffc83d",
-        "skill_flash_dash": "#6effc8",
-        "skill_barrage": "#ff9a3c",
-        "skill_orbit_blades": "#ff6bc4",
-        "skill_basic_attack": "#dfe6f5"
-      },
-      "setTints": {
-        "set_duel_circuit_acc": "#ff5468",
-        "set_sweep_circuit_acc": "#3dffb5"
-      },
-      "singleTint": "#aeb6c8",
-      "dungeonBanners": {
-        "dungeon_back_alley": "banner_back_alley",
-        "dungeon_rooftop": "banner_rooftop"
-      }
     }
   },
   "drops": {
-    "_comment": "던전 드랍 표시: 아이템 이름이 나온 자리에서 rise만큼 떠오르며 duration초 뒤 사라짐, 여러 개면 stagger초 간격. 색은 hub.colors",
+    "_comment": "떠오르는 숫자(맞은 피해·흡혈 회복): 글자 크기, 떠오르는 높이, 보이는 시간(초)",
     "fontSize": 9,
     "rise": 30,
     "duration": 2.4,
-    "stagger": 0.2,
-    "_beamsComment": "드랍 등급별 빛기둥 (월드 좌표, height 0이면 기둥 없이 작은 반짝임만). shard = 이미 가진 아이템(조각), single = 새 단일 장비, special = 새 세트 장비·무기·보조무기. 목표 세팅의 새 아이템은 이름 앞에 targetLabel",
-    "beamDuration": 2.6,
-    "beams": {
-      "shard": { "color": "#9aa3b8", "height": 0, "width": 5 },
-      "single": { "color": "#3ddcff", "height": 46, "width": 7 },
-      "special": { "color": "#ffd27a", "height": 100, "width": 12 }
-    },
-    "targetLabel": "목표 획득!"
+    "_beamsComment": "드랍 등급별 빛기둥 (월드 좌표, height 0이면 기둥 없이 작은 반짝임만). shard = 이미 가진 아이템(조각), single = 새 단일 장비, special = 새 세트 장비·무기·보조무기. 목표 세팅의 새 아이템은 이름 앞에 targetLabel"
   },
   "threat": {
     "_comment": "적의 위협 화면: 예고(바닥에 공격 범위 테두리 + 판정까지 차오르는 채움), 플레이어 체력바(스킬 슬롯 위, hpBarGap만큼 띄움), 맞으면 hurtTint 색·카메라 흔들림(hitShake 세기, hitShakeMs)",
     "telegraphColor": "#ff3b4e",
     "fillAlpha": 0.32,
     "outlineAlpha": 0.85,
+    "_trackLockComment": "추적 예고(공격 track): 따라오는 동안은 얇고 옅은 테두리(trackingAlpha), 자리가 고정되는 순간부터 굵은 테두리(lockedWidth px)와 lockFlash초 동안 밝은 채움 (2026-12-09: 고정되는 때가 안 보여 피할 때를 몰랐음)",
+    "trackLock": { "trackingAlpha": 0.45, "lockedWidth": 3, "lockFlash": 0.12, "lockFlashAlpha": 0.6 },
     "hpBarWidth": 150,
     "hpBarHeight": 5,
     "hpBarGap": 10,
@@ -1712,10 +1693,25 @@
     "hitShakeMs": 150,
     "healColor": "#5dff8a",
     "healInterval": 0.6,
+    "_hazardComment": "위험 지대(공격 뒤 남는 불길·지뢰·회전 빔·퍼지는 충격파): 예고(telegraphColor 빨강, 테두리 + 차오르는 채움)와 구분되게 hazardColor(주황, 일렁임)로 채우고 공격 ID별 그림(hazardFx)을 계속 재생. 모양별 배치: circle 원 하나, ring 지금 반지름의 고리, line 지금 각도의 빔, cone 부채꼴 안에 불길 여러 개. 남는 공격(enemies.json persist)은 모두 그림이 있어야 함 (2026-12-07 플레이 피드백: 빨간 예고 같은 면만 남고 공격 그림이 없었음)",
     "hazardAlpha": 0.28,
+    "hazardColor": "#ff8a3d",
     "hazardFx": {
+      "swarm_spin": "enemy_laser",
+      "crusher_fissure": "enemy_shot",
+      "sniper_minefield": "enemy_mine",
+      "priest_orb": "enemy_vortex",
+      "priest_cross_beams": "enemy_laser",
+      "priest_pulse": "enemy_wave",
+      "titan_flame_spin": "enemy_flames",
+      "queen_beam": "enemy_laser",
       "molotov_throw": "enemy_flames",
-      "sniper_mines": "enemy_mine"
+      "sniper_mines": "enemy_mine",
+      "crusher_waves": "enemy_wave",
+      "shogun_waves": "enemy_wave",
+      "priest_beams": "enemy_laser",
+      "shogun_beams": "enemy_laser",
+      "titan_flamer": "enemy_flames"
     },
     "safeColor": "#3dff9e",
     "cloakAlpha": 0.3,
@@ -1726,7 +1722,7 @@
       "enemy_buff": "enemy_buff"
     },
     "impact": {
-      "_comment": "적 공격 판정 이펙트: 예고가 끝나는 순간 그 자리에 실제 공격(그림 431~435)이 떨어지고 판정 범위가 잠깐 번쩍임. maxFxRadius: 채워진 그림(폭발·땅 깨짐)은 이 반지름(px)까지만 (넓은 범위가 화면을 덮지 않게, 고리 그림 outlineFx는 범위 그대로), flashAreaCap: 번쩍임은 범위 넓이(px²)가 이보다 크면 √비율만큼 옅게. fx = 모양별 이펙트 키, byAttack = 공격 ID별(우선)",
+      "_comment": "적 공격 판정 이펙트: 예고가 끝나는 순간 그 자리에 실제 공격(그림 431~435)이 떨어지고 판정 범위가 잠깐 번쩍임. 그림은 보이는 영역(불투명 픽셀 상자)이 예고 범위의 바깥 상자와 정확히 겹치게 늘여 그림(2026-12-08, src/game/scenes/fxFit.ts: 예전 반지름 상한·배율·두께 방식은 레이저·검기가 예고 폭의 몇 배로 두껍고 큰 원이 잘렸음), flashAreaCap: 번쩍임은 범위 넓이(px²)가 이보다 크면 √비율만큼 옅게. fx = 모양별 이펙트 키, byAttack = 공격 ID별(우선)",
       "duration": 0.45,
       "flashColor": "#ffd2a8",
       "flashAlpha": 0.5,
@@ -1739,6 +1735,76 @@
         "line": "enemy_shot"
       },
       "byAttack": {
+        "swarm_open": "enemy_spin",
+        "swarm_prison": "enemy_laser",
+        "swarm_drones": "enemy_mark",
+        "swarm_carpet": "enemy_missile",
+        "swarm_grid": "enemy_missile",
+        "swarm_spin": "enemy_laser",
+        "swarm_track": "enemy_missile",
+        "crusher_land": "enemy_slam",
+        "crusher_stomp": "enemy_slam",
+        "crusher_rage": "enemy_wave",
+        "crusher_charge": "enemy_lunge",
+        "crusher_debris": "enemy_missile",
+        "crusher_smash": "enemy_slam",
+        "crusher_fissure": "enemy_shot",
+        "crusher_tremor": "enemy_slam",
+        "crusher_quake2": "enemy_wave",
+        "shadow_snare": "enemy_spin",
+        "shadow_fan": "enemy_swing",
+        "shadow_phantoms": "enemy_cleave",
+        "shadow_clones": "enemy_cleave",
+        "shadow_dash_chain": "enemy_lunge",
+        "shadow_eclipse": "enemy_spin",
+        "shadow_ambush": "enemy_swing",
+        "shadow_shuriken": "enemy_missile",
+        "shadow_brand": "enemy_mark",
+        "shadow_brand_x": "enemy_cleave",
+        "sniper_lockon": "enemy_laser",
+        "sniper_crosshair": "enemy_laser",
+        "sniper_scatter": "enemy_swing",
+        "sniper_flare": "enemy_missile",
+        "sniper_burst": "enemy_laser",
+        "sniper_orbital": "enemy_lightning",
+        "sniper_overcharge": "enemy_laser",
+        "sniper_minefield": "enemy_missile",
+        "sniper_quickshot": "enemy_laser",
+        "priest_purge": "enemy_lightning",
+        "priest_orb": "enemy_lightning",
+        "priest_nova": "enemy_spin",
+        "priest_pillars": "enemy_lightning",
+        "priest_chain": "enemy_lightning",
+        "priest_wrath": "enemy_laser",
+        "priest_cross_beams": "enemy_laser",
+        "priest_storm": "enemy_lightning",
+        "priest_pulse": "enemy_wave",
+        "titan_landing": "enemy_wave",
+        "titan_stomp": "enemy_slam",
+        "titan_orbital": "enemy_slam",
+        "titan_salvo": "enemy_missile",
+        "titan_turret": "enemy_grid",
+        "titan_overdrive": "enemy_laser",
+        "titan_flame_spin": "enemy_swing",
+        "titan_barrage": "enemy_missile",
+        "titan_laser": "enemy_laser",
+        "queen_boot": "enemy_spin",
+        "queen_shards": "enemy_missile",
+        "queen_cut": "enemy_laser",
+        "queen_warp": "enemy_vortex",
+        "queen_panic": "enemy_grid",
+        "queen_trace": "enemy_mark",
+        "queen_push": "enemy_wave",
+        "queen_spikes": "enemy_missile",
+        "queen_beam": "enemy_laser",
+        "shogun_meditate": "enemy_cleave",
+        "shogun_dash": "enemy_lunge",
+        "shogun_octa": "enemy_cleave",
+        "shogun_iai": "enemy_cleave",
+        "shogun_domain": "enemy_spin",
+        "shogun_finale": "enemy_slam",
+        "shogun_storm": "enemy_cleave",
+        "shogun_flicker": "enemy_swing",
         "boss_lunge": "enemy_lunge",
         "swarm_bombing": "enemy_missile",
         "swarm_cross": "enemy_laser",
@@ -1776,25 +1842,66 @@
       },
       "bossShake": 0.005,
       "bossShakeMs": 160,
-      "maxFxRadius": 110,
-      "outlineFx": [
-        "enemy_wave",
-        "enemy_spin",
-        "enemy_vortex"
-      ],
-      "flashAreaCap": 9000
+      "flashAreaCap": 9000,
+      "_safeComment": "안전지대형(safe, 빈 원만 안전) 공격의 판정 그림: 화면 안 위험한 곳(빈 원 밖)에 safeFx를 safeFxCount개 흩뿌리고 위험한 곳 전체를 safeFlashAlpha로 번쩍 (전에는 그림이 없어 예고만 보였음)",
+      "safeFx": "enemy_lightning",
+      "safeFxCount": 9,
+      "safeFxRadius": 42,
+      "safeFlashAlpha": 0.22
+    }
+  },
+  "expedition": {
+    "_comment": "출정 화면 연출 (v2): 축척이 바뀔 때·큰 순간(마일스톤·형태 단계)의 화면 번쩍임 길이(ms)",
+    "scaleFlashMs": 450,
+    "momentFlashMs": 180,
+    "_modeComment": "형태 전환(관문에 들어가면 결투 형태, 나오면 소탕 형태)의 화면 번쩍임 길이(ms), 형태 색(ui.duel·ui.sweep)",
+    "modeFlashMs": 260,
+    "_invulnComment": "보스 무적 표시 (2026-12-08 사용자 요청: 방화벽 단계 잠금으로 재구성하는 동안 무적인 줄 몰랐음). 무적인 동안 보스 몸 둘레에 도는 육각 방벽(color, alpha, 몸 반지름 + pad px, 초당 spin 라디안 회전, pulseHz로 숨쉬듯 밝아짐: 눈 피로 규칙 2Hz 이하)과 머리 위 '라벨 남은 초'. 막힌 피해는 예전처럼 회색 숫자",
+    "invuln": { "color": "#9ffcff", "alpha": 0.8, "pad": 10, "spin": 1.2, "pulseHz": 2, "label": "무적", "labelSize": 9 },
+    "_eliteComment": "정예 무리 (2026-12-07): 정예 머리 위 이름표(특성 이름, labelSize 글자 크기, 체력바 위 labelGap px), 체력바 색(barColor), 이펙트 위 외곽 빛(outlineColor·outlineAlpha, 보스 외곽선과 같은 방식)",
+    "elite": {
+      "labelColor": "#ffcc55",
+      "labelSize": 9,
+      "labelGap": 3,
+      "barColor": "#ffb627",
+      "outlineColor": "#ffcc55",
+      "outlineAlpha": 0.75
+    },
+    "_killFeelComment": "처치 타격감 (2026-12-07, 그림만·판정과 무관). 쓰러진 잡몹: 마지막으로 맞은 방향으로 flyPx 날아가며 liftPx 떴다 떨어지고 spinDeg 돌며 corpseMs에 사라짐, 처음 flashMs는 하얗게(flashAlpha), 동시에 maxCorpses개까지(넘으면 오래된 것부터). multiKill: 한 프레임에 min마리 이상 쓰러지면 순간 정지 baseMs + (수-min) × perKillMs (maxMs까지, 느려지는 정도는 ultimate.hitstop.scale). eliteKill: 정예 처치 순간 정지 hitstopMs, 타격 이펙트(불꽃·충격파)를 fxScale배로, 머리 위 기 글자(kiTextSize)",
+    "killFeel": {
+      "corpseMs": 340,
+      "flyPx": 26,
+      "liftPx": 12,
+      "spinDeg": 75,
+      "flashMs": 70,
+      "flashAlpha": 0.75,
+      "maxCorpses": 24,
+      "multiKill": { "min": 4, "baseMs": 28, "perKillMs": 6, "maxMs": 70 },
+      "eliteKill": { "hitstopMs": 120, "fxScale": 2.8, "kiTextSize": 13 }
+    },
+    "ui": {
+      "_comment": "출정 HUD·귀환 화면 색 (2026-12-07 UI 개편, src/game/scenes/expeditionHud.ts·ReturnScene.ts). panel 판 바탕(panelAlpha 진하기), border 테두리, text·dim 글자, ki 기, soul 검혼, gold ×2 도약·기록·방향 고르기, good 살 수 있음·켜짐·DPS 증가, bad 부족·실패, duel 결투형(a), sweep 소탕형(b), gate 관문(결투), locked 잠김. bannerSeconds 안내 배너 하나를 보여 주는 시간(초, 줄이 길면 짧아짐)",
+      "panel": "#0c1020",
+      "panelAlpha": 0.86,
+      "border": "#2a3350",
+      "text": "#e8ecf4",
+      "dim": "#8a93aa",
+      "ki": "#5ef0d0",
+      "soul": "#c69cff",
+      "gold": "#ffd23f",
+      "good": "#3dffb5",
+      "bad": "#ff5b6e",
+      "duel": "#ff7a4a",
+      "sweep": "#4fb4ff",
+      "gate": "#ff4d5e",
+      "locked": "#4a5470",
+      "bannerSeconds": 4.5
     }
   },
   "run": {
-    "_comment": "던전 화면: bannerDuration 안내 글(입장·보스 단계·새 세트 효과) 표시 시간(초), eliteTint 정예 색, 보스 단계가 바뀔 때 화면 흔들림 phaseShake(세기)·phaseShakeMs, 결투 보상 카드 크기·간격(기준 화면 px)과 고른 뒤 결과 화면까지 cardRevealSeconds",
+    "_comment": "출정 안내 배너가 떠 있는 시간(초), 정예 색, 적 보호막 표시(gimmick)",
     "bannerDuration": 2.4,
     "eliteTint": "#ffcc55",
-    "phaseShake": 0.006,
-    "phaseShakeMs": 260,
-    "cardWidth": 128,
-    "cardHeight": 156,
-    "cardGap": 12,
-    "cardRevealSeconds": 1.6,
     "gimmick": {
       "_comment": "던전 기믹 화면: splitterTint 분열 정예 색, transmitterTint 보호막 송신기 색, droneTint 강화 드론 색, shieldColor 보호막 원(적 둘레, shieldAlpha 진하기, 남은 보호막만큼 굵게), tetherColor 송신기·드론 연결선, groggyColor 그로기 게이지(보스 체력바 아래 gaugeHeight px)·그로기 글자, groggyTint 그로기 중 보스 색, shieldNumberColor 보호막에 막힌 피해 숫자, surgeArrowColor 물결이 들어오는 쪽 화면 가장자리 화살표(surgeArrowSeconds초), shake 물결·폭주 일격 흔들림",
       "splitterTint": "#5ff4ff",

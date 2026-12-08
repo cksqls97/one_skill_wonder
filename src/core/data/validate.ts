@@ -1,13 +1,10 @@
 import { BEHAVIORS } from '../combat/behaviors';
 import { SKILL_STAT_IDS, STAT_RULES } from '../modifiers/statRules';
-import type { BehaviorType, ItemDef, ModifierDef, RawGameData, SetDef, SkillDef, StatId, UltimateCore } from './types';
-
-/** 모듈 부위 그룹 ID (data/slots.json groups, 장비 슬롯마다 붙는 소켓) */
-export const MODULE_GROUP = 'module';
+import type { BehaviorType, ModifierDef, RawGameData, SkillDef, StatId, UltimateCore } from './types';
 
 /**
- * 데이터 검증. 문제가 있으면 사람이 읽을 수 있는 오류 목록을 돌려줍니다.
- * 기획 규칙(세트 1피스는 기본 능력치만, 무기 그룹은 세트 없음 등)도 여기서 강제합니다.
+ * 데이터 검증 (스킬·태그·클래스·상황·궁극기). 문제가 있으면 사람이 읽을 수 있는 오류 목록을 돌려줍니다.
+ * 출정 규칙과 형태 사다리는 core/expedition/data.ts의 validateExpedition이 검증합니다 (v2, 2026-12-07).
  */
 export function validateGameData(raw: RawGameData): string[] {
   const errors: string[] = [];
@@ -21,28 +18,10 @@ export function validateGameData(raw: RawGameData): string[] {
     }
   };
   checkUnique('태그', raw.tags.map((t) => t.id));
-  checkUnique('그룹', raw.slots.groups.map((g) => g.id));
-  checkUnique('부위', raw.slots.slots.map((s) => s.id));
   checkUnique('스킬', raw.skills.map((s) => s.id));
-  checkUnique('아이템', raw.items.map((i) => i.id));
-  checkUnique('세트', raw.sets.map((s) => s.id));
-  checkUnique('빌드', raw.balance.builds.map((b) => b.id));
 
-  const groups = new Map(raw.slots.groups.map((g) => [g.id, g]));
   const skills = new Map(raw.skills.map((s) => [s.id, s]));
-  const sets = new Map(raw.sets.map((s) => [s.id, s]));
-  const items = new Map(raw.items.map((i) => [i.id, i]));
   const tags = new Set(raw.tags.map((t) => t.id));
-  /** slotType → 그룹 */
-  const slotTypeGroup = new Map<string, string>();
-
-  // 부위
-  for (const slot of raw.slots.slots) {
-    if (!groups.has(slot.group)) err(`부위 ${slot.id}: 알 수 없는 그룹 ${slot.group}`);
-    const prev = slotTypeGroup.get(slot.slotType);
-    if (prev && prev !== slot.group) err(`slotType ${slot.slotType}가 여러 그룹에 걸쳐 있음`);
-    slotTypeGroup.set(slot.slotType, slot.group);
-  }
 
   // 스킬
   for (const skill of raw.skills) {
@@ -102,264 +81,59 @@ export function validateGameData(raw: RawGameData): string[] {
     } else err(`스킬 ${skill.id}: 알 수 없는 runtime.kind ${(rt as { kind: string }).kind}`);
   }
 
-  // 수정자
-  const checkBehaviorType = (where: string, b: string): b is BehaviorType => {
-    if (!(b in BEHAVIORS)) {
-      err(`${where}: 알 수 없는 형태 변화 ${b}`);
-      return false;
-    }
-    return true;
-  };
-  const checkModifier = (where: string, m: ModifierDef) => {
-    if (m.kind === 'stat') {
-      const rule = STAT_RULES[m.stat as StatId];
-      if (!rule) return err(`${where}: 알 수 없는 능력치 ${m.stat}`);
-      if (!rule.ops.includes(m.op)) err(`${where}: ${m.stat}에는 ${m.op}를 쓸 수 없음 (허용: ${rule.ops.join(', ')})`);
-      if (rule.owner === 'character' && m.scope !== 'global') err(`${where}: 캐릭터 능력치 ${m.stat}는 global만 가능`);
-      if (m.op === 'percent' && rule.percentMode === 'speed' && !(m.value > 0)) {
-        err(`${where}: ${m.stat} 속도 %는 0보다 커야 함`);
-      }
-      if (m.condition) checkBehaviorType(where, m.condition.hasBehavior);
-    } else if (m.kind === 'behavior') {
-      if (checkBehaviorType(where, m.behavior)) {
-        const required = Object.keys(BEHAVIORS[m.behavior].params);
-        for (const p of required) if (typeof m.params[p] !== 'number') err(`${where}: ${m.behavior}.${p} 파라미터 없음`);
-        for (const p of Object.keys(m.params)) if (!required.includes(p)) err(`${where}: ${m.behavior}에 없는 파라미터 ${p}`);
-      }
-    } else if (m.kind === 'behaviorParam') {
-      if (checkBehaviorType(where, m.behavior) && !(m.param in BEHAVIORS[m.behavior].params)) {
-        err(`${where}: ${m.behavior}에 없는 파라미터 ${m.param}`);
-      }
-    } else {
-      return err(`${where}: 알 수 없는 수정자 종류 ${(m as { kind: string }).kind}`);
-    }
-    // 대상 확인
-    if (m.scope === 'global' && m.target !== undefined) err(`${where}: global 수정자에는 target이 없어야 함`);
-    if (m.scope === 'tag' && !tags.has(m.target ?? '')) err(`${where}: 알 수 없는 태그 ${m.target}`);
-    if (m.scope === 'skill' && !skills.has(m.target ?? '')) err(`${where}: 알 수 없는 스킬 ${m.target}`);
-  };
-
-  // 아이템
-  for (const item of raw.items) {
-    const where = `아이템 ${item.id}`;
-    const groupId = slotTypeGroup.get(item.slotType);
-    if (!groupId) err(`${where}: 알 수 없는 slotType ${item.slotType}`);
-    item.modifiers.forEach((m, i) => checkModifier(`${where} 수정자[${i}]`, m));
-    if (item.direction && !skills.has(item.direction.skillId)) err(`${where}: direction의 스킬 ${item.direction.skillId} 없음`);
-    // 대신하는 예전 아이템은 지금 데이터에 없어야 하고, 두 아이템이 같은 예전 아이템을 대신하면 안 됨
-    for (const old of item.replaces ?? []) {
-      if (items.has(old)) err(`${where}: replaces의 ${old}가 아직 있는 아이템임`);
-      if (raw.items.some((o) => o !== item && o.replaces?.includes(old))) err(`${where}: ${old}를 다른 아이템도 대신함`);
-    }
-    if (item.setId) {
-      const set = sets.get(item.setId);
-      if (!set) err(`${where}: 알 수 없는 세트 ${item.setId}`);
-      else if (groupId && set.group !== groupId) err(`${where}: 세트 ${set.id}(${set.group})와 부위 그룹(${groupId})이 다름`);
-      // 기획 규칙: 세트 1피스는 기본 능력치(깡옵션)만
-      if (item.modifiers.some((m) => m.kind !== 'stat' || m.scope !== 'global' || m.op !== 'flat')) {
-        err(`${where}: 세트 장비 단품에는 global 고정값(깡옵션)만 붙일 수 있음`);
-      }
-    }
-  }
-
-  validateWeaponRoles(raw, err);
-  validateUltimates(raw, err);
-
-  // 등급 (data/grades.json)
-  const gf = raw.grades;
-  const breakthroughCount = gf.grades.filter((g, i) => i > 0 && g.breakthrough).length;
-  checkUnique('등급', gf.grades.map((g) => g.id));
-  if (gf.grades.length < 2) err('등급: 2개 이상 필요함');
-  if (gf.grades[0] && (gf.grades[0].breakthrough || gf.grades[0].attack !== 0)) err('등급: 첫 등급(일반)은 돌파가 아니고 attack 0이어야 함');
-  gf.grades.forEach((g, i) => {
-    if (!/^#[0-9a-fA-F]{6}$/.test(g.color)) err(`등급 ${g.id}: color는 #rrggbb`);
-    if (i > 0 && !(g.attack > gf.grades[i - 1]!.attack)) err(`등급 ${g.id}: attack은 앞 등급보다 커야 함`);
-  });
-  const aw = gf.awakening;
-  if (!aw || !(aw.share >= 0 && aw.share < 1)) err('등급: awakening.share는 0 이상 1 미만');
-  for (const pair of aw?.pairs ?? []) {
-    if (pair.slotGroups.length < 2) err(`각성 묶음 ${pair.id}: 그룹이 2개 이상이어야 함`);
-    for (const gid of pair.slotGroups) {
-      const g = raw.slots.groups.find((x) => x.id === gid);
-      if (!g) err(`각성 묶음 ${pair.id}: 알 수 없는 장비 그룹 ${gid}`);
-      else if (gid === MODULE_GROUP || g.setTiers.length > 0) err(`각성 묶음 ${pair.id}: ${gid}는 모듈이나 세트 그룹이라 묶음에 넣을 수 없음 (세트는 세트 피스로 각성)`);
-    }
-  }
-  if (!(gf.stepGain > 1) || !(gf.breakthroughGain > 1) || !(gf.stepGainRange[0] < gf.stepGainRange[1])) err('등급: stepGain·breakthroughGain > 1, stepGainRange [최소, 최대]');
-  /** 돌파 수정자: 단계 수가 돌파 등급 수 이하, 능력치·형태 변화 파라미터만 (새 형태 변화는 붙이지 않음) */
-  const checkBreakthrough = (where: string, levels: ModifierDef[][]) => {
-    if (levels.length > breakthroughCount) err(`${where}: 돌파 단계 ${levels.length}개 > 돌파 등급 ${breakthroughCount}개`);
-    levels.forEach((mods, i) =>
-      mods.forEach((m, j) => {
-        const w = `${where} 돌파 ${i + 1}[${j}]`;
-        checkModifier(w, m);
-        if (m.kind === 'behavior') err(`${w}: 돌파에는 새 형태 변화를 붙일 수 없음 (능력치·형태 변화 파라미터만)`);
-        if (m.kind === 'stat' && m.stat === 'attack') err(`${w}: 공격력은 등급 attack으로 오름 (돌파에 넣지 않음)`);
-      }),
-    );
-  };
-  for (const item of raw.items) if (item.breakthrough) checkBreakthrough(`아이템 ${item.id}`, item.breakthrough);
-  // 모듈: 등급마다 수치 배율(1부터 커짐), 모듈은 모듈 부위(그룹 module)에만, 세트·방향·돌파 없음, 유틸리티 능력치는 global만
-  const ms = gf.moduleScale;
-  if (!(Array.isArray(ms) && ms.length === gf.grades.length && ms[0] === 1 && ms.every((x, i) => i === 0 || x > ms[i - 1]!))) err(`등급: moduleScale은 등급 수(${gf.grades.length})만큼, 1부터 커지는 수`);
-  const moduleSlotTypes = new Set(raw.slots.slots.filter((s) => s.group === MODULE_GROUP).map((s) => s.slotType));
-  for (const item of raw.items) {
-    const w = `아이템 ${item.id}`;
-    const inModuleSlot = moduleSlotTypes.has(item.slotType);
-    if (!!item.module !== inModuleSlot) err(`${w}: 모듈(module)은 모듈 부위에만, 모듈 부위에는 모듈만`);
-    if (item.module) {
-      if (!['fire', 'guard', 'farm'].includes(item.module.kind)) err(`${w}: module.kind는 fire·guard·farm`);
-      // 모듈 하나에 효과 하나 (모듈마다 개성이 뚜렷하게, 2026-12-04)
-      if (item.modifiers.length !== 1) err(`${w}: 모듈은 효과(modifiers) 하나만`);
-      if (item.setId || item.direction || item.breakthrough) err(`${w}: 모듈에는 세트·강화 방향·돌파가 없음`);
-    }
-  }
-  for (const set of raw.sets) {
-    for (const [tier, levels] of Object.entries(set.breakthrough ?? {})) {
-      if (!set.tiers[tier]) err(`세트 ${set.id}: breakthrough의 ${tier}피스 단계가 tiers에 없음`);
-      checkBreakthrough(`세트 ${set.id} ${tier}피스`, levels);
-    }
-  }
-
-  // 세트
-  for (const set of raw.sets) {
-    const where = `세트 ${set.id}`;
-    const group = groups.get(set.group);
-    if (!group) {
-      err(`${where}: 알 수 없는 그룹 ${set.group}`);
-      continue;
-    }
-    if (group.setTiers.length === 0) err(`${where}: 그룹 ${group.id}는 세트를 가질 수 없음`);
-    for (const [tier, mods] of Object.entries(set.tiers)) {
-      if (!group.setTiers.includes(Number(tier))) err(`${where}: ${group.id} 그룹에 없는 단계 ${tier}`);
-      mods.forEach((m, i) => checkModifier(`${where} ${tier}피스[${i}]`, m));
-    }
-    // 기획 규칙: 마지막 단계 전까지는 능력치 변화만, 마지막 단계(그룹 최대 피스)에는 눈에 보이는 형태 변화 필수
-    const finalTier = Math.max(0, ...group.setTiers);
-    for (const [tier, tierMods] of Object.entries(set.tiers)) {
-      if (Number(tier) < finalTier && tierMods.some((m) => m.kind !== 'stat')) {
-        err(`${where} ${tier}피스: 마지막 단계(${finalTier}피스) 전에는 능력치 변화만 넣을 수 있음`);
-      }
-    }
-    if (finalTier > 0 && !(set.tiers[String(finalTier)] ?? []).some((m) => m.kind === 'behavior')) {
-      err(`${where} ${finalTier}피스: 마지막 단계에는 형태 변화 부여가 최소 1개 필요함`);
-    }
-    const pieces = raw.items.filter((i) => i.setId === set.id).length;
-    const maxTier = Math.max(0, ...Object.keys(set.tiers).map(Number));
-    if (pieces < maxTier) err(`${where}: 피스 ${pieces}개로는 ${maxTier}피스 효과를 받을 수 없음`);
-
-    // 특화 구분자: 스킬 특화 세트의 스킬 전용 효과는 모두 그 스킬 대상, 태그 계열 세트는 그 태그와 범용 효과만
-    const mods = Object.values(set.tiers).flat();
-    const focus = set.focus as SetDef['focus'] | undefined;
-    if (!focus) {
-      err(`${where}: 특화 구분자(focus)가 없음`);
-    } else if (focus.scope === 'skill') {
-      if (!skills.has(focus.target)) err(`${where}: focus의 스킬 ${focus.target} 없음`);
-      if (mods.some((m) => m.scope === 'skill' && m.target !== focus.target)) {
-        err(`${where}: ${focus.target} 특화 세트에 다른 스킬 대상 효과가 있음`);
-      }
-    } else if (focus.scope === 'tag') {
-      if (!tags.has(focus.target)) err(`${where}: focus의 태그 ${focus.target} 없음`);
-      if (mods.some((m) => m.scope === 'skill' || (m.scope === 'tag' && m.target !== focus.target))) {
-        err(`${where}: ${focus.target} 계열 세트에는 그 태그와 범용 효과만 넣을 수 있음`);
-      }
-    } else if (focus.scope === 'scenario') {
-      if (!raw.scenarios.scenarios.some((sc) => sc.id === focus.target)) err(`${where}: focus의 상황 ${focus.target} 없음`);
-      if (!focus.label) err(`${where}: 상황 특화 세트에는 안내 이름(label)이 필요함`);
-      if (mods.some((m) => m.scope !== 'global')) err(`${where}: 상황 특화 세트에는 범용 효과만 넣을 수 있음`);
-    } else {
-      err(`${where}: focus.scope는 skill, tag, scenario 중 하나`);
-    }
-  }
-
-  // 그룹의 세트 단계가 부위 수를 넘지 않아야 함
-  for (const group of raw.slots.groups) {
-    const slotCount = raw.slots.slots.filter((s) => s.group === group.id).length;
-    const maxTier = Math.max(0, ...group.setTiers);
-    if (maxTier > slotCount) err(`그룹 ${group.id}: 부위가 ${slotCount}개인데 ${maxTier}피스 단계가 있음`);
-  }
-
   // 클래스와 상황
   for (const id of raw.classDef.skills) if (!skills.has(id)) err(`클래스 ${raw.classDef.id}: 알 수 없는 스킬 ${id}`);
   const scenarioIds = new Set(raw.scenarios.scenarios.map((s) => s.id));
   if (!scenarioIds.has(raw.scenarios.combatPowerScenario)) err(`전투력 상황 ${raw.scenarios.combatPowerScenario} 없음`);
   for (const s of raw.scenarios.scenarios) if (!(s.targets >= 1)) err(`상황 ${s.id}: targets는 1 이상`);
 
-  // 밸런스 빌드
-  const slotIds = new Map(raw.slots.slots.map((s) => [s.id, s]));
-  const buildIds = new Set(raw.balance.builds.map((b) => b.id));
-  for (const build of raw.balance.builds) {
-    const where = `빌드 ${build.id}`;
-    if (build.extends && !buildIds.has(build.extends)) err(`${where}: extends 대상 ${build.extends} 없음`);
-    for (const [slotId, itemId] of Object.entries(build.loadout)) {
-      const slot = slotIds.get(slotId);
-      if (!slot) {
-        err(`${where}: 알 수 없는 부위 ${slotId}`);
-        continue;
-      }
-      if (itemId === null) continue;
-      const item = items.get(itemId);
-      if (!item) err(`${where}: 알 수 없는 아이템 ${itemId}`);
-      else if (item.slotType !== slot.slotType) err(`${where}: ${itemId}는 ${slotId} 부위에 낄 수 없음`);
-    }
-  }
-  const checkBuildRef = (where: string, id: string) => {
-    if (!buildIds.has(id)) err(`${where}: 알 수 없는 빌드 ${id}`);
-  };
-  const roleIds = new Set(raw.balance.roles.map((r) => r.id));
-  for (const role of raw.balance.roles) {
-    if (!scenarioIds.has(role.primaryScenario)) err(`역할 ${role.id}: 알 수 없는 상황 ${role.primaryScenario}`);
-  }
-  const rules = raw.balance.setupRules;
-  for (const side of [rules.boss, rules.farm]) {
-    if (!scenarioIds.has(side.scenario)) err(`setupRules: 알 수 없는 상황 ${side.scenario}`);
-    if (!roleIds.has(side.role)) err(`setupRules: 알 수 없는 역할 ${side.role}`);
-  }
-  if (rules.boss.scenario === rules.farm.scenario) err('setupRules: 보스와 파밍 상황이 같음');
-  for (const [k, r] of Object.entries(rules.crossRatio)) if (!(r.length === 2 && r[0] <= r[1])) err(`setupRules.crossRatio.${k}는 [최소, 최대] 형식이어야 함`);
-  if (!(rules.mixedRatio.length === 2 && rules.mixedRatio[0] <= rules.mixedRatio[1])) err('setupRules.mixedRatio는 [최소, 최대] 형식이어야 함');
-  if (rules.accessorySwap && !(rules.accessorySwap.length === 2 && rules.accessorySwap[0] <= rules.accessorySwap[1])) err('setupRules.accessorySwap은 [최소, 최대] 형식이어야 함');
-  if (!(rules.roleTilt >= 0 && rules.roleTilt < 1)) err('setupRules.roleTilt는 0 이상 1 미만');
-  for (const s of raw.balance.skills) {
-    if (!skills.has(s.skillId)) err(`balance.skills: 알 수 없는 스킬 ${s.skillId}`);
-    if (!roleIds.has(s.role)) err(`balance.skills ${s.skillId}: 알 수 없는 역할 ${s.role}`);
-    [s.aa, s.bb, s.ab, s.ba].forEach((id) => checkBuildRef(`balance.skills ${s.skillId}`, id));
-  }
-  for (const [key, range] of Object.entries(raw.balance.stepGainRanges)) {
-    if (!(range.length === 2 && range[0] <= range[1])) err(`stepGainRanges.${key}: [최소, 최대] 형식이어야 함`);
-  }
-  for (const p of raw.balance.progressions) {
-    if (!roleIds.has(p.role)) err(`progression ${p.name}: 알 수 없는 역할 ${p.role}`);
-    for (const step of p.steps) {
-      checkBuildRef(`progression ${p.name}`, step.build);
-      if (step.gain && !(step.gain in raw.balance.stepGainRanges)) {
-        err(`progression ${p.name}: stepGainRanges에 없는 단계 ${step.gain}`);
-      }
-    }
-  }
-
+  validateUltimates(raw, err);
   return errors;
 }
 
-/** 무기/보조무기 부위의 slotType */
-export const WEAPON_SLOT_TYPE = 'weapon';
-export const SUBWEAPON_SLOT_TYPE = 'subweapon';
-
-/** 보조무기 수정자가 어떤 형태 변화에 걸려 있는지 (없으면 undefined) */
-function conditionalBehavior(m: ModifierDef): BehaviorType | undefined {
-  if (m.kind === 'behaviorParam') return m.behavior;
-  if (m.kind === 'stat') return m.condition?.hasBehavior;
-  return undefined;
+/** 수정자 대상 확인에 쓰는 이름들. allowMain이면 스킬 대상 '$main'(출정의 주력 스킬)을 허용 */
+export interface ModifierContext {
+  tags: ReadonlySet<string>;
+  skills: ReadonlySet<string>;
+  allowMain?: boolean;
 }
 
-/**
- * 무기/보조무기 역할 규칙.
- * - 무기: 강화 방향(skillId + a/b) 필수. 깡옵션(global 공격력 고정값), 그 스킬의 쿨타임 회복(%)과
- *   그 스킬의 형태 변화 부여 정확히 1개만 가질 수 있음 → 방향을 "정하는" 장비
- * - 보조무기: 강화 방향 필수. 형태 변화를 부여하지 않음. 그 스킬만 대상으로 하며,
- *   같은 방향 무기의 형태 변화에 걸린 조건부 강화가 최소 1개 있어야 함 → 방향을 "키우는" 장비
- * - 스킬 하나에 방향 a/b가 있으면 a무기, a보조, b무기, b보조가 각각 정확히 1개씩 있어야 함
- */
+/** 수정자 하나의 오류 (형태 변화 파라미터, 능력치별 허용 연산, 대상). 출정 규칙·형태 사다리 검증이 씀 */
+export function modifierErrors(where: string, m: ModifierDef, ctx: ModifierContext): string[] {
+  const errors: string[] = [];
+  const err = (msg: string) => errors.push(msg);
+  const checkBehaviorType = (b: string): b is BehaviorType => {
+    if (!(b in BEHAVIORS)) {
+      err(`${where}: 알 수 없는 형태 변화 ${b}`);
+      return false;
+    }
+    return true;
+  };
+  if (m.kind === 'stat') {
+    const rule = STAT_RULES[m.stat as StatId];
+    if (!rule) return [`${where}: 알 수 없는 능력치 ${m.stat}`];
+    if (!rule.ops.includes(m.op)) err(`${where}: ${m.stat}에는 ${m.op}를 쓸 수 없음 (허용: ${rule.ops.join(', ')})`);
+    if (rule.owner === 'character' && m.scope !== 'global') err(`${where}: 캐릭터 능력치 ${m.stat}는 global만 가능`);
+    if (m.op === 'percent' && rule.percentMode === 'speed' && !(m.value > 0)) err(`${where}: ${m.stat} 속도 %는 0보다 커야 함`);
+    if (m.op === 'mult' && !(m.value > 0)) err(`${where}: 배수는 0보다 커야 함`);
+    if (m.condition) checkBehaviorType(m.condition.hasBehavior);
+  } else if (m.kind === 'behavior') {
+    if (checkBehaviorType(m.behavior)) {
+      const required = Object.keys(BEHAVIORS[m.behavior].params);
+      for (const p of required) if (typeof m.params[p] !== 'number') err(`${where}: ${m.behavior}.${p} 파라미터 없음`);
+      for (const p of Object.keys(m.params)) if (!required.includes(p)) err(`${where}: ${m.behavior}에 없는 파라미터 ${p}`);
+    }
+  } else if (m.kind === 'behaviorParam') {
+    if (checkBehaviorType(m.behavior) && !(m.param in BEHAVIORS[m.behavior].params)) err(`${where}: ${m.behavior}에 없는 파라미터 ${m.param}`);
+  } else {
+    return [`${where}: 알 수 없는 수정자 종류 ${(m as { kind: string }).kind}`];
+  }
+  if (m.scope === 'global' && m.target !== undefined) err(`${where}: global 수정자에는 target이 없어야 함`);
+  if (m.scope === 'tag' && !ctx.tags.has(m.target ?? '')) err(`${where}: 알 수 없는 태그 ${m.target}`);
+  if (m.scope === 'skill' && !ctx.skills.has(m.target ?? '') && !(ctx.allowMain && m.target === '$main')) err(`${where}: 알 수 없는 스킬 ${m.target}`);
+  return errors;
+}
+
 /**
  * 궁극기 규칙: 무기의 스킬·방향마다 정확히 하나. a 방향은 단일(single), b 방향은 다수(multi).
  * 기본 궁극기는 하나이고, a/b 궁극기가 기본보다 minAdvantage배 이상 강해야 함.
@@ -457,88 +231,24 @@ function validateUltimates(raw: RawGameData, err: (msg: string) => void): void {
   else {
     checkCore(u.base, `기본 궁극기 ${u.base.id}`);
     if (!(u.base.burstSeconds > 0)) err('기본 궁극기 burstSeconds는 0보다 커야 함');
+    if (!(u.invulnAfter >= 0)) err('ultimates.invulnAfter는 0 이상');
     if (!(u.minAdvantage >= 1)) err('ultimates.minAdvantage는 1 이상');
     else if (u.burstSeconds < u.base.burstSeconds * u.minAdvantage)
       err(`a/b 궁극기 피해(전투력 × ${u.burstSeconds})가 기본 궁극기(× ${u.base.burstSeconds})의 ${u.minAdvantage}배 미만`);
     if (u.ultimates.some((x) => x.id === u.base.id)) err(`기본 궁극기 ID ${u.base.id}가 a/b 궁극기와 겹침`);
   }
   if (!(Number.isInteger(u.multiTargets) && u.multiTargets >= 1)) err('ultimates.multiTargets는 1 이상의 정수');
-  const directions = new Set(raw.items.filter((i) => i.slotType === WEAPON_SLOT_TYPE && i.direction).map((i) => `${i.direction!.skillId}/${i.direction!.dir}`));
+  // 클래스의 스킬마다 a/b 방향 궁극기가 하나씩 (형태 사다리 극의)
+  const directions = new Set(raw.classDef.skills.flatMap((id) => [`${id}/a`, `${id}/b`]));
   const seen = new Set<string>();
   for (const ult of u.ultimates) {
     const key = `${ult.skillId}/${ult.dir}`;
     const where = `궁극기 ${ult.id}`;
-    if (!directions.has(key)) err(`${where}: ${key} 방향의 무기가 없음`);
+    if (!directions.has(key)) err(`${where}: 클래스에 없는 스킬·방향 ${key}`);
     if (seen.has(key)) err(`${where}: ${key} 방향의 궁극기가 둘 이상`);
     seen.add(key);
     if (ult.type !== (ult.dir === 'a' ? 'single' : 'multi')) err(`${where}: a 방향은 single, b 방향은 multi여야 함`);
     checkCore(ult, where);
   }
-  for (const key of directions) if (!seen.has(key)) err(`${key} 방향 무기의 궁극기가 없음`);
-}
-
-function validateWeaponRoles(raw: RawGameData, err: (msg: string) => void): void {
-  type Key = string; // `${skillId}/${dir}`
-  const weapons = new Map<Key, ItemDef[]>();
-  const subweapons = new Map<Key, ItemDef[]>();
-  const push = (map: Map<Key, ItemDef[]>, key: Key, item: ItemDef) => map.set(key, [...(map.get(key) ?? []), item]);
-
-  for (const item of raw.items) {
-    const isWeapon = item.slotType === WEAPON_SLOT_TYPE;
-    const isSub = item.slotType === SUBWEAPON_SLOT_TYPE;
-    const where = `아이템 ${item.id}`;
-    if (!isWeapon && !isSub) {
-      if (item.direction) err(`${where}: 강화 방향(direction)은 무기/보조무기에만 붙일 수 있음`);
-      continue;
-    }
-    if (!item.direction) {
-      err(`${where}: ${isWeapon ? '무기' : '보조무기'}에는 강화 방향(direction)이 필요함`);
-      continue;
-    }
-    const { skillId, dir } = item.direction;
-    const key = `${skillId}/${dir}`;
-    const forOtherSkill = item.modifiers.filter((m) => m.scope !== 'global' && m.target !== skillId);
-    if (forOtherSkill.length > 0) err(`${where}: 강화 방향의 스킬(${skillId}) 외의 대상을 가진 효과가 있음`);
-
-    if (isWeapon) {
-      push(weapons, key, item);
-      const grants = item.modifiers.filter((m) => m.kind === 'behavior');
-      if (grants.length !== 1) err(`${where}: 무기는 형태 변화 부여를 정확히 1개 가져야 함 (현재 ${grants.length}개)`);
-      const others = item.modifiers.filter(
-        (m) =>
-          m.kind !== 'behavior' &&
-          !(m.kind === 'stat' && m.stat === 'attack' && m.op === 'flat') &&
-          !(m.kind === 'stat' && m.stat === 'cooldown' && m.op === 'percent' && m.scope === 'skill' && m.target === skillId),
-      );
-      if (others.length > 0) err(`${where}: 무기에는 깡옵션, 그 스킬의 쿨타임 회복, 형태 변화 부여만 붙일 수 있음`);
-    } else {
-      push(subweapons, key, item);
-      if (item.modifiers.some((m) => m.kind === 'behavior')) err(`${where}: 보조무기는 형태 변화를 부여할 수 없음`);
-    }
-  }
-
-  const skillIds = new Set([...weapons.keys(), ...subweapons.keys()].map((k) => k.split('/')[0]!));
-  for (const skillId of skillIds) {
-    for (const dir of ['a', 'b']) {
-      const key = `${skillId}/${dir}`;
-      const ws = weapons.get(key) ?? [];
-      const ss = subweapons.get(key) ?? [];
-      if (ws.length !== 1) err(`${skillId}: ${dir}방향 무기는 정확히 1개여야 함 (현재 ${ws.length}개)`);
-      if (ss.length !== 1) err(`${skillId}: ${dir}방향 보조무기는 정확히 1개여야 함 (현재 ${ss.length}개)`);
-      const weapon = ws[0];
-      const grant = weapon?.modifiers.find((m) => m.kind === 'behavior');
-      for (const sub of ss) {
-        if (!grant || grant.kind !== 'behavior') continue;
-        const linked = sub.modifiers.filter((m) => conditionalBehavior(m) === grant.behavior);
-        if (linked.length === 0) {
-          err(`아이템 ${sub.id}: 같은 방향 무기(${weapon!.id})의 형태 변화 ${grant.behavior}에 걸린 조건부 강화가 없음`);
-        }
-        const wrong = sub.modifiers.filter((m) => {
-          const b = conditionalBehavior(m);
-          return b !== undefined && b !== grant.behavior;
-        });
-        if (wrong.length > 0) err(`아이템 ${sub.id}: 같은 방향 무기의 형태 변화(${grant.behavior})가 아닌 조건이 걸려 있음`);
-      }
-    }
-  }
+  for (const key of directions) if (!seen.has(key)) err(`${key} 방향의 궁극기가 없음`);
 }

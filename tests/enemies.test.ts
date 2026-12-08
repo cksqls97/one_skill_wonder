@@ -1,25 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate } from '../src/core/combat/evaluate';
-import { loadGameData, resolveBuild } from '../src/core/data/gameData';
-import { rawGameData } from '../src/core/data/rawData';
-import { uniformGrades, withModules } from '../src/core/items/loadout';
-import { duelBoss, sweepGroups } from '../src/core/loot/dungeons';
-import { dungeonsFile as f } from '../src/core/loot/rawDungeons';
-import { seededRng } from '../src/core/loot/simulate';
+import { expeditionFile } from '../src/core/expedition/raw';
 import { enemyTypes, sandboxConfig, validateSandboxConfig, type EnemyAttackDef } from '../src/game/sim/config';
-import { SkillController } from '../src/game/sim/controller';
-import { DungeonRun } from '../src/game/sim/dungeonRun';
-import { combatMovementInput, dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
+import { dodgeThreatInput } from '../src/game/sim/movement';
 import { World } from '../src/game/sim/world';
 import { missingEnemyArt } from '../src/game/scenes/visuals';
 
-/** 단계마다 다른 적 (2026-12-04): 적 종류 데이터, 공격 부품, 단계별 자동 플레이 */
-const data = loadGameData(rawGameData);
+/** 적 종류 데이터와 공격 부품 (data/enemies.json, v2 출정은 축척 단계 잡몹·관문 보스로 씀) */
 const DT = 1 / 60;
 const idle = { moveX: 0, moveY: 0 };
-const alley = f.dungeons.find((d) => d.kind === 'sweep')!;
-const rooftop = f.dungeons.find((d) => d.kind === 'duel')!;
-const stage = (n: number) => f.difficulties[n - 1]!;
 
 /** 적 하나와 플레이어만 있는 월드 (적은 움직이지 않음) */
 function arena(type: string, dist = 120) {
@@ -50,22 +38,9 @@ describe('적 종류 데이터', () => {
     expect(validateSandboxConfig(sandboxConfig)).toEqual([]);
   });
 
-  it('결투 보스 8종·소탕 잡몹 16종이 단계마다 모두 다름 (예전 1단계 적은 훈련장에만)', () => {
-    const bosses = f.difficulties.map((d) => duelBoss(f, rooftop.duel, d).sprite);
-    expect(new Set(bosses).size).toBe(f.difficulties.length);
-    expect(bosses).not.toContain('boss');
-    for (const b of bosses) expect(enemyTypes[b]?.boss).toBe(true);
-    const mobs = f.difficulties.flatMap((d) => sweepGroups(f, alley.sweep, d).map((g) => g.sprite));
-    expect(new Set(mobs).size).toBe(f.difficulties.length * 2);
-    expect(mobs).not.toContain('melee');
-    for (const m of mobs) expect(enemyTypes[m] && !enemyTypes[m]!.boss).toBe(true);
-  });
-
-  it('보스 체력은 모두 같고(단계 배율이 강도), 잡몹 무게 평균 체력은 1단계와 ±15% 안 (처치 속도 유지)', () => {
-    for (const d of f.difficulties) expect(duelBoss(f, rooftop.duel, d).hp).toBe(rooftop.duel.boss.hp);
-    const avg = (gs: { weight: number; hp: number }[]) => gs.reduce((a, g) => a + g.weight * g.hp, 0) / gs.reduce((a, g) => a + g.weight, 0);
-    const base = avg(alley.sweep.groups);
-    for (const d of f.difficulties) expect(Math.abs(avg(sweepGroups(f, alley.sweep, d)) / base - 1)).toBeLessThanOrEqual(0.15);
+  it('출정의 관문 보스는 모두 보스 종류, 축척 단계 잡몹은 모두 잡몹 종류', () => {
+    for (const b of expeditionFile.gate.bosses) expect(enemyTypes[b.sprite]?.boss, b.sprite).toBe(true);
+    for (const sc of expeditionFile.scales) for (const m of sc.mobs) expect(enemyTypes[m.sprite] && !enemyTypes[m.sprite]!.boss, m.sprite).toBe(true);
   });
 
   it('모든 적 종류에 그림(걷기·공격 시트)이 있음 (임시 그림 없음)', () => {
@@ -232,39 +207,4 @@ describe('공격 부품', () => {
     e.hp = e.maxHp * 0.3;
     expect(world.speedBoost(e)).toBeGreaterThan(before);
   });
-});
-
-/** 한 판 자동 플레이 (조심하는 플레이어: 피하는 중에는 스킬을 참음) */
-function play(d: (typeof f.dungeons)[number], n: number, build: string, dodge: boolean, seconds: number) {
-  const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
-  const run = new DungeonRun(data, f, d, stage(n), seededRng(5));
-  run.start(world);
-  const c = new SkillController(data);
-  c.setEvaluation(evaluate(data, withModules(data, resolveBuild(data, build)), uniformGrades(data, n)));
-  for (let t = 0; t < seconds && !run.finished; t += DT) {
-    const dg = dodge ? dodgeThreatInput(world, (a) => c.dodge(world, a)) : null;
-    if (!dodge || !holdAutoCast(world, !!dg, build.includes('_dash_'))) c.autoCast(world);
-    world.update(DT, dg ?? combatMovementInput(world, sandboxConfig.combatMovement));
-    c.tick(world, DT);
-    run.update(world, DT);
-    world.drainDamageEvents();
-  }
-  return { world, run };
-}
-
-describe('단계별 적 자동 플레이 (상한 등급 장비)', () => {
-  const duelKeys = ['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic'];
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('결투 %i단계 보스: 보스 세팅 7개가 피하며 싸우면 제한 시간 안에 쓰러뜨림', (n) => {
-    for (const k of duelKeys) {
-      const r = play(rooftop, n, `build_${k}_final_aa`, true, 125);
-      expect([k, r.world.player.dead, r.run.cleared]).toEqual([k, false, true]);
-    }
-  }, 60000);
-
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('소탕전 %i단계 잡몹: 파밍 세팅 7개가 손 없이 버티고 완료', (n) => {
-    for (const k of duelKeys) {
-      const r = play(alley, n, `build_${k}_final_bb`, false, 61);
-      expect([k, r.world.player.dead, r.run.cleared]).toEqual([k, false, true]);
-    }
-  }, 60000);
 });

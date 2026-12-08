@@ -8,15 +8,76 @@
     "speed": 220
   },
   "threat": {
-    "_comment": "적의 위협 (개편 4단계). playerHp 판마다 가득 차서 시작, 판 안 회복은 생존 모듈 흡혈뿐. 흡혈: 준 피해만큼 회복, 회복(최대 체력 비율) = 피해 ÷ 전투력(보스전 평균 DPS) × 흡혈 비율 (보스를 평소 화력으로 때리면 초당 최대 체력 × 흡혈 비율). lifestealCap: 초당 회복 상한 = 그 기준의 이 배수 (여러 마리를 동시에 벨 때), 상한 몫은 lifestealBank초만큼 모아 둠(쿨타임 긴 한 방이 한꺼번에 회복). hitInvuln: 맞은 뒤 잠깐 무적(초). minDamageTaken: 생존 모듈로 받는 피해를 줄여도 이 배율 아래로는 안 줄어듦. maxMobAttackers: 동시에 공격(예고) 중일 수 있는 잡몹 수. dodge: 구르기 이동 거리(px)·시간·무적·재사용(초), 시전 중에도 쓰고 그 시전은 끊김. 피격이상(2026-12-04): 공격의 knockdown초 동안 쓰러짐(움직임·스킬 불가, 무적). wakeUp: 쓰러진 동안 구르기 키로 기상기(바로 일어나 짧게 구르고 잠깐 무적), 쿨타임 = 구르기 × cooldownScale. 이동기 모듈(구르기 재사용·무적)은 구르기와 기상기 모두에. 적 종류별 공격은 data/enemies.json(아래 형식, 그 파일 _comment에 부품 설명). shape circle(anchor 지점 원)·cone(적 앞 부채꼴)·line(적에서 플레이어 쪽 직선)·ring(적 둘레 고리), anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger: 이 거리 안이면 공격 시작, windup 예고 시간(초, 0.6 이상), damage 체력 피해, cooldown 다음 공격까지(초), minPhase 보스 단계(0부터) 이상에서만, repeat 같은 공격을 예고 시간 간격으로 반복, lunge 판정 순간 적이 직선 끝까지 돌진. specialAttacks: 평소 공격 순번에 들어가지 않고 던전 기믹이 부르는 공격(data/dungeons.json gimmicks의 failAttack, 키 = 공격 ID), 형식은 attacks와 같음",
+    "_comment": "적의 위협 (개편 4단계). playerHp 판마다 가득 차서 시작, 판 안 회복은 생존 모듈 흡혈뿐. 흡혈: 준 피해만큼 회복, 회복(최대 체력 비율) = 피해 ÷ 전투력(보스전 평균 DPS) × 흡혈 비율 (보스를 평소 화력으로 때리면 초당 최대 체력 × 흡혈 비율). lifestealCap: 초당 회복 상한 = 그 기준의 이 배수 (여러 마리를 동시에 벨 때), 상한 몫은 lifestealBank초만큼 모아 둠(쿨타임 긴 한 방이 한꺼번에 회복). hitInvuln: 맞은 뒤 잠깐 무적(초). minDamageTaken: 생존 모듈로 받는 피해를 줄여도 이 배율 아래로는 안 줄어듦. maxMobAttackers: 동시에 공격(예고) 중일 수 있는 잡몹 수. dodge: 구르기 이동 거리(px)·시간·무적·재사용(초), 시전 중에도 쓰고 그 시전은 끊김. 피격이상(2026-12-04): 공격의 knockdown초 동안 쓰러짐(움직임·스킬 불가, 무적). wakeUp: 쓰러진 동안 구르기 키로 기상기(바로 일어나 짧게 구르고 잠깐 무적), 쿨타임 = 구르기 × cooldownScale. 이동기 모듈(구르기 재사용·무적)은 구르기와 기상기 모두에. 적 종류별 공격은 data/enemies.json(아래 형식, 그 파일 _comment에 부품 설명). shape circle(anchor 지점 원)·cone(적 앞 부채꼴)·line(적에서 플레이어 쪽 직선)·ring(적 둘레 고리), anchor player(예고 시작 때 플레이어 자리)·self(적 자리), trigger: 이 거리 안이면 공격 시작, windup 예고 시간(초, 0.6 이상), damage 체력 피해, cooldown 다음 공격까지(초), minPhase 보스 단계(0부터) 이상에서만, repeat 같은 공격을 예고 시간 간격으로 반복, lunge 판정 순간 적이 직선 끝까지 돌진. specialAttacks: 평소 공격 순번에 들어가지 않는 공격(v1 던전 기믹의 폭주 일격, v2 정예 특성이 덧붙이는 공격 elite_*: data/expedition.json elites.affixes, 키 = 공격 ID), 형식은 attacks와 같음",
     "playerHp": 100,
-    "hitInvuln": 0.35, "minDamageTaken": 0.4, "lifestealCap": 2, "lifestealBank": 3,
+    "hitInvuln": 0.35,
+    "minDamageTaken": 0.4,
+    "lifestealCap": 2,
+    "lifestealBank": 3,
     "maxMobAttackers": 2,
     "minWindup": 0.6,
-    "dodge": { "distance": 80, "duration": 0.3, "invuln": 0.25, "cooldown": 1 },
-    "wakeUp": { "cooldownScale": 5, "invuln": 0.4, "distance": 45, "duration": 0.2 },
+    "dodge": {
+      "distance": 80,
+      "duration": 0.3,
+      "invuln": 0.25,
+      "cooldown": 1
+    },
+    "wakeUp": {
+      "cooldownScale": 5,
+      "invuln": 0.4,
+      "distance": 45,
+      "duration": 0.2
+    },
     "specialAttacks": {
-      "boss_overload": { "id": "boss_overload", "name": "폭주 일격", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 1.5, "damage": 45, "cooldown": 3.5, "radius": 220, "knockdown": 1.5 }
+      "boss_overload": {
+        "id": "boss_overload",
+        "name": "폭주 일격",
+        "shape": "circle",
+        "anchor": "self",
+        "trigger": 9999,
+        "windup": 1.5,
+        "damage": 45,
+        "cooldown": 3.5,
+        "radius": 220,
+        "knockdown": 1.5
+      },
+      "elite_mortar": {
+        "id": "elite_mortar",
+        "name": "정예 포격",
+        "shape": "circle",
+        "anchor": "player",
+        "trigger": 320,
+        "windup": 1.0,
+        "damage": 5,
+        "cooldown": 4.5,
+        "radius": 44,
+        "volley": { "count": 4, "pattern": "random", "spread": 90, "interval": 0.18 }
+      },
+      "elite_nova": {
+        "id": "elite_nova",
+        "name": "정예 충격파",
+        "shape": "ring",
+        "anchor": "self",
+        "trigger": 150,
+        "windup": 0.9,
+        "damage": 7,
+        "cooldown": 4,
+        "radius": 150,
+        "inner": 40
+      },
+      "elite_charge": {
+        "id": "elite_charge",
+        "name": "정예 돌격",
+        "shape": "line",
+        "anchor": "self",
+        "trigger": 260,
+        "windup": 0.85,
+        "damage": 7,
+        "cooldown": 4.5,
+        "length": 260,
+        "width": 40,
+        "lunge": true
+      }
     }
   },
   "enemy": {
@@ -82,6 +143,18 @@
     "togglePanel": "P",
     "exitToHub": "ESC",
     "retryRun": "ENTER",
+    "buyKeys": [
+      "ONE",
+      "TWO",
+      "THREE",
+      "FOUR"
+    ],
+    "buyMaxModifier": "SHIFT",
+    "toggleAutoBuy": "F",
+    "_fusionComment": "융합 체험 훈련장 (2026-12-08): 융합 상대 바꾸기, 펌웨어 버전 바꾸기 (v1 → v최대 → v1)",
+    "fusionNext": "C",
+    "fusionVersion": "Z",
+    "fusionToggle": "O",
     "dodge": "SPACE",
     "toggleThreat": "H",
     "modeKeys": [
@@ -125,7 +198,7 @@
         {
           "name": "근접",
           "count": 3,
-          "hp": 5000000,
+          "hp": 50000000,
           "radius": 18,
           "stopDistance": 36,
           "sprite": "melee"
@@ -133,7 +206,7 @@
         {
           "name": "원거리",
           "count": 2,
-          "hp": 5000000,
+          "hp": 50000000,
           "radius": 16,
           "stopDistance": 170,
           "sprite": "ranged"
@@ -228,6 +301,7 @@
     "gale": "#b967ff",
     "nova": "#b78cff",
     "return_strike": "#6fffd0",
+    "fusion": "#c58bff",
     "afterimage": "#a0c4ff",
     "mark": "#ff5c8a",
     "duel_mark": "#ff2a3d",

@@ -3,7 +3,8 @@
 
 /** 강화 범위 3단계: 범용 → 태그 → 스킬 전용 */
 export type ModifierScope = 'global' | 'tag' | 'skill';
-export type ModifierOp = 'flat' | 'percent';
+/** flat 고정값, percent % (같은 능력치끼리 더함), mult 배수 (서로 곱함: 마일스톤·형태 단계·검혼 화력·정수, v2) */
+export type ModifierOp = 'flat' | 'percent' | 'mult';
 
 /** 캐릭터 능력치 (스킬과 무관하게 캐릭터에 붙는 값) */
 export type CharacterStatId = 'attack';
@@ -16,11 +17,10 @@ export type SkillStatId =
   | 'areaScale' // 사거리 배율
   | 'maxTargets'; // 타격 1회가 사거리 안에서 맞히는 최대 적 수 (다수기 규칙)
 /**
- * 유틸리티 능력치 (모듈의 생존·파밍 효과, 전투력과 무관하게 캐릭터 전체에 붙음, global만).
- * maxHp 최대 체력 %, damageTaken 받는 피해 %(음수 = 줄임), dodgeRecovery 구르기 재사용 회복 속도 %, dodgeInvuln 구르기 무적 시간(초, 고정값),
- * lifesteal 흡혈(적을 때리는 동안 초당 최대 체력 %), shardGain 조각 획득 %, targetDiscount 목표 세팅 승급 효율 %(승급 비용 ÷ (1 + 합), 2026-12-07 목표 드랍 보정에서 바뀜)
+ * 유틸리티 능력치 (전투력과 무관하게 캐릭터 전체에 붙음, global만): 최대 체력 %, 받는 피해 %(음수 = 줄임),
+ * 구르기 재사용 회복 속도 %, 구르기 무적 시간(초, 고정값), 흡혈(준 피해 비례).
  */
-export type UtilityStatId = 'maxHp' | 'damageTaken' | 'dodgeRecovery' | 'dodgeInvuln' | 'lifesteal' | 'shardGain' | 'targetDiscount';
+export type UtilityStatId = 'maxHp' | 'damageTaken' | 'dodgeRecovery' | 'dodgeInvuln' | 'lifesteal';
 export type StatId = CharacterStatId | SkillStatId | UtilityStatId;
 
 /** 형태 변화 종류. 각 종류는 독립 컴포넌트로 구현됩니다. */
@@ -50,7 +50,15 @@ export type BehaviorType =
   | 'nova'
   | 'return_strike'
   | 'afterimage'
-  | 'echo';
+  | 'echo'
+  | 'fusion_wave'
+  | 'fusion_whirl'
+  | 'fusion_iaido'
+  | 'fusion_dash'
+  | 'fusion_barrage'
+  | 'fusion_orbit'
+  | 'fusion_basic'
+  | 'fusion_chain';
 
 export interface ModifierCondition {
   /** 해당 형태 변화가 스킬에 붙어 있을 때만 적용 */
@@ -72,9 +80,10 @@ export interface StatModifierDef {
 /** 형태 변화 부여 */
 export interface BehaviorGrantDef {
   kind: 'behavior';
-  /** skill: 그 스킬에만, tag: 그 태그를 가진 모든 스킬에 */
-  scope: 'skill' | 'tag';
-  target: string;
+  /** skill: 그 스킬에만, tag: 그 태그를 가진 모든 스킬에, global: 모든 스킬에 (각인) */
+  scope: ModifierScope;
+  /** global이면 생략 */
+  target?: string;
   behavior: BehaviorType;
   params: Record<string, number>;
 }
@@ -92,39 +101,6 @@ export interface BehaviorParamModifierDef {
 
 export type ModifierDef = StatModifierDef | BehaviorGrantDef | BehaviorParamModifierDef;
 
-export interface SlotGroupDef {
-  id: string;
-  name: string;
-  /** 이 그룹 세트가 가질 수 있는 단계. 비어 있으면 세트 없음 */
-  setTiers: number[];
-}
-
-export interface SlotDef {
-  id: string;
-  name: string;
-  slotType: string;
-  group: string;
-}
-
-export interface SlotsFile {
-  groups: SlotGroupDef[];
-  slots: SlotDef[];
-}
-
-/**
- * 실제 전투에서의 스킬 동작 (거리 단위는 픽셀).
- * 대상은 모양으로 판정하지 않습니다(다수기 규칙): 타격마다 캐릭터 기준 사거리(SkillDef.range × 사거리 배율) 안의
- * 적 중 최대 대상 수만큼 유도해 동시에 벱니다. 첫 대상은 조준 방향에 가장 가까운 적, 나머지는 가까운 순.
- * 아래 값은 시전 흐름(시간, 이동)과 연출 크기에만 씁니다.
- * - arc: 근접 베기 (radius, angleDeg는 연출 크기). markSpin: 타격마다 타격 표시를 이만큼(라디안) 돌려 연타가 여러 방향에서
- *   베는 것처럼 보이게 (연출만). markJitter: 타격 표시를 적 몸 위에서 반지름 × 이 비율만큼 흩뜨림 (연출만).
- *   finishMark: 마지막 타격 때 이번 시전에 맞은 적마다 마무리 표시(키 `${스킬 ID}_finish`)
- * - spin: 회전 베기 (radius는 연출 크기)
- * - projectile: 대상마다 유도 투사체가 날아가 적중 (대상이 없으면 조준 방향으로 직진)
- * - line: 기를 모은 뒤(시전 시간 × chargeRatio) 순간 베기 (length, width는 연출 크기)
- * - dash: 조준 방향으로 distance만큼 돌진(시전 시간 × dashRatio 동안 이동)한 뒤 벰 (width는 연출 크기)
- * - orbit: 비검을 소환해 duration초 동안 플레이어 주변 radius를 돌며 타수만큼 나누어 벰 (시전 뒤에도 계속됨)
- */
 export type SkillRuntimeDef =
   | { kind: 'arc'; radius: number; angleDeg: number; markSpin?: number; markJitter?: number; finishMark?: boolean }
   | { kind: 'spin'; radius: number }
@@ -236,83 +212,11 @@ export interface SkillWeaveMechanic {
 
 export type SkillMechanicDef = SkillChargeMechanic | SkillDistanceMechanic | SkillTipMechanic | SkillFinisherMechanic | SkillReversalMechanic | SkillWeaveMechanic;
 
-export interface ItemDef {
-  id: string;
-  name: string;
-  slotType: string;
-  /**
-   * 모듈(장비 슬롯의 소켓에 꽂음, slotType module_*): 갈래 fire 화력 · guard 생존 · farm 파밍.
-   * 등급 공격력·돌파 대신 등급이 오르면 수정자 수치에 grades.json moduleScale[등급]을 곱함
-   */
-  module?: { kind: 'fire' | 'guard' | 'farm' };
-  setId?: string;
-  /** 무기/보조무기의 강화 방향 (표시용) */
-  direction?: { skillId: string; dir: 'a' | 'b' };
-  /** 이 아이템이 대신하는 예전 아이템 ID (저장을 읽을 때 예전 아이템을 이 아이템으로 바꿈, 획득은 영구) */
-  replaces?: string[];
-  modifiers: ModifierDef[];
-  /**
-   * 돌파 등급(data/grades.json breakthrough)마다 더해지는 수정자. [0]은 첫 돌파 등급(희귀)부터, [1]은 두 번째(전설)부터 … 누적.
-   * stat·behaviorParam만 (새 형태 변화는 붙이지 않음)
-   */
-  breakthrough?: ModifierDef[][];
-}
-
 /** 태그 표시 이름 */
 export interface TagDef {
   id: string;
   name: string;
 }
-
-/**
- * 세트가 어떤 스킬(또는 태그 계열, 또는 상황) 특화인지. 이름과 별개로 화면에 구분자로 표시.
- * scenario: 모든 스킬에 붙는 범용 효과만 있고, 어느 상황(scenarios.json의 id)에서 유리한지로 안내 (label 예: "보스전")
- */
-export type SetFocus = { scope: 'skill'; target: string } | { scope: 'tag'; target: string } | { scope: 'scenario'; target: string; label: string };
-
-export interface SetDef {
-  id: string;
-  name: string;
-  group: string;
-  focus: SetFocus;
-  /** 키는 피스 수("2", "3", "4"). 단계는 누적 적용 */
-  tiers: Record<string, ModifierDef[]>;
-  /** 단계별 돌파 수정자 (키는 tiers와 같음, 형식은 ItemDef.breakthrough). 그 단계의 등급 = 필요한 피스 중 가장 낮은 등급 */
-  breakthrough?: Record<string, ModifierDef[][]>;
-}
-
-/** 장비 등급 하나 (data/grades.json) */
-export interface GradeDef {
-  id: string;
-  name: string;
-  /** 이름·빛기둥·장비 칸 색 */
-  color: string;
-  /** 돌파 등급: 아이템·세트의 breakthrough 수정자가 한 단계 더해짐 */
-  breakthrough: boolean;
-  /** 이 등급 아이템 하나가 더 받는 공격력 (장착한 아이템마다 같은 값) */
-  attack: number;
-}
-
-export interface GradesFile {
-  /** 같은 등급 풀세트끼리 한 등급마다 목표 전투력 배율 */
-  stepGain: number;
-  /** 돌파 등급에서 돌파가 채우는 배율 (나머지는 공격력) */
-  breakthroughGain: number;
-  /** 밸런스 검증: 한 등급 증가폭 허용 범위 [최소, 최대] (0.2 = +20%) */
-  stepGainRange: [number, number];
-  /** 모듈 수치 배율 (인덱스 = 등급, 일반 1부터 커짐) */
-  moduleScale: number[];
-  /** 세트 각성: 등급 공격력의 share만큼은 묶음(세트 피스 전부, 무기·보조무기 짝)이 모두 그 등급이 되어야 들어옴 */
-  awakening: {
-    share: number;
-    /** 세트가 없는 부위 묶음 (예: 무기 + 보조무기) */
-    pairs: { id: string; name: string; slotGroups: string[] }[];
-  };
-  grades: GradeDef[];
-}
-
-/** 아이템 ID → 등급 번호 (0 = 일반, data/grades.json grades 순서). 없는 아이템은 일반 */
-export type ItemGrades = Record<string, number>;
 
 export interface ClassDef {
   id: string;
@@ -333,97 +237,6 @@ export interface ScenariosFile {
   /** 전투력으로 표시할 상황 */
   combatPowerScenario: string;
   scenarios: ScenarioDef[];
-}
-
-export type Loadout = Record<string, string | null>;
-
-export interface BuildDef {
-  id: string;
-  name: string;
-  /** 다른 빌드를 바탕으로 일부 부위만 바꿀 때 */
-  extends?: string;
-  loadout: Loadout;
-}
-
-/** 스킬 역할 (단일 특화, 다수기 특화) */
-export interface BalanceRoleDef {
-  id: string;
-  name: string;
-  /** 이 역할이 강해야 하는 상황. 단계별 증가폭도 이 상황 기준으로 잽니다 */
-  primaryScenario: string;
-}
-
-/**
- * 세팅 단위 밸런스 규칙.
- * 스킬마다 보스 세팅(a/a, 단일화)과 파밍 세팅(b/b, 다수화)을 따로 맞춰 쓰는 구조를 검증합니다.
- */
-export interface SetupRulesDef {
-  /** 보스전 상황 ID와 그 상황에서 유리한 역할 */
-  boss: { scenario: string; role: string };
-  /** 파밍(군집) 상황 ID와 그 상황에서 유리한 역할 */
-  farm: { scenario: string; role: string };
-  /**
-   * 같은 스킬의 세팅 간 차이 허용 범위 [최소, 최대]:
-   * boss = 보스전에서 파밍 세팅 ÷ 보스 세팅, farm = 군집에서 보스 세팅 ÷ 파밍 세팅
-   */
-  crossRatio: { boss: [number, number]; farm: [number, number] };
-  /** 스킬 간: 같은 상황에서 유리한 세팅끼리 기준 대비 허용 편차 (0.1 = ±10%) */
-  skillSpread: number;
-  /** 역할 기울기: 그 상황에서 불리한 역할 스킬의 세팅 = 유리한 역할 기준 × (1 - roleTilt) */
-  roleTilt: number;
-  /**
-   * 섞은 조합 ÷ 같은 무기를 쓴 맞춘 조합 (a/b ÷ a/a, b/a ÷ b/b)의 허용 범위 [최소, 최대], 모든 상황에서.
-   * "보조무기를 무기에 맞추면 확실히 좋지만, 안 맞아도 쓸 만하다"
-   */
-  mixedRatio: [number, number];
-  /**
-   * 주력 스킬 비중 (보스전·군집 모두). 연사형 세팅: 피해 비중 spam 이상(쿨타임이 시전 시간보다 짧아 주력만 이어 씀).
-   * 한 방형 세팅(SkillSetupDef.burst): 피해 비중 burstDamage 이상(피해는 주력에 집약)이면서
-   * 시전 시간 비중 burstTime 이하(쿨타임 동안 다른 스킬을 섞어 씀)
-   */
-  mainShare: { spam: number; burstDamage: number; burstTime: number };
-  /** 한 방형 세팅의 완성 쿨타임 범위 [최소, 최대] (초) */
-  burstCooldown: [number, number];
-  /**
-   * 상황 특화 장신구 세트(세트 focus.scope = scenario) 바꿔 끼기: 완성 세팅에서 장신구만 바꿨을 때
-   * 그 상황에 맞지 않는 세트 ÷ 맞는 세트의 허용 범위 [최소, 최대]. "잘못 껴도 치명적이지 않지만 바꿀 이유는 있음"
-   */
-  accessorySwap?: [number, number];
-}
-
-/** 스킬 하나의 비교 빌드 묶음 */
-export interface SkillSetupDef {
-  skillId: string;
-  role: string;
-  /** 보스 세팅 (a 무기 + a 보조무기) */
-  aa: string;
-  /** 파밍 세팅 (b 무기 + b 보조무기) */
-  bb: string;
-  ab: string;
-  ba: string;
-  /** 한 방형 세팅 (피해가 크고 쿨타임이 긴 주력, 쿨타임 동안 다른 스킬을 섞어 씀). 없으면 모두 연사형 */
-  burst?: ('aa' | 'bb')[];
-}
-
-export interface ProgressionStepDef {
-  build: string;
-  /** 직전 단계 대비 증가폭 범위의 키 (stepGainRanges). 없으면 순서만 확인 */
-  gain?: string;
-}
-
-export interface BalanceFile {
-  tolerances: {
-    /** 완성 빌드 주력 스킬의 (1 + 피해 % 합)이 평균에서 벗어날 수 있는 비율 */
-    damagePercentSpread: number;
-  };
-  roles: BalanceRoleDef[];
-  setupRules: SetupRulesDef;
-  /** 단계 이름 → 직전 단계 대비 전투력 증가 비율 [최소, 최대] */
-  stepGainRanges: Record<string, [number, number]>;
-  builds: BuildDef[];
-  skills: SkillSetupDef[];
-  /** 앞에서 뒤로 갈수록 전투력이 반드시 올라가야 하는 빌드 순서 */
-  progressions: { name: string; role: string; steps: ProgressionStepDef[] }[];
 }
 
 /**
@@ -657,6 +470,8 @@ export interface UltimatesFile {
   cooldown: number;
   /** burst 궁극기의 시전 시간(초, 다른 스킬을 쓸 수 없음). 버프는 windup만, 질주는 질주가 끝날 때까지 */
   castTime: number;
+  /** 궁극기 무적: 시전 중(lock과 화면 어둡게 중 긴 쪽) + 그 뒤 이 초 동안 (2026-12-08) */
+  invulnAfter: number;
   /** a/b 궁극기의 대상 하나당 피해 = 전투력 × burstSeconds */
   burstSeconds: number;
   /** a/b 궁극기가 기본 궁극기보다 최소 몇 배 강해야 하는지 (데이터 검증) */
@@ -686,13 +501,8 @@ export interface UltimatesFile {
 
 export interface RawGameData {
   tags: TagDef[];
-  slots: SlotsFile;
   skills: SkillDef[];
-  items: ItemDef[];
-  sets: SetDef[];
   classDef: ClassDef;
   scenarios: ScenariosFile;
-  balance: BalanceFile;
   ultimates: UltimatesFile;
-  grades: GradesFile;
 }

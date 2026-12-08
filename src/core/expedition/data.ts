@@ -1,0 +1,477 @@
+import type { GameData } from '../data/gameData';
+import type { BehaviorType, ModifierDef } from '../data/types';
+import { modifierErrors } from '../data/validate';
+
+/**
+ * 출정 규칙(data/expedition.json)과 형태 사다리(data/ladders.json)의 형태와 검증 (v2, 2026-12-07).
+ * 수정자 대상의 '$main'은 그 출정의 주력 스킬 ID로 바뀝니다.
+ */
+
+/** 지수 곡선: n번째 값 = base × growth^n */
+export interface CurveDef {
+  base: number;
+  growth: number;
+}
+
+/** 구매 라인: 한 개 살 때마다 perBuy, 정해진 개수(milestones.counts)마다 milestones.modifiers (배수는 서로 곱함) */
+export interface LineDef {
+  id: string;
+  name: string;
+  /** 강화 범위 (범용·태그·스킬 전용 분류, 표시용) */
+  scope: 'global' | 'tag' | 'skill';
+  desc: string;
+  perBuy: ModifierDef[];
+  cost: CurveDef;
+  /** 살 수 있는 최대 개수 (없으면 무한) */
+  maxCount?: number;
+  milestones?: { counts: number[]; modifiers: ModifierDef[] };
+  /**
+   * 진화 라인: 그 형태(a 결투 = 관문, b 소탕 = 잡몹 구간)의 구매 수가 그 형태의 형태 사다리 단계를 정함.
+   * 이 라인의 한 개 효과(perBuy)와 단계 배수는 그 형태일 때만 켜짐 (2026-12-07 자동 전환 구조)
+   */
+  form?: 'a' | 'b';
+}
+
+/** 형태 사다리 단계 (count: 형태 라인 구매 수, mult: 주력 피해 배수, unlock: 여는 검혼 트리 노드) */
+export interface FormStepDef {
+  step: number;
+  name: string;
+  count: number;
+  mult: number;
+  unlock?: string;
+  /** 이 단계부터 그 형태의 궁극기(R)를 씀 (극의) */
+  ultimate?: boolean;
+}
+
+/** 무리 배치 (v1 소탕전과 같은 규칙: 남은 적이 refillBelow 아래면 delay초 뒤 size마리, 동시에 최대 maxAlive) */
+export interface PackDef {
+  size: number;
+  maxAlive: number;
+  refillBelow: number;
+  delay: number;
+  spawnDistance: number;
+  /** 정예 무리 한 번에 나오는 정예 수 (elites) */
+  elites: number;
+}
+
+/** 정예 특성 (디아블로의 챔피언 무리처럼 무리 전체가 같은 특성): 이동·공격 빈도 배율, 덧붙는 공격(data/sandbox.json threat.specialAttacks의 ID) */
+export interface EliteAffixDef {
+  id: string;
+  name: string;
+  /** 화면 안내 (어떻게 피하는지) */
+  desc: string;
+  speedScale?: number;
+  attackRate?: number;
+  attacks?: string[];
+}
+
+/**
+ * 정예 무리 (2026-12-07, 소탕 구간 안의 짧은 핵앤슬래시): fromDepth부터 가중 처치 everyKills마다 무리 하나(축척 단계 pack.elites마리, 같은 잡몹 종류·같은 특성).
+ * 정예 하나 = 잡몹 killWeight마리 몫(체력 hpScale배, 깊이 처치 수 killWeight, 기 killWeight × kiMult마리 몫). 공격 피해 damageScale배, 크기 sizeScale배.
+ * 체력과 처치 수가 같은 비율이라 깊이 하나의 총 체력은 그대로, 기만 조금 늘어남 (페이싱 시뮬레이션은 eliteKiFactor로 반영)
+ */
+export interface EliteDef {
+  fromDepth: number;
+  everyKills: number;
+  hpScale: number;
+  killWeight: number;
+  kiMult: number;
+  damageScale: number;
+  sizeScale: number;
+  affixes: EliteAffixDef[];
+}
+
+export interface MobDef {
+  name: string;
+  weight: number;
+  /** 그 깊이 기준 잡몹 체력의 배율 */
+  hpScale: number;
+  radius: number;
+  stopDistance: number;
+  sprite: string;
+}
+
+export interface GateBossDef {
+  name: string;
+  radius: number;
+  stopDistance: number;
+  sprite: string;
+  movement?: { orbitSpeed: number; reverseEvery: number; distances: number[]; distanceEvery: number };
+}
+
+/**
+ * 관문 보스 체력 단계 (v1 결투에서 옮김): 체력 비율이 at 이하가 되면 그 단계. 빨라지고(speedScale) 커지고(sizeScale, 공격 범위도) 공격이 잦아짐(attackRate).
+ * 보스의 단계 전용 공격(data/enemies.json minPhase)은 이 단계에서 열림
+ */
+export interface GatePhaseDef {
+  at: number;
+  name: string;
+  speedScale: number;
+  sizeScale: number;
+  attackRate: number;
+}
+
+/**
+ * 축척 단계: fromDepth부터. camera = 카메라 배율, range = 판정 범위 배율 (곱하면 약 1, 화면 속 스킬 크기 유지),
+ * damageScale = 적 공격 피해 배율 (피해는 플레이어 최대 체력 기준이라 깊이로는 늘지 않고 축척 단계로만)
+ */
+export interface ScaleDef {
+  id: string;
+  name: string;
+  fromDepth: number;
+  camera: number;
+  range: number;
+  damageScale: number;
+  /** 잡몹 그림·판정 반지름 배율 (구역·도시: 무리 단위가 커 보이게, 없으면 1) */
+  enemySize?: number;
+  pack: PackDef;
+  mobs: MobDef[];
+}
+
+/** 검혼 트리 노드 (스킬마다 따로 레벨). modifiers는 레벨만큼 (배수는 곱, 나머지는 더함), dirModifiers는 그 방향일 때만 */
+export interface TreeNodeDef {
+  id: string;
+  name: string;
+  branch: 'power' | 'form' | 'engrave' | 'start' | 'train';
+  desc: string;
+  maxLevel: number;
+  cost: CurveDef;
+  modifiers?: ModifierDef[];
+  dirModifiers?: Partial<Record<'a' | 'b', ModifierDef[]>>;
+  /** 레벨마다 출정 시작 기 (레벨 n → startKi[n-1]) */
+  startKi?: number[];
+  /** 최고 기록 × 이 비율의 깊이(관문 다음)에서 시작 */
+  startDepthRatio?: number;
+  /** 검혼 소모처 (2026-12-08, 레벨이 계속 오르는 노드): 레벨마다 처치·관문 기 +kiPercent */
+  kiPercent?: number;
+  /** 레벨마다 관문 제한 시간 +gateSeconds초 */
+  gateSeconds?: number;
+  /** 레벨마다 진화 라인 비용 ÷ (1 + formDiscount × 레벨) */
+  formDiscount?: number;
+}
+
+/** 정수 (화면: 펌웨어): 졸업한 스킬이 남기는 것. 2026-12-08부터 효과는 융합 혼종(fusion.hybrids)이고 여기는 이름만 */
+export interface EssenceDef {
+  name: string;
+}
+
+export interface InheritanceDef {
+  depth: number;
+  unlock: string;
+  accountMult: number;
+  /** 스킬 ID → 정수 */
+  essences: Record<string, EssenceDef>;
+}
+
+/** 융합 혼종 (상대 스킬마다): 독립 컴포넌트 behavior, 맞히는 적 수, 강한 상황 */
+export interface HybridDef {
+  name: string;
+  desc: string;
+  behavior: BehaviorType;
+  targets: number;
+  side: 'sweep' | 'duel' | 'both';
+}
+
+/** 업로드 판 마일스톤: 펌웨어 수 at에 닿으면 혼종 칸 slots개 추가, double이면 이중 융합 해금 */
+export interface FusionMilestoneDef {
+  at: number;
+  slots?: number;
+  double?: boolean;
+  name: string;
+  desc: string;
+}
+
+/** 융합: 혼종 하나의 몫 = base × perVersion^(버전-1), 끼운 혼종 몫 합(이중 융합 포함)은 cap 이하로 같은 비율로 줄임 */
+export interface FusionDef {
+  base: number;
+  perVersion: number;
+  cap: number;
+  versionEvery: number;
+  maxVersion: number;
+  targetsPerVersion: number;
+  milestones: FusionMilestoneDef[];
+  /** 이중 융합: 이중 칸의 혼종이 다른 혼종 피해 × ratio로 발동 */
+  double: { ratio: number; name: string };
+  hybrids: Record<string, HybridDef>;
+}
+
+/** 자동화 (계정 해금, 어느 스킬로든 처음 depth에 닿으면) */
+export interface AutomationDef {
+  id: string;
+  name: string;
+  desc: string;
+  depth: number;
+  /** 해금되면 켜진 채로 시작 (없으면 꺼진 채로, 사람이 켬) */
+  defaultOn?: boolean;
+}
+
+/** 기록 구간 질주 자동화 ID (코드가 효과를 붙이는 자동화) */
+export const MARCH_AUTOMATION = 'fast_march';
+
+export interface DirectionDef {
+  name: string;
+  desc: string;
+  trophy?: { within: number; kiMult: number };
+  combo?: { window: number; perKill: number; max: number; gatePerKill: number; gateMax: number };
+}
+
+export interface ExpeditionFile {
+  /** 고를 수 있는 주력 스킬 (프로토타입 1: 검기 날리기) */
+  mainSkills: string[];
+  /** 주력 쿨타임 동안 남는 시간을 채우는 스킬 (출정 안에서 강화되지 않음) */
+  fillerSkill: string;
+  /**
+   * 형태 사다리 1단계 방향의 화면 이름·설명 (a = 결투형: 주 대상 집중, b = 소탕형: 다수)과 그 방향이 힘을 버는 곳:
+   * trophy = 관문을 제한 시간 × within 안에 잡으면 결투 전리품(관문 보상 기 × kiMult), combo = 연속 처치(window초 안에 이어지면 +1, 기 × (1 + min(max, 수 × perKill)))
+   */
+  directions: Record<'a' | 'b', DirectionDef>;
+  depth: {
+    killsPerDepth: number;
+    enemyHp: CurveDef;
+    ki: CurveDef;
+  };
+  /** 관문: every깊이마다, 보스 체력 = 잡몹 기준 체력 × hpScale, timeLimit초 안에 잡아야 함, 잡으면 그 깊이 처치 kiKills마리 몫의 기. phases = 보스 체력 단계 (체력 높은 쪽부터) */
+  /**
+   * 관문. phaseLock: 단계 경계에서 체력이 잠기고(넘친 피해는 버려짐) seconds초 무적으로 재구성하며 attack을 예고.
+   * bossDamage: 보스 공격 피해 배율, escalation: 관문 번호마다 공격 빈도 +perGate (최대 max배)
+   */
+  gate: {
+    every: number;
+    hpScale: number;
+    timeLimit: number;
+    kiKills: number;
+    bosses: GateBossDef[];
+    phases: GatePhaseDef[];
+    phaseLock: { seconds: number; attack: string };
+    bossDamage: number;
+    escalation: { perGate: number; max: number };
+  };
+  scales: ScaleDef[];
+  elites: EliteDef;
+  lines: LineDef[];
+  /**
+   * 형태 사다리 단계, 그리고 마지막 단계 뒤로 끝없이 이어지는 변이 단계 (2026-12-08, 업그레이드가 끝나면 출정이 의미 없어지던 문제):
+   * 마지막 단계 count + every × k개째에 변이 k (주력 피해 × mult, 그 스킬 사다리의 mutation 형태 변화를 k번)
+   */
+  forms: { steps: FormStepDef[]; mutation: { name: string; every: number; mult: number } };
+  /**
+   * 귀환하면 검혼 = floor(base × growth^(이번 출정 최고 깊이 - minDepth)), minDepth 미만이면 0.
+   * 지금까지 번 검혼 하나마다 피해 +bonusPerSoul (쓴 검혼도 셈, 잃지 않음: 클리커 히어로즈식 프레스티지)
+   */
+  soul: { base: number; growth: number; minDepth: number; bonusPerSoul: number };
+  tree: TreeNodeDef[];
+  automation: AutomationDef[];
+  /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
+  march: { kills: number; gateMargin: number };
+  /** 무결성: 다이브마다 max개, 쓰러지면 하나를 잃고 가진 기의 kiLoss만큼 잃음, 0이면 출정 강제 종료 */
+  integrity: { max: number; kiLoss: number };
+  /** 융합 (지금은 융합 체험 훈련장에서만) */
+  fusion: FusionDef;
+  /** 계승 (프로토타입 2): 졸업 조건(최고 깊이 depth + 검혼 트리 unlock), 졸업마다 계정 배수, 스킬마다 정수 */
+  inheritance: InheritanceDef;
+  /**
+   * 페이싱 시뮬레이션의 이론 가정값 (자동 플레이 실측으로 맞춤): 군집·단일 효율(실측 DPS / 이론 DPS),
+   * 초당 처치 상한(골목 무리 크기 기준, 무리가 크면 비례해 늘어남: 적이 다가오고 새 무리가 나오는 시간 때문에)
+   */
+  /** comboEfficiency: 연속 처치 기 보너스 중 실제로 받는 비율 (무리가 다시 나오는 틈·이동으로 끊김, 자동 플레이 실측) */
+  /** sweepScenario: 잡몹 구간(소탕 형태)의 이론 DPS 상황 ID (data/scenarios.json, 무리에서 실제로 맞히는 적 수에 맞춤) */
+  pacing: { sweepScenario: string; crowdEfficiency: number; singleEfficiency: number; killCap: number; comboEfficiency: number };
+}
+
+/** 스킬 하나의 형태 사다리 (1: 방향 a/b, 2: 방향 강화 a/b, 3: 각성 형태) */
+export interface LadderDef {
+  skillId: string;
+  forms: { '1': Record<'a' | 'b', ModifierDef[]>; '2': Record<'a' | 'b', ModifierDef[]>; '3': ModifierDef[] };
+  /** 변이 단계마다 한 번씩 더해지는 형태 변화 (그 형태, 변이 k면 k번). 주력 스킬(mainSkills)은 필수 */
+  mutation?: Record<'a' | 'b', ModifierDef[]>;
+  /**
+   * 스킬 사이 균형 (2026-12-08 3단계): 그 형태의 형태 변화(1단계)가 켜진 뒤 붙는 주력 피해 배수. 같은 투자로 어떤 스킬을 키워도 도달 깊이가 비슷하게
+   * (페이싱 시뮬레이션으로 맞춤, 설계 원칙 5 '기본 DPS 차이는 곱해지는 수단으로 보정')
+   */
+  tune?: Partial<Record<'a' | 'b', number>>;
+  /** 스킬별 구매 라인 바꿈 (라인 ID → 이름·설명·한 개 효과·마일스톤 효과). 예: 쿨타임이 없는 기본 베기는 쿨타임 단축 대신 공격 속도 */
+  lines?: Record<string, LineOverride>;
+}
+
+/** 스킬별 구매 라인 바꿈 (비용·개수·마일스톤 개수는 공통 라인 그대로) */
+export interface LineOverride {
+  name?: string;
+  desc?: string;
+  perBuy?: ModifierDef[];
+  milestoneModifiers?: ModifierDef[];
+}
+
+export interface LaddersFile {
+  ladders: LadderDef[];
+}
+
+function checkModifiers(errors: string[], at: string, data: GameData, mods: ModifierDef[], allowMain: boolean): void {
+  const ctx = { tags: new Set(data.tags.keys()), skills: new Set(data.skills.keys()), allowMain };
+  mods.forEach((m, i) => errors.push(...modifierErrors(`${at}[${i}]`, m, ctx)));
+}
+
+function checkCurve(errors: string[], at: string, c: CurveDef): void {
+  if (!(c.base > 0)) errors.push(`${at}.base는 0보다 커야 함`);
+  if (!(c.growth >= 1)) errors.push(`${at}.growth는 1 이상`);
+}
+
+/** enemyKinds: 적 종류 ID 목록 (data/enemies.json) */
+export function validateExpedition(data: GameData, file: ExpeditionFile, ladders: LaddersFile, enemyKinds: string[], specialAttackIds: string[]): string[] {
+  const errors: string[] = [];
+  for (const id of [...file.mainSkills, file.fillerSkill]) if (!data.skills.has(id)) errors.push(`알 수 없는 스킬 ${id}`);
+  for (const dir of ['a', 'b'] as const) {
+    const d = file.directions?.[dir];
+    if (!d?.name || !d.desc) errors.push(`directions.${dir}: name·desc 필요`);
+    if (d?.trophy && !(d.trophy.within > 0 && d.trophy.within <= 1 && d.trophy.kiMult > 1)) errors.push(`directions.${dir}.trophy: within 0~1, kiMult > 1`);
+    if (d?.combo && !(d.combo.window > 0 && d.combo.perKill > 0 && d.combo.max > 0 && d.combo.gatePerKill >= 0 && d.combo.gateMax >= 0)) errors.push(`directions.${dir}.combo: window·perKill·max > 0, gatePerKill·gateMax >= 0`);
+  }
+  for (const id of file.mainSkills) if (!ladders.ladders.some((l) => l.skillId === id)) errors.push(`${id}: 형태 사다리 없음 (data/ladders.json)`);
+  const d = file.depth;
+  if (!(Number.isInteger(d.killsPerDepth) && d.killsPerDepth > 0)) errors.push('depth.killsPerDepth는 1 이상 정수');
+  checkCurve(errors, 'depth.enemyHp', d.enemyHp);
+  checkCurve(errors, 'depth.ki', d.ki);
+  if (!(file.gate.every > 0 && file.gate.hpScale > 0 && file.gate.timeLimit > 0)) errors.push('gate: every·hpScale·timeLimit는 0보다 커야 함');
+  if (file.gate.bosses.length === 0) errors.push('gate.bosses가 비어 있음');
+  file.gate.bosses.forEach((b, i) => {
+    if (!enemyKinds.includes(b.sprite)) errors.push(`gate.bosses[${i}]: 알 수 없는 적 종류 ${b.sprite}`);
+  });
+  (file.gate.phases ?? []).forEach((ph, i) => {
+    const prev = i > 0 ? file.gate.phases[i - 1]!.at : 1;
+    if (!(ph.at > 0 && ph.at < prev)) errors.push(`gate.phases[${i}]: at은 0보다 크고 앞 단계보다 작아야 함`);
+    if (!(ph.speedScale > 0 && ph.sizeScale > 0 && ph.attackRate > 0)) errors.push(`gate.phases[${i}]: speedScale·sizeScale·attackRate는 0보다 커야 함`);
+  });
+  if (file.scales.length === 0 || file.scales[0]!.fromDepth !== 1) errors.push('scales: 첫 단계는 깊이 1부터');
+  file.scales.forEach((s, i) => {
+    if (i > 0 && !(s.fromDepth > file.scales[i - 1]!.fromDepth)) errors.push(`scales[${i}]: fromDepth는 앞 단계보다 커야 함`);
+    if (!(s.camera > 0 && s.camera <= 1)) errors.push(`scales[${i}]: camera는 0 초과 1 이하`);
+    if (!(s.range >= 1)) errors.push(`scales[${i}]: range는 1 이상`);
+    if (!(s.damageScale > 0)) errors.push(`scales[${i}]: damageScale은 0보다 커야 함`);
+    if (s.enemySize !== undefined && !(s.enemySize > 0)) errors.push(`scales[${i}]: enemySize는 0보다 커야 함`);
+    if (s.mobs.length === 0) errors.push(`scales[${i}]: mobs가 비어 있음`);
+    for (const m of s.mobs) if (!enemyKinds.includes(m.sprite)) errors.push(`scales[${i}]: 알 수 없는 적 종류 ${m.sprite}`);
+    if (!(Number.isInteger(s.pack.elites) && s.pack.elites >= 1)) errors.push(`scales[${i}].pack.elites는 1 이상 정수`);
+  });
+  const el = file.elites;
+  if (!el) errors.push('elites가 없음');
+  else {
+    if (!(el.fromDepth >= 1 && el.everyKills > 0 && el.hpScale > 0 && el.killWeight >= 1 && el.kiMult >= 1 && el.damageScale > 0 && el.sizeScale > 0)) errors.push('elites: fromDepth >= 1, everyKills·hpScale·damageScale·sizeScale > 0, killWeight >= 1, kiMult >= 1');
+    // 정예 하나의 체력이 처치 수 몫보다 크면 깊이 하나가 느려짐 (페이싱 시뮬레이션이 모르는 시간)
+    if (el.hpScale > el.killWeight) errors.push('elites: hpScale은 killWeight 이하 (깊이 하나의 총 체력이 늘지 않게)');
+    if (!el.affixes?.length) errors.push('elites.affixes가 비어 있음');
+    const ids = new Set<string>();
+    for (const a of el.affixes ?? []) {
+      if (ids.has(a.id)) errors.push(`elites.affixes: ${a.id} 중복`);
+      ids.add(a.id);
+      if (!a.name || !a.desc) errors.push(`elites.affixes.${a.id}: name·desc 필요`);
+      if ((a.speedScale !== undefined && !(a.speedScale > 0)) || (a.attackRate !== undefined && !(a.attackRate > 0))) errors.push(`elites.affixes.${a.id}: speedScale·attackRate는 0보다 커야 함`);
+      for (const at of a.attacks ?? []) if (!specialAttackIds.includes(at)) errors.push(`elites.affixes.${a.id}: 알 수 없는 공격 ${at} (sandbox.json threat.specialAttacks)`);
+    }
+  }
+  const lineIds = new Set<string>();
+  for (const l of file.lines) {
+    if (lineIds.has(l.id)) errors.push(`lines: ${l.id} 중복`);
+    lineIds.add(l.id);
+    checkCurve(errors, `lines.${l.id}.cost`, l.cost);
+    checkModifiers(errors, `lines.${l.id}.perBuy`, data, l.perBuy, true);
+    if (l.milestones) {
+      checkModifiers(errors, `lines.${l.id}.milestones`, data, l.milestones.modifiers, true);
+      const c = l.milestones.counts;
+      if (!c.every((x, i) => Number.isInteger(x) && x > 0 && (i === 0 || x > c[i - 1]!))) errors.push(`lines.${l.id}.milestones.counts는 커지는 양의 정수`);
+    }
+  }
+  for (const dir of ['a', 'b'] as const) if (file.lines.filter((l) => l.form === dir).length !== 1) errors.push(`lines: ${dir} 진화 라인(form: "${dir}")은 정확히 하나`);
+  const steps = file.forms.steps;
+  steps.forEach((s, i) => {
+    if (s.step !== i + 1) errors.push(`forms.steps[${i}]: step은 ${i + 1}`);
+    if (i > 0 && !(s.count > steps[i - 1]!.count)) errors.push(`forms.steps[${i}]: count는 앞 단계보다 커야 함`);
+    if (!(s.mult >= 1)) errors.push(`forms.steps[${i}]: mult는 1 이상`);
+    if (s.unlock && !file.tree.some((n) => n.id === s.unlock)) errors.push(`forms.steps[${i}]: 알 수 없는 트리 노드 ${s.unlock}`);
+  });
+  const mu = file.forms.mutation;
+  if (!(mu && mu.name && Number.isInteger(mu.every) && mu.every >= 1 && mu.mult >= 1)) errors.push('forms.mutation: name, every는 1 이상 정수, mult는 1 이상');
+  for (const id of file.mainSkills) {
+    const l = ladders.ladders.find((x) => x.skillId === id);
+    if (l && !l.mutation) errors.push(`ladders.${id}: 주력 스킬은 변이(mutation) 형태 변화가 필요`);
+  }
+  const nodeIds = new Set<string>();
+  for (const n of file.tree) {
+    if (nodeIds.has(n.id)) errors.push(`tree: ${n.id} 중복`);
+    nodeIds.add(n.id);
+    if (!(Number.isInteger(n.maxLevel) && n.maxLevel >= 1)) errors.push(`tree.${n.id}: maxLevel은 1 이상 정수`);
+    checkCurve(errors, `tree.${n.id}.cost`, n.cost);
+    if (n.modifiers) checkModifiers(errors, `tree.${n.id}.modifiers`, data, n.modifiers, true);
+    for (const [dir, mods] of Object.entries(n.dirModifiers ?? {})) checkModifiers(errors, `tree.${n.id}.dirModifiers.${dir}`, data, mods ?? [], true);
+    if (n.startKi && n.startKi.length !== n.maxLevel) errors.push(`tree.${n.id}: startKi는 레벨마다 하나 (${n.maxLevel}개)`);
+    for (const k of ['kiPercent', 'gateSeconds', 'formDiscount'] as const) if (n[k] !== undefined && !(n[k]! > 0)) errors.push(`tree.${n.id}.${k}는 0보다 커야 함`);
+  }
+  for (const l of ladders.ladders) {
+    if (!data.skills.has(l.skillId)) errors.push(`ladders: 알 수 없는 스킬 ${l.skillId}`);
+    for (const dir of ['a', 'b'] as const) {
+      checkModifiers(errors, `ladders.${l.skillId}.forms.1.${dir}`, data, l.forms['1'][dir], false);
+      checkModifiers(errors, `ladders.${l.skillId}.forms.2.${dir}`, data, l.forms['2'][dir], false);
+      if (!l.forms['1'][dir].some((m) => m.kind === 'behavior')) errors.push(`ladders.${l.skillId}.forms.1.${dir}: 형태 변화가 없음`);
+    }
+    checkModifiers(errors, `ladders.${l.skillId}.forms.3`, data, l.forms['3'], false);
+    for (const dir of ['a', 'b'] as const) if (l.mutation) checkModifiers(errors, `ladders.${l.skillId}.mutation.${dir}`, data, l.mutation[dir], false);
+    for (const [dir, v] of Object.entries(l.tune ?? {})) if (!(typeof v === 'number' && v > 0)) errors.push(`ladders.${l.skillId}.tune.${dir}는 0보다 커야 함`);
+    for (const [id, o] of Object.entries(l.lines ?? {})) {
+      if (!file.lines.some((x) => x.id === id)) errors.push(`ladders.${l.skillId}.lines: 알 수 없는 라인 ${id}`);
+      if (o.perBuy) checkModifiers(errors, `ladders.${l.skillId}.lines.${id}.perBuy`, data, o.perBuy, true);
+      if (o.milestoneModifiers) checkModifiers(errors, `ladders.${l.skillId}.lines.${id}.milestoneModifiers`, data, o.milestoneModifiers, true);
+    }
+    if (!l.forms['3'].some((m) => m.kind === 'behavior')) errors.push(`ladders.${l.skillId}.forms.3: 형태 변화가 없음`);
+  }
+  for (const a of file.automation) if (!(a.depth > 0)) errors.push(`automation.${a.id}: depth는 0보다 커야 함`);
+  const fu = file.fusion;
+  if (!fu) errors.push('fusion이 없음');
+  else {
+    if (!(fu.base > 0 && fu.perVersion >= 1 && fu.cap >= fu.base && fu.cap < 1 && fu.versionEvery > 0 && fu.maxVersion >= 1 && fu.targetsPerVersion >= 0)) errors.push('fusion: base > 0, perVersion >= 1, base <= cap < 1, versionEvery > 0, maxVersion >= 1');
+    for (const id of file.mainSkills) {
+      const h = fu.hybrids?.[id];
+      if (!h) errors.push(`fusion.hybrids: ${id}의 혼종이 없음`);
+      else if (!h.name || !h.desc || !(h.targets >= 1) || !['sweep', 'duel', 'both'].includes(h.side) || !String(h.behavior).startsWith('fusion_') || h.behavior === 'fusion_chain') errors.push(`fusion.hybrids.${id}: name·desc, targets >= 1, side, behavior fusion_* (fusion_chain 제외)`);
+    }
+    if (new Set(file.mainSkills.map((id) => fu.hybrids?.[id]?.behavior)).size !== file.mainSkills.length) errors.push('fusion.hybrids: 혼종마다 behavior가 달라야 함 (혼종 칸에 함께 낄 수 있게)');
+    // 마일스톤: 펌웨어 수 오름차순, 첫 마일스톤이 혼종 칸을 줌, 이중 융합은 하나
+    const ms = fu.milestones ?? [];
+    if (!ms.length || !((ms[0]!.slots ?? 0) >= 1)) errors.push('fusion.milestones: 첫 마일스톤이 혼종 칸을 줘야 함');
+    ms.forEach((m, i) => {
+      if (!(Number.isInteger(m.at) && m.at >= 1 && m.at <= file.mainSkills.length)) errors.push(`fusion.milestones[${i}].at은 1~${file.mainSkills.length} 정수`);
+      if (i > 0 && !(m.at > ms[i - 1]!.at)) errors.push('fusion.milestones: at은 오름차순');
+      if (!m.name || !m.desc || !((m.slots ?? 0) > 0 || m.double)) errors.push(`fusion.milestones[${i}]: name·desc, slots 또는 double`);
+    });
+    if (ms.filter((m) => m.double).length > 1) errors.push('fusion.milestones: 이중 융합은 하나');
+    // 혼종 칸 + 이중 칸이 상대 스킬 수(주력 제외)를 넘지 않게
+    const slots = ms.reduce((a, m) => a + (m.slots ?? 0), 0) + (ms.some((m) => m.double) ? 1 : 0);
+    if (slots > file.mainSkills.length - 1) errors.push('fusion.milestones: 혼종 칸 + 이중 칸이 주력을 뺀 스킬 수보다 많음');
+    if (!(fu.double && fu.double.ratio > 0 && fu.double.name)) errors.push('fusion.double: ratio > 0, name');
+  }
+  const gl = file.gate;
+  if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
+  else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
+  if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');
+  if (!(gl.escalation && gl.escalation.perGate >= 0 && gl.escalation.max >= 1)) errors.push('gate.escalation: perGate 0 이상, max 1 이상');
+  if (!(file.integrity && Number.isInteger(file.integrity.max) && file.integrity.max >= 1 && file.integrity.kiLoss >= 0 && file.integrity.kiLoss <= 1)) errors.push('integrity: max는 1 이상 정수, kiLoss는 0~1');
+  if (!(file.march && file.march.kills > 0 && file.march.kills <= 1 && file.march.gateMargin > 0 && file.march.gateMargin <= 1)) errors.push('march: kills·gateMargin은 0 초과 1 이하');
+  if (!file.automation.some((a) => a.id === MARCH_AUTOMATION)) errors.push(`automation: ${MARCH_AUTOMATION}(기록 구간 질주)가 없음`);
+  const inh = file.inheritance;
+  if (!inh) errors.push('inheritance가 없음');
+  else {
+    if (!(inh.depth > 0 && inh.accountMult >= 1)) errors.push('inheritance: depth > 0, accountMult >= 1');
+    if (!file.tree.some((n) => n.id === inh.unlock)) errors.push(`inheritance.unlock: 알 수 없는 트리 노드 ${inh.unlock}`);
+    // 모든 주력 스킬에 정수 하나 (설계 원칙 6)
+    for (const id of file.mainSkills) if (!inh.essences?.[id]) errors.push(`inheritance.essences: ${id}의 정수가 없음`);
+    for (const [id, e] of Object.entries(inh.essences ?? {})) {
+      if (!data.skills.has(id)) errors.push(`inheritance.essences: 알 수 없는 스킬 ${id}`);
+      if (!e.name) errors.push(`inheritance.essences.${id}: name 필요`);
+    }
+  }
+  if (!(file.soul.base > 0 && file.soul.growth >= 1 && file.soul.minDepth >= 1 && file.soul.bonusPerSoul >= 0)) errors.push('soul: base > 0, growth >= 1, minDepth >= 1, bonusPerSoul >= 0');
+  const p = file.pacing;
+  if (!(p.crowdEfficiency > 0 && p.crowdEfficiency <= 1.5 && p.singleEfficiency > 0 && p.singleEfficiency <= 1.5)) errors.push('pacing: 효율은 0 초과 1.5 이하');
+  if (!(p.killCap > 0)) errors.push('pacing.killCap은 0보다 커야 함');
+  if (!data.raw.scenarios.scenarios.some((s) => s.id === p.sweepScenario)) errors.push(`pacing.sweepScenario: 알 수 없는 상황 ${p.sweepScenario} (data/scenarios.json)`);
+  if (!(p.comboEfficiency >= 0 && p.comboEfficiency <= 1)) errors.push('pacing.comboEfficiency는 0~1');
+  if (!(file.gate.kiKills >= 0)) errors.push('gate.kiKills는 0 이상');
+  return errors;
+}

@@ -219,6 +219,12 @@ export interface EnvironmentConfig {
   lightTextureSize: number;
 }
 
+export interface EvolutionColor {
+  name: string;
+  primary: string;
+  secondary: string;
+}
+
 export interface VisualsConfig {
   /** 화면에 보이는 게임 좌표 범위 */
   view: { width: number; height: number };
@@ -254,6 +260,8 @@ export interface VisualsConfig {
     telegraphColor: string;
     fillAlpha: number;
     outlineAlpha: number;
+    /** 추적 예고: 따라오는 동안 테두리 진하기, 고정된 뒤 테두리 두께(px), 고정 순간 밝은 채움 시간(초)·진하기 */
+    trackLock: { trackingAlpha: number; lockedWidth: number; lockFlash: number; lockFlashAlpha: number };
     hpBarWidth: number;
     hpBarHeight: number;
     hpBarGap: number;
@@ -265,8 +273,9 @@ export interface VisualsConfig {
     /** 흡혈 회복 숫자 색, healInterval초마다 모아서 한 번 (1 미만이면 다음으로 넘김) */
     healColor: string;
     healInterval: number;
-    /** 위험 지대(불길·지뢰·회전 빔·충격파): 채움 진하기, 공격 ID별 반복 그림(이펙트 키) */
+    /** 위험 지대(불길·지뢰·회전 빔·충격파): 채움 진하기·색(예고 색과 다르게), 공격 ID별 반복 그림(이펙트 키) */
     hazardAlpha: number;
+    hazardColor: string;
     hazardFx: Record<string, string>;
     /** 안전지대(safe) 빈 원 색 */
     safeColor: string;
@@ -289,17 +298,17 @@ export interface VisualsConfig {
       byAttack: Record<string, string>;
       bossShake: number;
       bossShakeMs: number;
-      /** 채워진 그림은 이 반지름까지만, outlineFx(고리 그림)는 범위 그대로 */
-      maxFxRadius: number;
-      outlineFx: string[];
       /** 번쩍임: 범위 넓이가 이보다 크면 옅게 */
       flashAreaCap: number;
+      /** 안전지대형(safe) 공격: 화면 안 위험한 곳에 흩뿌리는 그림(개수, 반지름)과 위험한 곳 전체 번쩍임 진하기 */
+      safeFx: string;
+      safeFxCount: number;
+      safeFxRadius: number;
+      safeFlashAlpha: number;
     };
   };
   shadow: { alpha: number; widthRatio: number; heightRatio: number };
   /** 눈 피로 줄이기: 이펙트 밀도 감쇠, 타격 이펙트·흰빛·피해 숫자 상한, 깜빡임 빠르기 */
-  /** 돌파 등급 이펙트 단계: 형태 변화 그림(keys → 출처)이 출처의 돌파 단계마다 커지고 진해짐 */
-  breakthroughFx: { scalePerLevel: number; alphaPerLevel: number; keys: Record<string, 'armor' | 'accessory' | 'weapon'> };
   eyeComfort: { fxSoftCap: number; fxCoverCap: number; fxMinScale: number; hitFxMax: number; hitFxPerWindow: number; hitFxWindowMs: number; flashMax: number; damageNumbersPerSecond: number; blinkHz: number };
   /** HUD 틀을 선명한 도형으로 (스킬 슬롯·체력바) */
   crispUi: { slotFill: string; slotReady: string; slotCooldown: string; slotActive: string; slotEmpty: string; slotRadius: number; barFill: string; barBorder: string };
@@ -318,6 +327,14 @@ export interface VisualsConfig {
    * 스킬 ID → 'a' | 'b' → 이펙트 키 → 바꿀 값(sheet 필수)
    */
   variants: Record<string, Partial<Record<'a' | 'b', Record<string, Partial<FxDef> & { sheet: string }>>>>;
+  /** 진화 단계 색 (출정: 지금 형태의 진화 단계마다, 세팅 색 시트를 런타임에 색조만 바꿈. 설명은 data/visuals.json) */
+  evolutionColors: {
+    minSaturation: number;
+    minLightness: number;
+    splitShare: number;
+    steps: EvolutionColor[];
+    mutation: EvolutionColor;
+  };
   /** 스킬 ID → 아이콘 시트: 기본, 그리고 그 스킬의 a/b 무기를 꼈을 때 (없으면 기본) */
   icons: Record<string, { base: string; a?: string; b?: string }>;
   /** 궁극기 ID → 아이콘 시트 */
@@ -355,52 +372,45 @@ export interface VisualsConfig {
     bossBarTop: number;
     mainSkill: { color: string; barHeight: number; barGap: number };
   };
-  /** 정비소 화면 (HubScene, 기준 화면 좌표). columns: [x, 폭] */
+  /** 화면 글자 크기·색 (귀환 화면, 출정 HUD 안내 글) */
   hub: {
     fontSize: number;
     titleSize: number;
-    rowHeight: number;
-    /** 내용 영역 시작 높이 (제목·탭 아래) */
-    top: number;
-    columns: Record<'left' | 'mid' | 'right', number[]>;
     colors: Record<HubColor, string>;
-    /**
-     * 장비 아이콘: 부위 아이콘(slotIcons, 부위 slotType → 시트 키)을 아이템 색으로 물들임.
-     * 무기·보조무기와 스킬 세트 = skillTints[스킬], 상황 세트 = setTints[세트], 단일 장비 = singleTint. dungeonBanners: 던전 ID → 카드 그림 시트 키
-     */
-    items: {
-      slotIcons: Record<string, string>;
-      skillTints: Record<string, string>;
-      setTints: Record<string, string>;
-      singleTint: string;
-      /** 모듈 갈래 색 (fire 화력 · guard 생존 · farm 파밍) */
-      moduleTints: Record<'fire' | 'guard' | 'farm', string>;
-      dungeonBanners: Record<string, string>;
-    };
   };
-  /** 던전 드랍 표시: 이름이 나온 자리에서 rise만큼 떠오르며 duration초 뒤 사라짐, 여러 개면 stagger초 간격 */
+  /** 떠오르는 숫자 (맞은 피해·흡혈 회복): 글자 크기, rise만큼 떠오르며 duration초 뒤 사라짐 */
   drops: {
     fontSize: number;
     rise: number;
     duration: number;
-    stagger: number;
-    /** 빛기둥이 사라지는 시간(초) */
-    beamDuration: number;
-    /** 드랍 등급별 빛기둥: shard 조각, single 새 단일 장비, special 새 세트 장비·무기류 (height 0이면 반짝임만) */
-    beams: Record<DropTier, { color: string; height: number; width: number }>;
-    /** 목표 세팅의 새 아이템 이름 앞에 붙는 글 */
-    targetLabel: string;
   };
-  /** 던전 화면 (안내 글, 정예, 보스 단계, 보상 카드) */
+  /** 출정 화면 연출: 축척이 바뀔 때·큰 순간(마일스톤·형태 단계)의 화면 번쩍임 길이(ms) */
+  expedition: {
+    scaleFlashMs: number;
+    momentFlashMs: number;
+    modeFlashMs: number;
+    /** 보스 무적 표시 (단계 잠금 재구성): 몸 둘레 육각 방벽과 머리 위 글자 */
+    invuln: { color: string; alpha: number; pad: number; spin: number; pulseHz: number; label: string; labelSize: number };
+    /** 정예 무리: 이름표·체력바·외곽 빛 */
+    elite: { labelColor: string; labelSize: number; labelGap: number; barColor: string; outlineColor: string; outlineAlpha: number };
+    /** 처치 타격감: 쓰러진 잡몹이 날아가며 사라짐, 여러 마리·정예 처치의 순간 정지 */
+    killFeel: {
+      corpseMs: number;
+      flyPx: number;
+      liftPx: number;
+      spinDeg: number;
+      flashMs: number;
+      flashAlpha: number;
+      maxCorpses: number;
+      multiKill: { min: number; baseMs: number; perKillMs: number; maxMs: number };
+      eliteKill: { hitstopMs: number; fxScale: number; kiTextSize: number };
+    };
+    /** 출정 HUD·귀환 화면 색과 안내 배너 시간 */
+    ui: Record<(typeof EXPEDITION_UI_COLORS)[number], string> & { panelAlpha: number; bannerSeconds: number };
+  };
   run: {
     bannerDuration: number;
     eliteTint: string;
-    phaseShake: number;
-    phaseShakeMs: number;
-    cardWidth: number;
-    cardHeight: number;
-    cardGap: number;
-    cardRevealSeconds: number;
     /** 던전 기믹 화면 (분열 정예·송신기·드론 색, 보호막 원, 연결선, 그로기 게이지, 물결 화살표) */
     gimmick: {
       splitterTint: string;
@@ -429,10 +439,10 @@ export interface VisualsConfig {
   };
 }
 
-export const DROP_TIERS = ['shard', 'single', 'special'] as const;
-export type DropTier = (typeof DROP_TIERS)[number];
 
-export const HUB_COLORS = ['background', 'panel', 'border', 'text', 'dim', 'accent', 'hover', 'selected', 'good', 'bad', 'set', 'weapon', 'single', 'shards'] as const;
+export /** 출정 HUD·귀환 화면 색 키 (data/visuals.json expedition.ui) */
+const EXPEDITION_UI_COLORS = ['panel', 'border', 'text', 'dim', 'ki', 'soul', 'gold', 'good', 'bad', 'duel', 'sweep', 'gate', 'locked'] as const;
+const HUB_COLORS = ['background', 'panel', 'border', 'text', 'dim', 'accent', 'hover', 'selected', 'good', 'bad', 'set', 'weapon', 'single', 'shards'] as const;
 export type HubColor = (typeof HUB_COLORS)[number];
 
 export const manifest = manifestRaw as unknown as Manifest;
@@ -546,6 +556,9 @@ export function validateVisuals(
     if (!(c.duration === 'cast' || c.duration > 0)) errors.push(`${where}.duration은 0보다 큰 초 또는 'cast'`);
     if (!(c.lift >= 0 && c.lift <= 1)) errors.push(`${where}.lift는 0~1`);
   }
+  const ec = v.evolutionColors;
+  if (!(ec && ec.steps?.length && ec.mutation && ec.minSaturation >= 0 && ec.minLightness >= 0 && ec.splitShare > 0 && ec.splitShare < 1)) errors.push('evolutionColors: steps(1개 이상)·mutation, minSaturation·minLightness 0 이상, splitShare 0~1');
+  for (const c of [...(ec?.steps ?? []), ...(ec?.mutation ? [ec.mutation] : [])]) if (!isHex(c.primary) || !isHex(c.secondary)) errors.push(`evolutionColors.${c.name}: 색은 #rrggbb`);
   for (const [skillId, dirs] of Object.entries(v.variants)) {
     if (!skillIds.includes(skillId)) errors.push(`variants: 알 수 없는 스킬 ${skillId}`);
     for (const [dir, keys] of Object.entries(dirs)) {
@@ -617,9 +630,6 @@ export function validateVisuals(
     errors.push('camera: followLerp·dashLerp 0 초과 1 이하, dashHold·focusMaxOffset >= 0, focusWeight 0~1');
   const fo = v.fxOpacity;
   if (!fo || !Array.isArray(fo.levels) || fo.levels.length === 0 || !fo.levels.every((x) => x > 0 && x <= 1)) errors.push('fxOpacity.levels: 0 초과 1 이하 값 1개 이상');
-  const bf = v.breakthroughFx;
-  if (!bf || !(bf.scalePerLevel >= 0 && bf.alphaPerLevel >= 0) || !Object.values(bf.keys ?? {}).every((x) => ['armor', 'accessory', 'weapon'].includes(x))) errors.push('breakthroughFx: scalePerLevel·alphaPerLevel 0 이상, keys 값은 armor·accessory·weapon');
-  for (const k of Object.keys(bf?.keys ?? {})) if (!v.fx[k]) errors.push(`breakthroughFx.keys: fx에 없는 키 ${k}`);
   const bcl = v.bossClarity;
   if (!bcl || !(bcl.coverAlpha >= 0 && bcl.coverAlpha <= 1) || !Array.isArray(bcl.outlineKinds) || !isColor(bcl.outlineColor) || ![bcl.outlineStrength, bcl.outlineDistance, bcl.outlineQuality].every((x) => x > 0) || !(bcl.outlineAlpha > 0 && bcl.outlineAlpha <= 1))
     errors.push('bossClarity: coverAlpha·outlineAlpha 0~1, outlineKinds 배열, outlineColor #rrggbb, outlineStrength·outlineDistance·outlineQuality > 0');
@@ -675,44 +685,46 @@ export function validateVisuals(
   for (const part of UI_PARTS) need(`ui_${part}`, 'ui', 'hud');
   const hub = v.hub;
   for (const c of HUB_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(hub.colors[c] ?? '')) errors.push(`hub.colors.${c}는 #rrggbb`);
-  if (!(hub.fontSize > 0 && hub.titleSize > 0 && hub.rowHeight >= hub.fontSize)) errors.push('hub: fontSize·titleSize > 0, rowHeight >= fontSize');
-  if (!(hub.top >= 0 && hub.top < v.view.height)) errors.push('hub.top이 화면 밖');
-  const hexOk = (c: unknown) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-  const it = hub.items;
-  if (!it) errors.push('hub.items 필요');
-  else {
-    for (const [k, c] of [...Object.entries(it.skillTints), ...Object.entries(it.setTints), ...Object.entries(it.moduleTints ?? {}), ['singleTint', it.singleTint] as const]) if (!hexOk(c)) errors.push(`hub.items ${k}: #rrggbb`);
-    for (const k of ['fire', 'guard', 'farm']) if (!it.moduleTints?.[k as 'fire']) errors.push(`hub.items.moduleTints.${k} 필요`);
-    for (const [k, key] of [...Object.entries(it.slotIcons), ...Object.entries(it.dungeonBanners)]) if (typeof key !== 'string' || !key) errors.push(`hub.items ${k}: 시트 키 필요`);
-  }
-  for (const [name, col] of Object.entries(hub.columns)) {
-    const [x = -1, w = 0] = col;
-    if (!(col.length === 2 && x >= 0 && w > 0 && x + w <= v.view.width)) errors.push(`hub.columns.${name}: [x, 폭]이 화면 안이어야 함`);
-  }
+  if (!(hub.fontSize > 0 && hub.titleSize > 0)) errors.push('hub: fontSize·titleSize > 0');
   const d = v.drops;
-  if (!(d.fontSize > 0 && d.rise >= 0 && d.duration > 0 && d.stagger >= 0)) errors.push('drops: fontSize > 0, rise >= 0, duration > 0, stagger >= 0');
-  if (!(d.beamDuration > 0)) errors.push('drops.beamDuration은 0보다 커야 함');
-  for (const t of DROP_TIERS) {
-    const b = d.beams?.[t];
-    if (!b || !/^#[0-9a-fA-F]{6}$/.test(b.color) || !(b.height >= 0 && b.width > 0)) errors.push(`drops.beams.${t}: color #rrggbb, height >= 0, width > 0`);
-  }
+  if (!(d.fontSize > 0 && d.rise >= 0 && d.duration > 0)) errors.push('drops: fontSize > 0, rise >= 0, duration > 0');
   const tv = v.threat;
   for (const k of ['telegraphColor', 'hpColor', 'hpBackColor', 'hurtTint'] as const) if (!/^#[0-9a-fA-F]{6}$/.test(tv[k])) errors.push(`threat.${k}는 #rrggbb`);
   if (!(tv.hpBarWidth > 0 && tv.hpBarHeight > 0 && tv.hpBarGap >= 0 && tv.fillAlpha >= 0 && tv.outlineAlpha >= 0 && tv.hitShake >= 0 && tv.hitShakeMs >= 0)) errors.push('threat: 크기는 0보다, 나머지는 0 이상');
   if (!(tv.healInterval > 0 && typeof tv.healColor === 'string')) errors.push('threat.healInterval > 0, healColor 필요');
+  const tl = tv.trackLock;
+  if (!(tl && tl.trackingAlpha >= 0 && tl.trackingAlpha <= 1 && tl.lockedWidth > 0 && tl.lockFlash >= 0 && tl.lockFlashAlpha >= 0 && tl.lockFlashAlpha <= 1)) errors.push('threat.trackLock: trackingAlpha·lockFlashAlpha 0~1, lockedWidth > 0, lockFlash >= 0');
   const im = tv.impact;
   if (!(im && im.duration > 0 && im.flashSeconds >= 0 && im.flashAlpha >= 0 && im.bossShake >= 0 && im.bossShakeMs >= 0)) errors.push('threat.impact: duration > 0, 나머지 0 이상');
   for (const key of [...Object.values(im?.fx ?? {}), ...Object.values(im?.byAttack ?? {})]) if (!v.fx[key]) errors.push(`threat.impact: 이펙트 키 ${key}가 fx에 없음`);
   for (const shape of ['circle', 'ring', 'cone', 'line'] as const) if (!im?.fx?.[shape]) errors.push(`threat.impact.fx.${shape} 필요`);
   for (const key of [...Object.values(tv.hazardFx ?? {}), ...Object.values(tv.enemyFx ?? {})]) if (!v.fx[key]) errors.push(`threat: 이펙트 키 ${key}가 fx에 없음`);
   if (!(tv.hazardAlpha >= 0 && typeof tv.safeColor === 'string')) errors.push('threat.hazardAlpha >= 0, safeColor 필요');
+  if (!/^#[0-9a-fA-F]{6}$/.test(tv.hazardColor ?? '')) errors.push('threat.hazardColor는 #rrggbb');
+  if (!(im?.safeFx && v.fx[im.safeFx] && im.safeFxCount >= 0 && im.safeFxRadius > 0 && im.safeFlashAlpha >= 0)) errors.push('threat.impact: safeFx(fx에 있는 키)·safeFxCount >= 0·safeFxRadius > 0·safeFlashAlpha >= 0');
+  // 예고가 끝난 뒤 남는 공격(위험 지대)은 모두 그림이 있어야 함: 없으면 예고와 같은 면만 남아 "예고만 뜨고 공격이 없는" 것처럼 보임
+  for (const list of Object.values(sandbox.threat.attacks ?? {})) for (const a of list) if (a.persist && !tv.hazardFx?.[a.id]) errors.push(`threat.hazardFx: 남는 공격 ${a.id}의 그림이 없음`);
   for (const [kind, sheet] of Object.entries(v.enemies.attackSheets)) {
     if (!['down', 'right', 'up'].some((d) => manifest[`${sheet}_${d}`])) errors.push(`enemies.attackSheets.${kind}: 시트 ${sheet}_down/right/up이 없음`);
   }
+  const ex = v.expedition;
+  if (!(ex && ex.scaleFlashMs >= 0 && ex.momentFlashMs >= 0 && ex.modeFlashMs >= 0)) errors.push('expedition: scaleFlashMs·momentFlashMs·modeFlashMs >= 0');
+  const iv = ex?.invuln;
+  if (!(iv && isHex(iv.color) && iv.alpha > 0 && iv.pad >= 0 && iv.pulseHz >= 0 && iv.pulseHz <= 2 && iv.labelSize > 0 && iv.label)) errors.push('expedition.invuln: color(#rrggbb)·alpha > 0·pad >= 0·pulseHz 0~2(눈 피로)·label·labelSize > 0');
+  for (const k of EXPEDITION_UI_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(ex?.ui?.[k] ?? '')) errors.push(`expedition.ui.${k}는 #rrggbb`);
+  if (!(ex?.ui && ex.ui.panelAlpha >= 0 && ex.ui.panelAlpha <= 1 && ex.ui.bannerSeconds > 0)) errors.push('expedition.ui: panelAlpha 0~1, bannerSeconds > 0');
+  const el = ex?.elite;
+  for (const k of ['labelColor', 'barColor', 'outlineColor'] as const) if (!/^#[0-9a-fA-F]{6}$/.test(el?.[k] ?? '')) errors.push(`expedition.elite.${k}는 #rrggbb`);
+  if (!(el && el.labelSize > 0 && el.labelGap >= 0 && el.outlineAlpha >= 0 && el.outlineAlpha <= 1)) errors.push('expedition.elite: labelSize > 0, labelGap >= 0, outlineAlpha 0~1');
+  const kf = ex?.killFeel;
+  if (!(kf && kf.corpseMs > 0 && kf.flyPx >= 0 && kf.liftPx >= 0 && kf.flashMs >= 0 && kf.flashAlpha >= 0 && kf.flashAlpha <= 1 && Number.isInteger(kf.maxCorpses) && kf.maxCorpses >= 0)) errors.push('expedition.killFeel: corpseMs > 0, flyPx·liftPx·flashMs >= 0, flashAlpha 0~1, maxCorpses 0 이상 정수');
+  const mk = kf?.multiKill;
+  if (!(mk && mk.min >= 2 && mk.baseMs >= 0 && mk.perKillMs >= 0 && mk.maxMs >= mk.baseMs)) errors.push('expedition.killFeel.multiKill: min >= 2, baseMs·perKillMs >= 0, maxMs >= baseMs');
+  const ek = kf?.eliteKill;
+  if (!(ek && ek.hitstopMs >= 0 && ek.fxScale > 0 && ek.kiTextSize > 0)) errors.push('expedition.killFeel.eliteKill: hitstopMs >= 0, fxScale·kiTextSize > 0');
   const rn = v.run;
-  if (!(rn.bannerDuration > 0 && rn.phaseShake >= 0 && rn.phaseShakeMs >= 0 && rn.cardRevealSeconds >= 0)) errors.push('run: bannerDuration > 0, phaseShake·phaseShakeMs·cardRevealSeconds >= 0');
+  if (!(rn.bannerDuration > 0)) errors.push('run: bannerDuration > 0');
   if (!/^#[0-9a-fA-F]{6}$/.test(rn.eliteTint)) errors.push('run.eliteTint는 #rrggbb');
-  if (!(rn.cardWidth > 0 && rn.cardHeight > 0 && rn.cardGap >= 0)) errors.push('run: cardWidth·cardHeight > 0, cardGap >= 0');
   const gm = rn.gimmick;
   for (const k of ['splitterTint', 'transmitterTint', 'droneTint', 'shieldColor', 'tetherColor', 'groggyColor', 'groggyTint', 'shieldNumberColor', 'surgeArrowColor'] as const) {
     if (!/^#[0-9a-fA-F]{6}$/.test(gm?.[k] ?? '')) errors.push(`run.gimmick.${k}는 #rrggbb`);

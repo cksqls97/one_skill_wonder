@@ -1,0 +1,860 @@
+{
+  "_comment": "출정 규칙 (v2 프로토타입 1, 2026-12-07). 수치는 페이싱 시뮬레이션(src/core/expedition/pacing.ts)과 자동 플레이 실측으로 맞춤. 적 체력 = enemyHp.base × enemyHp.growth^(깊이-1) × 무리 hpScale, 처치 기 = ki.base × ki.growth^(깊이-1). 관문 보스 체력 = 그 깊이 잡몹 기준 체력 × gate.hpScale, gate.timeLimit초 안에 못 잡으면 그 앞 깊이에서 계속. 쓰러지면 직전 관문 다음 깊이에서 다시. 축척 단계(scales)는 fromDepth부터: 카메라 배율(camera)과 판정 범위 배율(range, 카메라와 곱하면 약 1), 적 공격 피해 배율(damageScale, 골목은 v1 맨몸 1단계처럼 0.7), 무리 배치(pack), 잡몹(mobs, v1 소탕전 단계 잡몹을 임시로). 적 그림·공격은 data/enemies.json(임시)",
+  "mainSkills": [
+    "skill_sword_wave",
+    "skill_whirlwind",
+    "skill_iaido",
+    "skill_flash_dash",
+    "skill_barrage",
+    "skill_orbit_blades",
+    "skill_basic_attack"
+  ],
+  "fillerSkill": "skill_basic_attack",
+  "_directionsComment": "두 형태의 화면 이름과 설명. 잡몹 구간은 소탕 형태(b, 다수), 관문은 결투 형태(a, 주 대상 집중)로 저절로 바뀜 (2026-12-07 사용자 결정: 결투형으로 잡몹 구간을 도는 것이 불쾌해 출정마다 고르는 방향 대신 자동 전환). 검혼 트리 결투 각인은 결투 형태, 소탕 각인은 소탕 형태일 때 붙음",
+  "_directionPerksComment": "방향마다 힘을 버는 곳 (2026-12-07 A+C안). 결투 형태 trophy: 관문 보스를 제한 시간 × within 안에 잡으면 결투 전리품: 관문 보상 기 × kiMult (피해 배수로 쌓으면 쉬워진 앞쪽 관문에서 공짜로 쌓여 눈덩이가 됨: 깊이 100이 7번째 출정. 기는 깊이마다 커져 앞쪽 관문의 몫이 작음). 소탕 형태 combo: 처치가 window초 안에 이어지면 연속 처치 +1(관문 동안은 멈춤, 끊기거나 쓰러지면 0), 처치 기 × (1 + min(max, 연속 처치 × perKill)). 관문에 들어갈 때의 연속 처치는 소탕 기세: 그 관문 동안 모든 피해 × (1 + min(gateMax, 수 × gatePerKill)) (벽이 늘 관문이라 기 배수만으로는 결투형을 못 따라감: 지수 비용에서 기 ×2 ≈ 피해 +10~20%)",
+  "directions": {
+    "a": { "name": "결투 형태", "desc": "방화벽에서 · 주 대상에 집중", "trophy": { "within": 0.6, "kiMult": 8 } },
+    "b": { "name": "소탕 형태", "desc": "잡몹 구간에서 · 여러 적에게", "combo": { "window": 5, "perKill": 0.02, "max": 1, "gatePerKill": 0.01, "gateMax": 0.35 } }
+  },
+  "depth": {
+    "killsPerDepth": 60,
+    "enemyHp": {
+      "base": 3000,
+      "growth": 1.2
+    },
+    "ki": {
+      "base": 0.5,
+      "growth": 1.14
+    }
+  },
+  "gate": {
+    "every": 5,
+    "hpScale": 120,
+    "timeLimit": 60,
+    "kiKills": 80,
+    "_phasesComment": "보스 체력 단계 (v1 결투에서 옮김, 2026-12-07 플레이 피드백: v2로 옮기며 빠져 단계 전용 공격(enemies.json minPhase)이 나오지 않았음). 체력 비율 at 이하에서 빨라지고(speedScale) 커지고(sizeScale, 공격 범위도) 공격이 잦아짐(attackRate)",
+    "phases": [
+      { "at": 0.7, "name": "2단계", "speedScale": 1.25, "sizeScale": 1.1, "attackRate": 1.25 },
+      { "at": 0.35, "name": "3단계 · 폭주", "speedScale": 1.5, "sizeScale": 1.2, "attackRate": 1.6 }
+    ],
+    "_threatComment": "방화벽 위협 (2026-12-08 플레이 피드백 '보스가 너무 빨리 죽고 공격이 안 무섭고 져도 손해가 없음'). phaseLock: 단계 경계(phases.at)에서 체력이 잠겨 넘친 피해는 버려지고(궁극기 한 방에 끝나지 않게), seconds초 동안 무적으로 재구성하며 attack(sandbox.json threat.specialAttacks)을 예고. bossDamage: 보스 공격 피해 배율(축척 배율에 곱함). escalation: 방화벽 번호(깊이 ÷ every)마다 공격 빈도 +perGate, 최대 max배(단계 배율에 곱함)",
+    "phaseLock": { "seconds": 1.8, "attack": "boss_overload" },
+    "bossDamage": 1.4,
+    "escalation": { "perGate": 0.03, "max": 1.5 },
+    "_bossesComment": "관문마다 차례로 (v1 결투 단계 보스, 공격 무늬는 data/enemies.json)",
+    "bosses": [
+      {
+        "name": "스웜 오퍼레이터",
+        "radius": 26,
+        "stopDistance": 140,
+        "sprite": "swarm_operator",
+        "movement": {
+          "orbitSpeed": 90,
+          "reverseEvery": 3,
+          "distances": [
+            140,
+            170,
+            120,
+            180
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "헤비 크러셔",
+        "radius": 34,
+        "stopDistance": 50,
+        "sprite": "heavy_crusher",
+        "movement": {
+          "orbitSpeed": 50,
+          "reverseEvery": 4,
+          "distances": [
+            50,
+            90,
+            60,
+            110
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "그림자 쌍검",
+        "radius": 26,
+        "stopDistance": 60,
+        "sprite": "twin_shadow",
+        "movement": {
+          "orbitSpeed": 110,
+          "reverseEvery": 2.5,
+          "distances": [
+            60,
+            130,
+            80,
+            150
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "레일건 스나이퍼",
+        "radius": 26,
+        "stopDistance": 170,
+        "sprite": "railgun_sniper",
+        "movement": {
+          "orbitSpeed": 60,
+          "reverseEvery": 4,
+          "distances": [
+            170,
+            190,
+            160,
+            190
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "플라즈마 사제",
+        "radius": 28,
+        "stopDistance": 110,
+        "sprite": "plasma_priest",
+        "movement": {
+          "orbitSpeed": 70,
+          "reverseEvery": 3.5,
+          "distances": [
+            110,
+            150,
+            90,
+            160
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "타이탄 워커",
+        "radius": 36,
+        "stopDistance": 90,
+        "sprite": "titan_walker",
+        "movement": {
+          "orbitSpeed": 60,
+          "reverseEvery": 4,
+          "distances": [
+            90,
+            140,
+            100,
+            160
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "글리치 퀸",
+        "radius": 28,
+        "stopDistance": 130,
+        "sprite": "glitch_queen",
+        "movement": {
+          "orbitSpeed": 80,
+          "reverseEvery": 3,
+          "distances": [
+            130,
+            170,
+            110,
+            180
+          ],
+          "distanceEvery": 2.5
+        }
+      },
+      {
+        "name": "네온 쇼군",
+        "radius": 34,
+        "stopDistance": 60,
+        "sprite": "neon_shogun",
+        "movement": {
+          "orbitSpeed": 85,
+          "reverseEvery": 3,
+          "distances": [
+            60,
+            130,
+            90,
+            150
+          ],
+          "distanceEvery": 2.5
+        }
+      }
+    ]
+  },
+  "scales": [
+    {
+      "id": "alley",
+      "name": "골목",
+      "fromDepth": 1,
+      "camera": 1,
+      "range": 1,
+      "damageScale": 0.7,
+      "pack": {
+        "size": 12,
+        "maxAlive": 24,
+        "refillBelow": 12,
+        "delay": 0.5,
+        "spawnDistance": 150,
+        "elites": 2
+      },
+      "mobs": [
+        {
+          "name": "근접",
+          "weight": 3,
+          "hpScale": 1.0,
+          "radius": 18,
+          "stopDistance": 36,
+          "sprite": "melee"
+        },
+        {
+          "name": "원거리",
+          "weight": 2,
+          "hpScale": 1.0,
+          "radius": 16,
+          "stopDistance": 170,
+          "sprite": "ranged"
+        }
+      ]
+    },
+    {
+      "id": "street",
+      "name": "거리",
+      "fromDepth": 25,
+      "camera": 0.8,
+      "range": 1.25,
+      "damageScale": 1.0,
+      "pack": {
+        "size": 18,
+        "maxAlive": 40,
+        "refillBelow": 18,
+        "delay": 0.4,
+        "spawnDistance": 190,
+        "elites": 3
+      },
+      "mobs": [
+        {
+          "name": "자폭 드론",
+          "weight": 3,
+          "hpScale": 0.5,
+          "radius": 14,
+          "stopDistance": 10,
+          "sprite": "suicide_drone"
+        },
+        {
+          "name": "폭동 방패병",
+          "weight": 2,
+          "hpScale": 1.75,
+          "radius": 20,
+          "stopDistance": 36,
+          "sprite": "riot_shield"
+        },
+        {
+          "name": "사냥개 로봇",
+          "weight": 3,
+          "hpScale": 0.8,
+          "radius": 16,
+          "stopDistance": 40,
+          "sprite": "hound_bot"
+        },
+        {
+          "name": "화염병 투척꾼",
+          "weight": 2,
+          "hpScale": 1.3,
+          "radius": 16,
+          "stopDistance": 170,
+          "sprite": "molotov_thrower"
+        }
+      ]
+    },
+    {
+      "_comment": "구역 (2026-12-08 프로토타입 2): v1 3~5단계 잡몹을 재배치(적 그림은 재미가 확인된 뒤 새로). enemySize = 적 그림·판정 반지름 배율(무리 단위가 커 보이게)",
+      "id": "district",
+      "name": "구역",
+      "fromDepth": 50,
+      "camera": 0.65,
+      "range": 1.55,
+      "damageScale": 1.0,
+      "enemySize": 1.15,
+      "pack": {
+        "size": 24,
+        "maxAlive": 50,
+        "refillBelow": 24,
+        "delay": 0.35,
+        "spawnDistance": 230,
+        "elites": 4
+      },
+      "mobs": [
+        {
+          "name": "쇠사슬 집행자",
+          "weight": 3,
+          "hpScale": 1.1,
+          "radius": 19,
+          "stopDistance": 120,
+          "sprite": "chain_enforcer"
+        },
+        {
+          "name": "야전 의무병",
+          "weight": 2,
+          "hpScale": 0.85,
+          "radius": 16,
+          "stopDistance": 170,
+          "sprite": "field_medic"
+        },
+        {
+          "name": "위장 암살자",
+          "weight": 3,
+          "hpScale": 0.9,
+          "radius": 16,
+          "stopDistance": 36,
+          "sprite": "cloak_assassin"
+        },
+        {
+          "name": "포탑 기술자",
+          "weight": 2,
+          "hpScale": 1.15,
+          "radius": 17,
+          "stopDistance": 180,
+          "sprite": "turret_engineer"
+        },
+        {
+          "name": "방전 기병",
+          "weight": 3,
+          "hpScale": 1.05,
+          "radius": 18,
+          "stopDistance": 50,
+          "sprite": "shock_trooper"
+        },
+        {
+          "name": "박격포병",
+          "weight": 2,
+          "hpScale": 0.95,
+          "radius": 16,
+          "stopDistance": 200,
+          "sprite": "mortar_gunner"
+        }
+      ]
+    },
+    {
+      "_comment": "도시 (2026-12-08): v1 6~8단계 잡몹 재배치, 무리 하나가 적 하나처럼 크게",
+      "id": "city",
+      "name": "도시",
+      "fromDepth": 100,
+      "camera": 0.5,
+      "range": 2,
+      "damageScale": 1.0,
+      "enemySize": 1.35,
+      "pack": {
+        "size": 30,
+        "maxAlive": 60,
+        "refillBelow": 30,
+        "delay": 0.3,
+        "spawnDistance": 280,
+        "elites": 5
+      },
+      "mobs": [
+        {
+          "name": "광전사 사이보그",
+          "weight": 3,
+          "hpScale": 1.0,
+          "radius": 18,
+          "stopDistance": 36,
+          "sprite": "berserker"
+        },
+        {
+          "name": "저격 드론",
+          "weight": 2,
+          "hpScale": 1.0,
+          "radius": 14,
+          "stopDistance": 200,
+          "sprite": "sniper_drone"
+        },
+        {
+          "name": "중장갑 보병",
+          "weight": 2,
+          "hpScale": 1.6,
+          "radius": 22,
+          "stopDistance": 40,
+          "sprite": "heavy_infantry"
+        },
+        {
+          "name": "지휘 드론",
+          "weight": 2,
+          "hpScale": 0.4,
+          "radius": 14,
+          "stopDistance": 170,
+          "sprite": "command_drone"
+        },
+        {
+          "name": "네온 닌자",
+          "weight": 3,
+          "hpScale": 0.9,
+          "radius": 16,
+          "stopDistance": 36,
+          "sprite": "neon_ninja"
+        },
+        {
+          "name": "소형 메카",
+          "weight": 2,
+          "hpScale": 1.15,
+          "radius": 19,
+          "stopDistance": 160,
+          "sprite": "mini_mech"
+        }
+      ]
+    }
+  ],
+  "_elitesComment": "정예 무리 (2026-12-07, 사용자 결정: 소탕 구간 안에 짧은 핵앤슬래시. 디아블로의 챔피언 무리처럼 단단하고 공격이 읽히는 정예가 같은 특성으로 몇 마리씩). fromDepth부터 가중 처치(정예는 killWeight로 셈, 관문 앞에서 기를 모으는 중에도 셈) everyKills마다 정예가 모두 쓰러졌으면 무리 하나: 축척 단계 pack.elites마리, 같은 잡몹 종류, affixes 중 하나. 정예 하나 = 잡몹 killWeight마리 몫: 체력 × hpScale(검증: killWeight 이하라 깊이 하나의 총 체력이 늘지 않음), 깊이 처치 수 + killWeight, 기 = 잡몹 기 × killWeight × kiMult. 공격 피해 × damageScale, 크기 × sizeScale(화면만). 특성: speedScale·attackRate 배율, attacks = 덧붙는 공격(data/sandbox.json threat.specialAttacks). 정예 공격은 잡몹 동시 공격 수(maxMobAttackers)에 묶이지 않음",
+  "elites": {
+    "fromDepth": 3,
+    "everyKills": 70,
+    "hpScale": 8,
+    "killWeight": 8,
+    "kiMult": 1.6,
+    "damageScale": 1.6,
+    "sizeScale": 1.35,
+    "affixes": [
+      { "id": "frenzied", "name": "광폭", "desc": "빠르게 다가와 자주 공격 · 거리를 벌리며 베기", "speedScale": 1.4, "attackRate": 1.6 },
+      { "id": "mortar", "name": "포격", "desc": "포탄을 흩뿌림 · 멈춰 서지 말 것", "attacks": ["elite_mortar"] },
+      { "id": "nova", "name": "충격파", "desc": "몸 둘레로 퍼지는 고리 · 바짝 붙지 말 것", "attacks": ["elite_nova"] },
+      { "id": "charge", "name": "돌격", "desc": "일직선으로 돌진 · 옆으로 비켜서기", "attacks": ["elite_charge"] }
+    ]
+  },
+  "lines": [
+    {
+      "id": "blade",
+      "name": "피해 강화",
+      "scope": "global",
+      "desc": "모든 피해 +10%",
+      "perBuy": [
+        {
+          "kind": "stat",
+          "scope": "global",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.1
+        }
+      ],
+      "cost": {
+        "base": 10,
+        "growth": 1.12
+      },
+      "milestones": {
+        "counts": [
+          10,
+          25,
+          50,
+          100,
+          150,
+          200,
+          250,
+          300,
+          400,
+          500
+        ],
+        "modifiers": [
+          {
+            "kind": "stat",
+            "scope": "global",
+            "stat": "damage",
+            "op": "mult",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "rapid",
+      "name": "쿨타임 단축",
+      "scope": "skill",
+      "desc": "주력 스킬 쿨타임 회복 +25%",
+      "perBuy": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "$main",
+          "stat": "cooldown",
+          "op": "percent",
+          "value": 0.25
+        }
+      ],
+      "cost": {
+        "base": 20,
+        "growth": 1.18
+      },
+      "maxCount": 16,
+      "milestones": {
+        "counts": [
+          8,
+          16
+        ],
+        "modifiers": [
+          {
+            "kind": "stat",
+            "scope": "skill",
+            "target": "$main",
+            "stat": "cooldown",
+            "op": "mult",
+            "value": 1.25
+          }
+        ]
+      }
+    },
+    {
+      "id": "form_b",
+      "name": "소탕 진화",
+      "scope": "skill",
+      "desc": "잡몹 구간(소탕 형태)에서 주력 스킬 피해 +5% · 5·15·40개째에 소탕 형태가 진화",
+      "perBuy": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "$main",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.05
+        }
+      ],
+      "cost": {
+        "base": 10,
+        "growth": 1.11
+      },
+      "form": "b"
+    },
+    {
+      "id": "form_a",
+      "name": "결투 진화",
+      "scope": "skill",
+      "desc": "방화벽(결투 형태)에서 주력 스킬 피해 +5% · 5·15·40개째에 결투 형태가 진화",
+      "perBuy": [
+        {
+          "kind": "stat",
+          "scope": "skill",
+          "target": "$main",
+          "stat": "damage",
+          "op": "percent",
+          "value": 0.05
+        }
+      ],
+      "cost": {
+        "base": 10,
+        "growth": 1.11
+      },
+      "form": "a"
+    }
+  ],
+  "forms": {
+    "_comment": "진화 라인(결투 진화 form a, 소탕 진화 form b) 구매 수(count)에 닿으면 그 형태의 단계가 켜짐 (data/ladders.json forms.1·2의 a/b, 3은 공통 각성). 형태는 잡몹 구간 = 소탕(b), 관문 = 결투(a)로 저절로 바뀜(2026-12-07). mult = 그 단계의 주력 피해 배수(그 형태일 때만). unlock = 그 단계를 여는 검혼 트리 노드 (없으면 처음부터)",
+    "steps": [
+      {
+        "step": 1,
+        "name": "형태 변화",
+        "count": 5,
+        "mult": 1.5
+      },
+      {
+        "step": 2,
+        "name": "형태 강화",
+        "count": 15,
+        "mult": 1.5
+      },
+      {
+        "step": 3,
+        "name": "각성 형태",
+        "count": 40,
+        "mult": 2,
+        "unlock": "form3"
+      },
+      {
+        "_comment": "극의 (2026-12-08 프로토타입 2): 그 형태의 궁극기(R, data/ultimates.json 그 스킬·방향). ultimate = 궁극기를 여는 단계",
+        "step": 4,
+        "name": "극의",
+        "count": 60,
+        "mult": 1.5,
+        "unlock": "form4",
+        "ultimate": true
+      }
+    ],
+    "_mutationComment": "변이 단계 (2026-12-08, 플레이테스트 '업그레이드를 다 끝나면 게임이 의미가 없어짐': 셋째 출정부터 형태 6단계가 시작하자마자 다 열리고 그 뒤로 새로운 것이 없었음). 마지막 단계 뒤로 진화 라인 every개마다 변이 k: 그 형태 주력 피해 × mult, data/ladders.json mutation 형태 변화를 한 번 더 (끝없음). 진화 라인 비용이 지수라 깊어질수록 다음 변이가 열려, 출정마다 지난번보다 한두 단계 더가 목표가 됨",
+    "mutation": {
+      "name": "변이",
+      "every": 8,
+      "mult": 1.1
+    }
+  },
+  "soul": {
+    "_comment": "귀환하면 검혼 = floor(base × growth^(이번 출정 최고 깊이 - minDepth)), minDepth 미만이면 0. 지금까지 번 검혼 하나마다 모든 피해 +bonusPerSoul(쓴 검혼도 셈, 잃지 않음: 클리커 히어로즈식 프레스티지). 페이싱 시뮬레이션(2026-12-07): 첫 출정 약 11분에 깊이 30(관문 30에서 막힘), 둘째 출정은 첫 출정의 벽까지 약 6.6분, 깊이 100은 약 18번째 출정(누적 약 2.8시간), 같은 벽에서 막히는 출정은 최대 4번(깊이 95)",
+    "base": 2,
+    "growth": 1.09,
+    "minDepth": 5,
+    "bonusPerSoul": 0.07
+  },
+  "tree": [
+    {
+      "id": "form3",
+      "name": "각성 형태 해금",
+      "branch": "form",
+      "desc": "스킬 진화 3단계(각성 형태, 진화 40개째)를 열어 둠",
+      "maxLevel": 1,
+      "cost": {
+        "base": 12,
+        "growth": 1
+      }
+    },
+    {
+      "id": "duel_engrave",
+      "name": "결투 각인",
+      "branch": "engrave",
+      "desc": "결투형(a)일 때 결투 표식: 주 대상에게 추가 피해",
+      "maxLevel": 1,
+      "cost": {
+        "base": 20,
+        "growth": 1
+      },
+      "dirModifiers": {
+        "a": [
+          {
+            "kind": "behavior",
+            "scope": "global",
+            "behavior": "duel_mark",
+            "params": {
+              "damageRatio": 0.3,
+              "othersRatio": 0.3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sweep_engrave",
+      "name": "소탕 각인",
+      "branch": "engrave",
+      "desc": "소탕형(b)일 때 번지는 베기·소탕 몰이",
+      "maxLevel": 1,
+      "cost": {
+        "base": 20,
+        "growth": 1
+      },
+      "dirModifiers": {
+        "b": [
+          {
+            "kind": "behavior",
+            "scope": "global",
+            "behavior": "spread",
+            "params": {
+              "damageRatio": 0.3,
+              "overflow": 0.6
+            }
+          },
+          {
+            "kind": "behavior",
+            "scope": "global",
+            "behavior": "gather",
+            "params": {
+              "radius": 300,
+              "duration": 0.25,
+              "hold": 2,
+              "distance": 60,
+              "interval": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "start_ki",
+      "name": "출발 자금",
+      "branch": "start",
+      "desc": "다이브를 시작할 때 데이터",
+      "maxLevel": 5,
+      "cost": {
+        "base": 4,
+        "growth": 2
+      },
+      "startKi": [
+        100,
+        400,
+        1600,
+        6400,
+        25600
+      ]
+    },
+    {
+      "id": "shortcut",
+      "name": "지름길",
+      "branch": "start",
+      "desc": "최고 기록의 절반 깊이(방화벽 다음)에서 시작",
+      "maxLevel": 1,
+      "cost": {
+        "base": 40,
+        "growth": 1
+      },
+      "startDepthRatio": 0.5
+    },
+    {
+      "id": "form4",
+      "name": "극의 해금",
+      "branch": "form",
+      "desc": "스킬 진화 4단계(극의, 진화 60개째): 그 형태의 궁극기 [R]",
+      "maxLevel": 1,
+      "cost": {
+        "base": 60,
+        "growth": 1
+      }
+    },
+    {
+      "_comment": "검혼 소모처 (2026-12-08, 넷째 출정쯤 트리를 다 사고 검혼이 쌓이기만 하던 문제): 레벨이 계속 오르고 비용이 지수로 올라, 귀환할 때마다 세 갈래(기 수입·관문 시간·진화 비용) 중 어디에 쓸지 고름 (클리커 히어로즈의 고대인)",
+      "id": "ki_flow",
+      "name": "데이터 흡수",
+      "branch": "train",
+      "desc": "처치·방화벽 데이터 +10%/레벨",
+      "maxLevel": 60,
+      "cost": {
+        "base": 6,
+        "growth": 2.0
+      },
+      "kiPercent": 0.1
+    },
+    {
+      "id": "gate_focus",
+      "name": "방화벽 집중",
+      "branch": "train",
+      "desc": "방화벽 제한 시간 +1초/레벨",
+      "maxLevel": 5,
+      "cost": {
+        "base": 10,
+        "growth": 1.8
+      },
+      "gateSeconds": 1
+    },
+    {
+      "id": "evolve_haste",
+      "name": "진화 가속",
+      "branch": "train",
+      "desc": "진화 라인 비용 ÷ (1 + 0.15 × 레벨)",
+      "maxLevel": 60,
+      "cost": {
+        "base": 8,
+        "growth": 2.0
+      },
+      "formDiscount": 0.1
+    }
+  ],
+  "automation": [
+    {
+      "id": "auto_buy",
+      "name": "자동 구매",
+      "desc": "데이터가 모이면 자동으로 삼 (다음 ×2·진화까지 남은 개수가 가장 적은 라인부터). 해금되면 꺼진 채로 시작하고 [F]로 켜고 끔",
+      "depth": 25
+    },
+    {
+      "id": "fast_march",
+      "name": "기록 구간 질주",
+      "desc": "최고 기록보다 얕은 깊이는 처치 30%만으로 넘어가고, 확실히 이기는 방화벽은 싸우지 않고 지나감 (해금되면 켜진 채로)",
+      "depth": 50,
+      "defaultOn": true
+    }
+  ],
+  "_marchComment": "기록 구간 질주 (2026-12-08 플레이테스트 '반복되는 구간을 자동으로, 바로 해금되지는 않게, 더 빨리'): 자동화 fast_march가 켜져 있으면 그 스킬의 최고 기록보다 얕은 깊이에서 깊이 하나에 처치 killsPerDepth × kills만 필요(처치 기는 ÷ kills라 깊이 기는 그대로), 관문은 결투 형태 이론 DPS × singleEfficiency로 제한 시간 × gateMargin 안에 잡히면 싸우지 않고 통과(보상 기는 받고 전리품은 없음)",
+  "march": {
+    "kills": 0.3,
+    "gateMargin": 0.5
+  },
+  "integrity": {
+    "_comment": "무결성 (2026-12-08 플레이 피드백 '져도 손해가 없음'): 다이브마다 max개. 쓰러지면 하나를 잃고 가진(쓰지 않은) 데이터의 kiLoss만큼 유출, 0이 되면 다이브 강제 종료(로그아웃, 코어는 이번 최고 깊이로 그대로). 출정 안의 것만 잃음(설계 원칙 1)",
+    "max": 3,
+    "kiLoss": 0.5
+  },
+  "inheritance": {
+    "_comment": "계승 (2026-12-08 프로토타입 2, 브리프 5장): 그 스킬의 최고 깊이가 depth 이상이고 검혼 트리 unlock(극의 해금)을 샀으면 졸업(업로드)할 수 있음. 졸업하면 그 스킬의 정수(펌웨어)를 얻고, 졸업할 때마다 계정 배수(모든 피해 × accountMult)가 곱해짐. 졸업한 스킬로도 다시 출정할 수 있음. 같은 날 정수 6%를 융합으로 바꿈: 펌웨어는 융합 상대(fusion.hybrids)가 되어 혼종 칸에 끼움. essences는 펌웨어 이름",
+    "depth": 100,
+    "unlock": "form4",
+    "accountMult": 2,
+    "essences": {
+      "skill_sword_wave": { "name": "검기의 펌웨어" },
+      "skill_whirlwind": { "name": "회오리의 펌웨어" },
+      "skill_iaido": { "name": "발도의 펌웨어" },
+      "skill_flash_dash": { "name": "섬광의 펌웨어" },
+      "skill_barrage": { "name": "천공의 펌웨어" },
+      "skill_orbit_blades": { "name": "부유검의 펌웨어" },
+      "skill_basic_attack": { "name": "기본 베기의 펌웨어" }
+    }
+  },
+  "fusion": {
+    "_comment": "융합 (2026-12-08): 업로드한 스킬의 펌웨어를 혼종 칸에 끼우면 그 스킬의 혼종이 주력 시전에 섞임 (설계안 최소판 → 같은 날 '체감이 미미함' 피드백으로 혼종 몫 15% → 35%, 같은 날 정수 6% 대신 실제 다이브에). 혼종 하나의 몫(혼종 피해 ÷ 주력 직접 피해) = base × perVersion^(버전-1), 펌웨어 버전 = 1 + floor((상대 스킬 최고 깊이 - inheritance.depth) ÷ versionEvery) (maxVersion까지). 끼운 혼종 몫 합(이중 융합 포함)이 cap을 넘으면 같은 비율로 줄임: 주력 몫이 늘 1 ÷ (1 + cap) = 2/3 이상(브리프 '스킬 하나 압도'). hybrids: 상대 스킬 → 이름·설명·독립 컴포넌트(behavior)·맞히는 적 수(targets, 버전마다 +targetsPerVersion)·강한 상황(side: sweep 무리, duel 방화벽, both 균형)",
+    "base": 0.35,
+    "perVersion": 1.1,
+    "cap": 0.5,
+    "versionEvery": 25,
+    "maxVersion": 5,
+    "targetsPerVersion": 1,
+    "_milestonesComment": "업로드 판 마일스톤 (펌웨어 수 at에 닿으면): slots = 혼종 칸 추가, double = 이중 융합 해금 (7개 = 다음 단계 A안의 첫 모습, 2026-12-08 사용자 결정)",
+    "milestones": [
+      { "at": 1, "slots": 1, "name": "혼종 칸", "desc": "펌웨어 하나를 주력에 섞음" },
+      { "at": 3, "slots": 1, "name": "혼종 칸 +1", "desc": "혼종 둘: 무리와 방화벽을 나눠 맡김" },
+      { "at": 5, "slots": 1, "name": "혼종 칸 +1", "desc": "혼종 셋" },
+      { "at": 7, "double": true, "name": "이중 융합", "desc": "혼종 위에 혼종: 고른 펌웨어가 다른 혼종이 맞힌 피해에서 한 번 더 발동" }
+    ],
+    "_doubleComment": "이중 융합: 이중 칸에 끼운 펌웨어의 혼종이 주력 시전 대신 그 시전의 다른 혼종 피해에서 발동 (혼종 피해 × ratio를 그 혼종의 방식으로). 혼종 칸의 펌웨어와 겹칠 수 없음, 몫은 cap 안에서 나눔",
+    "double": { "ratio": 0.5, "name": "이중 융합" },
+    "hybrids": {
+      "skill_sword_wave": {
+        "name": "도탄 검기",
+        "desc": "주력 시전이 끝나면 큰 검기가 날아가 적에서 적으로 튕겨 다님 (적이 하나면 튕겨 나갔다 돌아옴)",
+        "behavior": "fusion_wave",
+        "targets": 3,
+        "side": "sweep"
+      },
+      "skill_whirlwind": {
+        "name": "칼바람 소용돌이",
+        "desc": "주력 시전마다 캐릭터를 따라다니는 소용돌이가 1.2초 동안 둘레의 적을 4번 벰",
+        "behavior": "fusion_whirl",
+        "targets": 6,
+        "side": "sweep"
+      },
+      "skill_iaido": {
+        "name": "모아 베기",
+        "desc": "시전마다 금빛 기운이 모이고, 4번째에 모아 둔 일섬 한 방을 가장 강한 적에게",
+        "behavior": "fusion_iaido",
+        "targets": 1,
+        "side": "duel"
+      },
+      "skill_flash_dash": {
+        "name": "섬광 분신",
+        "desc": "주력 시전이 끝나면 분신이 가까운 적들을 차례로 꿰뚫고 지나감",
+        "behavior": "fusion_dash",
+        "targets": 3,
+        "side": "both"
+      },
+      "skill_barrage": {
+        "name": "표식 폭쇄",
+        "desc": "같은 적을 맞힐 때마다 몸에 표식이 쌓이고, 5개면 모아 둔 피해로 폭쇄 (먼저 쓰러지면 잃음)",
+        "behavior": "fusion_barrage",
+        "targets": 1,
+        "side": "duel"
+      },
+      "skill_orbit_blades": {
+        "name": "궤도 비검",
+        "desc": "비검이 캐릭터 둘레에 나타나 돈 뒤 주력이 맞힌 적들에게 사출",
+        "behavior": "fusion_orbit",
+        "targets": 3,
+        "side": "both"
+      },
+      "skill_basic_attack": {
+        "name": "잔영 분신",
+        "desc": "주력이 맞힌 적마다 잔영 분신이 나타나 받은 피해에 비례해 한 번 더 벰",
+        "behavior": "fusion_basic",
+        "targets": 4,
+        "side": "both"
+      }
+    }
+  },
+  "pacing": {
+    "_comment": "페이싱 시뮬레이션의 이론 가정값, 자동 플레이 실측으로 맞춤 (tests/pacingCalibration.test.ts). 잡몹 초당 처치 = 1 ÷ (평균 체력 ÷ (군집 이론 DPS × crowdEfficiency) + 1 ÷ (killCap × 무리 크기 ÷ 골목 무리 크기)) — 싸우는 시간 + 처치마다 드는 틈(무리가 다가오고 대상을 옮김). 2026-12-07 무리를 키운 뒤 시뮬레이션이 지나가는 세팅 35개를 예고를 피하는 자동 플레이로 60초씩 재어 0.9·5.3 (거리/골목 틈 비율 실측 1.5 = 무리 크기 비율). 관문 singleEfficiency 0.97 (실측 평균 0.98, 12개). 연속 처치 comboEfficiency 1 (5초 창이면 끊기지 않음)",
+    "_sweepScenarioComment": "잡몹 구간(소탕 형태)의 이론 DPS 상황 (data/scenarios.json). 2026-12-07 유도 분열 갈래를 3 → 8(형태 강화 12)로 늘린 뒤, 출정 무리에서 시전 1회에 맞힌 적 수를 재니 갈래가 거의 모두 맞음(8갈래 7.5, 12갈래 11~12): 5마리 상황(crowd)으로는 갈래 수를 늘린 만큼을 못 봐서 무리 상황으로. 처치 속도·구매 가치·HUD 소탕 DPS가 이 상황을 씀. 2026-12-08 변이 단계가 갈래를 12개 넘게 늘려 무리 12 → 20마리(출정 무리 동시 최대 24·40), 처치 효율 0.7 → 0.72·처치 틈 상한 27.5 → 25.5 (자동 플레이 36개를 그 상태의 검혼 트리로 다시 맞춤: 32개 ±30%, 25개 ±15%, 깊이 2~54)",
+    "sweepScenario": "horde",
+    "crowdEfficiency": 0.72,
+    "singleEfficiency": 0.97,
+    "killCap": 25.5,
+    "comboEfficiency": 1
+  }
+}

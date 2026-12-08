@@ -7,14 +7,28 @@ import type {
   SkillStatId,
   UtilityStatId,
 } from '../data/types';
-import type { SourcedModifier } from '../items/loadout';
 import { applyStat, SKILL_STAT_IDS, STAT_RULES, UTILITY_STAT_IDS } from './statRules';
 
 /**
  * 수정자 파이프라인.
  * 순서: 기본 수치 → 범용 → 태그 → 스킬 전용 → 형태 변화
- * 합산 방식(B): 최종 = (기본 + 고정값 합) × (1 + % 합). 단계별 %를 서로 곱하지 않습니다.
+ * 합산 방식(v2): 최종 = (기본 + 고정값 합) × (1 + % 합) × 배수 곱. %끼리는 더하고(v1의 B), 배수(mult)끼리만 곱합니다.
  */
+
+/**
+ * 수정자의 출처 (디버그 표시용).
+ * line 구매 라인, milestone 마일스톤, form 형태 사다리 단계, tree 검혼 트리 노드, soul 검혼 누적 보너스, scale 축척 단계, essence 정수, debug 디버그
+ */
+export interface ModifierSource {
+  kind: 'line' | 'milestone' | 'form' | 'tree' | 'soul' | 'scale' | 'surge' | 'essence' | 'debug';
+  id: string;
+  name: string;
+}
+
+export interface SourcedModifier {
+  def: ModifierDef;
+  source: ModifierSource;
+}
 
 export type Stage = 'global' | 'tag' | 'skill' | 'behavior';
 export const STAGE_ORDER: Stage[] = ['global', 'tag', 'skill', 'behavior'];
@@ -116,6 +130,7 @@ export function computeSkill(skill: SkillDef, modifiers: SourcedModifier[]): Ski
   // 3. 능력치 수정 (조건 확인 후 고정값/% 합산)
   const flat = Object.fromEntries(SKILL_STAT_IDS.map((s) => [s, 0])) as Record<SkillStatId, number>;
   const percent = { ...flat };
+  const mult = Object.fromEntries(SKILL_STAT_IDS.map((s) => [s, 1])) as Record<SkillStatId, number>;
   for (const m of relevant) {
     if (m.def.kind !== 'stat') continue;
     const cond = m.def.condition;
@@ -125,12 +140,13 @@ export function computeSkill(skill: SkillDef, modifiers: SourcedModifier[]): Ski
     }
     const stat = m.def.stat as SkillStatId;
     if (m.def.op === 'flat') flat[stat] += m.def.value;
+    else if (m.def.op === 'mult') mult[stat] *= m.def.value;
     else percent[stat] += m.def.value;
     applied.push({ ...m, stage: stageOf(m.def), active: true });
   }
 
   const stats = Object.fromEntries(
-    SKILL_STAT_IDS.map((s) => [s, applyStat(s, skill.base[s], flat[s], percent[s])]),
+    SKILL_STAT_IDS.map((s) => [s, applyStat(s, skill.base[s], flat[s], percent[s], mult[s])]),
   ) as Record<SkillStatId, number>;
 
   return {

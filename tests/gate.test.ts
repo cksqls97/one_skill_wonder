@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest';
+import { loadGameData } from '../src/core/data/gameData';
+import { rawGameData } from '../src/core/data/rawData';
+import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
+import { gateAttackRate } from '../src/core/expedition/state';
+import { attackInPhase, enemyTypes, sandboxConfig } from '../src/game/sim/config';
+import { SkillController } from '../src/game/sim/controller';
+import { Expedition, type ExpeditionEvent } from '../src/game/sim/expedition';
+import { dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
+import { World } from '../src/game/sim/world';
+
+/** 출정 관문 보스 (2026-12-07 플레이 피드백: 보스가 맵 밖으로 나감, 관문이 끝나도 포탑이 남음, 체력 단계가 빠져 단계 공격이 안 나옴) */
+const data = loadGameData(rawGameData);
+const DT = 1 / 60;
+const A = sandboxConfig.arena;
+
+const setup = (depth: number) => {
+  const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+  const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, 0, () => 0.5);
+  ex.start(world);
+  ex.jumpTo(world, depth);
+  const c = new SkillController(data);
+  c.setEvaluation(ex.evaluation);
+  return { world, ex, c };
+};
+
+/** 예고를 보고 피하며 자동 시전하는 한 프레임 */
+const step = (world: World, ex: Expedition, c: SkillController): ExpeditionEvent[] => {
+  const dodge = dodgeThreatInput(world, (a) => c.dodge(world, a));
+  if (!holdAutoCast(world, !!dodge, false)) c.autoCast(world);
+  world.update(DT, dodge ?? { moveX: 0, moveY: 0 });
+  c.tick(world, DT);
+  const evs = ex.update(world, DT);
+  world.drainDamageEvents();
+  world.drainAttackImpacts();
+  return evs;
+};
+
+describe('출정 관문 보스', () => {
+  it.each(f.gate.bosses.map((b, i) => [b.name, f.gate.every * (i + 1)] as const))('%s (깊이 %i): 관문 내내 모든 적이 경기장 안, 끝나면 보스의 소환물·장판·예고가 남지 않음', (_name, depth) => {
+    const { world, ex, c } = setup(depth);
+    const bossId = ex.gate!.bossId;
+    let ended = false;
+    for (let t = 0; t < f.gate.timeLimit + 1 && !ended; t += DT) {
+      const evs = step(world, ex, c);
+      for (const e of world.enemies) {
+        if (!e.alive) continue;
+        expect(e.x).toBeGreaterThanOrEqual(e.radius - 1e-6);
+        expect(e.x).toBeLessThanOrEqual(A.width - e.radius + 1e-6);
+        expect(e.y).toBeGreaterThanOrEqual(e.radius - 1e-6);
+        expect(e.y).toBeLessThanOrEqual(A.height - e.radius + 1e-6);
+      }
+      ended = evs.some((e) => e.type === 'gateFail' || e.type === 'gateClear');
+    }
+    expect(ended).toBe(true);
+    const mine = new Set([bossId, ...world.enemies.filter((e) => e.summonerId === bossId).map((e) => e.id)]);
+    expect(world.enemies.filter((e) => e.alive && mine.has(e.id))).toHaveLength(0);
+    expect(world.hazards.filter((h) => mine.has(h.enemyId))).toHaveLength(0);
+    expect(world.telegraphs.filter((tg) => mine.has(tg.enemyId))).toHaveLength(0);
+  }, 30000);
+
+  it('돌진 뒤 스스로 기절하는 보스(타이탄 워커)도 벽을 넘지 않음', () => {
+    const i = f.gate.bosses.findIndex((b) => b.sprite === 'titan_walker');
+    const { world, ex } = setup(f.gate.every * (i + 1));
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    // 벽 쪽으로 긴 돌진을 시킴 (기절 2초 동안 이동 단계가 건너뛰어도)
+    boss.x = A.width - boss.radius - 5;
+    boss.pull = { vx: 2000, vy: 0, until: world.time + 0.3 };
+    boss.stunnedUntil = world.time + 2;
+    for (let k = 0; k < 30; k++) world.update(DT, { moveX: 0, moveY: 0 });
+    expect(boss.x).toBeLessThanOrEqual(A.width - boss.radius + 1e-6);
+  });
+
+  it('체력 단계: 70%·35% 아래로 내려가면 단계 이벤트, 빨라지고 커지며 단계 전용 공격이 열림', () => {
+    const i = f.gate.bosses.findIndex((b) => b.sprite === 'plasma_priest');
+    const { world, ex } = setup(f.gate.every * (i + 1));
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    const size0 = boss.sizeScale ?? 1;
+    const phases = f.gate.phases;
+    boss.hp = boss.maxHp * (phases[0]!.at - 0.01);
+    const evs = ex.update(world, DT);
+    expect(evs).toContainEqual({ type: 'gatePhase', depth: ex.gate!.depth, index: 1, name: phases[0]!.name, lock: f.gate.phaseLock.seconds });
+    expect(boss.phase).toBe(1);
+    expect(boss.speedScale).toBe(phases[0]!.speedScale);
+    // 공격 빈도 = 관문 번호의 기본 배율 × 단계 배율
+    expect(boss.attackRate).toBeCloseTo(gateAttackRate(f, ex.gate!.depth) * phases[0]!.attackRate);
+    expect(boss.sizeScale).toBeCloseTo(size0 * phases[0]!.sizeScale);
+    // 정전(안전지대형, phases [1])은 2단계에서만 순번에 들어옴
+    const attacks = sandboxConfig.threat.attacks[boss.type]!;
+    const usable = (phase: number) => attacks.filter((a) => attackInPhase(a, phase) && !a.followOnly && a.opener === undefined).map((a) => a.id);
+    expect(usable(0)).not.toContain('priest_blackout');
+    expect(usable(boss.phase!)).toContain('priest_blackout');
+    expect(usable(2)).not.toContain('priest_blackout');
+    boss.hp = boss.maxHp * (phases[1]!.at - 0.01);
+    expect(ex.update(world, DT).filter((e) => e.type === 'gatePhase')).toHaveLength(1);
+    expect(boss.phase).toBe(2);
+  });
+
+  it('보스마다 세 단계가 모두 다름: 단계마다 대표기가 있고 단계 순번 공격은 겹치지 않음 (2026-12-08 플레이 피드백: 단계 전환이 다 같아 식상함)', () => {
+    const stages = f.gate.phases.length + 1;
+    const openerNames = new Set<string>();
+    for (const b of f.gate.bosses) {
+      const attacks = enemyTypes[b.sprite]!.attacks;
+      const sets: string[][] = [];
+      for (let p = 0; p < stages; p++) {
+        const opener = attacks.filter((a) => a.opener === p);
+        expect(opener, `${b.name} ${p}단계 대표기`).toHaveLength(1);
+        openerNames.add(opener[0]!.name);
+        const rot = attacks.filter((a) => attackInPhase(a, p) && !a.followOnly && a.opener === undefined).map((a) => a.id);
+        expect(rot.length, `${b.name} ${p}단계 순번`).toBeGreaterThanOrEqual(2);
+        sets.push(rot);
+      }
+      for (let p = 1; p < stages; p++) for (const id of sets[p]!) for (let q = 0; q < p; q++) expect(sets[q], `${b.name}: ${id}가 ${q}·${p}단계에 겹침`).not.toContain(id);
+    }
+    // 대표기 이름도 보스·단계마다 다름
+    expect(openerNames.size).toBe(f.gate.bosses.length * stages);
+  });
+
+  it('방화벽 시작 때 그 보스의 첫 단계 대표기를 예고', () => {
+    const { world, ex } = setup(f.gate.every);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    expect(world.telegraphs.some((t) => t.enemyId === boss.id && t.attack.opener === 0)).toBe(true);
+  });
+
+  it('단계 잠금: 한 방이 아무리 커도 체력은 단계 경계에서 멈추고, 재구성 동안 무적으로 폭주 일격을 예고한 뒤 다시 깎임', () => {
+    const { world, ex } = setup(f.gate.every * 3);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    const phases = f.gate.phases;
+    // 공격 피해·빈도: 보스 배율, 관문 번호마다 빨라짐 (최대 max)
+    expect(boss.damageScale).toBe(f.gate.bossDamage);
+    expect(gateAttackRate(f, f.gate.every)).toBe(1);
+    expect(gateAttackRate(f, f.gate.every * 3)).toBeCloseTo(1 + 2 * f.gate.escalation.perGate);
+    expect(gateAttackRate(f, f.gate.every * 1000)).toBe(f.gate.escalation.max);
+    // 궁극기급 한 방: 첫 단계 경계에서 멈춤
+    world.dealDamage(boss, boss.maxHp * 10, 'test');
+    expect(boss.alive).toBe(true);
+    expect(boss.hp).toBeCloseTo(boss.maxHp * phases[0]!.at);
+    const evs = ex.update(world, DT);
+    expect(evs.some((e) => e.type === 'gatePhase')).toBe(true);
+    // 재구성: 무적, 폭주 일격 예고
+    const hp = boss.hp;
+    world.dealDamage(boss, boss.maxHp, 'test');
+    expect(boss.hp).toBe(hp);
+    // 그 보스의 2단계 대표기 (보스마다 단계마다 다름, 없으면 공통 폭주 일격)
+    const opener = world.phaseOpener(boss, 1)?.id ?? f.gate.phaseLock.attack;
+    expect(world.telegraphs.some((t) => t.enemyId === boss.id && t.attack.id === opener)).toBe(true);
+    // 재구성이 끝나면 다시 깎이고, 다음 단계 경계에서 또 멈춤
+    world.time = boss.invulnUntil! + 0.01;
+    world.dealDamage(boss, boss.maxHp * 10, 'test');
+    expect(boss.hp).toBeCloseTo(boss.maxHp * phases[1]!.at);
+    ex.update(world, DT);
+    world.time = boss.invulnUntil! + 0.01;
+    // 마지막 단계 뒤에는 잠금 없음
+    expect(boss.hpFloor).toBeUndefined();
+    world.dealDamage(boss, boss.maxHp * 10, 'test');
+    expect(boss.alive).toBe(false);
+  });
+});
+
+/**
+ * 이동만으로 피할 수 있는지 (2026-12-09 플레이 피드백: 깊이 115 글리치 퀸 추적 글리치를 이동으로 못 피하고 구르기가 쿨이면 무조건 맞음).
+ * 공격마다 가장 큰 크기(보스 = 그 공격이 나오는 단계의 크기, 잡몹·정예 = 정예 × 가장 큰 축척 크기)에서
+ * 가장 나쁜 시작 자리(플레이어 자리에 떨어지는 공격은 한가운데, 보스 둘레 공격은 보스에 붙어 있음)부터 벗어나는 시간 + 반응 시간이
+ * 쓸 수 있는 시간(예고, 추적이면 고정된 뒤 남은 시간) 안이어야 함. 추적은 이미 움직이는 중이라 반응 0.2초, 나머지 0.25초.
+ */
+describe('적 공격: 이동만으로 피할 수 있음', () => {
+  const speed = sandboxConfig.player.speed;
+  const pr = sandboxConfig.player.radius;
+  const pad = pr * 0.5;
+  const phaseSizes = [1, ...(f.gate.phases ?? []).map((p) => p.sizeScale)];
+  const eliteSize = f.elites.sizeScale * Math.max(1, ...f.scales.map((s) => s.enemySize ?? 1));
+
+  /** 벗어나는 데 드는 거리 (못 벗어나면 Infinity) */
+  const escape = (a: (typeof enemyTypes)[string]['attacks'][number], s: number, selfR: number): number => {
+    const r = (a.radius ?? 0) * s + pad;
+    const near = selfR + pr; // 적에 붙어 있음
+    if (a.shape === 'safe') return 160 - ((a.holeRadius ?? 50) - pad); // 가장 먼 빈 원
+    if (a.shape === 'circle') {
+      const v = a.volley;
+      if (v?.pattern === 'checker') {
+        const sp = v.spacing ?? 60;
+        if (sp / Math.SQRT2 > r) return sp / Math.SQRT2; // 대각선 틈
+        // 첫 물결은 옆 칸으로, 둘째 물결은 그 간격 안에 되돌아감
+        return sp > r && (2 * r - sp) / speed + 0.1 <= v.interval ? r : Infinity;
+      }
+      if (a.anchor === 'player' || v) return r;
+      return Math.max(0, r - (a.blink ? (a.blinkDistance ?? 80) : near));
+    }
+    if (a.shape === 'ring') {
+      const inner = (a.inner ?? 0) * s - pad;
+      const start = a.anchor === 'player' ? 0 : near;
+      return start < inner ? 0 : Math.min(start - inner, r - start);
+    }
+    if (a.shape === 'cone') {
+      const half = ((a.angleDeg ?? 0) * Math.PI) / 360;
+      return half >= Math.PI / 2 ? Math.max(0, r - near) : Math.min(Math.max(0, r - near), near * Math.sin(half) + pad);
+    }
+    const w = ((a.width ?? 0) * s) / 2 + pad;
+    const n = Math.max(1, a.spokes ?? 1);
+    return n > 1 && (a.anchor === 'player' || a.centered) ? w / Math.sin(((a.centered ? Math.PI : Math.PI * 2) / n) / 2) : w;
+  };
+
+  it('모든 적 공격 (보스 단계 크기·정예 크기 포함)', () => {
+    const fails: string[] = [];
+    for (const [type, t] of Object.entries(enemyTypes)) {
+      for (const a of t.attacks) {
+        let s: number;
+        if (t.boss) {
+          let phases = a.phases ?? (a.opener !== undefined ? [a.opener] : undefined);
+          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : [0, 1, 2]));
+          s = (t.size ?? 1) * Math.max(...(phases ?? [0, 1, 2]).map((p) => phaseSizes[p] ?? 1));
+        } else s = (t.size ?? 1) * eliteSize;
+        const need = escape(a, s, (t.boss ? 30 : 14) * s) / speed + (a.track ? 0.2 : 0.25);
+        const avail = a.track ?? a.windup;
+        if (!(need <= avail + 1e-9)) fails.push(`${type}.${a.id}: 필요 ${need.toFixed(2)}초 > ${avail}초 (크기 ×${s.toFixed(2)})`);
+      }
+    }
+    expect(fails).toEqual([]);
+  });
+});
+
+describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판정)', () => {
+  /** 글리치 퀸 3단계 크기(×1.2)로 추적 글리치 4연속: 매번 고정 + 반응 0.2초 뒤에 옆으로 걸어 나감 */
+  const run = (track: number) => {
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    world.enemyMovement = false;
+    world.resetPlayerHealth();
+    for (const e of world.enemies) e.alive = false;
+    world.player.x = 400;
+    world.player.y = 300;
+    const queen = world.addEnemy({ name: 'q', hp: 1e12, radius: 28, stopDistance: 130, sprite: 'glitch_queen' }, 400, 120, { sizeScale: 1.2 });
+    queen.nextAttackAt = Infinity;
+    const trace = { ...enemyTypes.glitch_queen!.attacks.find((a) => a.id === 'queen_trace')!, track };
+    world.forceAttack(queen, trace);
+    let dir = 1;
+    let lastTarget = -1;
+    for (let t = 0; t < 6; t += DT) {
+      const tg = world.telegraphs.find((x) => x.attack.id === 'queen_trace');
+      if (tg && tg.id !== lastTarget) {
+        lastTarget = tg.id;
+        dir = -dir;
+      }
+      const go = tg && world.time >= tg.at - track + 0.2;
+      world.update(DT, { moveX: go ? dir : 0, moveY: 0 });
+      queen.nextAttackAt = Infinity;
+    }
+    return world.player.maxHp - world.player.hp;
+  };
+
+  it('지금 데이터는 4번 모두 피함, 예전 값(고정 0.3초 전)은 맞음', () => {
+    expect(run(enemyTypes.glitch_queen!.attacks.find((a) => a.id === 'queen_trace')!.track!)).toBe(0);
+    expect(run(0.3)).toBeGreaterThan(0);
+  });
+});

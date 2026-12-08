@@ -227,6 +227,11 @@ export class SkillController {
     this.ultimateUntil = 0;
   }
 
+  /** 궁극기 쿨타임만 바로 끝냄 (출정 소탕/결투 형태 전환, 2026-12-08) */
+  resetUltimateCooldown(): void {
+    this.ultimateUntil = 0;
+  }
+
   /** 궁극기 쿨타임 남은 시간 (궁극기가 없으면 0) */
   ultimateCooldownLeft(world: World): number {
     return Math.max(0, this.ultimateUntil - world.time);
@@ -249,6 +254,8 @@ export class SkillController {
     this.castLockUntil = world.time + timing.lock;
     this.ultimateUntil = world.time + file.cooldown;
     this.lastUltimate = { at: world.time, timing };
+    // 궁극기 무적: 시전 중(lock과 화면 어둡게 중 긴 쪽) + 그 뒤 invulnAfter초
+    world.player.invulnUntil = Math.max(world.player.invulnUntil, world.time + Math.max(timing.lock, timing.dimUntil) + file.invulnAfter);
     // 캐릭터 동작은 궁극기의 기준 스킬 동작으로
     this.lastCast = { castNo: ++this.castNo, skillId: ult.def.skillId, at: world.time, castTime: timing.lock, aim: aimAngle, ultimateId: ult.def.id, focusId: timing.focusId };
     return true;

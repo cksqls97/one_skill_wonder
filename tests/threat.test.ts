@@ -1,47 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '../src/core/combat/evaluate';
-import { emptyLoadout, loadGameData, resolveBuild } from '../src/core/data/gameData';
+import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
-import { dungeonsFile as f } from '../src/core/loot/rawDungeons';
-import { seededRng } from '../src/core/loot/simulate';
 import { sandboxConfig, validateSandboxConfig } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
-import { DungeonRun, type RunEvent } from '../src/game/sim/dungeonRun';
-import { combatMovementInput, dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
 import { World } from '../src/game/sim/world';
-import { startingProgress } from '../src/core/progress/progress';
 
-/** 적의 위협 (개편 4단계): 플레이어 체력·구르기, 적 공격 예고와 판정, 던전별 강도 */
+/** 적의 위협: 플레이어 체력·구르기, 적 공격 예고와 판정 (출정 안의 강도는 tests/expedition.test.ts) */
 const data = loadGameData(rawGameData);
 const DT = 1 / 60;
 const th = sandboxConfig.threat;
 const idle = { moveX: 0, moveY: 0 };
-const dungeon = (id: string) => f.dungeons.find((d) => d.id === id)!;
-const difficulty = (id: string) => f.difficulties.find((d) => d.id === id)!;
-
-/** 던전 한 판을 자동 로테이션 + 이동하며 싸우기로. dodge면 예고를 보고 피함. 결투는 보스가 죽지 않게 해 DPS를 잼 */
-function play(dungeonId: string, diffId: string, build: string | null, opts: { threats: boolean; dodge: boolean; seconds: number }) {
-  const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
-  const d = dungeon(dungeonId);
-  const run = new DungeonRun(data, f, d, difficulty(diffId), seededRng(3));
-  const events: RunEvent[] = [...run.start(world)];
-  world.threats = opts.threats;
-  if (d.kind === 'duel') for (const e of world.enemies) e.hp = e.maxHp = 1e13;
-  const c = new SkillController(data);
-  c.setEvaluation(evaluate(data, build ? resolveBuild(data, build) : emptyLoadout(data)));
-  let dmg = 0;
-  let t = 0;
-  for (; t < opts.seconds && !run.finished; t += DT) {
-    const dodge = opts.dodge ? dodgeThreatInput(world, (a) => c.dodge(world, a)) : null;
-    // 조심하는 플레이어: 피하는 중에는 스킬을 참고, 돌진 세팅은 위험 속으로 뛰어들지 않음
-    if (!opts.dodge || !holdAutoCast(world, !!dodge, (build ?? '').includes('_dash_'))) c.autoCast(world);
-    world.update(DT, dodge ?? combatMovementInput(world, sandboxConfig.combatMovement));
-    c.tick(world, DT);
-    events.push(...run.update(world, DT));
-    for (const e of world.drainDamageEvents()) dmg += e.amount;
-  }
-  return { dps: dmg / t, world, run, events };
-}
 
 describe('적의 위협: 규칙', () => {
   it('데이터 검증: 모든 공격 예고가 최소 시간 이상 (예고 없는 피해 금지)', () => {
@@ -97,7 +66,7 @@ describe('적의 위협: 규칙', () => {
     world.threats = true;
     world.resetPlayerHealth();
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, resolveBuild(data, 'build_wave_final_aa')));
+    c.setEvaluation(evaluate(data, []));
     expect(world.damagePlayer(10, 'test', 1.2)).toBe(true);
     expect(world.isDown()).toBe(true);
     expect(c.canCast(world, 'skill_basic_attack')).toBe(false);
@@ -142,7 +111,7 @@ describe('적의 위협: 규칙', () => {
   it('구르기는 시전을 끊음 (남은 타격 손해), 재사용 시간 동안은 다시 못 구름', () => {
     const world = new World(sandboxConfig, 'single');
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, emptyLoadout(data)));
+    c.setEvaluation(evaluate(data, []));
     world.update(2, idle);
     expect(c.tryCast(world, 'skill_whirlwind', 0)).toBe(true);
     expect(c.isCasting(world)).toBe(true);
@@ -157,51 +126,26 @@ describe('적의 위협: 규칙', () => {
     expect(dealt).toBe(0);
   });
 
-  it('쓰러지면 그 판은 실패 (드랍은 이미 받았음, 기록 없음)', () => {
-    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
-    const run = new DungeonRun(data, f, dungeon('dungeon_rooftop'), difficulty('stage1'), seededRng(1));
-    run.start(world);
-    expect(world.threats).toBe(true);
-    world.damagePlayer(world.player.maxHp, 'test');
-    expect(world.player.dead).toBe(true);
-    const ev = run.update(world, DT);
-    expect(ev).toEqual([expect.objectContaining({ type: 'finish', cleared: false, dead: true })]);
-    expect(run.finished).toBe(true);
-  });
-
-  it('소탕 몰이에 끌려온 잡몹은 하던 공격이 끊기고 잠시 공격하지 못함', () => {
+  it('소탕 몰이: 실제로 끌려오는 잡몹만 하던 공격이 끊기고, 다음 공격은 막지 않음 (곁의 잡몹·정예는 그대로)', () => {
     const world = new World(sandboxConfig, 'crowd');
     world.threats = true;
     world.resetPlayerHealth();
     for (let t = 0; t < 10 && world.telegraphs.length === 0; t += DT) world.update(DT, idle);
     expect(world.telegraphs.length).toBeGreaterThan(0);
-    world.pullEnemies(world.player, 1000, 0.2, 1.5, 60);
-    expect(world.telegraphs).toHaveLength(0);
-    world.update(1, idle);
-    expect(world.telegraphs).toHaveLength(0);
-  });
-});
-
-describe('적의 위협: 던전별 강도 (자동 플레이)', () => {
-  it.each(['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic'])('결투 1단계 %s 보스 세팅(일반): 예고를 보고 피하면 쓰러지지 않고 DPS 85% 이상 유지', (k) => {
-    const off = play('dungeon_rooftop', 'stage1', `build_${k}_final_aa`, { threats: false, dodge: false, seconds: 30 });
-    const on = play('dungeon_rooftop', 'stage1', `build_${k}_final_aa`, { threats: true, dodge: true, seconds: 30 });
-    expect(on.world.player.dead).toBe(false);
-    expect(on.dps / off.dps).toBeGreaterThanOrEqual(0.85);
-  }, 120000);
-
-  it.each(['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic'])('소탕전 1단계 %s 파밍 세팅(일반): 피하지 않는 자동 플레이로도 60초를 버팀 (파밍 세팅은 손이 필요 없음)', (k) => {
-    const r = play('dungeon_back_alley', 'stage1', `build_${k}_final_bb`, { threats: true, dodge: false, seconds: 61 });
-    expect(r.world.player.dead).toBe(false);
-    expect(r.events.some((e) => e.type === 'finish' && e.cleared)).toBe(true);
-  }, 120000);
-
-  it('처음 시작 장비(첫 완성 세팅 = 보스 세팅, 일반)로 1단계 결투·소탕전을 예고를 보고 피하면 버팀', () => {
-    const first = startingProgress(data);
-    const build = data.raw.balance.builds.find((b) => b.id === first.target)!.id;
-    for (const d of ['dungeon_back_alley', 'dungeon_rooftop']) {
-      const r = play(d, 'stage1', build, { threats: true, dodge: true, seconds: 61 });
-      expect([d, r.world.player.dead]).toEqual([d, false]);
+    const attacker = world.enemies.find((e) => e.id === world.telegraphs[0]!.enemyId)!;
+    // 이미 모이는 거리 안이면 끌려오지 않아 공격도 그대로
+    world.pullEnemies(world.player, 1000, 0.2, 1.5, Math.hypot(attacker.x - world.player.x, attacker.y - world.player.y) + 1);
+    expect(world.telegraphs.some((t) => t.enemyId === attacker.id)).toBe(true);
+    // 끌려오면 그 예고는 끊김
+    world.pullEnemies(world.player, 1000, 0.2, 1.5, 1);
+    expect(world.telegraphs.some((t) => t.enemyId === attacker.id)).toBe(false);
+    // 다음 공격은 평소대로 (hold 동안에도)
+    attacker.nextAttackAt = 0;
+    let again = false;
+    for (let t = 0; t < 1.4 && !again; t += DT) {
+      world.update(DT, idle);
+      again = world.telegraphs.length > 0;
     }
-  }, 120000);
+    expect(again).toBe(true);
+  });
 });

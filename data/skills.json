@@ -194,7 +194,7 @@
         "freezeAfter": 0.15,
         "cloneOffset": 46,
         "cloneDelay": 0.04,
-        "bonusRatio": 30
+        "bonusRatio": 15
       }
     }
   },

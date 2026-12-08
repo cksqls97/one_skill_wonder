@@ -1,12 +1,12 @@
 import * as Phaser from 'phaser';
 import { loadGameData } from './core/data/gameData';
 import { rawGameData } from './core/data/rawData';
-import { validateDungeons } from './core/loot/dungeons';
-import { dungeonsFile } from './core/loot/rawDungeons';
+import { validateExpedition } from './core/expedition/data';
+import { expeditionFile, laddersFile } from './core/expedition/raw';
 import { mountDebugPanel, TOGGLE_PANEL_EVENT } from './debug/panel';
-import { ProgressStore } from './game/progressStore';
-import { DungeonScene } from './game/scenes/DungeonScene';
-import { HubScene } from './game/scenes/HubScene';
+import { MetaStore } from './game/metaStore';
+import { ExpeditionScene } from './game/scenes/ExpeditionScene';
+import { ReturnScene } from './game/scenes/ReturnScene';
 import { manifest, validateVisuals, visualsConfig } from './game/scenes/visuals';
 import { enemyTypes, sandboxConfig, validateSandboxConfig } from './game/sim/config';
 import { ultimateFxKeys, ultimatePatternFxKeys } from './game/sim/ultimate';
@@ -43,32 +43,13 @@ try {
   const ultimateIds = [data.raw.ultimates.base, ...data.raw.ultimates.ultimates].map((u) => u.id);
   const visualErrors = validateVisuals(visualsConfig, manifest, sandboxConfig, data.raw.classDef.skills, ultimateFx, ultimateIds);
   if (visualErrors.length > 0) throw new Error(`화면 설정 오류:\n- ${visualErrors.join('\n- ')}`);
-  const dungeonErrors = validateDungeons(data, dungeonsFile, Object.keys(visualsConfig.enemies.sprites), Object.keys(enemyTypes).filter((k) => enemyTypes[k]!.boss));
-  if (dungeonErrors.length > 0) throw new Error(`던전 데이터 오류:\n- ${dungeonErrors.join('\n- ')}`);
-  // 파밍 저장 (가진 아이템, 장비, 조각, 프리셋, 클리어 기록). 디버그 패널·정비소·던전이 같이 씀
-  const store = new ProgressStore(data, dungeonsFile);
-  const scene = new DungeonScene(data, { store, dungeons: dungeonsFile });
-  const hub = new HubScene(data, store, {
-    enterDungeon: (dungeonId, difficultyId) => {
-      hub.scene.wake('DungeonScene');
-      hub.scene.sleep();
-      scene.startRun(dungeonId, difficultyId);
-    },
-    enterTraining: () => {
-      hub.scene.wake('DungeonScene');
-      hub.scene.sleep();
-      scene.startTraining();
-    },
-  });
-  // 장비가 바뀔 때만 게임에 최종 수치를 전달 (드랍·조각만 바뀐 저장은 무시, 측정이 초기화되지 않게)
-  let appliedLoadout = store.state.loadout;
-  scene.applyEvaluation(store.evaluation());
-  store.subscribe((s) => {
-    if (s.loadout === appliedLoadout) return;
-    appliedLoadout = s.loadout;
-    scene.applyEvaluation(store.evaluation());
-  });
-  mountDebugPanel(panelRoot, data, store, { resetCooldowns: () => scene.resetCooldowns() });
+  const expeditionErrors = validateExpedition(data, expeditionFile, laddersFile, Object.keys(enemyTypes), Object.keys(sandboxConfig.threat.specialAttacks));
+  if (expeditionErrors.length > 0) throw new Error(`다이브 데이터 오류:\n- ${expeditionErrors.join('\n- ')}`);
+  // 영구 진행 저장 (검혼·트리·기록·자동화)과 진행 중인 출정. 귀환 화면·출정 화면·디버그 패널이 같이 씀
+  const meta = new MetaStore(data, expeditionFile, laddersFile);
+  const scene = new ExpeditionScene(data, meta);
+  const returnScene = new ReturnScene(data, meta);
+  mountDebugPanel(panelRoot, data, meta, scene);
 
   // 디버그 패널: 오른쪽 끝 탭(또는 P 키)으로 확장창처럼 열고 닫음. 닫으면 게임만 가운데에 (일반 유저가 보는 화면)
   let panelHidden = localStorage.getItem(PANEL_HIDDEN_STORAGE) === '1';
@@ -94,7 +75,7 @@ try {
     zoom: size.zoom,
     pixelArt: true,
     backgroundColor: '#0b0d14',
-    scene: [scene, hub],
+    scene: [scene, returnScene],
   });
   const fit = (): void => {
     const s = canvasSize(panelHidden);

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate } from '../src/core/combat/evaluate';
-import { emptyLoadout, loadGameData, resolveBuild } from '../src/core/data/gameData';
+import { damagePerCast, evaluate, type Evaluation } from '../src/core/combat/evaluate';
+import { FUSION_HYBRID_TYPES } from '../src/core/combat/behaviors';
+import { loadGameData } from '../src/core/data/gameData';
+import { expeditionFile, laddersFile } from '../src/core/expedition/raw';
+import { evaluateSetup, expeditionModifiers, setupState, setupTree, type Dir, type SetupSpec } from '../src/core/expedition/state';
 import { rawGameData } from '../src/core/data/rawData';
 import type { BehaviorType, SkillDef } from '../src/core/data/types';
 import type { SkillResult } from '../src/core/modifiers/pipeline';
@@ -13,8 +16,38 @@ import { baseDashSpeed, executeUltimate } from '../src/game/sim/ultimate';
 import { World, type SimEnemy } from '../src/game/sim/world';
 
 const DT = 1 / 60;
-import { dungeonsFile } from '../src/core/loot/rawDungeons';
 const data = loadGameData(rawGameData);
+
+/** v1 완성 빌드 이름의 스킬 줄임말 → 스킬 ID */
+const SETUP_SKILLS: Record<string, string> = {
+  wave: 'skill_sword_wave',
+  whirl: 'skill_whirlwind',
+  iaido: 'skill_iaido',
+  barrage: 'skill_barrage',
+  dash: 'skill_flash_dash',
+  orbit: 'skill_orbit_blades',
+  basic: 'skill_basic_attack',
+};
+const RAPID_MAX = expeditionFile.lines.find((l) => l.id === 'rapid')!.maxCount!;
+/**
+ * v2에서 수치를 맞춘 주력 스킬의 세팅 줄임말 (출정에서 고를 수 있는 스킬, data/expedition.json mainSkills).
+ * 밸런스 성질(군집 실측/이론, 손 조작 +10%, 주력 비중)은 이 스킬만 검사하고, 나머지 스킬은 v2 수치를 맞출 때 mainSkills에 넣으면 함께 검사됨
+ */
+const TUNED_KEYS = Object.keys(SETUP_SKILLS).filter((k) => expeditionFile.mainSkills.includes(SETUP_SKILLS[k]!));
+
+/** v1 완성 빌드 이름('build_<스킬>_final_<aa|bb>') → v2 세팅: 그 방향 형태 3단계 + 각인 + 연사 최대 (쉬지 않고 쓰는 완성 세팅) */
+function specOf(buildId: string): SetupSpec {
+  const m = /^build_(\w+?)_final_([ab])\2$/.exec(buildId);
+  if (!m) throw new Error(`v2 세팅으로 옮길 수 없는 빌드: ${buildId}`);
+  return { skillId: SETUP_SKILLS[m[1]!]!, dir: m[2] as Dir, step: 3, engrave: true, lines: { rapid: RAPID_MAX } };
+}
+
+/** 세팅 평가 (모든 클래스 스킬, 그 방향의 극의 궁극기). null = 기본 상태 */
+function buildEval(buildId: string | null): Evaluation {
+  if (!buildId) return evaluate(data, []);
+  const spec = specOf(buildId);
+  return evaluate(data, expeditionModifiers(expeditionFile, laddersFile, setupState(expeditionFile, spec), setupTree(expeditionFile, spec)), { mainSkillId: spec.skillId, dir: spec.dir, ultimate: 'direction' });
+}
 
 /** 플레이어 바로 앞(오른쪽 dist)에 멈춰 있는 적 1마리 */
 function makeWorld(modeId = 'single', dist = 40): World {
@@ -135,6 +168,67 @@ describe('실제 동작의 피해량 (멈춘 적 1마리)', () => {
     executeCast(world, s.def, s.result, ATTACK, world.player, 0);
     run(world, 2);
     expect(damageBy(world, 'return_strike')).toBeCloseTo(ATTACK * s.def.base.damage * 2);
+  });
+
+  it('연발 검기: 추가 검기가 대상 둘레를 맴돌며 남지 않음 (가까운 적·쓰러진 적, 2026-12-07 플레이 피드백)', () => {
+    const s = skillWith('skill_sword_wave', [{ type: 'return_strike', params: { damageRatio: 2, blades: 4 } }]);
+    for (const distance of [30, 45, 60, 90, 140, 200]) {
+      for (const kill of [false, true]) {
+        // 작은 잡몹 하나 (몸 반지름이 작으면 돌 수 있는 빠르기의 한계로 둘레를 맴돌 수 있었음)
+        const world = makeWorld('crowd', distance);
+        world.enemies.slice(1).forEach((e) => (e.alive = false));
+        world.enemies[0]!.radius = 12;
+        executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+        run(world, 0.05);
+        if (kill) for (const e of world.enemies) e.alive = false;
+        run(world, 1.5);
+        expect(world.effects.filter((e) => !e.done), `거리 ${distance}${kill ? ' · 쓰러짐' : ''}`).toHaveLength(0);
+      }
+    }
+  });
+
+  it('이중 융합: 혼종 칸 둘 + 이중 칸 혼종이 그 시전의 혼종 피해 × 비율로 발동 (시전 20번, 이론과 같게)', () => {
+    for (const chain of ['fusion_dash', 'fusion_iaido', 'fusion_barrage'] as const) {
+      const partner = FUSION_HYBRID_TYPES.indexOf(chain);
+      const s1 = 0.15;
+      const s2 = 0.1;
+      const c = 0.5;
+      const s = skillWith('skill_sword_wave', [
+        { type: 'fusion_wave', params: { damageRatio: s1, targets: 2 } },
+        { type: 'fusion_basic', params: { damageRatio: s2, targets: 2 } },
+        { type: 'fusion_chain', params: { damageRatio: (s1 + s2) * c, chainRatio: c, partner, targets: 2 } },
+      ]);
+      const world = makeWorld('single', 80);
+      for (let i = 0; i < 20; i++) {
+        executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+        run(world, 1.5);
+      }
+      run(world, 3);
+      const all = world.drainDamageEvents();
+      const direct = all.filter((e) => e.source !== 'fusion').reduce((a, e) => a + e.amount, 0);
+      const fused = all.filter((e) => e.source === 'fusion').reduce((a, e) => a + e.amount, 0);
+      const want = (s1 + s2) * (1 + c);
+      expect(fused / (direct * want), chain).toBeCloseTo(1, 2);
+      expect(damagePerCast(s.result, ATTACK, 1) / damagePerCast({ ...s.result, behaviors: [] }, ATTACK, 1), chain).toBeCloseTo(1 + want, 5);
+    }
+  });
+
+  it('융합 혼종 7종: 시전 20번 동안 넣은 혼종 피해 = 직접 피해 × 혼종 몫 (발도·천공처럼 모았다 넣는 것도, 이론과 같게)', () => {
+    for (const type of ['fusion_wave', 'fusion_whirl', 'fusion_iaido', 'fusion_dash', 'fusion_barrage', 'fusion_orbit', 'fusion_basic'] as const) {
+      const s = skillWith('skill_iaido', [{ type, params: { damageRatio: 0.2, targets: 2 } }]);
+      const world = makeWorld('single', 80);
+      for (let i = 0; i < 20; i++) {
+        executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+        run(world, 1.5);
+      }
+      // 마지막 시전의 혼종(소용돌이·분신 질주 등)이 끝날 때까지
+      run(world, 3);
+      const all = world.drainDamageEvents();
+      const direct = all.filter((e) => e.source !== 'fusion').reduce((a, e) => a + e.amount, 0);
+      const fused = all.filter((e) => e.source === 'fusion').reduce((a, e) => a + e.amount, 0);
+      expect(fused / (direct * 0.2), type).toBeCloseTo(1, 2);
+      expect(damagePerCast(s.result, ATTACK, 1) / damagePerCast({ ...s.result, behaviors: [] }, ATTACK, 1), type).toBeCloseTo(1.2, 5);
+    }
   });
 
   it('잔상 분신: 같은 회전을 반복 → 회전 수 × 시전 피해 × 비율', () => {
@@ -693,7 +787,7 @@ describe('보스 움직임 패턴과 이동하며 싸우기', () => {
     expect(world.drainDamageEvents().filter((e) => e.source === 'hit').length).toBe(Math.round(s.result.stats.hitCount));
     // 고정은 그 시전에만: 새 시전은 사거리 밖이라 쓰지 못함
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, emptyLoadout(data)));
+    c.setEvaluation(buildEval(null));
     expect(c.tryCast(world, 'skill_iaido', 0)).toBe(false);
   });
 
@@ -703,7 +797,7 @@ describe('보스 움직임 패턴과 이동하며 싸우기', () => {
     for (const k of ['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic'])
       for (const [d, mode] of [['aa', 'single'], ['bb', 'crowd']] as const) {
         const dps = (moving: boolean) => {
-          const { events } = recordCombat(data, sandboxConfig, mode, `build_${k}_final_${d}`, 3, T, [], undefined, moving);
+          const { events } = recordCombat(data, sandboxConfig, mode, specOf(`build_${k}_final_${d}`), 3, T, undefined, moving);
           return events.filter((e) => e.time - 3 >= from).reduce((a, e) => a + e.amount, 0) / (T - from);
         };
         const ratio = dps(true) / dps(false);
@@ -750,22 +844,35 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(single(s)).toBeCloseTo(single(plain));
   });
 
-  it('완성 세팅 14개: 군집 실측이 이론의 95~105% (주변 타격, 결투 표식·번지는 베기 포함), 보스 세팅은 파밍 세팅의 75~85% (이론)', () => {
+  it('v2 주력 스킬 완성 세팅: 군집 실측이 이론의 95~105% (주변 타격, 결투 표식·번지는 베기 포함)', () => {
     const T = 25;
+    /** 한 방형 측정 시간 (시전이 5번 넘게) */
+    const BURST_T = 50;
     const from = 5;
-    const [lo, hi] = data.raw.balance.setupRules.crossRatio.farm;
-    const crowd = (b: string) => evaluate(data, resolveBuild(data, b)).scenarios.find((x) => x.scenario.id === 'crowd')!.rotation.dps;
-    for (const k of ['wave', 'whirl', 'iaido', 'barrage', 'dash', 'orbit', 'basic']) {
+    const crowd = (b: string) => evaluateSetup(data, expeditionFile, laddersFile, specOf(b)).scenarios.find((x) => x.scenario.id === 'crowd')!.rotation.dps;
+    for (const k of TUNED_KEYS) {
       for (const d of ['aa', 'bb']) {
+        const skillId = SETUP_SKILLS[k]!;
+        // 한 방형(쿨타임 6~8초)은 측정 시간 안에 시전이 2~3번뿐이라 초당 피해가 한 번 더 들어오느냐에 크게 흔들림 → 시전 1회 피해(처음·마지막 시전 빼고)로 비교
+        if (['skill_iaido', 'skill_barrage'].includes(skillId)) {
+          const ev = evaluateSetup(data, expeditionFile, laddersFile, specOf(`build_${k}_final_${d}`));
+          const dpc = ev.scenarios.find((x) => x.scenario.id === 'crowd')!.damagePerCast[skillId]!;
+          const { events } = recordCombat(data, sandboxConfig, 'crowd', specOf(`build_${k}_final_${d}`), 3, BURST_T, undefined, true);
+          const byCast = new Map<number, number>();
+          for (const e of events) if (e.meta?.skillId === skillId) byCast.set(e.meta.rootCastId ?? e.meta.castId, (byCast.get(e.meta.rootCastId ?? e.meta.castId) ?? 0) + e.amount);
+          const casts = [...byCast.entries()].sort((x, y) => x[0] - y[0]).map(([, v]) => v).slice(1, -1);
+          const measured = casts.reduce((a, v) => a + v, 0) / casts.length;
+          expect(casts.length, `${k} ${d}`).toBeGreaterThanOrEqual(3);
+          expect(measured / dpc, `${k} ${d} (시전 1회)`).toBeGreaterThan(0.95);
+          expect(measured / dpc, `${k} ${d} (시전 1회)`).toBeLessThan(1.05);
+          continue;
+        }
         const theory = crowd(`build_${k}_final_${d}`);
-        const { events } = recordCombat(data, sandboxConfig, 'crowd', `build_${k}_final_${d}`, 3, T, [], undefined, true);
+        const { events } = recordCombat(data, sandboxConfig, 'crowd', specOf(`build_${k}_final_${d}`), 3, T, undefined, true);
         const measured = events.filter((e) => e.time - 3 >= from).reduce((a, e) => a + e.amount, 0) / (T - from);
         expect(measured / theory, `${k} ${d}`).toBeGreaterThan(0.95);
         expect(measured / theory, `${k} ${d}`).toBeLessThan(1.05);
       }
-      const ratio = crowd(`build_${k}_final_aa`) / crowd(`build_${k}_final_bb`);
-      expect(ratio, k).toBeGreaterThanOrEqual(lo!);
-      expect(ratio, k).toBeLessThanOrEqual(hi!);
     }
   }, 300000);
 
@@ -805,7 +912,8 @@ describe('집중형 a 세팅 주변 타격', () => {
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);
-    const world = crowdAt([120, 180, 250, 400, 420]);
+    // 범위 밖 적도 경기장 안에 둠 (경기장 밖 적은 매 프레임 안으로 들어옴)
+    const world = crowdAt([120, 180, 250, 330, 350]);
     world.enemyMovement = false;
     const far = world.enemies[3]!;
     const farStart = { x: far.x, y: far.y };
@@ -860,7 +968,7 @@ describe('실측 DPS vs 이론 전투력 (자동 로테이션, 따라오는 보�
     run(world, 3);
     world.drainDamageEvents();
     const controller = new SkillController(data);
-    const ev = evaluate(data, buildId ? resolveBuild(data, buildId) : emptyLoadout(data));
+    const ev = buildEval(buildId);
     controller.setEvaluation(ev);
     // 측정 구간 전체의 평균 (HUD의 최근 dpsWindow초 값은 시전이 걸치는 정도에 따라 흔들림)
     let total = 0;
@@ -880,19 +988,19 @@ describe('실측 DPS vs 이론 전투력 (자동 로테이션, 따라오는 보�
 
 describe('보스 세팅 자동 조준', () => {
   it('무기 방향을 평가 결과에 담음 (a/a = a, b/b = b, 무기 없음 = undefined)', () => {
-    expect(evaluate(data, resolveBuild(data, 'build_wave_final_aa')).weaponDirection).toBe('a');
-    expect(evaluate(data, resolveBuild(data, 'build_wave_final_bb')).weaponDirection).toBe('b');
-    expect(evaluate(data, emptyLoadout(data)).weaponDirection).toBeUndefined();
+    expect(buildEval('build_wave_final_aa').weaponDirection).toBe('a');
+    expect(buildEval('build_wave_final_bb').weaponDirection).toBe('b');
+    expect(buildEval(null).weaponDirection).toBeUndefined();
   });
 
   it('무기 방향별 자동 조준: a = 가장 강한 적, b = 무리, 무기 없음 = 꺼짐', () => {
     const world = new World(sandboxConfig, 'crowd');
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, resolveBuild(data, 'build_wave_final_aa')));
+    c.setEvaluation(buildEval('build_wave_final_aa'));
     expect(c.aimAssist(world)?.type).toBe('strongest');
-    c.setEvaluation(evaluate(data, resolveBuild(data, 'build_wave_final_bb')));
+    c.setEvaluation(buildEval('build_wave_final_bb'));
     expect(c.aimAssist(world)?.type).toBe('cluster');
-    c.setEvaluation(evaluate(data, emptyLoadout(data)));
+    c.setEvaluation(buildEval(null));
     expect(c.aimAssist(world)).toBeUndefined();
     // 보스전: 무기가 없어도 보스를 조준 (이동 방향과 상관없이 보스를 향해 공격)
     const boss = new World(sandboxConfig, 'single');
@@ -939,39 +1047,12 @@ describe('보스 세팅 자동 조준', () => {
   });
 });
 
-describe('주력 스킬 투자 장비 수', () => {
-  const top = (inv: Record<string, number>) => Object.entries(inv).sort((a, b) => b[1] - a[1])[0];
-
-  it('장비가 없으면 어느 스킬도 투자 0 (기본 DPS가 높은 스킬이 주력으로 표시되지 않음)', () => {
-    expect(evaluate(data, emptyLoadout(data)).investment).toEqual({});
-  });
-
-  it('완성 세팅 12개 모두 특화 스킬이 투자 1위 (동률 없음)', () => {
-    for (const s of data.raw.balance.skills) {
-      for (const buildId of [s.aa, s.bb]) {
-        const inv = evaluate(data, resolveBuild(data, buildId)).investment;
-        const [first, second] = Object.entries(inv).sort((a, b) => b[1] - a[1]);
-        expect(first![0], buildId).toBe(s.skillId);
-        expect(first![1], buildId).toBeGreaterThan(second?.[1] ?? 0);
-      }
-    }
-  });
-
-  it('세트 미완 (방어구 2피스)이어도 그 세트의 특화 스킬로 셈', () => {
-    const full = resolveBuild(data, 'build_iaido_final_aa');
-    const partial = emptyLoadout(data);
-    partial.helmet = full.helmet!;
-    partial.chest = full.chest!;
-    expect(top(evaluate(data, partial).investment)).toEqual(['skill_iaido', 2]);
-  });
-});
-
 describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
   function setup(buildId: string) {
     const world = makeWorld('single', 80);
     for (const e of world.enemies) e.hp = e.maxHp = 1e12;
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, resolveBuild(data, buildId)));
+    c.setEvaluation(buildEval(buildId));
     return { world, c };
   }
   const hitsOf = (world: World, skillId: string) => world.drainDamageEvents().filter((d) => d.meta?.skillId === skillId);
@@ -986,7 +1067,7 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
     }
     expect(setup('build_basic_final_aa').c.mechanicFor('skill_basic_attack')).toBeUndefined();
     const empty = new SkillController(data);
-    empty.setEvaluation(evaluate(data, emptyLoadout(data)));
+    empty.setEvaluation(buildEval(null));
     expect(empty.mechanicFor('skill_iaido')).toBeUndefined();
   });
 
@@ -1086,25 +1167,14 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
     return total / seconds;
   }
 
-  it('잘 다루면 이론 DPS보다 약 10% 더 나오고(5~15%), 아무 조작 없이도 이론 DPS 그대로 (자동 로테이션)', () => {
-    for (const k of KEYS) {
+  it('잘 다루면 이론 DPS보다 약 10% 더 나오고(5~15%), 아무 조작 없이도 이론 DPS 그대로 (자동 로테이션, v2 주력 스킬)', () => {
+    for (const k of KEYS.filter((x) => TUNED_KEYS.includes(x))) {
       const build = `build_${k}_final_aa`;
       const base = measure(build, false);
       const good = measure(build, true);
       const ratio = good / base;
       expect(ratio, `${k} ${ratio.toFixed(3)}`).toBeGreaterThan(1.05);
       expect(ratio, `${k} ${ratio.toFixed(3)}`).toBeLessThan(1.15);
-    }
-  }, 60000);
-
-  it('실력 규칙 (슈라이버 실력 대 장비 비율): 잘하는 손 조작 = 반 등급(√stepGain − 1, 약 +10.6%) ±50%, 단계 관문 여유(gateOffset)도 반 등급', () => {
-    const halfGrade = Math.sqrt(data.raw.grades.stepGain) - 1;
-    expect(dungeonsFile.loot.gateOffset).toBe(0.5);
-    for (const k of KEYS) {
-      const build = `build_${k}_final_aa`;
-      const gain = measure(build, true) / measure(build, false) - 1;
-      expect(gain, `${k} 잘하면 +${(gain * 100).toFixed(1)}% (반 등급 +${(halfGrade * 100).toFixed(1)}%)`).toBeGreaterThan(halfGrade * 0.5);
-      expect(gain, `${k}`).toBeLessThan(halfGrade * 1.5);
     }
   }, 60000);
 
@@ -1293,19 +1363,15 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
 describe('궁극기 (R)', () => {
   const file = data.raw.ultimates;
 
-  it('같은 방향의 무기와 보조무기를 함께 끼면 그 방향 궁극기, 그 외에는 기본 궁극기 (a/b가 기본보다 1.5배 이상)', () => {
-    const ev = evaluate(data, resolveBuild(data, 'build_wave_final_aa'));
-    expect(ev.ultimate.def.id).toBe('ult_wave_a');
-    expect(ev.ultimate.damage).toBeCloseTo(ev.combatPower * file.burstSeconds);
-    expect(evaluate(data, resolveBuild(data, 'build_orbit_final_bb')).ultimate.def.type).toBe('multi');
-    // 무기 없음, 방향이 다른 보조무기, 보조무기 없음 → 기본 궁극기
-    const empty = evaluate(data, emptyLoadout(data));
-    expect(empty.ultimate.isBase).toBe(true);
-    expect(empty.ultimate.damage).toBeCloseTo(empty.combatPower * file.base.burstSeconds);
-    expect(evaluate(data, resolveBuild(data, 'build_wave_final_ab')).ultimate.isBase).toBe(true);
-    const noSub = { ...resolveBuild(data, 'build_wave_final_aa') };
-    for (const slot of data.slots) if (slot.slotType === 'subweapon') delete noSub[slot.id];
-    expect(evaluate(data, noSub).ultimate.isBase).toBe(true);
+  it('극의(방향 궁극기)는 주력 스킬·방향의 궁극기, 기본 궁극기와 궁극기 없음도 고를 수 있음 (a/b가 기본보다 1.5배 이상)', () => {
+    const ev = buildEval('build_wave_final_aa');
+    expect(ev.ultimate!.def.id).toBe('ult_wave_a');
+    expect(ev.ultimate!.damage).toBeCloseTo(ev.combatPower * file.burstSeconds);
+    expect(buildEval('build_orbit_final_bb').ultimate!.def.type).toBe('multi');
+    const base = evaluate(data, [], { ultimate: 'base' });
+    expect(base.ultimate!.isBase).toBe(true);
+    expect(base.ultimate!.damage).toBeCloseTo(base.combatPower * file.base.burstSeconds);
+    expect(evaluate(data, []).ultimate).toBeNull();
     expect(file.burstSeconds / file.base.burstSeconds).toBeGreaterThanOrEqual(1.5);
     // 궁극기 14종: 스킬 7개 × 방향 2개
     expect(file.ultimates).toHaveLength(14);
@@ -1332,7 +1398,7 @@ describe('궁극기 (R)', () => {
   function ultSetup(buildId: string, world: World) {
     for (const e of world.enemies) e.hp = e.maxHp = 1e12;
     const c = new SkillController(data);
-    const ev = evaluate(data, resolveBuild(data, buildId));
+    const ev = buildEval(buildId);
     c.setEvaluation(ev);
     return { c, ev };
   }
@@ -1343,13 +1409,30 @@ describe('궁극기 (R)', () => {
   };
   const byId = (id: string) => file.ultimates.find((u) => u.id === id)!;
 
+  it('궁극기 무적: 시전 중(lock·화면 어둡게 중 긴 쪽)과 그 뒤 invulnAfter초 동안 맞지 않음, 쿨타임은 형태 전환 때 초기화할 수 있음', () => {
+    const world = makeWorld('single', 80);
+    const { c } = ultSetup('build_basic_final_aa', world);
+    expect(c.tryUltimate(world, 0)).toBe(true);
+    const timing = c.lastUltimate!.timing;
+    const until = world.time + Math.max(timing.lock, timing.dimUntil) + file.invulnAfter;
+    expect(world.player.invulnUntil).toBeCloseTo(until);
+    const hp = world.player.hp;
+    expect(world.damagePlayer(30, 'test')).toBe(false);
+    expect(world.player.hp).toBe(hp);
+    world.time = until + 0.01;
+    expect(world.damagePlayer(30, 'test')).toBe(true);
+    expect(c.ultimateCooldownLeft(world)).toBeGreaterThan(0);
+    c.resetUltimateCooldown();
+    expect(c.ultimateCooldownLeft(world)).toBe(0);
+  });
+
   it('버프(무한 일섬): 지속 시간 동안 기본 베기를 쉬지 않고 쓰면 대상 하나당 총 피해 = 궁극기 피해, 안 쓰면 거의 0', () => {
     const p = byId('ult_basic_a').pattern!;
     expect(p.type).toBe('buff');
     if (p.type !== 'buff') return;
     const world = makeWorld('single', 80);
     const { c, ev } = ultSetup('build_basic_final_aa', world);
-    expect(ev.ultimate.def.id).toBe('ult_basic_a');
+    expect(ev.ultimate!.def.id).toBe('ult_basic_a');
     expect(c.tryUltimate(world, 0)).toBe(true);
     // 버프는 차징(windup) 동안만 다른 스킬을 막음
     run(world, file.windup + 0.02);
@@ -1357,8 +1440,8 @@ describe('궁극기 (R)', () => {
     run(world, p.duration + 0.5, () => c.autoCast(world));
     const got = [...ultDamageByEnemy(world).values()];
     expect(got).toHaveLength(1);
-    expect(got[0]! / ev.ultimate.damage).toBeGreaterThan(0.9);
-    expect(got[0]! / ev.ultimate.damage).toBeLessThan(1.0001);
+    expect(got[0]! / ev.ultimate!.damage).toBeGreaterThan(0.9);
+    expect(got[0]! / ev.ultimate!.damage).toBeLessThan(1.0001);
 
     // 버프 동안 기본 베기를 안 쓰면 추가 타격도, 마무리도 없음
     const idle = makeWorld('single', 80);
@@ -1373,14 +1456,14 @@ describe('궁극기 (R)', () => {
     if (p.type !== 'buff') throw new Error('buff가 아님');
     const world = crowdAt([60, 80, 100, 120, 140]);
     const { c, ev } = ultSetup('build_basic_final_bb', world);
-    expect(ev.ultimate.def.id).toBe('ult_basic_b');
+    expect(ev.ultimate!.def.id).toBe('ult_basic_b');
     c.tryUltimate(world, 0);
     run(world, file.windup + p.duration + 0.5, () => c.autoCast(world));
     const got = ultDamageByEnemy(world);
     expect(got.size).toBe(5);
     for (const v of got.values()) {
-      expect(v / ev.ultimate.damage).toBeGreaterThan(0.9);
-      expect(v / ev.ultimate.damage).toBeLessThan(1.0001);
+      expect(v / ev.ultimate!.damage).toBeGreaterThan(0.9);
+      expect(v / ev.ultimate!.damage).toBeLessThan(1.0001);
     }
   });
 
@@ -1408,14 +1491,14 @@ describe('궁극기 (R)', () => {
     run(world, 0.5);
     const got = [...ultDamageByEnemy(world).values()];
     expect(got).toHaveLength(1);
-    expect(got[0]! / ev.ultimate.damage).toBeCloseTo(1, 6);
+    expect(got[0]! / ev.ultimate!.damage).toBeCloseTo(1, 6);
     expect(baseDashSpeed(data.skills.get(ult.skillId)!) * p.speedScale).toBeGreaterThan(5000);
   });
 
   it('분신 질주(연쇄 섬광진): 캐릭터는 자유롭고, 분신이 적들을 꿰뚫고 지나가며 적마다 총 피해 = 궁극기 피해', () => {
     const world = crowdAt([60, 90, 120, 150, 180]);
     const { c, ev } = ultSetup('build_dash_final_bb', world);
-    expect(ev.ultimate.def.id).toBe('ult_dash_b');
+    expect(ev.ultimate!.def.id).toBe('ult_dash_b');
     c.tryUltimate(world, 0);
     run(world, file.windup + 0.05);
     // 차징만 끝나면 다른 스킬을 쓸 수 있고, 분신(캐릭터 그림)이 보임
@@ -1426,7 +1509,7 @@ describe('궁극기 (R)', () => {
     run(world, 8);
     const got = ultDamageByEnemy(world);
     expect(got.size).toBe(5);
-    for (const v of got.values()) expect(v / ev.ultimate.damage).toBeCloseTo(1, 6);
+    for (const v of got.values()) expect(v / ev.ultimate!.damage).toBeCloseTo(1, 6);
   });
 
   it('궁극기 14종 모두 동작이 다르고, 쉬지 않고 싸우면 대상 하나당 총 피해 = 궁극기 피해 (덜 맞히는 패턴은 그만큼 덜)', () => {
@@ -1435,14 +1518,14 @@ describe('궁극기 (R)', () => {
       const build = `build_${ult.skillId.replace('skill_', '').replace('sword_', '').replace('whirlwind', 'whirl').replace('flash_', '').replace('orbit_blades', 'orbit').replace('basic_attack', 'basic')}_final_${ult.dir}${ult.dir}`;
       const world = ult.type === 'single' ? makeWorld('single', 80) : crowdAt([60, 80, 100, 120, 140]);
       const { c, ev } = ultSetup(build, world);
-      expect(ev.ultimate.def.id, build).toBe(ult.id);
+      expect(ev.ultimate!.def.id, build).toBe(ult.id);
       expect(c.tryUltimate(world, 0), ult.id).toBe(true);
       // 버프는 그 스킬을 계속 써야 쌓이므로 자동 로테이션, 나머지는 서서 기다림
       run(world, 12, () => (ult.pattern?.type === 'buff' ? c.autoCast(world) : undefined));
       const got = ultDamageByEnemy(world);
       expect(got.size, ult.id).toBe(ult.type === 'single' ? 1 : 5);
       for (const v of got.values()) {
-        const ratio = v / ev.ultimate.damage;
+        const ratio = v / ev.ultimate!.damage;
         expect(ratio, ult.id).toBeLessThan(1.0001);
         expect(ratio, ult.id).toBeGreaterThan(ult.pattern?.type === 'buff' ? 0.9 : 0.97);
       }
@@ -1464,7 +1547,7 @@ describe('궁극기 (R)', () => {
     expect(boss.y).toBeCloseTo(at.y, 6);
     expect(ultDamageByEnemy(world).size).toBe(0);
     run(world, 0.2);
-    expect([...ultDamageByEnemy(world).values()][0]! / ev.ultimate.damage).toBeCloseTo(1, 6);
+    expect([...ultDamageByEnemy(world).values()][0]! / ev.ultimate!.damage).toBeCloseTo(1, 6);
   });
 
   it('질주는 벨 때마다 빨라진다 (구간 간격이 줄고 속도가 오름)', () => {
@@ -1489,7 +1572,7 @@ describe('궁극기 (R)', () => {
     c.tryUltimate(world, 0);
     run(world, 10);
     const got = [...ultDamageByEnemy(world).values()];
-    expect(got.every((v) => v < ev.ultimate.damage * 0.5)).toBe(true);
+    expect(got.every((v) => v < ev.ultimate!.damage * 0.5)).toBe(true);
   });
 
   it('다수(b) 궁극기는 지속형: 피해가 5초 넘게 이어지고, 한 번에 들어가는 피해는 궁극기 피해의 20% 이하', () => {
@@ -1505,7 +1588,7 @@ describe('궁극기 (R)', () => {
       });
       const span = Math.max(...events.map((e) => e.time)) - Math.min(...events.map((e) => e.time));
       expect(span, ult.id).toBeGreaterThan(5);
-      expect(Math.max(...events.map((e) => e.amount)) / ev.ultimate.damage, ult.id).toBeLessThanOrEqual(0.2 + 1e-9);
+      expect(Math.max(...events.map((e) => e.amount)) / ev.ultimate!.damage, ult.id).toBeLessThanOrEqual(0.2 + 1e-9);
     }
   });
 
@@ -1540,7 +1623,7 @@ describe('궁극기 (R)', () => {
   it('쿨타임 동안 다시 쓸 수 없고, 자동 로테이션은 궁극기를 쓰지 않는다', () => {
     const world = makeWorld('single', 80);
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, resolveBuild(data, 'build_iaido_final_aa')));
+    c.setEvaluation(buildEval('build_iaido_final_aa'));
     expect(c.tryUltimate(world, 0)).toBe(true);
     run(world, file.castTime + 0.1);
     expect(c.tryUltimate(world, 0)).toBe(false);
@@ -1551,14 +1634,14 @@ describe('궁극기 (R)', () => {
     expect(c.cooldownLeft(world, 'skill_iaido')).toBe(0);
     const auto = makeWorld('single', 80);
     const a = new SkillController(data);
-    a.setEvaluation(evaluate(data, resolveBuild(data, 'build_iaido_final_aa')));
+    a.setEvaluation(buildEval('build_iaido_final_aa'));
     run(auto, 5, () => a.autoCast(auto));
     expect(auto.drainDamageEvents().some((d) => d.source === 'ultimate')).toBe(false);
   });
 
   it('사거리 안에 적이 없으면 공격 스킬을 쓰지 않는다 (돌진은 예외, 투사체는 날아가는 거리 기준)', () => {
     const c = new SkillController(data);
-    c.setEvaluation(evaluate(data, emptyLoadout(data)));
+    c.setEvaluation(buildEval(null));
     const range = data.skills.get('skill_iaido')!.range;
     const wave = data.skills.get('skill_sword_wave')!.runtime;
     const reach = wave.kind === 'projectile' ? wave.range : 0;
@@ -1573,7 +1656,7 @@ describe('궁극기 (R)', () => {
     // 투사체 거리 밖이면 검기도 못 씀
     const veryFar = makeWorld('single', reach + 60);
     const c2 = new SkillController(data);
-    c2.setEvaluation(evaluate(data, emptyLoadout(data)));
+    c2.setEvaluation(buildEval(null));
     expect(c2.tryCast(veryFar, 'skill_sword_wave', 0)).toBe(false);
     // 사거리 안이면 씀
     expect(c2.tryCast(makeWorld('single', range - 20), 'skill_iaido', 0)).toBe(true);
@@ -1607,12 +1690,26 @@ describe('평타 세트 실제 동작', () => {
 });
 
 describe('주력 스킬 딜 비중', () => {
-  it('연사형 완성 세팅은 보스전과 군집 어느 쪽에서도 주력 스킬이 피해의 99% 이상 (이론 로테이션, 한 방형 세팅은 밸런스 검증의 주력 비중 규칙)', () => {
-    for (const s of data.raw.balance.skills) {
-      for (const build of (['aa', 'bb'] as const).filter((k) => !s.burst?.includes(k)).map((k) => s[k])) {
-        for (const sc of evaluate(data, resolveBuild(data, build)).scenarios) {
-          const share = sc.rotation.usage.find((u) => u.skillId === s.skillId)!.dps / sc.rotation.dps;
-          expect(share, `${build} ${sc.scenario.id}`).toBeGreaterThanOrEqual(0.99);
+  it('v2 주력 스킬의 완성 세팅은 보스전과 군집 어느 쪽에서도 주력 스킬이 피해의 98% 이상 (이론 로테이션, 모든 스킬을 함께 쓸 때)', () => {
+    // 한 방형(발도·천공)은 v2에서 두 형태 모두 쿨타임이 긴 한 방 (2026-12-08: 쿨타임 단축 대신 일격 강화, 차징·결정타가 맞게), 비중은 따로 검사.
+    // v1은 99%였으나 v2 섬광 돌진은 돌진 쿨타임이 3초 스킬보다 길어 쿨타임 동안 다른 스킬이 98.8%만큼 채움 (v2 출정은 주력 + 기본 베기만 씀)
+    const burstSkills = ['skill_iaido', 'skill_barrage'];
+    for (const k of TUNED_KEYS.filter((x) => !burstSkills.includes(SETUP_SKILLS[x]!))) {
+      for (const build of [`build_${k}_final_aa`, `build_${k}_final_bb`]) {
+        for (const sc of buildEval(build).scenarios) {
+          const share = sc.rotation.usage.find((u) => u.skillId === SETUP_SKILLS[k])!.dps / sc.rotation.dps;
+          expect(share, `${build} ${sc.scenario.id}`).toBeGreaterThanOrEqual(0.98);
+        }
+      }
+    }
+  });
+
+  it('한 방형(발도·천공)은 쿨타임이 긴 한 방이 피해의 50% 이상 (두 형태, v1 한 방형 규칙)', () => {
+    for (const k of TUNED_KEYS.filter((x) => ['skill_iaido', 'skill_barrage'].includes(SETUP_SKILLS[x]!))) {
+      for (const build of [`build_${k}_final_aa`, `build_${k}_final_bb`]) {
+        for (const sc of buildEval(build).scenarios) {
+          const share = sc.rotation.usage.find((u) => u.skillId === SETUP_SKILLS[k])!.dps / sc.rotation.dps;
+          expect(share, `${build} ${sc.scenario.id}`).toBeGreaterThanOrEqual(0.5);
         }
       }
     }
@@ -1627,7 +1724,7 @@ describe('합계 피해 묶음', () => {
           const world = new World(sandboxConfig, mode);
           for (const e of world.enemies) e.hp = e.maxHp = 1e15;
           const c = new SkillController(data);
-          c.setEvaluation(evaluate(data, resolveBuild(data, `build_${k}_final_${d}`)));
+          c.setEvaluation(buildEval(`build_${k}_final_${d}`));
           const seen = new Set<number>();
           const settled = new Set<number>();
           for (let t = 0; t < 10; t += DT) {

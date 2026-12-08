@@ -80,6 +80,23 @@ const MULTI_PARAMS = {
   overflow: '적이 모자랄 때 남는 타격이 이미 맞은 적에게 다시 꽂히는 피해 비율 (0이면 다시 꽂히지 않음)',
 };
 
+/**
+ * 융합 (2026-12-08): 업로드한 스킬(펌웨어)이 주력 시전에 섞여 혼종이 됨 (예전 정수 6%를 대신함).
+ * 이론: 주력 시전 직접 피해 × damageRatio (sim은 상대 스킬마다 넣는 때·대상·그림이 다르지만 평균은 같게 모아 넣음)
+ */
+function fusion(name: string): BehaviorComponent {
+  return {
+    name,
+    params: { damageRatio: '주력 시전 직접 피해 대비 혼종 피해 (혼종 몫)', targets: '혼종이 맞히는 적 수' },
+    apply(acc, p) {
+      acc.extraPerCast += directTotal(acc) * (p.damageRatio ?? 0);
+    },
+  };
+}
+
+/** 융합 혼종 형태 변화 (이중 융합 fusion_chain의 partner 파라미터가 이 목록의 번호) */
+export const FUSION_HYBRID_TYPES: BehaviorType[] = ['fusion_wave', 'fusion_whirl', 'fusion_iaido', 'fusion_dash', 'fusion_barrage', 'fusion_orbit', 'fusion_basic'];
+
 export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
   spin_chase: {
     name: '윤무',
@@ -373,6 +390,23 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       acc.castMultiplier *= 1 + (p.repeats ?? 0) * (p.damageRatio ?? 0);
     },
   },
+  fusion_wave: fusion('융합 · 검기'),
+  fusion_whirl: fusion('융합 · 회오리'),
+  fusion_iaido: fusion('융합 · 발도'),
+  fusion_dash: fusion('융합 · 섬광'),
+  fusion_barrage: fusion('융합 · 천공'),
+  fusion_orbit: fusion('융합 · 부유검'),
+  fusion_basic: fusion('융합 · 기본 베기'),
+  // 이중 융합: 이론은 주력 직접 피해 × (끼운 혼종 몫 합 × ratio), state.ts fusionModifiers가 damageRatio로 넣음
+  fusion_chain: {
+    ...fusion('이중 융합'),
+    params: {
+      damageRatio: '주력 시전 직접 피해 대비 이중 융합 피해 (끼운 혼종 몫 합 × chainRatio)',
+      chainRatio: '그 시전의 혼종 피해 대비 이중 융합 피해 (sim)',
+      partner: '이중 칸 혼종 (FUSION_HYBRID_TYPES 번호)',
+      targets: '이중 칸 혼종이 맞히는 적 수',
+    },
+  },
 };
 
 /** 형태 변화 적용 순서 (고정) */
@@ -405,4 +439,13 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'spread',
   'gather',
   'echo',
+  'fusion_wave',
+  'fusion_whirl',
+  'fusion_iaido',
+  'fusion_dash',
+  'fusion_barrage',
+  'fusion_orbit',
+  'fusion_basic',
+  // 이중 융합은 다른 혼종 뒤 (그 시전의 혼종 피해에서 발동)
+  'fusion_chain',
 ];
