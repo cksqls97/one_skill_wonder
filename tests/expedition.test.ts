@@ -745,3 +745,21 @@ describe('결투 형태·소탕 형태 (자동 전환, 형태마다 힘을 버�
     expect(t1.moments.some((m) => m.label.includes('전리품'))).toBe(true);
   }, 120000);
 });
+
+describe('한 방형(발도·천공): 결투 형태는 한 방, 소탕 형태는 연사 (2026-12-09: 소탕 구간에서 평타만 쓰던 문제)', () => {
+  for (const skillId of ['skill_iaido', 'skill_barrage']) {
+    it(skillId, () => {
+      for (const step of [0, 1, 3]) {
+        const tree = step >= 3 ? { [f.forms.steps[2]!.unlock!]: 1 } : {};
+        const state = (dir: 'a' | 'b') => ({ skillId, dir, counts: step > 0 ? { [formLine(f, dir).id]: f.forms.steps[step - 1]!.count } : {}, ki: 0, depth: 1, kills: 0, maxDepth: 1, time: 0 });
+        const sweep = evaluateExpedition(data, f, laddersFile, state('b'), tree);
+        const duel = evaluateExpedition(data, f, laddersFile, state('a'), tree);
+        const s = sweep.skills.find((x) => x.skillId === skillId)!.stats;
+        expect(s.cooldown).toBeLessThanOrEqual(s.castTime);
+        const usage = sweep.scenarios.find((x) => x.scenario.id === f.pacing.sweepScenario)!.rotation.usage;
+        expect(usage.find((u) => u.skillId === f.fillerSkill)?.castsPerSecond ?? 0).toBe(0);
+        expect(duel.skills.find((x) => x.skillId === skillId)!.stats.cooldown).toBeGreaterThanOrEqual(5);
+      }
+    });
+  }
+});

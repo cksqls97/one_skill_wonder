@@ -282,6 +282,11 @@ export interface ExpeditionFile {
 export interface LadderDef {
   skillId: string;
   forms: { '1': Record<'a' | 'b', ModifierDef[]>; '2': Record<'a' | 'b', ModifierDef[]>; '3': ModifierDef[] };
+  /**
+   * 형태 기본 (2026-12-09): 그 형태일 때 진화 단계와 상관없이 늘 붙는 수정자. 한 방형(발도·천공)의 소탕 형태는 v1 b 무기처럼 연사
+   * (쿨타임 회복이 커서 쿨타임이 시전 시간보다 짧음) — 소탕 구간에서 평타만 쓰던 문제
+   */
+  stance?: Partial<Record<'a' | 'b', ModifierDef[]>>;
   /** 변이 단계마다 한 번씩 더해지는 형태 변화 (그 형태, 변이 k면 k번). 주력 스킬(mainSkills)은 필수 */
   mutation?: Record<'a' | 'b', ModifierDef[]>;
   /**
@@ -413,6 +418,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     }
     checkModifiers(errors, `ladders.${l.skillId}.forms.3`, data, l.forms['3'], false);
     for (const dir of ['a', 'b'] as const) if (l.mutation) checkModifiers(errors, `ladders.${l.skillId}.mutation.${dir}`, data, l.mutation[dir], false);
+    for (const [dir, mods] of Object.entries(l.stance ?? {})) checkModifiers(errors, `ladders.${l.skillId}.stance.${dir}`, data, mods ?? [], false);
     for (const [dir, v] of Object.entries(l.tune ?? {})) if (!(typeof v === 'number' && v > 0)) errors.push(`ladders.${l.skillId}.tune.${dir}는 0보다 커야 함`);
     for (const [id, o] of Object.entries(l.lines ?? {})) {
       if (!file.lines.some((x) => x.id === id)) errors.push(`ladders.${l.skillId}.lines: 알 수 없는 라인 ${id}`);

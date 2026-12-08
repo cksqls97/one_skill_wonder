@@ -279,6 +279,14 @@ export class SkillController {
     return [...this.skills.keys()];
   }
 
+  /** 남은 쿨타임을 지금 쿨타임 이하로 (형태가 바뀌어 쿨타임이 짧아졌을 때: 결투 형태의 긴 쿨을 소탕 형태로 들고 오지 않게) */
+  capCooldowns(now: number): void {
+    for (const [id, until] of this.cooldownUntil) {
+      const cd = this.skills.get(id)?.result.stats.cooldown;
+      if (cd !== undefined && until - now > cd) this.cooldownUntil.set(id, now + cd);
+    }
+  }
+
   cooldownLeft(world: World, skillId: string): number {
     return Math.max(0, (this.cooldownUntil.get(skillId) ?? 0) - world.time);
   }

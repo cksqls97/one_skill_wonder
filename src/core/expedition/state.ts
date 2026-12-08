@@ -450,6 +450,9 @@ export function expeditionModifiers(file: ExpeditionFile, ladders: LaddersFile, 
     }
   }
   const step = formStep(file, state, tree);
+  // 형태 기본: 그 형태일 때 단계와 상관없이 (한 방형의 소탕 형태 연사)
+  const stance = state.dir ? ladders.ladders.find((x) => x.skillId === main)?.stance?.[state.dir] : undefined;
+  if (stance?.length) out.push(...sourced(stance, { kind: 'form', id: 'stance', name: state.dir === 'b' ? '소탕 형태' : '결투 형태' }));
   // 스킬 사이 균형 배수: 그 형태의 형태 변화(1단계)가 켜진 뒤부터 (형태 변화마다 세기가 달라서 맞추는 배수라, 기본 형태에는 붙이지 않음)
   const tune = state.dir && step >= 1 ? ladders.ladders.find((x) => x.skillId === main)?.tune?.[state.dir] : undefined;
   if (tune !== undefined && tune !== 1) out.push({ def: { kind: 'stat', scope: 'skill', target: main, stat: 'damage', op: 'mult', value: tune }, source: { kind: 'form', id: 'tune', name: '스킬 균형' } });

@@ -52,7 +52,9 @@ try {
   mountDebugPanel(panelRoot, data, meta, scene);
 
   // 디버그 패널: 오른쪽 끝 탭(또는 P 키)으로 확장창처럼 열고 닫음. 닫으면 게임만 가운데에 (일반 유저가 보는 화면)
-  let panelHidden = localStorage.getItem(PANEL_HIDDEN_STORAGE) === '1';
+  // 고른 적이 없으면 배포판(시범 서비스)은 접힌 채로, 개발 서버는 열린 채로 시작
+  const savedPanel = localStorage.getItem(PANEL_HIDDEN_STORAGE);
+  let panelHidden = savedPanel === null ? import.meta.env.PROD : savedPanel === '1';
   const layout = document.getElementById('layout')!;
   const toggle = document.createElement('button');
   toggle.id = 'debug-toggle';

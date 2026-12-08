@@ -650,6 +650,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const hud = this.hud;
     const ctl = sandboxConfig.controls;
     let reevaluate = false;
+    let modeChanged = false;
     let touched = false;
     let killsNow = 0;
     for (const ev of events) {
@@ -730,12 +731,14 @@ export class ExpeditionScene extends Phaser.Scene {
         // 형태가 바뀌면 궁극기 쿨타임 초기화 (방화벽에 들어갈 때·나올 때 늘 궁극기를 들고 감)
         this.controller.resetUltimateCooldown();
         reevaluate = true;
+        modeChanged = true;
       }
     }
     // 한꺼번에 여러 마리를 쓰러뜨리면 짧은 순간 정지 (마리 수만큼 조금 길게)
     const mk = V.expedition.killFeel.multiKill;
     if (killsNow >= mk.min) this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + Math.min(mk.maxMs, mk.baseMs + (killsNow - mk.min) * mk.perKillMs));
     if (reevaluate) this.applyEvaluation(ex.evaluation);
+    if (modeChanged) this.controller.capCooldowns(this.world.time);
     if (touched) meta.touch();
   }
 
