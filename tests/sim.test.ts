@@ -1321,14 +1321,19 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
       c.chargeHeld = skilled && !!c.charge && !c.charge.full;
       let input = { moveX: 0, moveY: 0 };
       if (skilled && m?.type === 'finisher' && c.finisherDue(world)) c.tryCast(world, 'skill_barrage', 0, { fresh: true });
-      // 연계: 강화가 떨어지면 준비된 다른 스킬 하나 (평타 제외)
-      if (skilled && m?.type === 'weave' && c.weaveStacks === 0 && !c.isCasting(world))
-        for (const id of ['skill_sword_wave', 'skill_whirlwind', 'skill_iaido', 'skill_barrage']) if (c.tryCast(world, id, 0)) break;
       c.autoCast(world, skilled ? { held: true } : {});
       // 반전 베기: 대상을 지나면 바로 반대 방향키
       const back = skilled && m?.type === 'reversal' ? c.reversalDue(world) : null;
       if (back) c.pressDirection(world, back.moveX, back.moveY);
       if (skilled && m?.type === 'distance') input = keepGap(world, boss, (m.minDistance + m.maxDistance) / 2);
+      // 공전: 대상 둘레를 한 방향으로 돎 (거리는 조금씩 당겨 유지)
+      if (skilled && m?.type === 'revolve') {
+        const g = keepGap(world, boss, 60);
+        const dx = world.player.x - boss.x;
+        const dy = world.player.y - boss.y;
+        const d = Math.hypot(dx, dy) || 1;
+        input = { moveX: -dy / d + g.moveX * 0.3, moveY: dx / d + g.moveY * 0.3 };
+      }
       // 날끝은 대상 중심 거리 기준
       if (skilled && m?.type === 'tip') input = keepGap(world, boss, (m.minDistance + m.maxDistance) / 2 - boss.radius);
       c.tick(world, DT);
@@ -1514,24 +1519,37 @@ describe('a 세팅 손 조작 (스킬마다 다른 방식)', () => {
     expect(early.c.mechanicGauge()!.full).toBe(false);
   });
 
-  it('연계(부유검): 다른 스킬을 한 번 쓰면 다음 몇 번의 부유검이 강화됨', () => {
+  it('공전(부유검): 대상 둘레를 돌며 움직이면 집중이 차올라 시전 피해가 커지고, 멈추거나 다가가기만 하면 빠짐', () => {
     const { world, c } = setup('build_orbit_final_aa');
     const m = c.mechanicFor('skill_orbit_blades')!;
-    if (m.type !== 'weave') throw new Error('weave가 아님');
-    expect(c.weaveStacks).toBe(0);
-    // 평타로는 갱신되지 않음
-    c.tryCast(world, 'skill_basic_attack', 0);
-    expect(c.weaveStacks).toBe(0);
-    run(world, 1);
-    c.tryCast(world, 'skill_sword_wave', 0);
-    expect(c.weaveStacks).toBe(m.stacks);
-    // 섞은 스킬은 시전 잠금이 짧아 바로 부유검으로 돌아올 수 있음
-    run(world, m.cancelTime + DT);
-    expect(c.isCasting(world)).toBe(false);
+    if (m.type !== 'revolve') throw new Error('revolve가 아님');
+    world.enemyMovement = false;
+    const boss = world.enemies[0]!;
+    const step = (seconds: number, input: () => { moveX: number; moveY: number }) => {
+      for (let t = 0; t < seconds; t += DT) {
+        c.tick(world, DT);
+        world.update(DT, input());
+      }
+    };
+    const around = () => {
+      const dx = world.player.x - boss.x;
+      const dy = world.player.y - boss.y;
+      const d = Math.hypot(dx, dy) || 1;
+      return { moveX: -dy / d, moveY: dx / d };
+    };
+    // 가만히 서 있으면 차지 않음
+    step(1, () => ({ moveX: 0, moveY: 0 }));
+    expect(c.focus).toBe(0);
+    // 둘레를 돌면 rampTime 뒤 가득
+    step(m.rampTime + 0.2, around);
+    expect(c.focus).toBe(1);
+    expect(c.mechanicGauge()?.full).toBe(true);
     expect(c.tryCast(world, 'skill_orbit_blades', 0)).toBe(true);
-    expect(c.weaveStacks).toBe(m.stacks - 1);
-    run(world, 0.2);
+    run(world, 0.3);
     expect(world.drainDamageEvents().filter((d) => d.meta?.skillId === 'skill_orbit_blades').every((d) => d.bonus)).toBe(true);
+    // 멈추면 decayTime 뒤 빠짐
+    step(m.decayTime + 0.2, () => ({ moveX: 0, moveY: 0 }));
+    expect(c.focus).toBe(0);
   });
 });
 

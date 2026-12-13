@@ -222,13 +222,11 @@
     },
     "mechanics": {
       "a": {
-        "type": "weave",
-        "stacks": 6,
-        "bonus": 0.13,
-        "cancelTime": 0.12,
-        "excludes": [
-          "skill_basic_attack"
-        ]
+        "type": "revolve",
+        "minSpeed": 110,
+        "rampTime": 1.5,
+        "decayTime": 0.8,
+        "maxBonus": 0.12
       }
     }
   }

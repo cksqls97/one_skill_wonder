@@ -216,6 +216,8 @@ export class SkillController {
   cue: MechanicCue | null = null;
   /** 거리 집중 (0~1) */
   focus = 0;
+  /** 공전: 지난 프레임의 캐릭터 위치 (둘레를 도는 속도를 잼) */
+  private lastPos: { x: number; y: number } | null = null;
   /** 결정타: 진행 중인 시전, 시작·마지막 타격 시각, 상태 */
   private finisher: { ctx: CastContext; skillId: string; start: number; at: number; state: 'pending' | 'done' | 'missed'; resolvedAt: number } | null = null;
 
@@ -365,7 +367,7 @@ export class SkillController {
     const c = this.charge;
     if (c && !c.done) return { progress: c.age >= c.minCharge ? c.ratio : 0, full: c.full };
     const m = this.activeMechanic()?.mechanic;
-    if (m?.type === 'distance' && this.focus > 0) return { progress: this.focus, full: this.focus >= 1 };
+    if ((m?.type === 'distance' || m?.type === 'revolve') && this.focus > 0) return { progress: this.focus, full: this.focus >= 1 };
     if (m?.type === 'weave' && this.weaveStacks > 0) return { progress: this.weaveStacks / m.stacks, full: this.weaveStacks >= m.stacks };
     if (m?.type === 'reversal') {
       const left = Math.max(0, this.reversalReadyAt - this.gaugeTime);
@@ -408,6 +410,18 @@ export class SkillController {
       const inBand = gap >= m.minDistance && gap <= m.maxDistance;
       this.focus = Math.min(1, Math.max(0, this.focus + (inBand ? dt / m.rampTime : -dt / m.decayTime)));
       if (target) this.cue = { type: 'band', skillId: active.skillId, center: target.id, min: m.minDistance, max: m.maxDistance, active: inBand };
+    } else if (m.type === 'revolve') {
+      // 공전: 대상을 잇는 선에 수직인 방향의 캐릭터 속도 (대상이 움직여 생기는 각도 변화는 세지 않음)
+      const last = this.lastPos;
+      let around = 0;
+      if (target && last && dt > 0) {
+        const rx = p.x - target.x;
+        const ry = p.y - target.y;
+        const r = Math.hypot(rx, ry) || 1;
+        around = Math.abs(((p.x - last.x) * -ry + (p.y - last.y) * rx) / r) / dt;
+      }
+      this.lastPos = { x: p.x, y: p.y };
+      this.focus = Math.min(1, Math.max(0, this.focus + (around >= m.minSpeed ? dt / m.rampTime : -dt / m.decayTime)));
     } else if (m.type === 'tip') {
       const band = this.tipBand(active.skillId)!;
       const d = target ? Math.hypot(target.x - p.x, target.y - p.y) : -1;
@@ -678,7 +692,7 @@ export class SkillController {
     let damageScale = 1;
     let bonus = false;
     let hitScale: ((e: SimEnemy, origin: { x: number; y: number }) => number) | undefined;
-    if (mechanic?.type === 'distance') {
+    if (mechanic?.type === 'distance' || mechanic?.type === 'revolve') {
       damageScale = 1 + mechanic.maxBonus * this.focus;
       bonus = this.focus >= 1;
     }

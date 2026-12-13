@@ -216,7 +216,19 @@ export interface SkillWeaveMechanic {
   excludes: string[];
 }
 
-export type SkillMechanicDef = SkillChargeMechanic | SkillDistanceMechanic | SkillTipMechanic | SkillFinisherMechanic | SkillReversalMechanic | SkillWeaveMechanic;
+/**
+ * 공전 (2026-12-13, 부유검): 대상(사거리 안 가장 가까운 적) 둘레를 도는 방향(대상을 잇는 선에 수직)으로 minSpeed(px/초) 넘게 움직이고 있으면
+ * 집중이 rampTime초에 걸쳐 차오르고, 멈추거나 다가가기·물러나기만 하면 decayTime초에 걸쳐 빠짐. 시전할 때 피해 배율 = 1 + maxBonus × 집중
+ */
+export interface SkillRevolveMechanic {
+  type: 'revolve';
+  minSpeed: number;
+  rampTime: number;
+  decayTime: number;
+  maxBonus: number;
+}
+
+export type SkillMechanicDef = SkillChargeMechanic | SkillDistanceMechanic | SkillTipMechanic | SkillFinisherMechanic | SkillReversalMechanic | SkillWeaveMechanic | SkillRevolveMechanic;
 
 /** 태그 표시 이름 */
 export interface TagDef {

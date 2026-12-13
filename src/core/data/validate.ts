@@ -57,6 +57,8 @@ export function validateGameData(raw: RawGameData): string[] {
       } else if (m?.type === 'weave') {
         if (!(Number.isInteger(m.stacks) && m.stacks >= 1) || !positive(m.bonus) || !positive(m.cancelTime)) err(`${where}: stacks는 1 이상의 정수, bonus·cancelTime > 0`);
         for (const id of m.excludes ?? []) if (!skills.has(id)) err(`${where}: excludes의 알 수 없는 스킬 ${id}`);
+      } else if (m?.type === 'revolve') {
+        if (![m.minSpeed, m.rampTime, m.decayTime, m.maxBonus].every(positive)) err(`${where}: minSpeed·rampTime·decayTime·maxBonus > 0`);
       } else if (m) err(`${where}: 알 수 없는 type`);
     }
     if (!rt) err(`스킬 ${skill.id}: runtime(실제 동작 정의)이 없음`);
