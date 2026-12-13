@@ -89,7 +89,7 @@ export class MetaStore {
 
   /** 디버그: 저장 시간을 더함 (상한까지) */
   addFlux(seconds: number): void {
-    this.flux = { ...this.flux, bank: Math.min(this.baseFile.flux.capSeconds, this.flux.bank + seconds) };
+    this.flux = { ...this.flux, bank: Math.max(this.flux.bank, Math.min(this.baseFile.flux.capSeconds, this.flux.bank + seconds)) };
     this.saveFlux(this.flux.lastSeen, true);
     this.touch();
   }

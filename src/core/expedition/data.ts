@@ -314,7 +314,7 @@ export interface ExpeditionFile {
   /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
   march: { kills: number; gateMargin: number };
   /** 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 기록 구간에서 배속으로 씀 (core/meta/flux.ts) */
-  flux: { capSeconds: number; offlineGap: number; offlineRate: number; offlineEfficiency: number; speeds: number[]; frameBudgetMs: number; autoRetry: number; accountZone: number };
+  flux: { /** 시작 지급 (초, 없으면 0) */ startBank?: number; capSeconds: number; offlineGap: number; offlineRate: number; offlineEfficiency: number; speeds: number[]; frameBudgetMs: number; autoRetry: number; accountZone: number };
   /** 양자택일 묶음(tree[].exclusive)의 화면 이름·설명 */
   protocols: Record<string, { name: string; desc: string }>;
   /** 무결성: 다이브마다 max개, 쓰러지면 하나를 잃고 가진 기의 kiLoss만큼 잃음, 0이면 출정 강제 종료 */

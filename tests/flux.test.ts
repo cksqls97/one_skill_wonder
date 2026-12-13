@@ -46,10 +46,16 @@ describe('저장 시간', () => {
     expect(fluxDepth(f, { ...up, skills: { ...up.skills, [b]: prog(70) } }, b)).toBe(70);
   });
 
-  it('저장 정리: 깨진 값은 0, 상한을 넘지 않음', () => {
-    expect(sanitizeFlux(null, f)).toEqual(newFlux());
-    expect(sanitizeFlux({ bank: -5, lastSeen: 'x' }, f)).toEqual({ bank: 0, lastSeen: 0 });
-    expect(sanitizeFlux({ bank: 1e12, lastSeen: T0 }, f)).toEqual({ bank: f.flux.capSeconds, lastSeen: T0 });
+  it('저장 정리와 시작 지급: 기록이 없거나 지급 전의 저장이면 startBank를 한 번 채우고, 받은 뒤에는 다시 채우지 않음. 상한 위로는 더 쌓이지 않되 깎지도 않음', () => {
+    const start = f.flux.startBank ?? 0;
+    const top = Math.max(f.flux.capSeconds, start);
+    expect(sanitizeFlux(null, f)).toEqual({ bank: start, lastSeen: 0, granted: true });
+    expect(sanitizeFlux({ bank: -5, lastSeen: 'x' }, f)).toEqual({ bank: start, lastSeen: 0, granted: true });
+    expect(sanitizeFlux({ bank: 100, lastSeen: T0, granted: true }, f)).toEqual({ bank: 100, lastSeen: T0, granted: true });
+    expect(sanitizeFlux({ bank: 1e12, lastSeen: T0, granted: true }, f).bank).toBe(top);
+    // 상한보다 많이 가진 채로 떠나 있어도 줄지 않고 늘지도 않음
+    const rich = { bank: top, lastSeen: T0, granted: true };
+    expect(tickFlux(f, rich, T0 + 3600 * 1000).bank).toBe(top);
   });
 
   it('오프라인 빨리 감기: 기록 깊이에서 멈추고 검혼만 쌓임 (기록·해금은 그대로), 저장 시간이 모자라면 0번', () => {

@@ -10,10 +10,12 @@ export interface FluxState {
   bank: number;
   /** 마지막으로 게임이 돌고 있던 시각 (ms, 0이면 아직 없음) */
   lastSeen: number;
+  /** 시작 지급(flux.startBank)을 받았는지 */
+  granted?: boolean;
 }
 
-export function newFlux(): FluxState {
-  return { bank: 0, lastSeen: 0 };
+export function newFlux(file?: ExpeditionFile): FluxState {
+  return { bank: file?.flux.startBank ?? 0, lastSeen: 0, granted: true };
 }
 
 /**
@@ -24,7 +26,8 @@ export function tickFlux(file: ExpeditionFile, s: FluxState, nowMs: number): Flu
   const f = file.flux;
   const gap = s.lastSeen > 0 ? (nowMs - s.lastSeen) / 1000 : 0;
   const gain = gap >= f.offlineGap ? gap * f.offlineRate : 0;
-  return { bank: Math.min(f.capSeconds, s.bank + gain), lastSeen: nowMs };
+  // 상한까지만 쌓이되, 시작 지급으로 상한보다 많이 가진 것은 깎지 않음
+  return { ...s, bank: Math.max(s.bank, Math.min(f.capSeconds, s.bank + gain)), lastSeen: nowMs };
 }
 
 /** 저장 시간을 씀 (모자라면 있는 만큼) */
@@ -42,8 +45,11 @@ export function fluxAllowed(depth: number, bestDepth: number, challenge: boolean
 
 /** 저장에서 읽은 값 정리 */
 export function sanitizeFlux(raw: unknown, file: ExpeditionFile): FluxState {
-  if (!raw || typeof raw !== 'object') return newFlux();
+  if (!raw || typeof raw !== 'object') return newFlux(file);
   const r = raw as Record<string, unknown>;
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
-  return { bank: Math.min(file.flux.capSeconds, n(r.bank)), lastSeen: n(r.lastSeen) };
+  const start = file.flux.startBank ?? 0;
+  const bank = Math.min(Math.max(file.flux.capSeconds, start), n(r.bank));
+  // 시작 지급 전의 저장은 한 번 채워 줌
+  return { bank: r.granted === true ? bank : Math.max(bank, start), lastSeen: n(r.lastSeen), granted: true };
 }
