@@ -42,6 +42,8 @@ export interface CastOptions {
   rootCastId?: number;
   /** 방향키로 방향을 잡은 돌진 (조향 돌진): 조준선 위 적 너머에서 멈추지 않고 끝까지 달림 */
   steered?: boolean;
+  /** 분신 돌진: 본체는 움직이지 않고 분신이 돌진해 벰 (타격 자리 = 돌진이 닿는 곳) */
+  phantom?: boolean;
 }
 
 /** 두 각도의 차이 (0 ~ π) */
@@ -405,9 +407,10 @@ export function executeCast(
     const travel = skill.stats.castTime * rt.dashRatio;
     ctx.dashPath = { from, delta, travel };
     for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onDashStart?.(ctx, b.params);
-    if (options.allowEcho) world.startDash(delta.x, delta.y, travel);
+    const bodyDash = options.allowEcho && !options.phantom;
+    if (bodyDash) world.startDash(delta.x, delta.y, travel);
     const interval = (skill.stats.castTime - travel) / hits;
-    const at = (w: World) => (options.allowEcho ? { x: w.player.x, y: w.player.y } : { x: from.x + delta.x, y: from.y + delta.y });
+    const at = (w: World) => (bodyDash ? { x: w.player.x, y: w.player.y } : { x: from.x + delta.x, y: from.y + delta.y });
     for (let i = 0; i < hits; i++) {
       ctx.spawn(new DelayedAction(travel + i * interval, (w) => performAreaHit(ctx, at(w), 1, 'hit')));
     }

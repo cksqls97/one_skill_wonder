@@ -2276,9 +2276,11 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 시전 방향: 궁극기 주 대상이 살아 있으면 그 적 쪽 (시전 중 대상을 따라 돌아봄), 아니면 시전 때 방향 */
   /** 시전 중에 걷는 동작을 쓸지: 이동 중이고, 궁극기가 아니며, 스스로 움직이는 동작(돌진·발도)이 아닐 때 */
-  private walkWhileCasting(last: { skillId: string; ultimateId?: string }): boolean {
+  private walkWhileCasting(last: { skillId: string; ultimateId?: string; phantom?: boolean }): boolean {
     const p = this.world.player;
     if (!p.moving || last.ultimateId) return false;
+    // 분신 돌진: 본체는 돌진하지 않고 걸어 다님
+    if (last.phantom) return true;
     return !FIXED_AIM_MOTIONS.includes(V.player.skillMotions[last.skillId] ?? '') && V.player.skillMotions[last.skillId] !== 'iaido';
   }
 

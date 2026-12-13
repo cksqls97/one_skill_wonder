@@ -459,6 +459,13 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: { pathWidth: '돌진 경로에서 이 거리(px) 안의 적을 먼저 벰 (적 몸 반지름 더함, sim)' },
     apply() {},
   },
+  // 분신 돌진 (2026-12-13, 섬광 돌진 결투 형태): 방향키를 누르고 있는 동안은 본체 대신 분신이 돌진해 벰 (본체는 자유롭게 이동, 피해 그대로,
+  // 손 조작 반전 베기는 본체가 직접 돌진할 때만). 방화벽 보스 예고를 피할 수 있게. 기대값은 바꾸지 않음 (sim)
+  phantom_dash: {
+    name: '분신 돌진',
+    params: {},
+    apply() {},
+  },
 };
 
 /**
@@ -512,4 +519,5 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'kill_reset',
   'blade_field',
   'steer_dash',
+  'phantom_dash',
 ];

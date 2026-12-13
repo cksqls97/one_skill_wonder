@@ -1136,4 +1136,6 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
       hit.targets = [...near, ...rest].slice(0, hit.targets.length);
     },
   },
+  // 분신 돌진: 동작은 스킬 컨트롤러(방향키를 누르고 있으면 options.phantom)와 dash 시전(cast.ts)이 처리
+  phantom_dash: {},
 };

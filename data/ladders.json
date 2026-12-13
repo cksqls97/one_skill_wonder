@@ -638,7 +638,7 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_flash_dash", "behavior": "steer_dash", "params": { "pathWidth": 60 } } ] },
+      "stance": { "a": [ { "kind": "behavior", "scope": "skill", "target": "skill_flash_dash", "behavior": "phantom_dash", "params": {} } ], "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_flash_dash", "behavior": "steer_dash", "params": { "pathWidth": 60 } } ] },
       "tune": {
         "a": 1.7,
         "b": 4.1

@@ -1012,7 +1012,7 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(blades()).toBeLessThanOrEqual(one);
   });
 
-  it('조향 돌진: 섬광 돌진 소탕 형태는 누르고 있는 방향으로 끝까지 달리고, 누르지 않으면 자동 조준 (결투 형태는 방향키와 무관)', () => {
+  it('조향 돌진: 섬광 돌진 소탕 형태는 누르고 있는 방향으로 끝까지 달리고, 누르지 않으면 자동 조준 (결투 형태에는 없음)', () => {
     const dash = (dir: 'a' | 'b', steer?: { x: number; y: number }) => {
       const ev = evaluateSetup(data, expeditionFile, laddersFile, { skillId: 'skill_flash_dash', dir, step: 1, engrave: false, lines: {} });
       const world = crowdAt([60, 70, 80, 90, 100]);
@@ -1037,12 +1037,32 @@ describe('집중형 a 세팅 주변 타격', () => {
     // 누르지 않으면 자동 조준 (적이 있는 오른쪽으로)
     const auto = dash('b');
     expect(auto.dx).toBeGreaterThan(50);
-    // 결투 형태에는 없음: 방향키를 눌러도 자동 조준 그대로
-    const duelUp = dash('a', { x: 0, y: -1 });
-    const duelAuto = dash('a');
-    expect(duelUp.steers).toBe(false);
-    expect(duelUp.dx).toBeCloseTo(duelAuto.dx, 3);
-    expect(duelUp.dy).toBeCloseTo(duelAuto.dy, 3);
+    // 결투 형태에는 없음 (결투 형태는 분신 돌진: 방향키를 누르면 본체가 돌진하지 않음, 아래 테스트)
+    expect(dash('a', { x: 0, y: -1 }).steers).toBe(false);
+  });
+
+  it('분신 돌진: 섬광 돌진 결투 형태는 방향키를 누르고 있으면 본체가 돌진하지 않고(자유 이동) 같은 피해를 넣음', () => {
+    const dash = (steer?: { x: number; y: number }) => {
+      const ev = evaluateSetup(data, expeditionFile, laddersFile, { skillId: 'skill_flash_dash', dir: 'a', step: 1, engrave: false, lines: {} });
+      const world = makeWorld('single', 60);
+      world.enemyMovement = false;
+      const c = new SkillController(data);
+      c.setEvaluation(ev);
+      c.restrictTo(['skill_flash_dash']);
+      const from = { x: world.player.x, y: world.player.y };
+      c.autoCast(world, steer ? { steer } : {});
+      const dashing = world.isDashing();
+      run(world, 1.5);
+      return { moved: Math.hypot(world.player.x - from.x, world.player.y - from.y), dealt: totalDamage(world), dashing, phantom: !!c.lastCast?.phantom };
+    };
+    const body = dash();
+    const phantom = dash({ x: 0, y: -1 });
+    expect(body.dashing).toBe(true);
+    expect(body.moved).toBeGreaterThan(30);
+    expect(phantom.phantom).toBe(true);
+    expect(phantom.dashing).toBe(false);
+    expect(phantom.moved).toBeLessThan(1);
+    expect(phantom.dealt).toBeCloseTo(body.dealt, 0);
   });
 
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {

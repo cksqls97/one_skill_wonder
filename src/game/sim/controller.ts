@@ -23,9 +23,12 @@ export interface CastInput {
   steer?: { x: number; y: number };
   /** steer로 방향을 잡은 시전 (autoCast가 채움) */
   steered?: boolean;
+  /** 분신 돌진으로 쓰는 시전 (autoCast가 채움) */
+  phantom?: boolean;
 }
 
 const STEER_DASH: BehaviorType = 'steer_dash';
+const PHANTOM_DASH: BehaviorType = 'phantom_dash';
 
 /**
  * 손 조작 화면 신호 (화면이 그림):
@@ -200,7 +203,7 @@ export class SkillController {
    * 마지막으로 시작한 시전 (화면이 캐릭터 동작을 재생할 때 씀).
    * focusId: 궁극기 주 대상. 시전하는 동안 캐릭터와 시전 연출이 시전 때 방향(aim)이 아니라 이 적을 바라봄
    */
-  lastCast: { castNo: number; skillId: string; at: number; castTime: number; aim: number; ultimateId?: string; focusId?: number } | null = null;
+  lastCast: { castNo: number; skillId: string; at: number; castTime: number; aim: number; ultimateId?: string; focusId?: number; phantom?: boolean } | null = null;
   private castNo = 0;
   private ultimateUntil = 0;
   /** 진행 중인 일반 시전 (구르기로 끊을 때) */
@@ -707,9 +710,9 @@ export class SkillController {
     const since = world.time - this.castLockUntil;
     this.castLockUntil = (since >= 0 && since < LOCK_CARRY ? this.castLockUntil : world.time) + lock;
     this.cooldownUntil.set(skillId, world.time + s.result.stats.cooldown);
-    const ctx = executeCast(world, s.def, result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus, steered: input.steered });
+    const ctx = executeCast(world, s.def, result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus, steered: input.steered, phantom: input.phantom });
     this.currentCast = ctx;
-    if (mechanic?.type === 'reversal' && ctx.dashPath) {
+    if (mechanic?.type === 'reversal' && ctx.dashPath && !input.phantom) {
       // 반전 베기: 돌진이 대상(관통 난무 대상, 없으면 돌진 시작 때 가장 가까운 적)을 지나는 시각
       const path = ctx.dashPath;
       const target = ctx.rushTarget ?? ctx.selectTargets(path.from, 1)[0];
@@ -728,7 +731,7 @@ export class SkillController {
       this.finisher = { ctx, skillId, start: world.time, at: world.time + ((hits - 1) * s.result.stats.castTime) / hits, state: 'pending', resolvedAt: 0 };
     }
     world.notifyPlayerCast(skillId, aimAngle);
-    this.lastCast = { castNo: ++this.castNo, skillId, at: world.time, castTime: lock, aim: aimAngle };
+    this.lastCast = { castNo: ++this.castNo, skillId, at: world.time, castTime: lock, aim: aimAngle, ...(input.phantom ? { phantom: true } : {}) };
     return true;
   }
 
@@ -759,6 +762,12 @@ export class SkillController {
       const steer = input.steer && (input.steer.x !== 0 || input.steer.y !== 0) && this.steers(id) ? input.steer : undefined;
       if (steer) {
         this.tryCast(world, id, Math.atan2(steer.y, steer.x), { ...input, steered: true });
+        return;
+      }
+      // 분신 돌진: 방향키를 누르고 있으면 본체는 그대로 움직이고 분신이 돌진
+      const moving = !!input.steer && (input.steer.x !== 0 || input.steer.y !== 0);
+      if (moving && this.skills.get(id)!.result.behaviors.some((b) => b.type === PHANTOM_DASH)) {
+        this.tryCast(world, id, aim, { ...input, phantom: true });
         return;
       }
       this.tryCast(world, id, aim, input);

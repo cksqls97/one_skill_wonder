@@ -63,7 +63,8 @@ export type BehaviorType =
   | 'fusion_chain'
   | 'kill_reset'
   | 'blade_field'
-  | 'steer_dash';
+  | 'steer_dash'
+  | 'phantom_dash';
 
 export interface ModifierCondition {
   /** 해당 형태 변화가 스킬에 붙어 있을 때만 적용 */
