@@ -418,6 +418,17 @@ export function soulFor(file: ExpeditionFile, maxDepth: number, integrityLost = 
   return Math.floor(s.base * Math.pow(s.growth, maxDepth - s.minDepth) * Math.max(0, 1 - file.integrity.soulLoss * integrityLost));
 }
 
+/** 기록을 넘지 못한 출정의 검혼 배율: stale = 마지막 기록 뒤 이미 한 그런 출정 수 (이번이 stale + 1번째) */
+export function repeatFactor(file: ExpeditionFile, stale: number): number {
+  return 1 / (1 + file.soul.repeatDecay * (stale + 1));
+}
+
+/** 귀환할 때 실제로 받는 검혼: 지난 최고 기록(bestDepth)을 넘으면 그대로, 못 넘으면 반복 체감 */
+export function soulForDive(file: ExpeditionFile, maxDepth: number, integrityLost: number, bestDepth: number, stale: number): number {
+  const full = soulFor(file, maxDepth, integrityLost);
+  return maxDepth > bestDepth ? full : Math.floor(full * repeatFactor(file, stale));
+}
+
 /** 출정 시작 상태 (검혼 트리의 출발 노드: 시작 기, 지름길) */
 export function newExpedition(file: ExpeditionFile, skillId: string, tree: TreeLevels, bestDepth: number, legacy?: Legacy): ExpeditionState {
   let ki = 0;

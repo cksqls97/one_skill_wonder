@@ -190,9 +190,9 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 자동 조종 중 막힌 관문을 다시 도전할 시각 (월드 시각, 없으면 null) */
   private autoRetryAt: number | null = null;
 
-  /** 배속 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관 */
+  /** 배속·자동 조종 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관 */
   private get fluxLite(): boolean {
-    return this.fluxOn && !!this.expedition;
+    return (this.fluxOn || this.autoMove) && !!this.expedition;
   }
   private aimAngle = 0;
   /** 실제로 움직인 방향 (시전 중 걷기에서 뒷걸음 판정) */
@@ -2959,6 +2959,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.hud?.update({
         ex,
         bestDepth: skillProgress(meta.state, ex.state.skillId).bestDepth,
+        stale: skillProgress(meta.state, ex.state.skillId).stale ?? 0,
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
         modal: this.confirmReturn ? 'return' : null,

@@ -3,6 +3,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
+import { newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
 import { finishExpedition, newMeta, skillProgress } from '../src/core/meta/meta';
 import { applyFastForward, planFastForward } from '../src/core/meta/offline';
 import { fluxAllowed, newFlux, sanitizeFlux, spendFlux, tickFlux } from '../src/core/meta/flux';
@@ -67,4 +68,22 @@ describe('저장 시간', () => {
     // 한 번에 드는 저장 시간보다 적으면 0번
     expect(planFastForward(data, f, laddersFile, meta, plan.time / f.flux.offlineEfficiency - 1).dives).toBe(0);
   }, 60000);
+
+  it('반복 출정 체감: 기록을 넘지 못한 출정의 검혼은 50%·33%… 로 줄고, 기록을 넘으면 전부 받고 처음으로', () => {
+    const skill = f.mainSkills[0]!;
+    const dive = (meta: ReturnType<typeof newMeta>, maxDepth: number) => finishExpedition(f, meta, { ...newExpedition(f, skill, {}, 0), maxDepth });
+    const full = soulFor(f, 40);
+    let r = dive(newMeta(f), 40);
+    expect(r.summary).toMatchObject({ soul: full, record: true });
+    expect(r.summary.repeat).toBeUndefined();
+    r = dive(r.meta, 40);
+    expect(r.summary).toMatchObject({ soul: Math.floor(full * repeatFactor(f, 0)), record: false, repeat: 0 });
+    expect(repeatFactor(f, 0)).toBeCloseTo(0.5);
+    r = dive(r.meta, 35);
+    expect(r.summary.soul).toBe(Math.floor(soulFor(f, 35) * repeatFactor(f, 1)));
+    expect(skillProgress(r.meta, skill).stale).toBe(2);
+    r = dive(r.meta, 41);
+    expect(r.summary).toMatchObject({ soul: soulFor(f, 41), record: true });
+    expect(skillProgress(r.meta, skill).stale).toBe(0);
+  });
 });

@@ -4,7 +4,7 @@ import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import type { ExpeditionFile, LaddersFile, LineDef } from '../../core/expedition/data';
-import { buyBlock, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, skillLine, soulFor, stepDef, stepUnlocked, trophySeconds, type Dir } from '../../core/expedition/state';
+import { buyBlock, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, repeatFactor, skillLine, soulForDive, stepDef, stepUnlocked, trophySeconds, type Dir } from '../../core/expedition/state';
 import { describeModifier } from '../../core/modifiers/describe';
 import type { Expedition } from '../sim/expedition';
 import { skillIcon, visualsConfig as V } from './visuals';
@@ -55,6 +55,8 @@ export interface HudInput {
   ex: Expedition;
   /** 이 스킬의 최고 기록 깊이 (영구) */
   bestDepth: number;
+  /** 마지막 기록 뒤 기록을 넘지 못한 출정 수 (검혼 반복 체감) */
+  stale: number;
   /** 자동 구매 상태와 해금 깊이 */
   autoBuy: 'locked' | 'off' | 'on';
   autoBuyDepth: number;
@@ -407,9 +409,10 @@ export class ExpeditionHud {
   private soulText(input: HudInput, record: boolean): void {
     const { ex } = input;
     const c = this.c;
-    const soul = soulFor(this.file, ex.state.maxDepth, ex.integrityLost);
+    const soul = soulForDive(this.file, ex.state.maxDepth, ex.integrityLost, input.bestDepth, input.stale);
     const min = this.file.soul.minDepth;
-    const cut = ex.integrityLost > 0 ? ` (무결성 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '';
+    const rep = ex.state.maxDepth > input.bestDepth ? '' : ` (반복 ${Math.round(repeatFactor(this.file, input.stale) * 100)}% · 기록 ${input.bestDepth}을 넘으면 전부)`;
+    const cut = (ex.integrityLost > 0 ? ` (무결성 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '') + rep;
     const text = soul > 0 ? `로그아웃 시 코어 +${this.num(soul)}${cut}  [${input.keys.exit}]${record ? '  · 새 기록!' : ''}` : `깊이 ${min}부터 로그아웃하면 코어를 받음`;
     const x = L.card.x + 2;
     this.soulLine.set(text, soul > 0 ? c.soul : c.dim).at(x + 10, L.soul.y);
@@ -737,9 +740,9 @@ export class ExpeditionHud {
     const y = (V.view.height - m.h) / 2;
     this.panel(this.mg, x, y, m.w, m.h, c.soul, 0.96);
     const cx = V.view.width / 2;
-    const soul = soulFor(this.file, ex.state.maxDepth, ex.integrityLost);
-    const cut = ex.integrityLost > 0 ? ` (무결성 ${ex.integrityLost} 손실 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '';
+    const soul = soulForDive(this.file, ex.state.maxDepth, ex.integrityLost, input.bestDepth, input.stale);
     const record = ex.state.maxDepth > input.bestDepth;
+    const cut = (ex.integrityLost > 0 ? ` (무결성 ${ex.integrityLost} 손실 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '') + (record ? '' : ` (기록 ${input.bestDepth}을 못 넘음 · 반복 ${Math.round(repeatFactor(this.file, input.stale) * 100)}%)`);
     this.modalTitle.set('로그아웃할까요?', c.text).at(cx, y + 8);
     this.modalSub.set(`이번 다이브 최고 깊이 ${ex.state.maxDepth}${record ? ' (새 기록)' : ''}`, record ? c.gold : c.dim).at(cx, y + 26);
     const rows: [string, string][] = [
