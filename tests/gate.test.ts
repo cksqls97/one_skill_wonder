@@ -139,6 +139,19 @@ describe('출정 관문 보스', () => {
     }
   });
 
+  it('보스 무적(단계 재구성)은 일반 공격만 막고 궁극기는 들어감, 단계 경계의 체력 잠금은 그대로', () => {
+    const { world, ex } = setup(f.gate.every);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    boss.invulnUntil = world.time + 5;
+    const hp0 = boss.hp;
+    world.dealDamage(boss, 100, 'hit');
+    expect(boss.hp).toBe(hp0);
+    world.dealDamage(boss, 100, 'ultimate');
+    expect(boss.hp).toBe(hp0 - 100);
+    world.dealDamage(boss, boss.maxHp * 10, 'ultimate');
+    expect(boss.hp).toBeCloseTo(boss.hpFloor!);
+  });
+
   it('방화벽 시작 때 그 보스의 첫 단계 대표기를 예고', () => {
     const { world, ex } = setup(f.gate.every);
     const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;

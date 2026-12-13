@@ -1297,8 +1297,8 @@ export class World {
     let amount = amount0 * (enemy.damageTaken ?? 1) * affinity;
     // 흡혈: 보호막에 막힌 피해도 때린 것으로 침
     this.lifestealOnHit(amount);
-    // 관문 단계 재구성: 무적 (막힌 피해는 회색 숫자)
-    if (enemy.invulnUntil !== undefined && this.time < enemy.invulnUntil) {
+    // 관문 단계 재구성: 무적 (막힌 피해는 회색 숫자). 궁극기는 무적을 뚫고 들어감 (단계 경계의 체력 잠금은 그대로)
+    if (source !== 'ultimate' && enemy.invulnUntil !== undefined && this.time < enemy.invulnUntil) {
       this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount, source, meta, shielded: true });
       return;
     }
