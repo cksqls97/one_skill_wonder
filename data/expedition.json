@@ -859,6 +859,15 @@
       "defaultOn": true
     }
   ],
+  "flux": {
+    "_comment": "저장 시간 (타임 플럭스, 2026-12-13 사용자 결정: 레볼루션 아이들의 타임 플럭스를 반영, 단 새 깊이를 뚫는 것은 반드시 손으로). 게임을 꺼 두거나 탭을 떠나 offlineGap초 넘게 비면 그 시간 × offlineRate가 쌓임(상한 capSeconds). 다이브의 기록 구간(그 스킬 최고 기록보다 얕은 깊이, 도전 다이브 제외)에서 배속 speeds 중 하나로 씀: 배속 n이면 실제 1초에 저장 시간 n-1초. 배속 중에는 자동 조종(스스로 이동·회피). 기록 깊이에 닿으면 배속·자동 조종이 꺼짐. frameBudgetMs: 한 프레임에 전투 계산에 쓰는 시간 상한(넘으면 그 프레임은 덜 돌리고 저장 시간도 돈 만큼만 씀). autoRetry: 자동 조종 중 막힌 방화벽을 이 초마다 다시 도전",
+    "capSeconds": 28800,
+    "offlineGap": 30,
+    "offlineRate": 1,
+    "speeds": [2, 4, 8, 16, 30, 60],
+    "frameBudgetMs": 10,
+    "autoRetry": 20
+  },
   "_marchComment": "기록 구간 질주 (2026-12-08 플레이테스트 '반복되는 구간을 자동으로, 바로 해금되지는 않게, 더 빨리'): 자동화 fast_march가 켜져 있으면 그 스킬의 최고 기록보다 얕은 깊이에서 깊이 하나에 처치 killsPerDepth × kills만 필요(처치 기는 ÷ kills라 깊이 기는 그대로), 관문은 결투 형태 이론 DPS × singleEfficiency로 제한 시간 × gateMargin 안에 잡히면 싸우지 않고 통과(보상 기는 받고 전리품은 없음)",
   "march": {
     "kills": 0.3,

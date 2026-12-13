@@ -255,6 +255,10 @@ export class ReturnScene extends Phaser.Scene {
 
     // 아래: 한 줄 안내
     this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.', c.dim, V.hub.fontSize - 1);
+    // 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 다이브의 기록 구간에서 배속으로 씀
+    const bank = this.meta.flux.bank;
+    const ctl = sandboxConfig.controls;
+    this.text(W - PAD, V.view.height - 14, `저장 시간 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
     if (this.board.open) this.renderBoard();
     else if (this.challengeOpen) this.renderChallenges();
   }

@@ -79,6 +79,8 @@ try {
     backgroundColor: '#0b0d14',
     scene: [scene, returnScene],
   });
+  // 저장 시간(타임 플럭스): 매 프레임 지금 시각을 알려 줌 (꺼 두거나 탭을 떠나 프레임이 멈춘 시간이 쌓임)
+  game.events.on(Phaser.Core.Events.STEP, () => meta.tickFlux(Date.now()));
   const fit = (): void => {
     const s = canvasSize(panelHidden);
     if (game.scale.zoom !== s.zoom) game.scale.setZoom(s.zoom);

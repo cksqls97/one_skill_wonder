@@ -1,10 +1,14 @@
 import type { GameData } from '../core/data/gameData';
 import type { ExpeditionFile, LaddersFile } from '../core/expedition/data';
+import { newFlux, sanitizeFlux, spendFlux, tickFlux, type FluxState } from '../core/meta/flux';
 import { effectiveFile, newMeta, sanitizeMeta, type MetaState } from '../core/meta/meta';
 import type { Expedition } from './sim/expedition';
 
 /** 브라우저 저장소 키 (v2 영구 진행, 형식 버전은 MetaState.version). v1 저장(projectone.save)은 읽지 않음 */
 const SAVE_STORAGE = 'projectone.v2';
+/** 저장 시간(타임 플럭스) 저장 키와 저장 간격 (ms): 매 프레임 바뀌는 값이라 영구 진행과 따로, 가끔만 저장 */
+const FLUX_STORAGE = 'projectone.flux';
+const FLUX_SAVE_MS = 3000;
 
 /**
  * 영구 진행(검혼·트리·기록·자동화)을 들고 있다가 바뀔 때마다 브라우저에 저장하고 구독자(귀환 화면, 출정 화면, 디버그 패널)에게 알림.
@@ -18,6 +22,9 @@ export class MetaStore {
 
   /** 진행 중인 출정에 걸린 도전 (보통 출정·훈련장은 null) */
   challenge: string | null = null;
+  /** 저장 시간 (타임 플럭스) */
+  flux: FluxState = newFlux();
+  private fluxSavedAt = 0;
   private fileCache: { key: string; file: ExpeditionFile } | null = null;
 
   constructor(
@@ -35,6 +42,43 @@ export class MetaStore {
       // 저장소를 못 쓰거나 깨졌으면 새로 시작
     }
     this.state = sanitizeMeta(raw, file, data.raw.classDef.skills);
+    try {
+      const text = localStorage.getItem(FLUX_STORAGE);
+      this.flux = sanitizeFlux(text ? JSON.parse(text) : null, file);
+    } catch {
+      // 못 읽으면 0에서
+    }
+  }
+
+  /** 매 프레임: 떠나 있던 시간이 있으면 저장 시간에 쌓음. 쌓인 초를 돌려줌 (안내용) */
+  tickFlux(nowMs: number): number {
+    const before = this.flux.bank;
+    this.flux = tickFlux(this.baseFile, this.flux, nowMs);
+    const gained = this.flux.bank - before;
+    this.saveFlux(nowMs, gained > 0);
+    return gained;
+  }
+
+  /** 배속으로 저장 시간을 씀 */
+  spendFlux(seconds: number): void {
+    this.flux = spendFlux(this.flux, seconds);
+  }
+
+  /** 디버그: 저장 시간을 더함 (상한까지) */
+  addFlux(seconds: number): void {
+    this.flux = { ...this.flux, bank: Math.min(this.baseFile.flux.capSeconds, this.flux.bank + seconds) };
+    this.saveFlux(this.flux.lastSeen, true);
+    this.touch();
+  }
+
+  private saveFlux(nowMs: number, force: boolean): void {
+    if (!force && nowMs - this.fluxSavedAt < FLUX_SAVE_MS) return;
+    this.fluxSavedAt = nowMs;
+    try {
+      localStorage.setItem(FLUX_STORAGE, JSON.stringify(this.flux));
+    } catch {
+      // 저장할 수 없으면 이번 실행에서만
+    }
   }
 
   /** 지금 쓰는 출정 규칙: 원본 + 달성한 도전의 보상 + (도전 출정 중이면) 그 도전의 규칙 */

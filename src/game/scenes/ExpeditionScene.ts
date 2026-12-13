@@ -9,6 +9,7 @@ import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
+import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
 import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
@@ -182,6 +183,12 @@ export class ExpeditionScene extends Phaser.Scene {
   private autoRotation = false;
   /** 자동 이동: 방향키를 누르지 않는 동안 이동하며 싸우는 움직임(combatMovement)을 흉내 */
   private autoMove = false;
+  /** 저장 시간 배속 (기록 구간에서만): 켜짐, 고른 단계(flux.speeds의 번호), 이번 프레임에 실제로 돈 배속 */
+  private fluxOn = false;
+  private fluxIndex = 0;
+  private fluxSpeedNow = 1;
+  /** 자동 조종 중 막힌 관문을 다시 도전할 시각 (월드 시각, 없으면 null) */
+  private autoRetryAt: number | null = null;
   private aimAngle = 0;
   /** 실제로 움직인 방향 (시전 중 걷기에서 뒷걸음 판정) */
   private moveAngle = 0;
@@ -501,7 +508,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.createHud();
 
     const ctl = cfg.controls;
-    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle]);
+    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
     this.keys = this.input.keyboard!.addKeys([...keyNames].join(','), true) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
@@ -527,6 +534,9 @@ export class ExpeditionScene extends Phaser.Scene {
     meta.challenge = challenge?.id ?? null;
     meta.expedition = ex;
     this.challengeAnnounced = false;
+    this.fluxOn = false;
+    this.autoMove = false;
+    this.autoRetryAt = null;
     this.enterArena();
     this.hud?.reset();
     this.hud?.setVisible(true);
@@ -1173,7 +1183,47 @@ export class ExpeditionScene extends Phaser.Scene {
       }
     }
     if (justDown(cfg.controls.autoRotation)) this.autoRotation = !this.autoRotation;
-    if (justDown(cfg.controls.autoMove)) this.autoMove = !this.autoMove;
+    // 자동 조종·배속은 기록 구간(지난 출정까지의 최고 기록보다 얕은 깊이)에서만: 새 깊이를 뚫는 것은 늘 손으로
+    const fluxOk = !ex || fluxAllowed(ex.state.depth, skillProgress(this.meta!.state, ex.state.skillId).bestDepth, !!this.meta!.challenge);
+    if (ex) {
+      const meta = this.meta!;
+      const fx = meta.file.flux;
+      const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
+      const why = meta.challenge ? '도전 다이브는 직접 조작만' : best > 0 ? `기록 구간(깊이 ${best} 전)에서만` : '최고 기록이 생긴 뒤 그보다 얕은 깊이에서만';
+      if (justDown(cfg.controls.autoMove)) {
+        if (fluxOk) this.autoMove = !this.autoMove;
+        else this.hud?.banner('automation', '자동 조종 불가', why);
+      }
+      if (justDown(cfg.controls.fluxSpeed)) this.fluxIndex = (this.fluxIndex + 1) % fx.speeds.length;
+      if (justDown(cfg.controls.fluxToggle)) {
+        if (!fluxOk) this.hud?.banner('automation', '배속 불가', why);
+        else if (meta.flux.bank <= 0) this.hud?.banner('automation', '저장 시간 없음', '게임을 꺼 두거나 화면을 떠나 있는 동안 쌓입니다');
+        else this.fluxOn = !this.fluxOn;
+      }
+      // 기록 깊이에 닿음: 배속·자동 조종을 끄고 손을 기다림
+      if (!fluxOk && (this.fluxOn || this.autoMove)) {
+        this.fluxOn = false;
+        this.autoMove = false;
+        this.hud?.banner('record', '기록 구간 끝', `깊이 ${ex.state.depth}부터는 직접 · 자동 조종과 배속이 꺼졌습니다`);
+      }
+      if (this.fluxOn && meta.flux.bank <= 0) {
+        this.fluxOn = false;
+        this.hud?.banner('automation', '저장 시간을 다 씀', '배속이 꺼졌습니다');
+      }
+      // 자동 조종 중 막힌 관문: 기를 모으다 일정 시간마다 다시 도전
+      if (ex.gateReady === null || ex.gate || !(this.autoMove || this.fluxOn)) this.autoRetryAt = null;
+      else {
+        this.autoRetryAt ??= world.time + fx.autoRetry;
+        if (world.time >= this.autoRetryAt) {
+          this.autoRetryAt = null;
+          this.handleExpeditionEvents(ex.retryGate(world));
+        }
+      }
+    } else if (justDown(cfg.controls.autoMove)) this.autoMove = !this.autoMove;
+    // 배속 중에는 자동 조종
+    const pilot = this.autoMove || (!!ex && this.fluxOn);
+    // 전투 한 걸음 (입력 → 시전 → 월드 → 출정 진행). 배속이면 한 프레임에 여러 번 (새로 누른 키는 첫 걸음만 읽음)
+    const simStep = (justDown: (name: string) => boolean) => {
 
     // 이동 (화살표)
     const move = cfg.controls.move;
@@ -1186,14 +1236,14 @@ export class ExpeditionScene extends Phaser.Scene {
     if (Object.values(move).map(justDown).some(Boolean)) this.controller.pressDirection(world, input.moveX, input.moveY);
     // 조향 돌진: 손으로 누른 방향키만 (자동 이동 입력은 돌진 방향을 바꾸지 않음)
     const steer = { x: input.moveX, y: input.moveY };
-    if (this.autoMove && input.moveX === 0 && input.moveY === 0) input = combatMovementInput(world, cfg.combatMovement);
+    if (pilot && input.moveX === 0 && input.moveY === 0) input = combatMovementInput(world, cfg.combatMovement);
     // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
     if (justDown(cfg.controls.dodge)) {
       const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : world.player.facing;
       if (this.controller.dodge(world, angle)) playSfx(this, 'dodge');
     }
     // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
-    if (this.autoMove && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
+    if (pilot && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
 
     // 조준: 무기 방향별 자동 조준(보스 세팅 = 가장 강한 적, 파밍 세팅 = 가장 많이 모인 무리), 없으면 바라보는 방향(기본) 또는 마우스
     const assist = this.controller.aimAssist(world, this.cameras.main.worldView);
@@ -1255,6 +1305,25 @@ export class ExpeditionScene extends Phaser.Scene {
     // 출정 진행 (처치 기, 깊이, 관문, 쓰러짐, 축척). 훈련장에서는 처치 이벤트를 버림
     if (ex) this.handleExpeditionEvents(ex.update(world, dt));
     else world.drainKills();
+    return assist;
+    };
+    const assist = simStep(justDown);
+    // 배속: 저장 시간을 써서 같은 프레임에 더 돌림 (계산 시간 상한까지, 기록 구간을 벗어나거나 쓰러지면 그만)
+    this.fluxSpeedNow = 1;
+    if (ex && this.fluxOn) {
+      const meta = this.meta!;
+      const fx = meta.file.flux;
+      const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
+      const none = () => false;
+      const t0 = performance.now();
+      let extra = 0;
+      while (extra < fx.speeds[this.fluxIndex]! - 1 && extra * dt < meta.flux.bank && this.breachAt === null && !world.player.dead && fluxAllowed(ex.state.depth, best, !!meta.challenge) && performance.now() - t0 < fx.frameBudgetMs) {
+        simStep(none);
+        extra++;
+      }
+      meta.spendFlux(extra * dt);
+      this.fluxSpeedNow = 1 + extra;
+    }
     this.showPlayerHits();
     this.showHeals();
     this.collectAttackImpacts();
@@ -2862,7 +2931,14 @@ export class ExpeditionScene extends Phaser.Scene {
       // 연타 가속 (한 번이라도 쌓인 스킬만): 지금 가속 수와 시전 속도 배율
       const haste = world.hasteStacks(ex.state.skillId);
       const hasteText = haste.max > 0 ? `    연타 가속 ${haste.stacks}/${haste.max} · 속도 ×${world.castHaste(ex.state.skillId).toFixed(2)}` : '';
-      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+      // 자동 조종·배속 (기록 구간에서만 보임)
+      const bank = meta.flux.bank;
+      const hms = `${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(bank % 60)).padStart(2, '0')}`;
+      const speed = meta.file.flux.speeds[this.fluxIndex]!;
+      const fluxText = fluxAllowed(ex.state.depth, skillProgress(meta.state, ex.state.skillId).bestDepth, !!meta.challenge)
+        ? `    [${this.keyLabel(ctl.autoMove)}] 자동 조종 ${this.autoMove || this.fluxOn ? '켜짐' : '꺼짐'}    [${this.keyLabel(ctl.fluxToggle)}] 배속 ${this.fluxOn ? `×${this.fluxSpeedNow}` : '꺼짐'} · [${this.keyLabel(ctl.fluxSpeed)}] ×${speed} · 저장 시간 ${hms}`
+        : '';
+      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃${fluxText}`);
       const auto = meta.file.automation.find((a) => a.id === 'auto_buy');
       this.hud?.update({
         ex,

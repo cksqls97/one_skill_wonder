@@ -226,6 +226,9 @@ export interface SandboxConfig {
     buyMaxModifier: string;
     /** 출정: 자동 구매 켜기/끄기 (자동화가 해금된 뒤) */
     toggleAutoBuy: string;
+    /** 출정: 저장 시간 배속 켜기/끄기, 배속 단계 바꾸기 (기록 구간에서만) */
+    fluxToggle: string;
+    fluxSpeed: string;
     /** 융합 체험 훈련장: 융합 상대 바꾸기, 펌웨어 버전 바꾸기 */
     fusionNext: string;
     fusionVersion: string;
@@ -351,7 +354,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   if (typeof ctl.buyMaxModifier !== 'string' || all.includes(ctl.buyMaxModifier)) errors.push('sandbox.controls.buyMaxModifier가 없거나 다른 키와 겹침');
   if (typeof ctl.toggleAutoBuy !== 'string' || !ctl.toggleAutoBuy || all.includes(ctl.toggleAutoBuy) || ctl.buyKeys?.includes(ctl.toggleAutoBuy) || ctl.toggleAutoBuy === ctl.buyMaxModifier)
     errors.push('sandbox.controls.toggleAutoBuy가 없거나 다른 키와 겹침');
-  for (const k of ['fusionNext', 'fusionVersion', 'fusionToggle'] as const)
+  for (const k of ['fusionNext', 'fusionVersion', 'fusionToggle', 'fluxToggle', 'fluxSpeed'] as const)
     if (typeof ctl[k] !== 'string' || !ctl[k] || all.includes(ctl[k]) || ctl.buyKeys?.includes(ctl[k]) || ctl[k] === ctl.toggleAutoBuy) errors.push(`sandbox.controls.${k}가 없거나 다른 키와 겹침`);
   if (typeof ctl.dodge !== 'string' || !ctl.dodge) errors.push('sandbox.controls.dodge가 없음');
   if (typeof ctl.toggleThreat !== 'string' || !ctl.toggleThreat) errors.push('sandbox.controls.toggleThreat가 없음');

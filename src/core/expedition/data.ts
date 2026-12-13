@@ -294,6 +294,8 @@ export interface ExpeditionFile {
   automation: AutomationDef[];
   /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
   march: { kills: number; gateMargin: number };
+  /** 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 기록 구간에서 배속으로 씀 (core/meta/flux.ts) */
+  flux: { capSeconds: number; offlineGap: number; offlineRate: number; speeds: number[]; frameBudgetMs: number; autoRetry: number };
   /** 양자택일 묶음(tree[].exclusive)의 화면 이름·설명 */
   protocols: Record<string, { name: string; desc: string }>;
   /** 무결성: 다이브마다 max개, 쓰러지면 하나를 잃고 가진 기의 kiLoss만큼 잃음, 0이면 출정 강제 종료 */
@@ -538,6 +540,9 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(file.integrity?.soulLoss >= 0 && file.integrity.soulLoss * file.integrity.max < 1)) errors.push('integrity.soulLoss: 0 이상이고 무결성을 모두 잃어도 검혼이 남아야 함 (soulLoss × max < 1)');
   if (!(file.march && file.march.kills > 0 && file.march.kills <= 1 && file.march.gateMargin > 0 && file.march.gateMargin <= 1)) errors.push('march: kills·gateMargin은 0 초과 1 이하');
   if (!file.automation.some((a) => a.id === MARCH_AUTOMATION)) errors.push(`automation: ${MARCH_AUTOMATION}(기록 구간 질주)가 없음`);
+  const fx = file.flux;
+  if (!fx || !(fx.capSeconds > 0 && fx.offlineGap > 0 && fx.offlineRate > 0 && fx.frameBudgetMs > 0 && fx.autoRetry > 0)) errors.push('flux: capSeconds·offlineGap·offlineRate·frameBudgetMs·autoRetry는 0보다 커야 함');
+  else if (!Array.isArray(fx.speeds) || fx.speeds.length === 0 || fx.speeds.some((v, i) => !Number.isInteger(v) || v < 2 || (i > 0 && v <= fx.speeds[i - 1]!))) errors.push('flux.speeds: 2 이상 정수, 커지는 순서');
   const ch = file.challenges;
   if (!ch || !Array.isArray(ch.list) || !(ch.unlockGraduated >= 0)) errors.push('challenges: unlockGraduated(0 이상)와 list가 필요');
   else {
