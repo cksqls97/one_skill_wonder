@@ -330,4 +330,15 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(boss.damageTaken).toBe(1);
     expect(boss.stunnedUntil!).toBeLessThanOrEqual(world.time);
   });
+  it('보스 처치 회복: 방화벽 보스를 잡으면 잃은 체력 × gate.clearHeal을 회복 (가득이면 그대로)', () => {
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    const ratio = f.gate.clearHeal ?? 0;
+    expect(ratio).toBeGreaterThan(0);
+    expect(world.healMissing(ratio)).toBe(0);
+    world.player.hp = world.player.maxHp * 0.2;
+    const gain = world.healMissing(ratio);
+    expect(gain).toBeCloseTo(world.player.maxHp * 0.8 * ratio);
+    expect(world.player.hp).toBeCloseTo(world.player.maxHp * (0.2 + 0.8 * ratio));
+    expect(world.drainPlayerHeal()).toBeCloseTo(gain);
+  });
 });

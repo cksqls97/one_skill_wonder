@@ -376,6 +376,8 @@ export class Expedition {
         // 보스 코어: 그 보스의 난이도(깊이, 최종 방화벽은 체력 배율)만큼. 최종 방화벽은 실패 때 받은 몫을 뺌
         const core = bossCore(this.file, this.gate.depth, wasFinal) * (wasFinal ? 1 - this.finalPaid : 1);
         if (wasFinal) this.finalPaid = 0;
+        // 보스 처치 회복: 잃은 체력의 일부
+        world.healMissing(this.file.gate.clearHeal ?? 0);
         this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (this.state.bossSoul ?? 0) + core };
         events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}) });
         events.push(...this.endGateMode());

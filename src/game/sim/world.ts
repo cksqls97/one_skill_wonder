@@ -484,6 +484,16 @@ export class World {
     this.pendingHeal += p.hp - before;
   }
 
+  /** 잃은 체력 × ratio를 회복 (보스 처치 회복). 회복한 양을 돌려줌 (머리 위 초록 숫자로 보임) */
+  healMissing(ratio: number): number {
+    const p = this.player;
+    if (p.dead || ratio <= 0 || p.hp >= p.maxHp) return 0;
+    const gain = (p.maxHp - p.hp) * Math.min(1, ratio);
+    p.hp += gain;
+    this.pendingHeal += gain;
+    return gain;
+  }
+
   /** 흡혈로 찬 체력 (가져가면 0) */
   drainPlayerHeal(): number {
     const out = this.pendingHeal;

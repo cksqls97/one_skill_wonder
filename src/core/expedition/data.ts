@@ -294,6 +294,8 @@ export interface ExpeditionFile {
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
     groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
+    /** 보스를 싸워서 잡으면 잃은 체력 × 이 비율을 회복 (없으면 0) */
+    clearHeal?: number;
     escalation: { perGate: number; max: number };
   };
   scales: ScaleDef[];
@@ -563,6 +565,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
   else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
   if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');
+  if (gl.clearHeal !== undefined && !(gl.clearHeal >= 0 && gl.clearHeal <= 1)) errors.push('gate.clearHeal은 0~1');
   if (!(gl.escalation && gl.escalation.perGate >= 0 && gl.escalation.max >= 1)) errors.push('gate.escalation: perGate 0 이상, max 1 이상');
   if (!(file.integrity && Number.isInteger(file.integrity.max) && file.integrity.max >= 1 && file.integrity.kiLoss >= 0 && file.integrity.kiLoss <= 1)) errors.push('integrity: max는 1 이상 정수, kiLoss는 0~1');
   if (!(file.integrity?.soulLoss >= 0 && file.integrity.soulLoss * file.integrity.max < 1)) errors.push('integrity.soulLoss: 0 이상이고 무결성을 모두 잃어도 검혼이 남아야 함 (soulLoss × max < 1)');

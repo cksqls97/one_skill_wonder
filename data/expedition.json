@@ -45,6 +45,8 @@
     "_groggyComment": "그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(방화벽 시작·단계 잠금 때의 큰 공격, 반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken. 맞으면 없음",
     "groggy": { "seconds": 4, "damageTaken": 1.5 },
     "phaseLock": { "seconds": 1.8, "attack": "boss_overload" },
+    "_clearHealComment": "보스 처치 회복 (2026-12-13 사용자 결정): 방화벽 보스를 싸워서 잡으면(질주 통과 제외, 최종 방화벽 포함) 잃은 체력 × clearHeal을 회복",
+    "clearHeal": 0.5,
     "bossDamage": 1.4,
     "escalation": { "perGate": 0.03, "max": 1.5 },
     "_bossesComment": "관문마다 차례로 (v1 결투 단계 보스, 공격 무늬는 data/enemies.json)",
