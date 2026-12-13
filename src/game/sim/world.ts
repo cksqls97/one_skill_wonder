@@ -320,6 +320,8 @@ export class World {
   threats = false;
   /** 적 공격 피해 배율 (난이도) */
   enemyDamageScale = 1;
+  /** 동시에 공격(예고)할 수 있는 잡몹 수 (출정의 축척마다, 없으면 threat.maxMobAttackers) */
+  mobAttackerCap?: number;
   /** 진행 중인 적 공격 예고 */
   telegraphs: Telegraph[] = [];
   /** 판정 뒤 남은 위험 지대 */
@@ -955,7 +957,7 @@ export class World {
       e.nextAttackAt ??= this.time + a.cooldown * (0.3 + 0.7 * ((e.id * 0.618) % 1));
       if (this.time < e.nextAttackAt) continue;
       if (Math.hypot(p.x - e.x, p.y - e.y) - e.radius > a.trigger) continue;
-      if (capped(e) && mobAttackers >= th.maxMobAttackers) continue;
+      if (capped(e) && mobAttackers >= (this.mobAttackerCap ?? th.maxMobAttackers)) continue;
       if (capped(e)) mobAttackers++;
       e.attackIndex = (e.attackIndex ?? 0) + 1;
       this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));

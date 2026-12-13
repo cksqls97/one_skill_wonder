@@ -48,6 +48,8 @@ export interface PackDef {
   size: number;
   maxAlive: number;
   refillBelow: number;
+  /** 동시에 공격(예고)할 수 있는 잡몹 수 (없으면 sandbox.json threat.maxMobAttackers) */
+  attackers?: number;
   delay: number;
   spawnDistance: number;
   /** 정예 무리 한 번에 나오는 정예 수 (elites) */
@@ -294,6 +296,9 @@ export interface ExpeditionFile {
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
     groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
+    /** 모든 방화벽 보스의 공격 빈도·이동 속도 기본 배율 (없으면 1) */
+    attackRate?: number;
+    speedScale?: number;
     /** 보스를 싸워서 잡으면 잃은 체력 × 이 비율을 회복 (없으면 0) */
     clearHeal?: number;
     escalation: { perGate: number; max: number };
@@ -565,6 +570,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
   else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
   if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');
+  if (!((gl.attackRate ?? 1) > 0 && (gl.speedScale ?? 1) > 0)) errors.push('gate.attackRate·speedScale은 0보다 커야 함');
   if (gl.clearHeal !== undefined && !(gl.clearHeal >= 0 && gl.clearHeal <= 1)) errors.push('gate.clearHeal은 0~1');
   if (!(gl.escalation && gl.escalation.perGate >= 0 && gl.escalation.max >= 1)) errors.push('gate.escalation: perGate 0 이상, max 1 이상');
   if (!(file.integrity && Number.isInteger(file.integrity.max) && file.integrity.max >= 1 && file.integrity.kiLoss >= 0 && file.integrity.kiLoss <= 1)) errors.push('integrity: max는 1 이상 정수, kiLoss는 0~1');

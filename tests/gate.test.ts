@@ -81,7 +81,7 @@ describe('출정 관문 보스', () => {
     const evs = ex.update(world, DT);
     expect(evs).toContainEqual({ type: 'gatePhase', depth: ex.gate!.depth, index: 1, name: phases[0]!.name, lock: f.gate.phaseLock.seconds });
     expect(boss.phase).toBe(1);
-    expect(boss.speedScale).toBe(phases[0]!.speedScale);
+    expect(boss.speedScale).toBeCloseTo(phases[0]!.speedScale * (f.gate.speedScale ?? 1));
     // 공격 빈도 = 관문 번호의 기본 배율 × 단계 배율
     expect(boss.attackRate).toBeCloseTo(gateAttackRate(f, ex.gate!.depth) * phases[0]!.attackRate);
     expect(boss.sizeScale).toBeCloseTo(size0 * phases[0]!.sizeScale);
@@ -164,9 +164,9 @@ describe('출정 관문 보스', () => {
     const phases = f.gate.phases;
     // 공격 피해·빈도: 보스 배율, 관문 번호마다 빨라짐 (최대 max)
     expect(boss.damageScale).toBe(f.gate.bossDamage);
-    expect(gateAttackRate(f, f.gate.every)).toBe(1);
-    expect(gateAttackRate(f, f.gate.every * 3)).toBeCloseTo(1 + 2 * f.gate.escalation.perGate);
-    expect(gateAttackRate(f, f.gate.every * 1000)).toBe(f.gate.escalation.max);
+    expect(gateAttackRate(f, f.gate.every)).toBe(f.gate.attackRate ?? 1);
+    expect(gateAttackRate(f, f.gate.every * 3)).toBeCloseTo((f.gate.attackRate ?? 1) * (1 + 2 * f.gate.escalation.perGate));
+    expect(gateAttackRate(f, f.gate.every * 1000)).toBeCloseTo((f.gate.attackRate ?? 1) * f.gate.escalation.max);
     // 궁극기급 한 방: 첫 단계 경계에서 멈춤
     world.dealDamage(boss, boss.maxHp * 10, 'test');
     expect(boss.alive).toBe(true);

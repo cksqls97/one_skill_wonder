@@ -356,7 +356,7 @@ export function gateBossHp(file: ExpeditionFile, depth: number, final = false): 
 /** 관문 보스의 기본 공격 빈도 배율: 관문 번호마다 +perGate, 최대 max (단계 배율에 곱함) */
 export function gateAttackRate(file: ExpeditionFile, depth: number): number {
   const esc = file.gate.escalation;
-  return Math.min(esc.max, 1 + esc.perGate * Math.max(0, Math.floor(depth / file.gate.every) - 1));
+  return (file.gate.attackRate ?? 1) * Math.min(esc.max, 1 + esc.perGate * Math.max(0, Math.floor(depth / file.gate.every) - 1));
 }
 
 /**

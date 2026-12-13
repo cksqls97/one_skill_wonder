@@ -153,6 +153,7 @@ export class Expedition {
     world.drainKills();
     world.threats = true;
     world.enemyDamageScale = this.scale().damageScale;
+    world.mobAttackerCap = this.scale().pack.attackers;
     world.skillAffinity = {};
     world.resetPlayerHealth();
     const events: ExpeditionEvent[] = [{ type: 'depth', depth: this.state.depth, record: false }];
@@ -249,6 +250,7 @@ export class Expedition {
     // 방화벽 위협: 공격 피해·빈도(관문 번호마다), 첫 단계 경계에서 체력이 잠김
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
+    enemy.speedScale = this.file.gate.speedScale ?? 1;
     const phases = gatePhases(this.file, depth, !!fin);
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)
@@ -317,6 +319,7 @@ export class Expedition {
       this.lastScale = scale.id;
       this.evaluation = this.evaluate();
       world.enemyDamageScale = scale.damageScale;
+      world.mobAttackerCap = scale.pack.attackers;
       events.push({ type: 'scale', scale });
     }
     if (isGateDepth(this.file, depth)) {
@@ -410,7 +413,7 @@ export class Expedition {
       const phases = gatePhases(this.file, this.gate.depth, !!this.gate.final);
       while (this.gate.phase < phases.length && boss.hp / boss.maxHp <= phases[this.gate.phase]!.at) {
         const ph = phases[this.gate.phase]!;
-        boss.speedScale = ph.speedScale;
+        boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1);
         boss.sizeScale = this.gate.baseSize * ph.sizeScale;
         boss.attackRate = gateAttackRate(this.file, this.gate.depth) * ph.attackRate;
         this.gate.phase++;
