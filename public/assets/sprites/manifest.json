@@ -1695,6 +1695,162 @@
     "density": 1.5,
     "sourceScale": 0.1854
   },
+  "enemy_kernel_cerberus_attack_down": {
+    "file": "enemy_kernel_cerberus_attack_down.png",
+    "source": "1284",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2266
+  },
+  "enemy_kernel_cerberus_attack_right": {
+    "file": "enemy_kernel_cerberus_attack_right.png",
+    "source": "1286",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2331
+  },
+  "enemy_kernel_cerberus_attack_up": {
+    "file": "enemy_kernel_cerberus_attack_up.png",
+    "source": "1285",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2392
+  },
+  "enemy_kernel_cerberus_idle_walk_down": {
+    "file": "enemy_kernel_cerberus_idle_walk_down.png",
+    "source": "1281",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3374
+  },
+  "enemy_kernel_cerberus_idle_walk_down_right": {
+    "file": "enemy_kernel_cerberus_idle_walk_down_right.png",
+    "source": "1287",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3613
+  },
+  "enemy_kernel_cerberus_idle_walk_right": {
+    "file": "enemy_kernel_cerberus_idle_walk_right.png",
+    "source": "1283",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.352
+  },
+  "enemy_kernel_cerberus_idle_walk_up": {
+    "file": "enemy_kernel_cerberus_idle_walk_up.png",
+    "source": "1282",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3262
+  },
+  "enemy_kernel_cerberus_idle_walk_up_right": {
+    "file": "enemy_kernel_cerberus_idle_walk_up_right.png",
+    "source": "1288",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.366
+  },
   "enemy_melee_attack_down": {
     "file": "enemy_melee_attack_down.png",
     "source": "202",

@@ -308,7 +308,7 @@
     },
     "kernel_cerberus": {
       "_comment": "커널 게이트 (2026-12-14 사용자 결정: 펌웨어 7개를 모두 모은 뒤 다음 2단계를 여는 보스). 4단계: 모방(검기·발도·부유검) → 흡수(회오리·천공) → 분기(섬광) → 커널 패닉. 기믹 = 궤도: 단계마다 5초 남는 회전 절단선이 도는 동안 다음 패턴이 겹침. 그림은 새로 만들 때까지 아이기스 시트를 씀",
-      "name": "케르베로스", "sprite": "enemy_root_aegis", "attackSheet": "enemy_root_aegis_attack", "boss": true, "size": 1.2,
+      "name": "케르베로스", "sprite": "enemy_kernel_cerberus", "attackSheet": "enemy_kernel_cerberus_attack", "boss": true, "size": 1.2,
       "attacks": [
         {"id": "kern_boot", "name": "커널 부팅", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 1.9, "damage": 34, "cooldown": 3, "holes": 2, "holeRadius": 55, "knockdown": 1.2, "followUp": "kern_sweep", "opener": 0},
         {"id": "kern_sweep", "name": "부팅 스윕", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 0.9, "damage": 26, "cooldown": 1, "length": 700, "width": 60, "followOnly": true},
