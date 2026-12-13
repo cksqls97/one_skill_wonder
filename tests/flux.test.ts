@@ -4,7 +4,7 @@ import { rawGameData } from '../src/core/data/rawData';
 import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
 import { bossCore, bossSoulFor, newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
-import { finishExpedition, newMeta, skillProgress } from '../src/core/meta/meta';
+import { finishExpedition, fluxDepth, newMeta, skillProgress } from '../src/core/meta/meta';
 import { applyFastForward, planFastForward } from '../src/core/meta/offline';
 import { fluxAllowed, newFlux, sanitizeFlux, spendFlux, tickFlux } from '../src/core/meta/flux';
 
@@ -33,6 +33,17 @@ describe('저장 시간', () => {
     expect(fluxAllowed(40, 40, false)).toBe(false);
     expect(fluxAllowed(41, 40, false)).toBe(false);
     expect(fluxAllowed(10, 40, true)).toBe(false);
+  });
+
+  it('계정 기록 구간: 업로드한 스킬이 있으면 새 스킬도 그 기록 × accountZone 전까지, 없으면 자기 기록만', () => {
+    const [a, b] = f.mainSkills as [string, string];
+    const prog = (bestDepth: number) => ({ ...skillProgress(newMeta(f), a), bestDepth });
+    const none = { ...newMeta(f), skills: { [a]: prog(101) } };
+    expect(fluxDepth(f, none, b)).toBe(0);
+    const up = { ...none, graduated: [a] };
+    expect(fluxDepth(f, up, b)).toBe(Math.floor(101 * f.flux.accountZone));
+    expect(fluxDepth(f, up, a)).toBe(101);
+    expect(fluxDepth(f, { ...up, skills: { ...up.skills, [b]: prog(70) } }, b)).toBe(70);
   });
 
   it('저장 정리: 깨진 값은 0, 상한을 넘지 않음', () => {

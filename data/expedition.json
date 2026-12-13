@@ -876,7 +876,9 @@
     "offlineEfficiency": 0.5,
     "speeds": [2, 4, 8, 16, 30, 60],
     "frameBudgetMs": 10,
-    "autoRetry": 20
+    "autoRetry": 20,
+    "_accountZoneComment": "계정 기록 구간 (2026-12-13): 업로드한 스킬이 있으면 다른 스킬도 그 스킬들 최고 기록 × accountZone 전까지는 기록 구간처럼 자동 조종·배속을 쓸 수 있음(둘째 스킬부터 같은 길을 손으로 다시 걷는 지루함). 질주·코어 계산은 그대로 그 스킬 자신의 기록 기준. 0이면 끔",
+    "accountZone": 0.5
   },
   "_marchComment": "기록 구간 질주 (2026-12-08 플레이테스트 '반복되는 구간을 자동으로, 바로 해금되지는 않게, 더 빨리'): 자동화 fast_march가 켜져 있으면 그 스킬의 최고 기록보다 얕은 깊이에서 깊이 하나에 처치 killsPerDepth × kills만 필요(처치 기는 ÷ kills라 깊이 기는 그대로), 관문은 결투 형태 이론 DPS × singleEfficiency로 제한 시간 × gateMargin 안에 잡히면 싸우지 않고 통과(보상 기는 받고 전리품은 없음)",
   "march": {

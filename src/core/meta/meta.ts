@@ -186,6 +186,15 @@ export function skillProgress(meta: MetaState, skillId: string): SkillProgress {
   return meta.skills[skillId] ?? emptySkillProgress();
 }
 
+/**
+ * 자동 조종·배속을 쓸 수 있는 깊이의 끝 (이 깊이 전까지): 그 스킬의 최고 기록과,
+ * 업로드한 스킬이 있으면 그 스킬들 최고 기록 × flux.accountZone 중 큰 쪽 (계정이 정복한 구간은 새 스킬로도 다시 손으로 걷지 않게)
+ */
+export function fluxDepth(file: ExpeditionFile, meta: MetaState, skillId: string): number {
+  const account = Math.max(0, ...meta.graduated.map((id) => skillProgress(meta, id).bestDepth));
+  return Math.max(skillProgress(meta, skillId).bestDepth, Math.floor(account * file.flux.accountZone));
+}
+
 export function treeOf(meta: MetaState, skillId: string): TreeLevels {
   return skillProgress(meta, skillId).tree;
 }

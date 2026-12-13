@@ -10,7 +10,7 @@ import type { ModifierDef } from '../../core/data/types';
 import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
-import { activeChallenge, automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
+import { activeChallenge, automationActive, finishExpedition, fluxDepth, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
 import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
@@ -1197,11 +1197,11 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     if (justDown(cfg.controls.autoRotation)) this.autoRotation = !this.autoRotation;
     // 자동 조종·배속은 기록 구간(지난 출정까지의 최고 기록보다 얕은 깊이)에서만: 새 깊이를 뚫는 것은 늘 손으로
-    const fluxOk = !ex || fluxAllowed(ex.state.depth, skillProgress(this.meta!.state, ex.state.skillId).bestDepth, !!this.meta!.challenge);
+    const fluxOk = !ex || fluxAllowed(ex.state.depth, fluxDepth(this.meta!.file, this.meta!.state, ex.state.skillId), !!this.meta!.challenge);
     if (ex) {
       const meta = this.meta!;
       const fx = meta.file.flux;
-      const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
+      const best = fluxDepth(meta.file, meta.state, ex.state.skillId);
       const why = meta.challenge ? '도전 다이브는 직접 조작만' : best > 0 ? `기록 구간(깊이 ${best} 전)에서만` : '최고 기록이 생긴 뒤 그보다 얕은 깊이에서만';
       const clicks = this.fluxClicks.splice(0);
       if (justDown(cfg.controls.autoMove) || clicks.some((k) => k.kind === 'auto')) {
@@ -1337,7 +1337,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (ex && this.fluxOn) {
       const meta = this.meta!;
       const fx = meta.file.flux;
-      const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
+      const best = fluxDepth(meta.file, meta.state, ex.state.skillId);
       const none = () => false;
       const t0 = performance.now();
       let extra = 0;
@@ -2974,7 +2974,7 @@ export class ExpeditionScene extends Phaser.Scene {
         autoBuyDepth: auto?.depth ?? 0,
         modal: this.confirmReturn ? 'return' : null,
         flux: {
-          allowed: fluxAllowed(ex.state.depth, skillProgress(meta.state, ex.state.skillId).bestDepth, !!meta.challenge),
+          allowed: fluxAllowed(ex.state.depth, fluxDepth(meta.file, meta.state, ex.state.skillId), !!meta.challenge),
           on: this.fluxOn,
           auto: this.autoMove,
           speeds: meta.file.flux.speeds,
