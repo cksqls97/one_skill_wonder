@@ -296,6 +296,8 @@ export interface ExpeditionFile {
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
     groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
+    /** 보스 재배치: every초마다 seconds초 만에 플레이어 둘레를 angleDeg만큼 돌아 옮기고, 벽(cornerMargin 안)에 cornerSeconds초 몰리면 가운데 쪽으로 빠져나감 */
+    reposition?: { every: number; seconds: number; angleDeg: number; cornerMargin: number; cornerSeconds: number };
     /** 모든 방화벽 보스의 공격 빈도·이동 속도 기본 배율 (없으면 1) */
     attackRate?: number;
     speedScale?: number;

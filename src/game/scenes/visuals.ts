@@ -411,6 +411,8 @@ export interface VisualsConfig {
       maxCorpses: number;
       multiKill: { min: number; baseMs: number; perKillMs: number; maxMs: number };
       eliteKill: { hitstopMs: number; fxScale: number; kiTextSize: number };
+      /** 보스 사망 연출 (그림만) */
+      bossKill: { ms: number; hitstopMs: number; bursts: number; burstScale: number[]; finalAt: number; finalScale: number; jitterPx: number; flashAlpha: number; shake: number; shakeMs: number };
     };
     /** 출정 HUD·귀환 화면 색과 안내 배너 시간 */
     ui: Record<(typeof EXPEDITION_UI_COLORS)[number], string> & { panelAlpha: number; bannerSeconds: number };
@@ -730,6 +732,8 @@ export function validateVisuals(
   if (!(mk && mk.min >= 2 && mk.baseMs >= 0 && mk.perKillMs >= 0 && mk.maxMs >= mk.baseMs)) errors.push('expedition.killFeel.multiKill: min >= 2, baseMs·perKillMs >= 0, maxMs >= baseMs');
   const ek = kf?.eliteKill;
   if (!(ek && ek.hitstopMs >= 0 && ek.fxScale > 0 && ek.kiTextSize > 0)) errors.push('expedition.killFeel.eliteKill: hitstopMs >= 0, fxScale·kiTextSize > 0');
+  const bk = kf?.bossKill;
+  if (!(bk && bk.ms > 0 && bk.hitstopMs >= 0 && bk.bursts >= 0 && bk.finalAt > 0 && bk.finalAt < 1 && bk.finalScale > 0 && bk.flashAlpha >= 0 && bk.flashAlpha <= 1)) errors.push('expedition.killFeel.bossKill: ms > 0, finalAt 0~1, finalScale > 0, flashAlpha 0~1');
   const rn = v.run;
   if (!(rn.bannerDuration > 0)) errors.push('run: bannerDuration > 0');
   if (!/^#[0-9a-fA-F]{6}$/.test(rn.eliteTint)) errors.push('run.eliteTint는 #rrggbb');

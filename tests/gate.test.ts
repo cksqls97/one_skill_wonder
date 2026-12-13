@@ -341,4 +341,37 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(world.player.hp).toBeCloseTo(world.player.maxHp * (0.2 + 0.8 * ratio));
     expect(world.drainPlayerHeal()).toBeCloseTo(gain);
   });
+  it('보스 재배치: 벽에 몰린 보스는 가운데 쪽으로 빠져나가고(구석에 박히지 않음), 주기마다 플레이어 둘레로 자리를 옮김', () => {
+    const rp = f.gate.reposition!;
+    // 스나이퍼(거리를 벌리는 보스)를 구석에 두고 플레이어가 바짝 붙어 계속 밀어붙임
+    const depth = f.gate.every * (f.gate.bosses.findIndex((b) => b.sprite === 'railgun_sniper') + 1);
+    const { world, ex } = setup(depth);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    world.threats = false;
+    boss.x = boss.radius + 5;
+    boss.y = boss.radius + 5;
+    world.player.x = boss.x + 60;
+    world.player.y = boss.y + 60;
+    let stuck = 0;
+    let worst = 0;
+    let moved = 0;
+    for (let t = 0; t < 12; t += DT) {
+      const before = { x: boss.x, y: boss.y };
+      // 플레이어는 보스 쪽으로 계속 걸어감
+      const dx = boss.x - world.player.x;
+      const dy = boss.y - world.player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      world.update(DT, { moveX: dx / d, moveY: dy / d });
+      moved += Math.hypot(boss.x - before.x, boss.y - before.y);
+      const edge = Math.min(boss.x - boss.radius, A.width - boss.radius - boss.x, boss.y - boss.radius, A.height - boss.radius - boss.y);
+      stuck = edge < rp.cornerMargin ? stuck + DT : 0;
+      worst = Math.max(worst, stuck);
+      expect(boss.x).toBeGreaterThanOrEqual(boss.radius - 0.01);
+      expect(boss.x).toBeLessThanOrEqual(A.width - boss.radius + 0.01);
+    }
+    // 벽에 붙어 있는 시간은 빠져나가는 데 걸리는 시간 정도까지만
+    expect(worst).toBeLessThan(rp.cornerSeconds + rp.seconds + 1.5);
+    // 12초 동안 재배치만으로도 꽤 움직임 (수동적으로 서 있지 않음)
+    expect(moved).toBeGreaterThan(400);
+  });
 });

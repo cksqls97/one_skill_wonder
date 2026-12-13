@@ -251,6 +251,7 @@ export class Expedition {
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
     enemy.speedScale = this.file.gate.speedScale ?? 1;
+    if (this.file.gate.reposition) enemy.reposition = this.file.gate.reposition;
     const phases = gatePhases(this.file, depth, !!fin);
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)

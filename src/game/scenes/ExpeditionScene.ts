@@ -354,6 +354,10 @@ export class ExpeditionScene extends Phaser.Scene {
   private hitFx: { x: number; y: number; angle: number; scale: number; start: number }[] = [];
   /** 쓰러진 잡몹 그림 (처치 타격감, 그림만) */
   private corpses: Corpse[] = [];
+  /** 보스 사망 연출: 그 자리에 남은 보스 그림(sprite)과 하얀 덮개(flash), 터뜨린 폭발 수 */
+  private bossDeath: { sprite: Phaser.GameObjects.Sprite; flash: Phaser.GameObjects.Sprite; x: number; y: number; w: number; h: number; sx: number; sy: number; start: number; bursts: number; final: boolean } | null = null;
+  /** 지금(마지막) 방화벽 보스의 적 ID */
+  private gateBossId: number | null = null;
   /** 적 이펙트 (순간이동·지원·소환) */
   private enemyFx: (EnemyFxEvent & { start: number })[] = [];
   /** 흡혈 회복 숫자: 모은 회복량, 마지막으로 띄운 시각(ms) */
@@ -800,6 +804,7 @@ export class ExpeditionScene extends Phaser.Scene {
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
         playSfx(this, 'gate_start');
+        this.gateBossId = ex.gate?.bossId ?? null;
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
         if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
         else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
@@ -815,6 +820,7 @@ export class ExpeditionScene extends Phaser.Scene {
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) playSfx(this, 'gate_clear');
+        if (!ev.auto) this.startBossDeath();
         if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
         else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
@@ -916,6 +922,64 @@ export class ExpeditionScene extends Phaser.Scene {
       .setDepth(DEPTH.text + 3);
     this.addingDamageText = false;
     this.hurtTexts.push({ text, x: e.x, y, start: this.time.now });
+  }
+
+  /** 보스 사망 연출 시작: 방금 잡은 방화벽 보스의 그림을 그 자리에 남김 (그림만) */
+  private startBossDeath(): void {
+    const v = this.gateBossId !== null ? this.enemies.get(this.gateBossId) : undefined;
+    this.gateBossId = null;
+    if (!v || this.fluxLite) return;
+    this.endBossDeath();
+    const bk = V.expedition.killFeel.bossKill;
+    const s = v.sprite;
+    const copy = (o: Phaser.GameObjects.Sprite) => o.setOrigin(s.originX, s.originY).setFlipX(s.flipX).setScale(s.scaleX, s.scaleY).setDepth(s.depth);
+    const sprite = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name));
+    const flash = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name)).setTintMode(Phaser.TintModes.FILL).setTint(0xffffff).setAlpha(0);
+    this.bossDeath = { sprite, flash, x: s.x, y: s.y, w: s.displayWidth, h: s.displayHeight, sx: s.scaleX, sy: s.scaleY, start: this.time.now, bursts: 0, final: false };
+    this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + bk.hitstopMs);
+  }
+
+  private endBossDeath(): void {
+    this.bossDeath?.sprite.destroy();
+    this.bossDeath?.flash.destroy();
+    this.bossDeath = null;
+  }
+
+  /** 보스 사망 연출: 떨며 하얗게 달아오르고 몸 곳곳에서 폭발 → 큰 폭발과 함께 납작하게 무너지며 사라짐 */
+  private updateBossDeath(): void {
+    const d = this.bossDeath;
+    if (!d) return;
+    const bk = V.expedition.killFeel.bossKill;
+    const k = (this.time.now - d.start) / bk.ms;
+    if (k >= 1 || this.fluxLite) return this.endBossDeath();
+    const mid = d.y - d.h / 2;
+    // 몸 곳곳의 폭발 (큰 폭발 전까지 고르게)
+    const due = Math.min(bk.bursts, Math.floor((k / bk.finalAt) * bk.bursts) + 1);
+    while (d.bursts < due && k < bk.finalAt) {
+      const a = d.bursts * 2.399963;
+      const r = 0.15 + 0.2 * ((d.bursts * 0.618) % 1);
+      const scale = bk.burstScale[0]! + (bk.burstScale[1]! - bk.burstScale[0]!) * ((d.bursts * 0.381) % 1);
+      this.hitFx.push({ x: d.x + Math.cos(a) * d.w * r, y: mid + Math.sin(a) * d.h * r, angle: a, scale, start: this.world.time });
+      d.bursts++;
+    }
+    if (k >= bk.finalAt && !d.final) {
+      d.final = true;
+      this.hitFx.push({ x: d.x, y: mid, angle: 0, scale: bk.finalScale, start: this.world.time });
+      this.cameras.main.shake(bk.shakeMs, bk.shake);
+      this.softFlash(V.expedition.modeFlashMs, 255, 255, 255);
+    }
+    if (k < bk.finalAt) {
+      const heat = k / bk.finalAt;
+      const jx = Math.sin(this.time.now * 0.09) * bk.jitterPx * heat;
+      d.sprite.setPosition(d.x + jx, d.y);
+      d.flash.setPosition(d.x + jx, d.y).setAlpha(bk.flashAlpha * heat * heat);
+    } else {
+      // 무너짐: 납작해지며 옅어짐
+      const t = (k - bk.finalAt) / (1 - bk.finalAt);
+      for (const o of [d.sprite, d.flash]) o.setPosition(d.x, d.y).setScale(d.sx * (1 + 0.2 * t), d.sy * (1 - 0.8 * t));
+      d.sprite.setAlpha(0);
+      d.flash.setAlpha(bk.flashAlpha * (1 - t));
+    }
   }
 
   /** 쓰러진 잡몹: 날아가며 떴다 떨어지고 돌며 사라짐, 처음 잠깐 하얗게 */
@@ -1460,6 +1524,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.drawPlayer();
     this.drawEnemies();
     this.updateCorpses();
+    this.updateBossDeath();
     this.drawMechanicCue();
     this.updateCameraLerp();
     this.drawStanceGauge();

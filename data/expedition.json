@@ -48,6 +48,8 @@
     "_clearHealComment": "보스 처치 회복 (2026-12-13 사용자 결정): 방화벽 보스를 싸워서 잡으면(질주 통과 제외, 최종 방화벽 포함) 잃은 체력 × clearHeal을 회복",
     "clearHeal": 0.5,
     "_presenceComment": "보스다움 (2026-12-14 플레이 피드백 '보스가 보스답지 않고 생동감이 없다, 전반적으로 너무 쉽다'): attackRate = 모든 방화벽 보스의 공격 빈도 기본 배율(단계·방화벽 번호 배율에 곱함: 공격 사이에 서 있는 시간이 줄어듦), speedScale = 이동 속도 기본 배율(단계 배율에 곱함). bossDamage 1.4 → 1.7",
+    "_repositionComment": "보스 재배치 (2026-12-14 플레이 피드백: 스나이퍼 같은 보스가 도망만 가다 구석에 박힘, 보스 움직임이 수동적). 방화벽 보스는 every초마다 seconds초 만에 플레이어 둘레를 angleDeg만큼 빠르게 돌아 자리를 옮기고(방향은 번갈아), 벽에서 cornerMargin 안에 몰린 채 플레이어가 원하는 거리 안에 cornerSeconds초 있으면 플레이어를 넘어 경기장 가운데 쪽으로 빠져나감. 예고 중·기절 중에는 하지 않고, 옮기는 동안은 새 공격을 시작하지 않음",
+    "reposition": { "every": 4.5, "seconds": 0.35, "angleDeg": 110, "cornerMargin": 60, "cornerSeconds": 0.7 },
     "attackRate": 1.35,
     "speedScale": 1.25,
     "bossDamage": 1.7,

@@ -54,6 +54,12 @@ export interface SimEnemy {
   busyUntil?: number;
   /** 보스 체력 단계 (0부터, 단계마다 쓸 수 있는 공격이 늘어남) */
   phase?: number;
+  /** 재배치 (방화벽 보스): 규칙, 옮기는 중인 자리(leap), 다음 재배치 시각, 벽에 몰려 있던 시간, 지난 방향 */
+  reposition?: { every: number; seconds: number; angleDeg: number; cornerMargin: number; cornerSeconds: number };
+  leap?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number };
+  nextLeapAt?: number;
+  corneredFor?: number;
+  leapSide?: number;
   /** 공격 피해 배율 (정예) */
   damageScale?: number;
   /** 공격 빈도 배율 (보스 단계, 쿨타임을 이것으로 나눔) */
@@ -1203,7 +1209,12 @@ export class World {
     if (!this.enemyMovement) return;
     const e = this.config.enemy;
     for (const enemy of this.enemies) {
-      if (!enemy.alive || enemy.anchor || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) continue;
+      if (!enemy.alive || enemy.anchor || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) {
+        // 예고·기절이 시작되면 옮기던 재배치는 그 자리에서 끝남 (예고 자리와 몸이 어긋나지 않게)
+        delete enemy.leap;
+        continue;
+      }
+      if (enemy.reposition && this.repositionStep(enemy, dt)) continue;
       const dx = this.player.x - enemy.x;
       const dy = this.player.y - enemy.y;
       const dist = Math.hypot(dx, dy) || 0.001;
@@ -1275,6 +1286,57 @@ export class World {
         }
       }
     }
+  }
+
+  /**
+   * 보스 재배치 (2026-12-14): 주기마다 플레이어 둘레를 빠르게 돌아 자리를 옮기고, 벽에 몰리면 가운데 쪽으로 빠져나감.
+   * 옮기는 중이면 true (이번 프레임의 보통 이동을 건너뜀)
+   */
+  private repositionStep(enemy: SimEnemy, dt: number): boolean {
+    const rp = enemy.reposition!;
+    const { width, height } = this.config.arena;
+    const p = this.player;
+    if (enemy.leap) {
+      const L = enemy.leap;
+      const k = Math.min(1, (this.time - L.start) / (L.until - L.start));
+      const ease = k * k * (3 - 2 * k);
+      enemy.x = L.fromX + (L.toX - L.fromX) * ease;
+      enemy.y = L.fromY + (L.toY - L.fromY) * ease;
+      if (k >= 1) delete enemy.leap;
+      return true;
+    }
+    const dx = enemy.x - p.x;
+    const dy = enemy.y - p.y;
+    const dist = Math.hypot(dx, dy) || 0.001;
+    const desired = this.desiredDistance(enemy);
+    const edge = Math.min(enemy.x - enemy.radius, width - enemy.radius - enemy.x, enemy.y - enemy.radius, height - enemy.radius - enemy.y);
+    const cornered = edge < rp.cornerMargin && dist < desired + this.config.enemy.catchUpGap;
+    enemy.corneredFor = cornered ? (enemy.corneredFor ?? 0) + dt : 0;
+    enemy.nextLeapAt ??= this.time + rp.every * 0.6;
+    const escape = enemy.corneredFor >= rp.cornerSeconds;
+    if (!escape && this.time < enemy.nextLeapAt) return false;
+    const pad = enemy.radius + rp.cornerMargin;
+    const inside = (x: number, y: number) => ({ x: clamp(x, pad, width - pad), y: clamp(y, pad, height - pad) });
+    // 가운데 쪽 자리: 플레이어에서 경기장 가운데 방향으로 원하는 거리 (플레이어가 가운데면 플레이어 너머)
+    const cx = width / 2 - p.x;
+    const cy = height / 2 - p.y;
+    const cd = Math.hypot(cx, cy);
+    const open = cd > 40 ? inside(p.x + (cx / cd) * desired, p.y + (cy / cd) * desired) : inside(p.x - (dx / dist) * desired, p.y - (dy / dist) * desired);
+    let to = open;
+    if (!escape) {
+      // 플레이어 둘레를 돌아 옮김 (방향은 번갈아). 벽 때문에 플레이어와 너무 가까워지는 자리면 가운데 쪽으로
+      enemy.leapSide = -(enemy.leapSide ?? 1);
+      const a = Math.atan2(dy, dx) + (enemy.leapSide * rp.angleDeg * Math.PI) / 180;
+      const side = inside(p.x + Math.cos(a) * desired, p.y + Math.sin(a) * desired);
+      if (Math.hypot(side.x - p.x, side.y - p.y) >= desired * 0.6) to = side;
+    }
+    enemy.nextLeapAt = this.time + rp.every;
+    enemy.corneredFor = 0;
+    if (Math.hypot(to.x - enemy.x, to.y - enemy.y) < enemy.radius) return false;
+    enemy.leap = { fromX: enemy.x, fromY: enemy.y, toX: to.x, toY: to.y, start: this.time, until: this.time + rp.seconds };
+    // 옮기는 동안은 새 공격을 시작하지 않음
+    enemy.nextAttackAt = Math.max(enemy.nextAttackAt ?? 0, this.time + rp.seconds);
+    return true;
   }
 
   /** 적이 플레이어와 두려는 거리: 움직임 패턴이 있으면 distanceEvery초마다 distances를 차례로, 없으면 stopDistance */
