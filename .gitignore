@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 tools/art/logs/
+# Local secrets written by `elevenlabs onboard`
+/.env
