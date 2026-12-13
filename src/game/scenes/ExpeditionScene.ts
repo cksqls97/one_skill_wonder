@@ -2823,7 +2823,10 @@ export class ExpeditionScene extends Phaser.Scene {
       // 출정: 출정 카드·깊이·구매 카드·배너·창은 HUD 모듈이 그림. 왼쪽 아래에는 실시간 DPS와 조작 안내만
       const meta = this.meta!;
       const ctl = cfg.controls;
-      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+      // 연타 가속 (한 번이라도 쌓인 스킬만): 지금 가속 수와 시전 속도 배율
+      const haste = world.hasteStacks(ex.state.skillId);
+      const hasteText = haste.max > 0 ? `    연타 가속 ${haste.stacks}/${haste.max} · 속도 ×${world.castHaste(ex.state.skillId).toFixed(2)}` : '';
+      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       const auto = meta.file.automation.find((a) => a.id === 'auto_buy');
       this.hud?.update({
         ex,
