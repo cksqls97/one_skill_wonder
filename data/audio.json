@@ -13,7 +13,7 @@
       "detune": 120
     },
     "cast_skill_sword_wave": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Plasma blade wave fired: sharp synth laser slice with a bright neon shimmer tail, short",
+      "prompt": "Video game sword swing sound effect, no voice, no music. Fast airy whoosh of a large blade slicing the air, with a faint dark electric crackle underneath. Unpitched, breathy and sharp, no beep, no blip, no laser, no pew, no pitch sweep, short",
       "duration": 0.6,
       "influence": 0.7,
       "volume": 0.32,
@@ -69,7 +69,7 @@
       "detune": 0
     },
     "hit": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Satisfying energy blade cut landing on a target: crisp bright plasma slice with a tight punchy low thump, clean and juicy, very short, no tail",
+      "prompt": "Video game melee hit sound effect, no voice, no music. Short dry punchy impact: a sharp noise-burst slash cutting into armor with a tight low thud, like a heavy blade strike. Unpitched, no beep, no blip, no laser, no pew, no pitch sweep, no tail, very short",
       "duration": 0.5,
       "influence": 0.8,
       "volume": 0.12,
