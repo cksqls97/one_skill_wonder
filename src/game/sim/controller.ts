@@ -779,8 +779,11 @@ export class SkillController {
         return;
       }
       // 분신 돌진: 방향키를 누르고 있으면 본체는 그대로 움직이고 분신이 돌진
+      // 단, 누른 방향이 대상 쪽(towardDeg 안)이면 본체가 대상을 뚫고 지나감
       const moving = !!input.steer && (input.steer.x !== 0 || input.steer.y !== 0);
-      if (moving && this.skills.get(id)!.result.behaviors.some((b) => b.type === PHANTOM_DASH)) {
+      const ph = this.skills.get(id)!.result.behaviors.find((b) => b.type === PHANTOM_DASH);
+      const off = moving ? Math.abs(Math.atan2(Math.sin(Math.atan2(input.steer!.y, input.steer!.x) - aim), Math.cos(Math.atan2(input.steer!.y, input.steer!.x) - aim))) : 0;
+      if (moving && ph && off > ((ph.params.towardDeg ?? 0) * Math.PI) / 180) {
         this.tryCast(world, id, aim, { ...input, phantom: true });
         return;
       }

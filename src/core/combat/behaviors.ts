@@ -463,7 +463,7 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
   // 손 조작 반전 베기는 본체가 직접 돌진할 때만). 방화벽 보스 예고를 피할 수 있게. 기대값은 바꾸지 않음 (sim)
   phantom_dash: {
     name: '분신 돌진',
-    params: {},
+    params: { towardDeg: '누른 방향이 대상 쪽에서 이 각도(도) 안이면 분신 대신 본체가 대상을 뚫고 돌진 (sim)' },
     apply() {},
   },
 };

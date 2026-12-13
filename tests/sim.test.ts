@@ -1063,6 +1063,13 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(phantom.dashing).toBe(false);
     expect(phantom.moved).toBeLessThan(1);
     expect(phantom.dealt).toBeCloseTo(body.dealt, 0);
+    // 대상 쪽(오른쪽)을 누르고 있으면 분신이 아니라 본체가 대상을 뚫고 지나감 (비스듬히 눌러도 towardDeg 안이면)
+    for (const steer of [{ x: 1, y: 0 }, { x: 1, y: -1 }]) {
+      const through = dash(steer);
+      expect(through.phantom).toBe(false);
+      expect(through.dashing).toBe(true);
+      expect(through.moved).toBeGreaterThan(30);
+    }
   });
 
   it('처치 초기화는 이미 다친 적부터 노림 (피해가 무리에 흩어져 아무도 안 쓰러지는 일이 없게)', () => {
