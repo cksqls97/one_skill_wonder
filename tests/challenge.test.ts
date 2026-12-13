@@ -11,11 +11,11 @@ import { activeChallenge, challengesUnlocked, effectiveFile, finishExpedition, g
 const data = loadGameData(rawGameData);
 const [FIRST, SECOND] = f.mainSkills as [string, string];
 const byId = (id: string) => f.challenges.list.find((c) => c.id === id)!;
-/** 첫 스킬을 업로드한 계정 (최고 깊이 = 업로드 깊이, 극의 해금) */
+/** 도전이 열린 계정: 스킬을 모두 업로드 (첫 스킬은 최고 깊이 = 업로드 깊이, 극의 해금) */
 const uploaded = (): MetaState => ({
   ...newMeta(f),
   skills: { [FIRST]: { soul: 0, soulEarned: 5000, tree: { [f.inheritance.unlock]: 1 }, bestDepth: f.inheritance.depth, runs: 5 } },
-  graduated: [FIRST],
+  graduated: [...f.mainSkills],
   fusionSlots: [FIRST],
 });
 const dive = (file: typeof f, meta: MetaState, skillId: string, maxDepth: number) => {
@@ -24,10 +24,11 @@ const dive = (file: typeof f, meta: MetaState, skillId: string, maxDepth: number
 };
 
 describe('도전 출정', () => {
-  it('첫 업로드 전에는 잠겨 있고 고를 수 없음', () => {
+  it('열리는 조건(업로드 수) 전에는 잠겨 있고 고를 수 없음', () => {
     const fresh = newMeta(f);
     expect(challengesUnlocked(f, fresh)).toBe(false);
     expect(selectChallenge(f, fresh, f.challenges.list[0]!.id)).toBeNull();
+    expect(challengesUnlocked(f, { ...uploaded(), graduated: f.mainSkills.slice(0, f.challenges.unlockGraduated - 1) })).toBe(false);
     expect(challengesUnlocked(f, uploaded())).toBe(true);
   });
 
@@ -93,7 +94,7 @@ describe('도전 출정', () => {
 
   it('저장 정리: 모르는 도전은 버리고, 달성한 도전·잠긴 계정의 선택은 풀림', () => {
     const id = f.challenges.list[0]!.id;
-    const base = { version: META_VERSION, skills: { [FIRST]: { bestDepth: 100 } }, graduated: [FIRST] };
+    const base = { version: META_VERSION, skills: { [FIRST]: { bestDepth: 100 } }, graduated: [...f.mainSkills] };
     expect(sanitizeMeta({ ...base, challengesDone: ['nope', id, id], challenge: id }, f, data.raw.classDef.skills)).toMatchObject({ challengesDone: [id], challenge: null });
     expect(sanitizeMeta({ ...base, challenge: id }, f, data.raw.classDef.skills).challenge).toBe(id);
     expect(sanitizeMeta({ version: META_VERSION, challenge: id }, f, data.raw.classDef.skills).challenge).toBeNull();
