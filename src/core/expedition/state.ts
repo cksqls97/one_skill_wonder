@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
 import type { ModifierDef } from '../data/types';
 import type { ModifierSource, SourcedModifier } from '../modifiers/pipeline';
-import type { CurveDef, ExpeditionFile, FormStepDef, GateBossDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
+import type { CurveDef, ExpeditionFile, FinalGateDef, FormStepDef, GateBossDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
 
 /**
  * 출정 한 번의 상태와 규칙 (v2 층 0, Phaser 없음). 함수는 상태를 바꾸지 않고 새 상태를 돌려줍니다.
@@ -321,7 +321,17 @@ export function nextMilestone(file: ExpeditionFile, line: LineDef, n: number): n
 // ── 깊이 ──
 
 export function isGateDepth(file: ExpeditionFile, depth: number): boolean {
-  return depth % file.gate.every === 0;
+  return depth % file.gate.every === 0 || !!finalGate(file, depth);
+}
+
+/** 그 깊이의 최종 방화벽 (없으면 undefined) */
+export function finalGate(file: ExpeditionFile, depth: number): FinalGateDef | undefined {
+  return file.gate.finals?.find((x) => x.depth === depth);
+}
+
+/** 업로드에 필요한 최고 깊이: 계승 깊이와 업로드를 막는 최종 방화벽 너머 중 깊은 쪽 */
+export function graduateDepth(file: ExpeditionFile): number {
+  return Math.max(file.inheritance.depth, ...(file.gate.finals ?? []).filter((x) => x.upload).map((x) => x.depth + 1));
 }
 
 /** 그 깊이의 축척 단계 */
@@ -338,7 +348,7 @@ export function mobBaseHp(file: ExpeditionFile, depth: number): number {
 
 /** 관문 보스 체력 */
 export function gateBossHp(file: ExpeditionFile, depth: number): number {
-  return mobBaseHp(file, depth) * file.gate.hpScale;
+  return mobBaseHp(file, depth) * file.gate.hpScale * (finalGate(file, depth)?.hpScale ?? 1);
 }
 
 /** 관문 보스의 기본 공격 빈도 배율: 관문 번호마다 +perGate, 최대 max (단계 배율에 곱함) */
@@ -361,6 +371,9 @@ export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: numbe
 
 /** 관문 보스 (관문마다 차례로) */
 export function gateBoss(file: ExpeditionFile, depth: number): GateBossDef {
+  const fin = finalGate(file, depth);
+  const base = fin && file.gate.bosses.find((b) => b.sprite === fin.boss);
+  if (fin && base) return { ...base, name: fin.name };
   const i = Math.max(0, Math.floor(depth / file.gate.every) - 1);
   return file.gate.bosses[i % file.gate.bosses.length]!;
 }
@@ -407,7 +420,9 @@ export function eliteKiFactor(file: ExpeditionFile, depth: number): number {
 
 /** 쓰러졌을 때 돌아가는 깊이 (직전 관문 다음, 없으면 1) */
 export function checkpointDepth(file: ExpeditionFile, depth: number): number {
-  return Math.floor((depth - 1) / file.gate.every) * file.gate.every + 1;
+  const back = Math.floor((depth - 1) / file.gate.every) * file.gate.every + 1;
+  // 최종 방화벽을 이미 넘었으면 그 다음 깊이에서 (다시 싸우지 않음)
+  return depth > back && finalGate(file, back) ? back + 1 : back;
 }
 
 /** 귀환할 때 받는 검혼 (이번 출정 최고 깊이 기준) */
@@ -437,7 +452,11 @@ export function newExpedition(file: ExpeditionFile, skillId: string, tree: TreeL
     const lv = nodeLevel(tree, n.id);
     if (lv <= 0) continue;
     if (n.startKi) ki += n.startKi[Math.min(lv, n.startKi.length) - 1] ?? 0;
-    if (n.startDepthRatio) depth = Math.max(depth, checkpointDepth(file, Math.floor(bestDepth * n.startDepthRatio) + 1));
+    if (n.startDepthRatio) {
+      const d = checkpointDepth(file, Math.floor(bestDepth * n.startDepthRatio) + 1);
+      // 최종 방화벽 깊이에서는 시작하지 않음 (그 다음 깊이)
+      depth = Math.max(depth, finalGate(file, d) ? d + 1 : d);
+    }
   }
   // 출정은 잡몹 구간(소탕 형태)에서 시작 (관문 깊이에서 시작하지 않음: 지름길은 관문 다음 깊이)
   return { skillId, dir: 'b', counts: {}, ki, depth, kills: 0, maxDepth: depth, time: 0, ...(legacy && legacy.essences.length ? { essences: [...legacy.essences], accountMult: legacy.accountMult } : {}), ...(legacy?.fusion ? { fusion: legacy.fusion } : {}) };

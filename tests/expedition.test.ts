@@ -9,6 +9,7 @@ import {
   buyBlock,
   buyMax,
   checkpointDepth,
+  graduateDepth,
   comboKiMult,
   costFor,
   fusionModifiers,
@@ -25,6 +26,7 @@ import {
   evaluateExpedition,
   evaluateSetup,
   formStep,
+  gateBoss,
   gateBossHp,
   isGateDepth,
   kiPerKill,
@@ -530,11 +532,30 @@ describe('처치 초기화 실제 판정 (발도·천공 소탕 형태)', () => 
 
 describe('계승 (졸업·정수·계정 배수)', () => {
   const inh = f.inheritance;
+  it('최종 방화벽: 깊이 100 보스 다음의 전용 깊이, 보통 방화벽의 2배 이상 체력, 넘어야 업로드, 넘은 뒤 쓰러지면 그 다음 깊이에서', () => {
+    const fin = f.gate.finals!.find((x) => x.upload)!;
+    expect(fin.depth).toBe(inh.depth + 1);
+    expect(isGateDepth(f, fin.depth)).toBe(true);
+    expect(isGateDepth(f, fin.depth + 1)).toBe(false);
+    expect(fin.hpScale).toBeGreaterThanOrEqual(2);
+    expect(gateBossHp(f, fin.depth) / gateBossHp(f, inh.depth)).toBeGreaterThanOrEqual(2);
+    expect(gateBoss(f, fin.depth)).toMatchObject({ name: fin.name, sprite: fin.boss });
+    expect(graduateDepth(f)).toBe(fin.depth + 1);
+    expect(checkpointDepth(f, fin.depth)).toBe(fin.depth);
+    expect(checkpointDepth(f, fin.depth + 2)).toBe(fin.depth + 1);
+    // 깊이 100에 닿았거나 최종 방화벽 앞에서 막힌 기록으로는 업로드할 수 없음
+    const id = f.mainSkills[0]!;
+    for (const best of [inh.depth, fin.depth]) {
+      const meta = { ...newMeta(f), skills: { [id]: { ...skillProgress(newMeta(f), id), bestDepth: best, tree: { [inh.unlock]: 1 } } } };
+      expect(graduateBlock(f, meta, id)).toBe('depth');
+    }
+  });
+
   it('졸업 조건: 최고 깊이 + 극의 해금, 졸업하면 정수와 계정 배수, 두 번 졸업할 수 없음', () => {
     const id = f.mainSkills[0]!;
     let meta = newMeta(f);
     expect(graduateBlock(f, meta, id)).toBe('depth');
-    meta = { ...meta, skills: { [id]: { ...skillProgress(meta, id), bestDepth: inh.depth } } };
+    meta = { ...meta, skills: { [id]: { ...skillProgress(meta, id), bestDepth: graduateDepth(f) } } };
     expect(graduateBlock(f, meta, id)).toBe('unlock');
     meta = { ...meta, skills: { [id]: { ...skillProgress(meta, id), tree: { [inh.unlock]: 1 } } } };
     expect(graduateBlock(f, meta, id)).toBeNull();
@@ -572,7 +593,7 @@ describe('업로드 판 · 혼종 칸 · 이중 융합 (2026-12-08)', () => {
   const uploaded = (n: number): MetaState => {
     let meta = newMeta(f);
     for (const id of f.mainSkills.slice(0, n)) {
-      meta = { ...meta, skills: { ...meta.skills, [id]: { ...skillProgress(meta, id), bestDepth: f.inheritance.depth, tree: { [f.inheritance.unlock]: 1 } } } };
+      meta = { ...meta, skills: { ...meta.skills, [id]: { ...skillProgress(meta, id), bestDepth: graduateDepth(f), tree: { [f.inheritance.unlock]: 1 } } } };
       meta = graduate(f, meta, id)!;
     }
     return meta;

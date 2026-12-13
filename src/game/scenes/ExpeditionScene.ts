@@ -7,7 +7,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, finalGate, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -721,7 +721,8 @@ export class ExpeditionScene extends Phaser.Scene {
         const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
         playSfx(this, 'gate_start');
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
-        this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
+        if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `이 구간의 마지막 보스 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
+        else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
         this.once(`phase:${ev.index}`, () => hud?.banner('phase', `${gateBoss(meta.file, ev.depth).name} · ${ev.name}`, `${ev.lock}초 동안 재구성(무적)하며 폭주 일격 · 예고 원 밖으로 피하세요 · 빨라지고 커지며 새 공격`));
@@ -734,7 +735,8 @@ export class ExpeditionScene extends Phaser.Scene {
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) playSfx(this, 'gate_clear');
-        if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
+        if (!ev.auto && finalGate(meta.file, ev.depth)) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
+        else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
         else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
       } else if (ev.type === 'gateFail') {
@@ -2947,14 +2949,8 @@ export class ExpeditionScene extends Phaser.Scene {
       // 연타 가속 (한 번이라도 쌓인 스킬만): 지금 가속 수와 시전 속도 배율
       const haste = world.hasteStacks(ex.state.skillId);
       const hasteText = haste.max > 0 ? `    연타 가속 ${haste.stacks}/${haste.max} · 속도 ×${world.castHaste(ex.state.skillId).toFixed(2)}` : '';
-      // 자동 조종·배속 (기록 구간에서만 보임)
-      const bank = meta.flux.bank;
-      const hms = `${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(bank % 60)).padStart(2, '0')}`;
-      const speed = meta.file.flux.speeds[this.fluxIndex]!;
-      const fluxText = fluxAllowed(ex.state.depth, skillProgress(meta.state, ex.state.skillId).bestDepth, !!meta.challenge)
-        ? `    [${this.keyLabel(ctl.autoMove)}] 자동 조종 ${this.autoMove || this.fluxOn ? '켜짐' : '꺼짐'}    [${this.keyLabel(ctl.fluxToggle)}] 배속 ${this.fluxOn ? `×${this.fluxSpeedNow}` : '꺼짐'} · [${this.keyLabel(ctl.fluxSpeed)}] ×${speed} · 저장 시간 ${hms}`
-        : '';
-      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃${fluxText}`);
+      // 자동 조종·배속은 HUD의 타임 플럭스 판이 그림
+      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       const auto = meta.file.automation.find((a) => a.id === 'auto_buy');
       this.hud?.update({
         ex,
@@ -2962,6 +2958,17 @@ export class ExpeditionScene extends Phaser.Scene {
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
         modal: this.confirmReturn ? 'return' : null,
+        flux: {
+          allowed: fluxAllowed(ex.state.depth, skillProgress(meta.state, ex.state.skillId).bestDepth, !!meta.challenge),
+          on: this.fluxOn,
+          auto: this.autoMove,
+          speeds: meta.file.flux.speeds,
+          index: this.fluxIndex,
+          speedNow: this.fluxSpeedNow,
+          bank: meta.flux.bank,
+          cap: meta.file.flux.capSeconds,
+          keys: { toggle: this.keyLabel(ctl.fluxToggle), speed: this.keyLabel(ctl.fluxSpeed), auto: this.keyLabel(ctl.autoMove) },
+        },
         keys: {
           buy: ctl.buyKeys.map((k) => this.keyLabel(k)),
           buyMax: this.keyLabel(ctl.buyMaxModifier),

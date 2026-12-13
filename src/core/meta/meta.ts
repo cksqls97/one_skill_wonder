@@ -1,5 +1,5 @@
 import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type TreeNodeDef } from '../expedition/data';
-import { curveValue, exclusiveGroup, formStep, fusionVersion, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
+import { curveValue, exclusiveGroup, formStep, fusionVersion, graduateDepth, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
  * 영구 진행 (v2 층 1·2, Phaser·브라우저 없음). 저장은 src/game/metaStore.ts가 함.
@@ -131,11 +131,13 @@ export function setFusionDouble(file: ExpeditionFile, meta: MetaState, id: strin
   return tidyFusion(file, { ...meta, fusionSlots: meta.fusionSlots.map((x) => (x === id ? null : x)), fusionDouble: id });
 }
 
+export { graduateDepth };
+
 /** 졸업할 수 없는 이유: done 이미 졸업, depth 최고 깊이 부족, unlock 극의 해금 노드 없음 (할 수 있으면 null) */
 export function graduateBlock(file: ExpeditionFile, meta: MetaState, skillId: string): 'done' | 'depth' | 'unlock' | null {
   if (meta.graduated.includes(skillId)) return 'done';
   const p = skillProgress(meta, skillId);
-  if (p.bestDepth < file.inheritance.depth) return 'depth';
+  if (p.bestDepth < graduateDepth(file)) return 'depth';
   if ((p.tree[file.inheritance.unlock] ?? 0) <= 0) return 'unlock';
   return null;
 }

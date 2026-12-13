@@ -32,6 +32,8 @@ const L = {
   banner: { y: 94, w: 310, h: 38, popMs: 140, fadeMs: 320 },
   perk: { y: 74, barW: 150, barH: 2 },
   ret: { w: 300, h: 126 },
+  /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
+  flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
   radius: 3,
 };
 /** 구매 카드를 누른 뒤 번쩍임(ms), 살 수 있는 카드 테두리 일렁임 빠르기 */
@@ -61,6 +63,23 @@ export interface HudInput {
   /** 열린 창 (그동안 게임이 멈춤) */
   modal: 'return' | null;
   keys: HudKeys;
+  /** 타임 플럭스 (자동 조종·저장 시간 배속) */
+  flux: {
+    /** 지금 쓸 수 있는지 (기록 구간, 도전 출정 아님) */
+    allowed: boolean;
+    /** 배속 켜짐, 자동 조종 켜짐 */
+    on: boolean;
+    auto: boolean;
+    /** 배속 단계 목록과 고른 단계, 이번 프레임에 실제로 돈 배속 */
+    speeds: number[];
+    index: number;
+    speedNow: number;
+    /** 저장 시간(초)과 상한 */
+    bank: number;
+    cap: number;
+    /** 키 이름: 배속 켜기/끄기, 단계, 자동 조종 */
+    keys: { toggle: string; speed: string; auto: string };
+  };
   /** 게임 루프 시각(ms) */
   now: number;
 }
@@ -135,6 +154,12 @@ export class ExpeditionHud {
   private shopHint!: Label;
   private cards: CardView[] = [];
   private autoLine!: Label;
+  private fluxTitle!: Label;
+  private fluxBank!: Label;
+  private fluxToggle!: Label;
+  private fluxAuto!: Label;
+  private fluxHint!: Label;
+  private fluxChips: Label[] = [];
   private bannerTitle!: Label;
   private bannerSub!: Label;
   private modalTitle!: Label;
@@ -216,6 +241,12 @@ export class ExpeditionHud {
     }));
     this.cardFlash = this.file.lines.map(() => -Infinity);
     this.autoLine = this.label(7.5, c.dim);
+    this.fluxTitle = this.label(8.5, c.soul, true);
+    this.fluxBank = this.label(8, c.text, false, 1, 0);
+    this.fluxToggle = this.label(7.5, c.text, true, 0.5, 0.5);
+    this.fluxAuto = this.label(7.5, c.text, true, 0.5, 0.5);
+    this.fluxHint = this.label(7, c.dim, false, 1, 0.5);
+    this.fluxChips = this.file.flux.speeds.map(() => this.label(7.5, c.dim, true, 0.5, 0.5));
     this.bannerTitle = this.label(13, c.text, true, 0.5, 0, true);
     this.bannerSub = this.label(8.5, c.text, false, 0.5, 0);
     // 창 글 (창 그림 위)
@@ -275,6 +306,7 @@ export class ExpeditionHud {
     this.drawRunCard(input);
     this.drawDepth(input);
     this.drawShop(input);
+    this.drawFlux(input);
     this.drawBanner(input.now);
     this.drawModal(input);
   }
@@ -294,6 +326,57 @@ export class ExpeditionHud {
   private formName(skillId: string, dir: Dir): string {
     const ladder = ladderOf(this.ladders, skillId);
     return ladder.forms['1'][dir].flatMap((m) => (m.kind === 'behavior' ? [BEHAVIORS[m.behavior].name] : [])).join(', ');
+  }
+
+  // ── 왼쪽 아래: 타임 플럭스 (자동 조종·저장 시간 배속) ──
+
+  private drawFlux(input: HudInput): void {
+    const fx = input.flux;
+    const c = this.c;
+    const F = L.flux;
+    const g = this.g;
+    const x = F.x;
+    const y = F.bottom - F.h;
+    const hms = `${Math.floor(fx.bank / 3600)}:${String(Math.floor((fx.bank % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(fx.bank % 60)).padStart(2, '0')}`;
+    this.rectList.push(new Phaser.Geom.Rectangle(x, y, F.w, F.h));
+    this.panel(g, x, y, F.w, F.h, fx.on ? c.soul : c.border);
+    // 머리: 이름과 저장 시간, 그 아래 저장 시간 막대 (상한 대비)
+    this.fluxTitle.set(fx.allowed ? '타임 플럭스' : '타임 플럭스 · 기록 구간에서만', fx.allowed ? c.soul : c.locked).at(x + L.pad, y + 4);
+    this.fluxBank.set(`저장 시간 ${hms}`, fx.bank > 0 ? c.text : c.dim).at(x + F.w - L.pad, y + 4);
+    const barW = F.w - L.pad * 2;
+    const barY = y + 17;
+    g.fillStyle(hex(c.border), 1).fillRect(x + L.pad, barY, barW, F.barH);
+    g.fillStyle(hex(fx.allowed ? c.soul : c.locked), 1).fillRect(x + L.pad, barY, barW * Math.min(1, fx.bank / fx.cap), F.barH);
+    // 가운데 줄: 배속 켜기/끄기 알약 + 배속 단계 칸 (고른 단계 강조, 켜져 있으면 채움)
+    const rowY = y + 24;
+    const pill = (lx: number, w: number, label: Label, text: string, on: boolean) => {
+      const col = !fx.allowed ? c.locked : on ? c.good : c.dim;
+      g.fillStyle(hex(col), on && fx.allowed ? 0.22 : 0.08).fillRoundedRect(lx, rowY, w, F.chipH, L.radius);
+      g.lineStyle(1, hex(col), 0.9).strokeRoundedRect(lx + 0.5, rowY + 0.5, w - 1, F.chipH - 1, L.radius);
+      label.set(text, col).at(lx + w / 2, rowY + F.chipH / 2);
+    };
+    pill(x + L.pad, F.pillW, this.fluxToggle, `[${fx.keys.toggle}] 배속 ${fx.on ? '켜짐' : '꺼짐'}`, fx.on);
+    const chipsX = x + L.pad + F.pillW + 4;
+    const chipW = (x + F.w - L.pad - chipsX - F.chipGap * (fx.speeds.length - 1)) / fx.speeds.length;
+    fx.speeds.forEach((sp, i) => {
+      const cx = chipsX + i * (chipW + F.chipGap);
+      const picked = i === fx.index;
+      const col = !fx.allowed ? c.locked : picked ? (fx.on ? c.soul : c.text) : c.dim;
+      if (picked) g.fillStyle(hex(col), fx.on && fx.allowed ? 0.3 : 0.1).fillRoundedRect(cx, rowY, chipW, F.chipH, L.radius);
+      g.lineStyle(1, hex(col), picked ? 0.95 : 0.35).strokeRoundedRect(cx + 0.5, rowY + 0.5, chipW - 1, F.chipH - 1, L.radius);
+      this.fluxChips[i]?.set(`×${sp}`, col).at(cx + chipW / 2, rowY + F.chipH / 2);
+    });
+    // 아래 줄: 자동 조종 알약, 오른쪽에 단계 키 안내 (배속 중이면 실제로 도는 배속)
+    const row2 = y + F.h - F.chipH - 2;
+    {
+      const on = fx.auto || fx.on;
+      const col = !fx.allowed ? c.locked : on ? c.good : c.dim;
+      g.fillStyle(hex(col), on && fx.allowed ? 0.22 : 0.08).fillRoundedRect(x + L.pad, row2, F.pillW + 14, F.chipH, L.radius);
+      g.lineStyle(1, hex(col), 0.9).strokeRoundedRect(x + L.pad + 0.5, row2 + 0.5, F.pillW + 13, F.chipH - 1, L.radius);
+      this.fluxAuto.set(`[${fx.keys.auto}] 자동 조종 ${on ? '켜짐' : '꺼짐'}`, col).at(x + L.pad + (F.pillW + 14) / 2, row2 + F.chipH / 2);
+    }
+    const hint = !fx.allowed ? '새 깊이는 손으로' : fx.on ? `지금 ×${fx.speedNow} · [${fx.keys.speed}] 단계` : `[${fx.keys.speed}] 단계 바꾸기`;
+    this.fluxHint.set(hint, fx.on && fx.allowed ? c.soul : c.dim).at(x + F.w - L.pad, row2 + F.chipH / 2);
   }
 
   // ── 왼쪽 위: 출정 카드 ──

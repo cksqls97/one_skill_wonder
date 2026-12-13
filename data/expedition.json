@@ -28,6 +28,10 @@
     }
   },
   "gate": {
+    "_finalsComment": "최종 방화벽 (2026-12-13 사용자 결정: 깊이 100 보스를 깬 뒤 그 단계의 최종 보스, 난이도 평소의 2배 이상, 처음 만나면 거의 못 깸). depth는 그 보스만 나오는 전용 깊이(잡몹 없음, 관문 깊이 바로 다음), boss는 gate.bosses의 sprite, hpScale은 그 깊이 보통 관문 보스 체력에 곱함, damage는 보스 공격 피해(bossDamage)에 곱함. upload가 true면 이 보스를 잡아야(최고 깊이 > depth) 업로드할 수 있음. 실패하면 앞 깊이에서 기를 모으고 다시 도전, 깬 뒤 쓰러지면 그 다음 깊이에서 다시. 크기·공격 빈도는 올리지 않음(이동만으로 피할 수 있다는 규칙 유지)",
+    "finals": [
+      { "depth": 101, "name": "루트 방화벽 · 네온 쇼군", "boss": "neon_shogun", "hpScale": 2, "damage": 1.3, "upload": true }
+    ],
     "every": 5,
     "hpScale": 120,
     "timeLimit": 60,

@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from '../core/combat/evaluate';
 import type { GameData } from '../core/data/gameData';
 import type { SkillStatId, UltimateCore } from '../core/data/types';
 import { longestGap, simulateCampaign, type RunTrace } from '../core/expedition/pacing';
-import { count, expeditionModifiers, formStep, lineMax, setupState, setupTree, soulBonus, type Dir } from '../core/expedition/state';
+import { count, expeditionModifiers, formStep, graduateDepth, lineMax, setupState, setupTree, soulBonus, type Dir } from '../core/expedition/state';
 import { emptySkillProgress, graduate, skillProgress, unlockAutomation } from '../core/meta/meta';
 import { describeModifier, STAT_NAMES, tagName } from '../core/modifiers/describe';
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
@@ -302,13 +302,13 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
       });
     } else if (action === 'grad-ready') {
       const inh = meta.file.inheritance;
-      setSkill((p) => ({ ...p, bestDepth: Math.max(p.bestDepth, inh.depth), tree: { ...p.tree, [inh.unlock]: 1 } }));
+      setSkill((p) => ({ ...p, bestDepth: Math.max(p.bestDepth, graduateDepth(meta.file)), tree: { ...p.tree, [inh.unlock]: 1 } }));
     } else if (action === 'grad-next') {
       const inh = meta.file.inheritance;
       const id = meta.file.mainSkills.find((x) => !meta.state.graduated.includes(x));
       if (id) {
         const p = skillProgress(meta.state, id);
-        const ready = { ...meta.state, skills: { ...meta.state.skills, [id]: { ...p, bestDepth: Math.max(p.bestDepth, inh.depth), tree: { ...p.tree, [inh.unlock]: 1 } } } };
+        const ready = { ...meta.state, skills: { ...meta.state.skills, [id]: { ...p, bestDepth: Math.max(p.bestDepth, graduateDepth(meta.file)), tree: { ...p.tree, [inh.unlock]: 1 } } } };
         meta.set(graduate(meta.file, ready, id) ?? ready);
       }
     } else if (action === 'flux-add') {

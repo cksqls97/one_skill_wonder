@@ -69,7 +69,7 @@
       "detune": 0
     },
     "hit": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Tiny tight digital impact tick: short muted electric snap with a soft bass thump, very short, no tail",
+      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Satisfying energy blade cut landing on a target: crisp bright plasma slice with a tight punchy low thump, clean and juicy, very short, no tail",
       "duration": 0.5,
       "influence": 0.8,
       "volume": 0.12,
@@ -93,7 +93,7 @@
       "detune": 60
     },
     "player_hurt": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Damage warning: short harsh distorted digital glitch buzz with a low thud, system error feel",
+      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Player takes a hit: soft muffled low impact thud followed by a quick descending synth blip, rounded and warm, not harsh, no buzz, no distortion, short",
       "duration": 0.5,
       "influence": 0.8,
       "volume": 0.55,

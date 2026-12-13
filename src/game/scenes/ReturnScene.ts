@@ -14,6 +14,7 @@ import {
   graduate,
   selectChallenge,
   graduateBlock,
+  graduateDepth,
   legacyOf,
   nodeBlock,
   nodeCost,
@@ -569,7 +570,7 @@ export class ReturnScene extends Phaser.Scene {
         block === 'done'
           ? `${name} 업로드함 · ${inh.essences[s.current]?.name ?? ''}`
           : block === 'depth'
-            ? `업로드: 최고 깊이 ${inh.depth} (지금 ${best})`
+            ? best >= inh.depth && graduateDepth(file) > inh.depth ? `업로드: 최종 방화벽 처치 (깊이 ${graduateDepth(file) - 1})` : `업로드: 최고 깊이 ${inh.depth} + 최종 방화벽 (지금 ${best})`
             : `업로드: 코어 트리 '${file.tree.find((n) => n.id === inh.unlock)?.name ?? inh.unlock}' 필요`;
       this.text(x + PAD, y + 22, why, block === 'done' ? c.good : c.dim, V.hub.fontSize);
     }

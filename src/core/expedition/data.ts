@@ -244,6 +244,21 @@ export interface ChallengeDef {
   reward: FileOverride[];
 }
 
+/** 최종 방화벽 하나 (data/expedition.json gate.finals) */
+export interface FinalGateDef {
+  /** 이 보스만 나오는 깊이 (관문 깊이 바로 다음) */
+  depth: number;
+  name: string;
+  /** gate.bosses의 sprite */
+  boss: string;
+  /** 그 깊이 보통 관문 보스 체력에 곱함 */
+  hpScale: number;
+  /** 보스 공격 피해(gate.bossDamage)에 곱함 */
+  damage: number;
+  /** 잡아야(최고 깊이 > depth) 업로드할 수 있음 */
+  upload?: boolean;
+}
+
 export interface ExpeditionFile {
   /** 고를 수 있는 주력 스킬 (프로토타입 1: 검기 날리기) */
   mainSkills: string[];
@@ -266,6 +281,8 @@ export interface ExpeditionFile {
    */
   gate: {
     every: number;
+    /** 최종 방화벽: 전용 깊이(잡몹 없음)에 나오는 훨씬 센 보스. upload면 잡아야 업로드 가능 */
+    finals?: FinalGateDef[];
     hpScale: number;
     timeLimit: number;
     kiKills: number;
@@ -401,6 +418,11 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   checkCurve(errors, 'depth.ki', d.ki);
   if (!(file.gate.every > 0 && file.gate.hpScale > 0 && file.gate.timeLimit > 0)) errors.push('gate: every·hpScale·timeLimit는 0보다 커야 함');
   if (file.gate.bosses.length === 0) errors.push('gate.bosses가 비어 있음');
+  (file.gate.finals ?? []).forEach((fg, i) => {
+    if (!(Number.isInteger(fg.depth) && fg.depth > 1 && fg.depth % file.gate.every === 1)) errors.push(`gate.finals[${i}]: depth는 관문 깊이 바로 다음이어야 함`);
+    if (!file.gate.bosses.some((b) => b.sprite === fg.boss)) errors.push(`gate.finals[${i}]: gate.bosses에 없는 보스 ${fg.boss}`);
+    if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
+  });
   file.gate.bosses.forEach((b, i) => {
     if (!enemyKinds.includes(b.sprite)) errors.push(`gate.bosses[${i}]: 알 수 없는 적 종류 ${b.sprite}`);
   });

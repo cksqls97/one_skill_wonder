@@ -18,6 +18,7 @@ import {
   gateBoss,
   gateBossHp,
   gateAttackRate,
+  finalGate,
   gateFightSeconds,
   isGateDepth,
   kiPerKill,
@@ -58,7 +59,7 @@ export type ExpeditionEvent =
   /** 축척 단계가 바뀜 (카메라·판정 범위) */
   | { type: 'scale'; scale: ScaleDef }
   /** 관문 보스 등장 */
-  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number }
+  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean }
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
   | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
@@ -239,7 +240,8 @@ export class Expedition {
       p.y,
     );
     // 방화벽 위협: 공격 피해·빈도(관문 번호마다), 첫 단계 경계에서 체력이 잠김
-    enemy.damageScale = this.file.gate.bossDamage;
+    const fin = finalGate(this.file, depth);
+    enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
     const phases = this.file.gate.phases ?? [];
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
@@ -255,7 +257,7 @@ export class Expedition {
     this.gateReady = null;
     return [
       { type: 'mode', dir: 'a' },
-      { type: 'gateStart', depth, boss, timeLimit },
+      { type: 'gateStart', depth, boss, timeLimit, ...(fin ? { final: true } : {}) },
     ];
   }
 

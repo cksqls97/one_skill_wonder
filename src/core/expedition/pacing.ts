@@ -245,7 +245,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
       const fight = gateFight(state.depth);
       if (marching(state.depth) && fight <= gateLimit * file.march.gateMargin) {
         // 질주: 싸우지 않고 지나감 (보상 기, 전리품 없음)
-        state = { ...state, ki: state.ki + gateKi(file, state.depth, false) * kiTree, depth: state.depth + 1, kills: 0 };
+        state = { ...state, ki: state.ki + gateKi(file, state.depth, false) * kiTree, depth: state.depth + 1, kills: 0, maxDepth: Math.max(state.maxDepth, state.depth + 1) };
         depthAt[state.depth] ??= state.time;
         continue;
       }
