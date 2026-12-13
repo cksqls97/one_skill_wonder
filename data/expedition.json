@@ -962,6 +962,8 @@
     "crowdEfficiency": 0.72,
     "singleEfficiency": 1.0,
     "killCap": 25.5,
+    "_skillSweepComment": "스킬마다 소탕 이론 DPS에 곱하는 실측 보정 (2026-12-13, 스킬마다 시뮬레이션이 지나가는 세팅 12개 × 30초 자동 플레이: 모델 ÷ 실측 회오리 0.84·발도 1.59·섬광 돌진 1.63·천공 0.48·기본 베기 0.84, 검기 1.03·부유검 1.11은 그대로 둠). 값 = 실측 ÷ 모델",
+    "skillSweep": { "skill_whirlwind": 1.19, "skill_iaido": 0.43, "skill_flash_dash": 0.42, "skill_barrage": 2.08, "skill_basic_attack": 1.19 },
     "comboEfficiency": 1
   }
 }

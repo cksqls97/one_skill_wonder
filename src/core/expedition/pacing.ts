@@ -119,13 +119,15 @@ function scenarioDps(ev: Evaluation, id: string): number {
  */
 export function sweepDps(file: ExpeditionFile, ev: Evaluation, depth: number): number {
   const sc = ev.scenarios.find((s) => s.scenario.id === file.pacing.sweepScenario)!;
+  // 스킬별 실측 보정 (pacing.skillSweep): 무리 속 실제 처치 속도가 공통 모델과 어긋나는 스킬
+  const fit = (ev.mainSkillId && file.pacing.skillSweep?.[ev.mainSkillId]) || 1;
   const k = sc.killReset;
-  if (!k) return sc.rotation.dps;
+  if (!k) return sc.rotation.dps * fit;
   const hp = mobBaseHp(file, depth) * avgHpScale(file, depth);
   const n = Math.ceil(hp / Math.max(1e-9, k.primaryDamage));
-  if (n <= 1) return sc.rotation.dps;
+  if (n <= 1) return sc.rotation.dps * fit;
   const wait = (n - 1) * Math.max(k.cooldown, k.castTime);
-  return (wait * k.noReset.dps + k.castTime * sc.rotation.dps) / (wait + k.castTime);
+  return ((wait * k.noReset.dps + k.castTime * sc.rotation.dps) / (wait + k.castTime)) * fit;
 }
 
 /** 주력 스킬 피해 비중 (군집 로테이션) */

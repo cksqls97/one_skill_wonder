@@ -122,7 +122,7 @@
       },
       "tune": {
         "a": 0.55,
-        "b": 0.42
+        "b": 0.3
       }
     },
     {
@@ -326,7 +326,7 @@
       },
       "tune": {
         "a": 0.89,
-        "b": 0.84
+        "b": 0.6
       }
     },
     {
@@ -414,7 +414,7 @@
       "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_iaido", "behavior": "kill_reset", "params": {} } ] },
       "tune": {
         "a": 1.03,
-        "b": 1.49
+        "b": 2.5
       },
       "lines": {
         "rapid": {
@@ -640,7 +640,7 @@
       },
       "tune": {
         "a": 1.7,
-        "b": 2.92
+        "b": 4.1
       }
     },
     {

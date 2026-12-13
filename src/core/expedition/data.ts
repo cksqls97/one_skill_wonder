@@ -289,7 +289,7 @@ export interface ExpeditionFile {
    */
   /** comboEfficiency: 연속 처치 기 보너스 중 실제로 받는 비율 (무리가 다시 나오는 틈·이동으로 끊김, 자동 플레이 실측) */
   /** sweepScenario: 잡몹 구간(소탕 형태)의 이론 DPS 상황 ID (data/scenarios.json, 무리에서 실제로 맞히는 적 수에 맞춤) */
-  pacing: { sweepScenario: string; crowdEfficiency: number; singleEfficiency: number; killCap: number; comboEfficiency: number };
+  pacing: { sweepScenario: string; crowdEfficiency: number; singleEfficiency: number; killCap: number; comboEfficiency: number; /** 스킬마다 소탕 이론 DPS에 곱하는 실측 보정 (없으면 1): 자동 플레이 처치 속도가 공통 모델과 어긋나는 스킬 */ skillSweep?: Record<string, number> };
 }
 
 /** 스킬 하나의 형태 사다리 (1: 방향 a/b, 2: 방향 강화 a/b, 3: 각성 형태) */
@@ -506,6 +506,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   const p = file.pacing;
   if (!(p.crowdEfficiency > 0 && p.crowdEfficiency <= 1.5 && p.singleEfficiency > 0 && p.singleEfficiency <= 1.5)) errors.push('pacing: 효율은 0 초과 1.5 이하');
   if (!(p.killCap > 0)) errors.push('pacing.killCap은 0보다 커야 함');
+  for (const [id, v] of Object.entries(p.skillSweep ?? {})) if (!file.mainSkills.includes(id) || !(v > 0)) errors.push(`pacing.skillSweep.${id}: 주력 스킬의 0보다 큰 값이어야 함`);
   if (!data.raw.scenarios.scenarios.some((s) => s.id === p.sweepScenario)) errors.push(`pacing.sweepScenario: 알 수 없는 상황 ${p.sweepScenario} (data/scenarios.json)`);
   if (!(p.comboEfficiency >= 0 && p.comboEfficiency <= 1)) errors.push('pacing.comboEfficiency는 0~1');
   if (!(file.gate.kiKills >= 0)) errors.push('gate.kiKills는 0 이상');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { killRate, simulateCampaign } from '../src/core/expedition/pacing';
+import { killRate, simulateCampaign, sweepDps } from '../src/core/expedition/pacing';
 import { isGateDepth, mobBaseHp, type ExpeditionState, type TreeLevels } from '../src/core/expedition/state';
 import { sandboxConfig } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
@@ -93,5 +93,33 @@ describe('페이싱 가정값 보정 (자동 플레이 실측)', () => {
     });
     const mean = effs.reduce((a, b) => a + b, 0) / effs.length;
     expect(Math.abs(mean - f.pacing.singleEfficiency), `실측 ${effs.map((e) => e.toFixed(2)).join(' ')}`).toBeLessThan(0.08);
+  }, 300000);
+  it('스킬마다 잡몹 처치 속도: 모델(skillSweep 보정 포함) ÷ 실측의 로그 평균이 ±30% 안', () => {
+    // 2026-12-13: 스킬마다 소탕 방식이 달라(흡인·처치 초기화·연타 가속·돌진) 무리 이론 DPS가 실제 처치 속도로 바뀌는 비율이 다름
+    // → data/expedition.json pacing.skillSweep로 스킬마다 맞춤. 표본 12개 × 30초, 한 마리도 못 잡은 표본은 5배로 셈
+    const out: string[] = [];
+    for (const skillId of f.mainSkills) {
+      const seen: Observed[] = [];
+      simulateCampaign(data, f, laddersFile, 6, { skillId, observe: (k, s, tree) => k === 'depth' && seen.push({ state: { ...s }, tree: { ...tree } }) });
+      let logs = 0;
+      let n = 0;
+      spread(seen.filter((s) => !isGateDepth(f, s.state.depth)), 24).forEach((obs, i) => {
+        if (n >= 12) return;
+        const st = obs.state;
+        const { ex, step, world } = arena(obs, 100 + i);
+        const dps = sweepDps(f, ex.evaluation, st.depth);
+        if (dps / mobBaseHp(f, st.depth) < MIN_KILL_POWER) return;
+        let kills = 0;
+        for (let t = 0; t < 30; t += DT) {
+          for (const e of step()) if (e.type === 'kill') kills += e.weight;
+          if (ex.state.depth !== st.depth) ex.jumpTo(world, st.depth);
+        }
+        logs += Math.log(Math.min(5, killRate(f, dps, st.depth) / Math.max(kills / 30, 1e-3)));
+        n++;
+      });
+      const mean = Math.exp(logs / Math.max(1, n));
+      if (n < 6 || Math.abs(Math.log(mean)) >= Math.log(1.3)) out.push(`${skillId} ${mean.toFixed(2)} (표본 ${n})`);
+    }
+    expect(out, out.join(', ')).toEqual([]);
   }, 300000);
 });
