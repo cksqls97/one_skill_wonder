@@ -1012,6 +1012,39 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(blades()).toBeLessThanOrEqual(one);
   });
 
+  it('조향 돌진: 섬광 돌진 소탕 형태는 누르고 있는 방향으로 끝까지 달리고, 누르지 않으면 자동 조준 (결투 형태는 방향키와 무관)', () => {
+    const dash = (dir: 'a' | 'b', steer?: { x: number; y: number }) => {
+      const ev = evaluateSetup(data, expeditionFile, laddersFile, { skillId: 'skill_flash_dash', dir, step: 1, engrave: false, lines: {} });
+      const world = crowdAt([60, 70, 80, 90, 100]);
+      world.enemyMovement = false;
+      const c = new SkillController(data);
+      c.setEvaluation(ev);
+      c.restrictTo(['skill_flash_dash']);
+      const from = { x: world.player.x, y: world.player.y };
+      c.autoCast(world, steer ? { steer } : {});
+      run(world, 0.3);
+      const dealt = totalDamage(world);
+      return { dx: world.player.x - from.x, dy: world.player.y - from.y, dealt, steers: c.steers('skill_flash_dash') };
+    };
+    const rt = data.skills.get('skill_flash_dash')!.runtime as { distance: number };
+    // 소탕: 위쪽을 누르면 적이 오른쪽에 있어도 위로 끝까지
+    const up = dash('b', { x: 0, y: -1 });
+    expect(up.steers).toBe(true);
+    expect(up.dy).toBeCloseTo(-rt.distance, 0);
+    expect(Math.abs(up.dx)).toBeLessThan(1);
+    // 사거리 안의 적은 그대로 벰
+    expect(up.dealt).toBeGreaterThan(0);
+    // 누르지 않으면 자동 조준 (적이 있는 오른쪽으로)
+    const auto = dash('b');
+    expect(auto.dx).toBeGreaterThan(50);
+    // 결투 형태에는 없음: 방향키를 눌러도 자동 조준 그대로
+    const duelUp = dash('a', { x: 0, y: -1 });
+    const duelAuto = dash('a');
+    expect(duelUp.steers).toBe(false);
+    expect(duelUp.dx).toBeCloseTo(duelAuto.dx, 3);
+    expect(duelUp.dy).toBeCloseTo(duelAuto.dy, 3);
+  });
+
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);

@@ -1120,4 +1120,20 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   },
   // 검진 전개: 동작은 orbit 시전(cast.ts)이 fieldDuration을 읽어 처리 (궤도가 오래 머물고 하나로 보임)
   blade_field: {},
+  // 조향 돌진: 방향키로 잡은 돌진(options.steered)이면 도착해 벨 때 돌진 경로에 가까운 적부터 고름 (대상 수는 그대로, 사거리 안·고정된 대상 중에서)
+  steer_dash: {
+    modifyAreaHit(ctx, p, hit) {
+      const path = ctx.dashPath;
+      if (!ctx.options.steered || !path || hit.targets.length === 0) return;
+      const len2 = path.delta.x * path.delta.x + path.delta.y * path.delta.y || 1;
+      const off = (e: SimEnemy) => {
+        const t = Math.max(0, Math.min(1, ((e.x - path.from.x) * path.delta.x + (e.y - path.from.y) * path.delta.y) / len2));
+        return Math.hypot(e.x - (path.from.x + path.delta.x * t), e.y - (path.from.y + path.delta.y * t)) - e.radius;
+      };
+      const all = ctx.selectTargets(hit.origin, Number.POSITIVE_INFINITY);
+      const near = all.filter((e) => off(e) <= (p.pathWidth ?? 0)).sort((a, b) => off(a) - off(b));
+      const rest = all.filter((e) => !near.includes(e));
+      hit.targets = [...near, ...rest].slice(0, hit.targets.length);
+    },
+  },
 };

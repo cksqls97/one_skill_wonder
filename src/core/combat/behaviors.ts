@@ -452,6 +452,13 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     params: { fieldDuration: '검진이 머무는 시간 (초, 그동안 타격을 고르게 나눠 넣음, sim)' },
     apply() {},
   },
+  // 조향 돌진 (2026-12-13, 섬광 돌진 소탕 형태 = 손으로 방향을 잡는 돌진): 방향키를 누르고 있으면 그 방향으로 끝까지 돌진하고
+  // 돌진 경로에 가까운 적부터 벰. 누르지 않으면 자동 조준 그대로. 대상 수·피해는 그대로라 기대값은 바꾸지 않음 (sim)
+  steer_dash: {
+    name: '조향 돌진',
+    params: { pathWidth: '돌진 경로에서 이 거리(px) 안의 적을 먼저 벰 (적 몸 반지름 더함, sim)' },
+    apply() {},
+  },
 };
 
 /**
@@ -504,4 +511,5 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'fusion_chain',
   'kill_reset',
   'blade_field',
+  'steer_dash',
 ];

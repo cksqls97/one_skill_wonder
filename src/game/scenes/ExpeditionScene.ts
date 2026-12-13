@@ -1167,6 +1167,8 @@ export class ExpeditionScene extends Phaser.Scene {
     };
     // 반전 베기: 이번 프레임에 새로 누른 방향키가 있으면 누르고 있는 방향키를 합친 방향으로 (JustDown은 키마다 한 번씩 모두 확인)
     if (Object.values(move).map(justDown).some(Boolean)) this.controller.pressDirection(world, input.moveX, input.moveY);
+    // 조향 돌진: 손으로 누른 방향키만 (자동 이동 입력은 돌진 방향을 바꾸지 않음)
+    const steer = { x: input.moveX, y: input.moveY };
     if (this.autoMove && input.moveX === 0 && input.moveY === 0) input = combatMovementInput(world, cfg.combatMovement);
     // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
     if (justDown(cfg.controls.dodge)) {
@@ -1221,7 +1223,12 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!alive) {
       // 쓰러짐: 공격하지 않음
     } else if (auto) {
-      this.controller.autoCast(world);
+      const before = this.controller.lastCast?.castNo;
+      this.controller.autoCast(world, { steer });
+      const cast = this.controller.lastCast;
+      // 방향키로 잡은 돌진을 처음 쓴 순간 한 번 안내
+      if (cast && cast.castNo !== before && (steer.x || steer.y) && this.controller.steers(cast.skillId))
+        this.once('steerDash', () => this.hud?.banner('form', '조향 돌진', '소탕 형태의 섬광 돌진은 누르고 있는 방향키 쪽으로 끝까지 달리며 경로의 적부터 벱니다 · 손을 떼면 자동 조준'));
     } else {
       this.castFromKeys(fresh, down);
     }

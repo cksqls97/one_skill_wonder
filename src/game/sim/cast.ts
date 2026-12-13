@@ -40,6 +40,8 @@ export interface CastOptions {
   bonus?: boolean;
   /** 원래 시전 번호 (다시 시전한 잔상·잔영이 물려받음) */
   rootCastId?: number;
+  /** 방향키로 방향을 잡은 돌진 (조향 돌진): 조준선 위 적 너머에서 멈추지 않고 끝까지 달림 */
+  steered?: boolean;
 }
 
 /** 두 각도의 차이 (0 ~ π) */
@@ -399,7 +401,7 @@ export function executeCast(
     // 조준선 위에 적이 있으면 그 적의 뒤쪽 가장자리를 passBeyond만큼만 지나 멈춤 (보스 바로 너머에서 벰, 멀리 빠져나가 보스 둘레 위험 지대에 서지 않게)
     // 형태 변화의 최소 이동거리(연쇄 분신 minTravel): 가까운 적을 노려도 이만큼은 달려 돌진처럼 보이게 (2026-12-05)
     const minTravel = Math.max(0, ...ctx.activeBehaviors().map((b) => b.params.minTravel ?? 0));
-    const delta = world.clampTravel(from.x, from.y, aimAngle, Math.max(minTravel, dashLength(world, from, aimAngle, rt)));
+    const delta = world.clampTravel(from.x, from.y, aimAngle, Math.max(minTravel, options.steered ? rt.distance : dashLength(world, from, aimAngle, rt)));
     const travel = skill.stats.castTime * rt.dashRatio;
     ctx.dashPath = { from, delta, travel };
     for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onDashStart?.(ctx, b.params);

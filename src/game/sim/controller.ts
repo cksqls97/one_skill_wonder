@@ -1,7 +1,7 @@
 import { KILL_RESET } from '../../core/combat/behaviors';
 import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
-import type { SkillChargeMechanic, SkillDef, SkillMechanicDef } from '../../core/data/types';
+import type { BehaviorType, SkillChargeMechanic, SkillDef, SkillMechanicDef } from '../../core/data/types';
 import type { SkillResult } from '../../core/modifiers/pipeline';
 import { executeCast, pickTargets, type CastContext } from './cast';
 import { executeUltimate, type UltimateTiming } from './ultimate';
@@ -19,7 +19,13 @@ export interface CastInput {
   held?: boolean;
   /** 이번 프레임에 새로 누름 (결정타) */
   fresh?: boolean;
+  /** 지금 누르고 있는 이동 방향 (조향 돌진: 그 형태 변화가 켜진 스킬은 조준 대신 이 방향으로) */
+  steer?: { x: number; y: number };
+  /** steer로 방향을 잡은 시전 (autoCast가 채움) */
+  steered?: boolean;
 }
+
+const STEER_DASH: BehaviorType = 'steer_dash';
 
 /**
  * 손 조작 화면 신호 (화면이 그림):
@@ -701,7 +707,7 @@ export class SkillController {
     const since = world.time - this.castLockUntil;
     this.castLockUntil = (since >= 0 && since < LOCK_CARRY ? this.castLockUntil : world.time) + lock;
     this.cooldownUntil.set(skillId, world.time + s.result.stats.cooldown);
-    const ctx = executeCast(world, s.def, result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus });
+    const ctx = executeCast(world, s.def, result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus, steered: input.steered });
     this.currentCast = ctx;
     if (mechanic?.type === 'reversal' && ctx.dashPath) {
       // 반전 베기: 돌진이 대상(관통 난무 대상, 없으면 돌진 시작 때 가장 가까운 적)을 지나는 시각
@@ -749,9 +755,20 @@ export class SkillController {
         return loss + delay * hRate;
       }, 0);
       if (delayLoss > (dpc[id] ?? 0)) return;
+      // 조향 돌진: 방향키를 누르고 있으면 그 방향으로
+      const steer = input.steer && (input.steer.x !== 0 || input.steer.y !== 0) && this.steers(id) ? input.steer : undefined;
+      if (steer) {
+        this.tryCast(world, id, Math.atan2(steer.y, steer.x), { ...input, steered: true });
+        return;
+      }
       this.tryCast(world, id, aim, input);
       return;
     }
+  }
+
+  /** 그 스킬이 지금 조향 돌진(방향키로 방향을 잡는 형태)인지 */
+  steers(skillId: string): boolean {
+    return this.skills.get(skillId)?.result.behaviors.some((b) => b.type === STEER_DASH) ?? false;
   }
 
   /** 장착 무기 방향에 맞는 자동 조준 방식 (무기가 없으면 undefined) */
