@@ -140,6 +140,8 @@ interface EnemyView {
   hitAt?: number;
   hitAngle?: number;
   hitFxAt?: number;
+  /** 마지막으로 맞은 시전 (타격음 중복 방지) */
+  sfxCast?: number;
   /** 마지막으로 번쩍·멈춘 시각(ms) (연사할 때 계속 하얗게 보이지 않게) */
   flashAt?: number;
   /** 피격 흰빛 덮개 (적 그림과 같은 프레임을 흰색으로) */
@@ -1426,7 +1428,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   /** 적이 맞음: 순간 정지·번쩍임·밀림 시작, 같은 적에는 fxEveryMs마다 타격 이펙트 (크기는 피해 ÷ 전투력) */
-  private onEnemyHit(enemyId: number, amount: number, x: number, y: number): void {
+  private onEnemyHit(enemyId: number, amount: number, x: number, y: number, source: string, castId: number | undefined): void {
     const e = this.world.enemies.find((x2) => x2.id === enemyId);
     const v = e && this.enemies.get(enemyId);
     if (!e || !v) return;
@@ -1436,7 +1438,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const ref = this.controller.evaluation?.combatPower ?? 0;
     v.hitAt = now;
     v.hitAngle = Math.atan2(e.y - p.y, e.x - p.x);
-    playSfx(this, 'hit');
+    // 타격음: 한 시전이 한 적에게 내는 소리는 본 타격('hit')만, 뒤따르는 부가 타격(추가 적중·연발·표식 등)은 그 적의 첫 피해일 때만
+    if (source === 'hit' || source === 'ultimate' || castId === undefined || v.sfxCast !== castId) playSfx(this, 'hit');
+    v.sfxCast = castId;
     // 번쩍·멈춤: 같은 적은 flashEveryMs마다, 보스·정예는 큰 한 방만
     const heavy = e.kind === 'boss' || !!e.elite;
     const ec = V.eyeComfort;
@@ -2645,7 +2649,7 @@ export class ExpeditionScene extends Phaser.Scene {
       }
       // 캐릭터가 바라볼 방향용 (궁극기 제외, 숫자 표시 수 제한과 상관없이 모두)
       if (d.source !== 'ultimate') this.recentHits.set(d.enemyId, d.time);
-      this.onEnemyHit(d.enemyId, d.amount, d.x, d.y);
+      this.onEnemyHit(d.enemyId, d.amount, d.x, d.y, d.source, d.meta?.rootCastId ?? d.meta?.castId);
       // 합계는 시전 1회 기준 (잔상·잔영 재시전도 원래 시전으로, 궁극기는 한 번의 모든 피해)
       this.addToTotal(d.meta?.rootCastId ?? d.meta?.castId, d.meta?.skillId, d.enemyId, d.amount, d.x, d.y, !!d.bonus, d.source === 'ultimate');
       if (this.activeDamageTexts >= MAX_DAMAGE_TEXTS) continue;
