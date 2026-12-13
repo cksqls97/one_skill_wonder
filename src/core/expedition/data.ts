@@ -261,6 +261,10 @@ export interface FinalGateDef {
   damage: number;
   /** 잡아야(최고 깊이 > after) 업로드할 수 있음 */
   upload?: boolean;
+  /** 계정 해금 보스: 업로드한 펌웨어가 requireGraduated개 이상이고 계정이 unlock을 아직 얻지 못한 동안 나옴 (스킬 기록과 무관). 잡으면 unlock을 얻음 */
+  requireGraduated?: number;
+  unlock?: string;
+  unlockName?: string;
 }
 
 export interface ExpeditionFile {

@@ -45,6 +45,8 @@ export interface ExpeditionState {
   /** 계승 (영구, 출정을 시작할 때 정해짐): 가진 정수(졸업한 스킬 ID, 화면: 펌웨어), 계정 배수 */
   essences?: string[];
   accountMult?: number;
+  /** 계정 해금: 출정을 시작할 때 가진 것 + 이번 출정에서 얻은 것 (로그아웃할 때 계정에 기록) */
+  unlocks?: string[];
   /** 융합: 혼종 칸·이중 칸에 끼운 펌웨어와 버전 (출정을 시작할 때 영구 진행에서 정해짐, 융합 체험 훈련장은 직접) */
   fusion?: FusionLoadout;
 }
@@ -144,6 +146,8 @@ export function fusionModifiers(file: ExpeditionFile, mainSkillId: string, loado
 export interface Legacy {
   essences: string[];
   accountMult: number;
+  /** 계정 해금 (커널 게이트 등) */
+  unlocks?: string[];
   fusion?: FusionLoadout;
 }
 
@@ -331,6 +335,23 @@ export function finalGate(file: ExpeditionFile, depth: number): FinalGateDef | u
   return file.gate.finals?.find((x) => x.after === depth);
 }
 
+/**
+ * 그 깊이의 관문 보스를 잡은 뒤 최종 방화벽이 이어 나오는지. 스킬 최종 방화벽은 그 스킬이 아직 넘지 못했을 때(recordDepth = 지난 출정까지 최고 깊이),
+ * 계정 해금 보스(unlock)는 펌웨어가 requireGraduated개 이상이고 계정이 그 해금을 아직 얻지 못했을 때
+ */
+export function finalGateDue(file: ExpeditionFile, depth: number, recordDepth: number, state: Pick<ExpeditionState, 'essences' | 'unlocks'>): FinalGateDef | undefined {
+  const fg = finalGate(file, depth);
+  if (!fg) return undefined;
+  if (fg.unlock) return (state.essences?.length ?? 0) >= (fg.requireGraduated ?? 0) && !(state.unlocks ?? []).includes(fg.unlock) ? fg : undefined;
+  return recordDepth <= depth ? fg : undefined;
+}
+
+/** 최종 방화벽을 잡은 뒤의 출정 상태 (계정 해금 보스면 해금이 붙음) */
+export function withFinalCleared(file: ExpeditionFile, state: ExpeditionState, depth: number): ExpeditionState {
+  const u = finalGate(file, depth)?.unlock;
+  return u && !(state.unlocks ?? []).includes(u) ? { ...state, unlocks: [...(state.unlocks ?? []), u] } : state;
+}
+
 /** 업로드에 필요한 최고 깊이: 계승 깊이와 업로드를 막는 최종 방화벽 너머 중 깊은 쪽 */
 export function graduateDepth(file: ExpeditionFile): number {
   return Math.max(file.inheritance.depth, ...(file.gate.finals ?? []).filter((x) => x.upload).map((x) => x.after + 1));
@@ -471,7 +492,7 @@ export function newExpedition(file: ExpeditionFile, skillId: string, tree: TreeL
     if (n.startDepthRatio) depth = Math.max(depth, checkpointDepth(file, Math.floor(bestDepth * n.startDepthRatio) + 1));
   }
   // 출정은 잡몹 구간(소탕 형태)에서 시작 (관문 깊이에서 시작하지 않음: 지름길은 관문 다음 깊이)
-  return { skillId, dir: 'b', counts: {}, ki, depth, kills: 0, maxDepth: depth, time: 0, ...(legacy && legacy.essences.length ? { essences: [...legacy.essences], accountMult: legacy.accountMult } : {}), ...(legacy?.fusion ? { fusion: legacy.fusion } : {}) };
+  return { skillId, dir: 'b', counts: {}, ki, depth, kills: 0, maxDepth: depth, time: 0, ...(legacy && legacy.essences.length ? { essences: [...legacy.essences], accountMult: legacy.accountMult } : {}), ...(legacy?.fusion ? { fusion: legacy.fusion } : {}), ...(legacy?.unlocks?.length ? { unlocks: [...legacy.unlocks] } : {}) };
 }
 
 // ── 수정자와 평가 ──

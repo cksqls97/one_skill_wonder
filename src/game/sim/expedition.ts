@@ -21,6 +21,8 @@ import {
   gateAttackRate,
   bossCore,
   finalGate,
+  finalGateDue,
+  withFinalCleared,
   gateFightSeconds,
   isGateDepth,
   kiPerKill,
@@ -61,9 +63,9 @@ export type ExpeditionEvent =
   /** 축척 단계가 바뀜 (카메라·판정 범위) */
   | { type: 'scale'; scale: ScaleDef }
   /** 관문 보스 등장 */
-  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean }
+  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean; unlock?: string }
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
-  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean }
+  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean; unlock?: string }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
   | { type: 'gatePhase'; depth: number; index: number; name: string; lock: number }
   /** 관문 실패 (앞 깊이에서 기를 모아 다시 도전) */
@@ -266,7 +268,7 @@ export class Expedition {
     this.gateReady = null;
     return [
       { type: 'mode', dir: 'a' },
-      { type: 'gateStart', depth, boss, timeLimit, ...(fin ? { final: true } : {}) },
+      { type: 'gateStart', depth, boss, timeLimit, ...(fin ? { final: true } : {}), ...(fin?.unlock ? { unlock: fin.unlock } : {}) },
     ];
   }
 
@@ -383,13 +385,15 @@ export class Expedition {
         // 보스 처치 회복: 잃은 체력의 일부
         world.healMissing(this.file.gate.clearHeal ?? 0);
         this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (this.state.bossSoul ?? 0) + core };
-        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}) });
+        const unlock = wasFinal ? finalGate(this.file, this.gate.depth)?.unlock : undefined;
+        if (wasFinal) this.state = withFinalCleared(this.file, this.state, this.gate.depth);
+        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}), ...(unlock ? { unlock } : {}) });
         events.push(...this.endGateMode());
         // 최종 방화벽: 아직 넘은 적 없는 스킬이면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
         const gateDepth = this.gate.depth;
         this.gate = null;
         if (wasFinal) this.finalPending = null;
-        else if (this.recordDepth <= gateDepth && finalGate(this.file, gateDepth)) {
+        else if (finalGateDue(this.file, gateDepth, this.recordDepth, this.state)) {
           this.finalPending = gateDepth;
           events.push(...this.startGate(world));
           return events;
@@ -412,7 +416,7 @@ export class Expedition {
       if (this.gate.groggyUntil !== undefined && world.time >= this.gate.groggyUntil) this.endGroggy(boss);
       // 체력 단계: 넘은 단계마다 빨라지고 커지고 공격이 잦아짐 (단계 전용 공격이 열림)
       const phases = gatePhases(this.file, this.gate.depth, !!this.gate.final);
-      while (this.gate.phase < phases.length && boss.hp / boss.maxHp <= phases[this.gate.phase]!.at) {
+      while (this.gate.phase < phases.length && boss.hp <= phases[this.gate.phase]!.at * boss.maxHp * (1 + 1e-9)) {
         const ph = phases[this.gate.phase]!;
         boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1);
         boss.sizeScale = this.gate.baseSize * ph.sizeScale;

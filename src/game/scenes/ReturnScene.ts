@@ -552,7 +552,10 @@ export class ReturnScene extends Phaser.Scene {
     const legacy = legacyOf(file, s);
     const g = this.gfx();
     g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, y, x + w - PAD, y);
-    this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}`, c.gold, V.hub.fontSize, true);
+    // 커널 게이트 (펌웨어를 다 모은 뒤의 문): 해금 전에는 어디서 만나는지, 해금 뒤에는 표시
+    const kernel = (file.gate.finals ?? []).find((x) => x.unlock);
+    const kernelNote = !kernel || legacy.essences.length < (kernel.requireGraduated ?? 0) ? '' : s.unlocks.includes(kernel.unlock!) ? `  ·  ${kernel.unlockName ?? kernel.unlock} 해금됨 (준비 중)` : `  ·  깊이 ${kernel.after}: ${kernel.name}`;
+    this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}${kernelNote}`, c.gold, V.hub.fontSize, true);
     this.text(x + w - PAD, y + 5, `모든 피해 ×${+legacy.accountMult.toFixed(2)}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
     const name = this.gameData.skills.get(s.current)?.name ?? s.current;
     const block = graduateBlock(file, s, s.current);

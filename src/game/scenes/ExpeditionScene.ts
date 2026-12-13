@@ -8,7 +8,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -806,7 +806,9 @@ export class ExpeditionScene extends Phaser.Scene {
         playSfx(this, 'gate_start');
         this.gateBossId = ex.gate?.bossId ?? null;
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
-        if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
+        const stage = ev.unlock ? (finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock) : '';
+        if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
+        else if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
         else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
@@ -821,7 +823,8 @@ export class ExpeditionScene extends Phaser.Scene {
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) playSfx(this, 'gate_clear');
         if (!ev.auto) this.startBossDeath();
-        if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
+        if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 다음 단계는 준비 중 · 데이터 +${this.num(ev.ki)}`);
+        else if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
         else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
         else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));

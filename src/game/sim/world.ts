@@ -1431,6 +1431,8 @@ export class World {
     if (enemy.hpFloor !== undefined) amount = Math.min(amount, Math.max(0, enemy.hp - enemy.hpFloor));
     if (amount <= 0) return;
     enemy.hp -= amount;
+    // 잠긴 값에 닿았으면 정확히 그 값으로 (소수점 오차로 경계 바로 위에 멈춰 다음 단계로 못 넘어가는 것을 막음)
+    if (enemy.hpFloor !== undefined && enemy.hp - enemy.hpFloor < enemy.maxHp * 1e-9) enemy.hp = enemy.hpFloor;
     this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount, source, meta, ...(emphasis ? { emphasis } : {}), ...(bonus ? { bonus } : {}) });
     this.damageLog.push({ time: this.time, amount, boss: enemy.kind === 'boss' });
     if (enemy.hp <= 0) {

@@ -562,7 +562,7 @@ describe('계승 (졸업·정수·계정 배수)', () => {
     expect(g.graduated).toEqual([id]);
     expect(graduateBlock(f, g, id)).toBe('done');
     expect(graduate(f, g, id)).toBeNull();
-    expect(legacyOf(f, g)).toEqual({ essences: [id], accountMult: inh.accountMult, fusion: { slots: [{ partner: id, version: 1 }], double: null } });
+    expect(legacyOf(f, g)).toEqual({ essences: [id], accountMult: inh.accountMult, fusion: { slots: [{ partner: id, version: 1 }], double: null }, unlocks: [] });
     // 저장을 다시 읽어도 남음 (모르는 스킬은 버림)
     expect(sanitizeMeta({ ...g, graduated: [id, 'skill_unknown', id] }, f, f.mainSkills).graduated).toEqual([id]);
   });

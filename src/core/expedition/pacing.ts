@@ -19,7 +19,8 @@ import {
   gateFightSeconds,
   isGateDepth,
   bossCore,
-  finalGate,
+  finalGateDue,
+  withFinalCleared,
   kiPerKill,
   eliteKiFactor,
   milestonesReached,
@@ -260,10 +261,11 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
         split.gate += fight;
         const core = bossCore(file, state.depth, finalPending) * (finalPending ? 1 - finalPaid : 1);
         if (finalPending) finalPaid = 0;
+        if (finalPending) state = withFinalCleared(file, state, state.depth);
         state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (state.bossSoul ?? 0) + core };
         moments.push({ t: state.time, kind: 'gate', label: `${finalPending ? '최종 방화벽' : `방화벽 ${state.depth}`}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
         // 최종 방화벽: 아직 넘은 적 없으면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
-        if (!finalPending && bestAtStart <= state.depth && finalGate(file, state.depth)) {
+        if (!finalPending && finalGateDue(file, state.depth, bestAtStart, state)) {
           finalPending = true;
           continue;
         }

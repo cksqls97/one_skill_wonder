@@ -10,7 +10,7 @@ import { curveValue, exclusiveGroup, formStep, bossSoulFor, fusionVersion, gradu
 
 /** 3 (2026-12-08): 계승 graduated 추가. 4 (같은 날): 혼종 칸 fusionSlots·이중 칸 fusionDouble */
 /** 5 (2026-12-13): 도전 출정 challengesDone·challenge */
-export const META_VERSION = 5;
+export const META_VERSION = 6;
 
 export interface SkillProgress {
   /** 쓸 수 있는 검혼 */
@@ -66,6 +66,8 @@ export interface MetaState {
   challengesDone: string[];
   /** 다음 출정에 걸 도전 (없으면 보통 출정) */
   challenge: string | null;
+  /** 계정 해금 (버전 6: 커널 게이트를 잡으면 stage2). 다음 단계의 문 */
+  unlocks: string[];
   lastRun: RunSummary | null;
 }
 
@@ -74,7 +76,7 @@ export function emptySkillProgress(): SkillProgress {
 }
 
 export function newMeta(file: ExpeditionFile): MetaState {
-  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, challengesDone: [], challenge: null, lastRun: null };
+  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, challengesDone: [], challenge: null, unlocks: [], lastRun: null };
 }
 
 /** 펌웨어 n개일 때 혼종 칸 수 (업로드 판 마일스톤) */
@@ -98,7 +100,7 @@ export function fusionLoadoutOf(file: ExpeditionFile, meta: MetaState): FusionLo
 
 /** 계승으로 얻은 것: 정수(졸업한 스킬), 계정 배수(졸업마다 accountMult), 끼운 혼종 */
 export function legacyOf(file: ExpeditionFile, meta: MetaState): Legacy {
-  return { essences: [...meta.graduated], accountMult: Math.pow(file.inheritance.accountMult, meta.graduated.length), fusion: fusionLoadoutOf(file, meta) };
+  return { essences: [...meta.graduated], accountMult: Math.pow(file.inheritance.accountMult, meta.graduated.length), fusion: fusionLoadoutOf(file, meta), unlocks: [...meta.unlocks] };
 }
 
 /** 칸 수에 맞춰 혼종 칸을 정리: 업로드한 펌웨어만, 겹치지 않게, 칸 수만큼 (빈 칸 null) */
@@ -292,6 +294,9 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     runs: p.runs + 1,
   });
   next = unlockAutomation(next, autos, file);
+  // 계정 해금 (커널 게이트): 이번 출정에서 얻은 것을 기록
+  const gained = (state.unlocks ?? []).filter((u) => !next.unlocks.includes(u));
+  if (gained.length) next = { ...next, unlocks: [...next.unlocks, ...gained] };
   // 도전 출정: 목표 깊이에 닿았으면 달성 (계정 전체, 한 번). 달성하면 다음 출정은 보통 출정으로
   const ch = challengeId ? file.challenges.list.find((c) => c.id === challengeId) : undefined;
   if (ch) {
@@ -346,5 +351,7 @@ export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: strin
   const challengeIds = file.challenges.list.map((c) => c.id);
   const challengesDone = Array.isArray(r.challengesDone) ? [...new Set(r.challengesDone.filter((x): x is string => typeof x === 'string' && challengeIds.includes(x)))] : [];
   const challenge = typeof r.challenge === 'string' && challengeIds.includes(r.challenge) && !challengesDone.includes(r.challenge) && graduated.length >= file.challenges.unlockGraduated ? r.challenge : null;
-  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, challengesDone, challenge, lastRun: null });
+  const unlockIds = (file.gate.finals ?? []).map((x) => x.unlock).filter((x): x is string => !!x);
+  const unlocks = Array.isArray(r.unlocks) ? [...new Set(r.unlocks.filter((x): x is string => typeof x === 'string' && unlockIds.includes(x)))] : [];
+  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, challengesDone, challenge, unlocks, lastRun: null });
 }

@@ -306,6 +306,35 @@
         {"id": "root_flank_cut", "name": "교차 절단", "shape": "line", "anchor": "player", "trigger": 440, "windup": 0.7, "damage": 20, "cooldown": 1, "length": 520, "width": 40, "centered": true, "spokes": 2, "spokeOffsetDeg": 45, "followOnly": true}
       ]
     },
+    "kernel_cerberus": {
+      "_comment": "커널 게이트 (2026-12-14 사용자 결정: 펌웨어 7개를 모두 모은 뒤 다음 2단계를 여는 보스). 4단계: 모방(검기·발도·부유검) → 흡수(회오리·천공) → 분기(섬광) → 커널 패닉. 기믹 = 궤도: 단계마다 5초 남는 회전 절단선이 도는 동안 다음 패턴이 겹침. 그림은 새로 만들 때까지 아이기스 시트를 씀",
+      "name": "케르베로스", "sprite": "enemy_root_aegis", "attackSheet": "enemy_root_aegis_attack", "boss": true, "size": 1.2,
+      "attacks": [
+        {"id": "kern_boot", "name": "커널 부팅", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 1.9, "damage": 34, "cooldown": 3, "holes": 2, "holeRadius": 55, "knockdown": 1.2, "followUp": "kern_sweep", "opener": 0},
+        {"id": "kern_sweep", "name": "부팅 스윕", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 0.9, "damage": 26, "cooldown": 1, "length": 700, "width": 60, "followOnly": true},
+        {"id": "kern_wave", "name": "모방 · 검기 교차", "shape": "line", "anchor": "player", "trigger": 420, "windup": 0.9, "damage": 20, "cooldown": 3.0, "length": 520, "width": 34, "centered": true, "spokes": 4, "spokeOffsetDeg": 22.5, "repeat": 2, "phases": [0]},
+        {"id": "kern_iaido", "name": "모방 · 발도 관통", "shape": "line", "anchor": "self", "trigger": 420, "windup": 0.9, "damage": 22, "cooldown": 3.0, "length": 360, "width": 50, "lunge": true, "phases": [0]},
+        {"id": "kern_orbit0", "name": "모방 · 부유검 궤도", "shape": "line", "anchor": "self", "trigger": 420, "windup": 1.0, "damage": 16, "cooldown": 3.0, "length": 380, "width": 26, "spokes": 2, "spokeOffsetDeg": 0, "persist": 5, "rotateDeg": 40, "hazardDamage": 10, "hazardInterval": 1, "phases": [0]},
+        {"id": "kern_vortex", "name": "흡수 소용돌이", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 1.2, "damage": 8, "cooldown": 3, "radius": 190, "pull": 90, "followUp": "kern_crush", "opener": 1},
+        {"id": "kern_crush", "name": "압축 붕괴", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 0.85, "damage": 34, "cooldown": 1, "radius": 95, "knockdown": 1.2, "followOnly": true},
+        {"id": "kern_ripple", "name": "모방 · 회오리 파동", "shape": "ring", "anchor": "self", "trigger": 380, "windup": 0.9, "damage": 14, "cooldown": 3.0, "radius": 40, "inner": 22, "repeat": 3, "persist": 1.4, "expand": 230, "hazardDamage": 14, "hazardInterval": 1, "phases": [1]},
+        {"id": "kern_rain", "name": "모방 · 천공 폭우", "shape": "circle", "anchor": "player", "trigger": 440, "windup": 0.9, "damage": 13, "cooldown": 3.0, "radius": 38, "volley": {"count": 10, "pattern": "random", "spread": 170, "interval": 0.08}, "phases": [1]},
+        {"id": "kern_orbit1", "name": "삼중 궤도", "shape": "line", "anchor": "self", "trigger": 420, "windup": 1.0, "damage": 16, "cooldown": 3.0, "length": 380, "width": 26, "spokes": 3, "spokeOffsetDeg": 30, "persist": 5, "rotateDeg": 45, "hazardDamage": 10, "hazardInterval": 1, "phases": [1]},
+        {"id": "kern_fork", "name": "프로세스 분기", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 1.9, "damage": 36, "cooldown": 3, "holes": 1, "holeRadius": 58, "knockdown": 1.2, "followUp": "kern_octa", "opener": 2},
+        {"id": "kern_octa", "name": "팔방 분기선", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 1.1, "damage": 30, "cooldown": 1, "length": 480, "width": 34, "spokes": 8, "spokeOffsetDeg": 22.5, "followOnly": true},
+        {"id": "kern_flank", "name": "모방 · 섬광 배후", "shape": "cone", "anchor": "self", "trigger": 420, "windup": 0.7, "damage": 24, "cooldown": 2.8, "radius": 130, "angleDeg": 140, "blink": "behind", "blinkDistance": 70, "phases": [2]},
+        {"id": "kern_trace", "name": "스레드 추적", "shape": "circle", "anchor": "player", "trigger": 420, "windup": 0.8, "damage": 15, "cooldown": 2.8, "radius": 46, "track": 0.55, "repeat": 4, "phases": [2]},
+        {"id": "kern_lattice", "name": "메모리 격자", "shape": "circle", "anchor": "player", "trigger": 500, "windup": 1.0, "damage": 14, "cooldown": 2.8, "radius": 30, "volley": {"count": 0, "pattern": "checker", "spacing": 70, "size": 2, "interval": 0.7}, "phases": [2]},
+        {"id": "kern_orbit2", "name": "사중 궤도", "shape": "line", "anchor": "self", "trigger": 420, "windup": 1.0, "damage": 16, "cooldown": 2.8, "length": 380, "width": 26, "spokes": 4, "spokeOffsetDeg": 45, "persist": 5, "rotateDeg": 50, "hazardDamage": 10, "hazardInterval": 1, "phases": [2]},
+        {"id": "kern_panic", "name": "커널 패닉", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 2.0, "damage": 40, "cooldown": 3, "holes": 1, "holeRadius": 55, "knockdown": 1.5, "followUp": "kern_panic2", "opener": 3},
+        {"id": "kern_panic2", "name": "패닉 연쇄", "shape": "line", "anchor": "player", "trigger": 9999, "windup": 0.85, "damage": 22, "cooldown": 1, "length": 540, "width": 34, "centered": true, "spokes": 4, "spokeOffsetDeg": 22.5, "repeat": 3, "followOnly": true},
+        {"id": "kern_nova", "name": "과부하 방출", "shape": "ring", "anchor": "self", "trigger": 400, "windup": 0.9, "damage": 16, "cooldown": 2.6, "radius": 40, "inner": 22, "repeat": 2, "persist": 1.6, "expand": 260, "hazardDamage": 14, "hazardInterval": 1, "phases": [3]},
+        {"id": "kern_hunt", "name": "집요한 스레드", "shape": "circle", "anchor": "player", "trigger": 440, "windup": 0.8, "damage": 15, "cooldown": 2.6, "radius": 46, "track": 0.55, "repeat": 5, "phases": [3]},
+        {"id": "kern_orbit3", "name": "절단 궤도", "shape": "line", "anchor": "self", "trigger": 400, "windup": 1.0, "damage": 16, "cooldown": 2.6, "length": 640, "width": 30, "centered": true, "spokes": 2, "spokeOffsetDeg": 0, "persist": 5, "rotateDeg": 65, "hazardDamage": 10, "hazardInterval": 1, "phases": [3]},
+        {"id": "kern_flank2", "name": "배후 재분기", "shape": "cone", "anchor": "self", "trigger": 440, "windup": 0.7, "damage": 24, "cooldown": 2.6, "radius": 130, "angleDeg": 140, "blink": "behind", "blinkDistance": 70, "followUp": "kern_cut", "phases": [3]},
+        {"id": "kern_cut", "name": "교차 절단", "shape": "line", "anchor": "player", "trigger": 440, "windup": 0.7, "damage": 20, "cooldown": 1, "length": 520, "width": 40, "centered": true, "spokes": 2, "spokeOffsetDeg": 45, "followOnly": true}
+      ]
+    },
     "firewall_node": {
       "name": "감시 노드",
       "sprite": "enemy_firewall_node",

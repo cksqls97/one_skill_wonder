@@ -4,7 +4,7 @@ import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import type { ExpeditionFile, LaddersFile, LineDef } from '../../core/expedition/data';
-import { bossSoulFor, buyBlock, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, repeatFactor, skillLine, soulForDive, stepDef, stepUnlocked, trophySeconds, type Dir } from '../../core/expedition/state';
+import { bossSoulFor, buyBlock, finalGate, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, repeatFactor, skillLine, soulForDive, stepDef, stepUnlocked, trophySeconds, type Dir } from '../../core/expedition/state';
 import { describeModifier } from '../../core/modifiers/describe';
 import type { Expedition } from '../sim/expedition';
 import { skillIcon, visualsConfig as V } from './visuals';
@@ -570,7 +570,7 @@ export class ExpeditionHud {
       const trophyLeft = trophy ? trophyAt - (total - left) : 0;
       const surge = (ex.state.gateSurge ?? 1) - 1;
       const extra = trophy ? (trophyLeft > 0 ? `   · 전리품까지 ${trophyLeft.toFixed(1)}초` : '   · 전리품 놓침') : surge > 0 ? `   · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
-      this.gateLabel.set(`${ex.gate.final ? '최종 방화벽' : `방화벽 ${ex.gate.depth}`} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
+      this.gateLabel.set(`${ex.gate.final ? (finalGate(ex.file, ex.gate.depth)?.unlock ? '커널 게이트' : '최종 방화벽') : `방화벽 ${ex.gate.depth}`} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
       const bw = L.gate.barW;
       this.g.fillStyle(0x05060c, 0.75).fillRect(cx - bw / 2, gy + 13, bw, L.gate.barH);
       this.g.fillStyle(hex(urgent ? c.bad : c.gate), 0.95).fillRect(cx - bw / 2, gy + 13, bw * Math.max(0, left / total), L.gate.barH);

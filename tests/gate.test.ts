@@ -1,3 +1,5 @@
+import { finalGateDue, newExpedition } from '../src/core/expedition/state';
+import { finishExpedition, legacyOf, newMeta, sanitizeMeta } from '../src/core/meta/meta';
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
@@ -135,7 +137,9 @@ describe('출정 관문 보스', () => {
         if (a.followUp) expect(attacks.some((b) => b.id === a.followUp), a.id).toBe(true);
         if (a.summon) expect(enemyTypes[a.summon.type], a.id).toBeDefined();
       }
-      expect(attacks.some((a) => a.summon)).toBe(true);
+      // 기믹: 아이기스는 감시 노드 전개, 커널 게이트는 모든 단계에 오래 남는 궤도(다음 패턴과 겹침)
+      if (!fg.unlock) expect(attacks.some((a) => a.summon)).toBe(true);
+      else for (let p = 0; p < stages; p++) expect(attacks.some((a) => attackInPhase(a, p) && (a.persist ?? 0) > a.cooldown), `${fg.name} ${p}단계 궤도`).toBe(true);
     }
   });
 
@@ -373,5 +377,53 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(worst).toBeLessThan(rp.cornerSeconds + rp.seconds + 1.5);
     // 12초 동안 재배치만으로도 꽤 움직임 (수동적으로 서 있지 않음)
     expect(moved).toBeGreaterThan(400);
+  });
+  it('커널 게이트: 펌웨어를 다 모으고 아직 해금하지 못한 계정에만, 어느 스킬로든 그 깊이 보스 뒤에 이어 나오고, 잡으면 해금이 붙어 로그아웃할 때 계정에 기록', () => {
+    const fg = f.gate.finals!.find((x) => x.unlock)!;
+    const all = f.mainSkills.slice(0, fg.requireGraduated!);
+    // 나오는 조건
+    expect(finalGateDue(f, fg.after, 0, { essences: all.slice(1) })).toBeUndefined();
+    expect(finalGateDue(f, fg.after, 999, { essences: all })).toBe(fg);
+    expect(finalGateDue(f, fg.after, 0, { essences: all, unlocks: [fg.unlock!] })).toBeUndefined();
+    // 스킬 최종 방화벽은 예전대로 그 스킬 기록으로
+    const up = f.gate.finals!.find((x) => x.upload)!;
+    expect(finalGateDue(f, up.after, up.after, {})).toBe(up);
+    expect(finalGateDue(f, up.after, up.after + 1, {})).toBeUndefined();
+    // 실제 판정: 그 깊이 보스를 잡으면 이어 나오고, 잡으면 해금
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, 999, () => 0.5, { essences: all, accountMult: 1 });
+    ex.start(world);
+    ex.jumpTo(world, fg.after);
+    // 가만히 서서 맞아 쓰러지면 방화벽이 끊기므로 적 공격을 끔
+    world.threats = false;
+    const kill = () => {
+      for (let i = 0; i < 4000 && ex.gate; i++) {
+        const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+        const id = boss.id;
+        boss.invulnUntil = 0;
+        world.dealDamage(boss, boss.maxHp, 'test');
+        const evs = ex.update(world, DT);
+        world.update(DT, { moveX: 0, moveY: 0 });
+        const clear = evs.find((e) => e.type === 'gateClear');
+        if (clear) return { clear, id };
+      }
+      throw new Error('보스를 잡지 못함');
+    };
+    const first = kill();
+    expect(first.clear).not.toHaveProperty('final');
+    expect(ex.gate?.final).toBe(true);
+    expect(world.enemies.find((e) => e.id === ex.gate!.bossId)!.type).toBe(fg.boss.sprite);
+    expect(ex.state.depth).toBe(fg.after);
+    const second = kill();
+    expect(second.clear).toMatchObject({ final: true, unlock: fg.unlock });
+    expect(ex.state.unlocks).toEqual([fg.unlock]);
+    expect(ex.state.depth).toBe(fg.after + 1);
+    // 로그아웃: 계정에 기록, 다음 출정에는 나오지 않음
+    const meta0 = { ...newMeta(f), graduated: all };
+    const meta1 = finishExpedition(f, meta0, ex.state).meta;
+    expect(meta1.unlocks).toEqual([fg.unlock]);
+    expect(finalGateDue(f, fg.after, 0, newExpedition(f, f.mainSkills[1]!, {}, 0, legacyOf(f, meta1)))).toBeUndefined();
+    expect(sanitizeMeta(JSON.parse(JSON.stringify(meta1)), f, f.mainSkills).unlocks).toEqual([fg.unlock]);
+    expect(sanitizeMeta({ ...meta1, unlocks: ['nope'] }, f, f.mainSkills).unlocks).toEqual([]);
   });
 });
