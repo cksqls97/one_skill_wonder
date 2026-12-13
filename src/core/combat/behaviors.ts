@@ -125,6 +125,24 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
     },
   },
   gale: { name: '칼바람 유도', params: MULTI_PARAMS, apply: multiTargets },
+  maelstrom: {
+    name: '흡인 회오리',
+    params: {
+      perEnemy: '회오리 안에 모인 다른 적 하나마다 타격 피해 증가 (합)',
+      cap: '피해 증가로 세는 최대 적 수',
+      pullRadius: '타격마다 이 거리 안의 잡몹을 끌어옴 (px, 보스·정예 제외)',
+      distance: '끌어와 모으는 거리 (px)',
+      duration: '끌려오는 시간 (초)',
+      hold: '끌려온 뒤 가까이 머무는 시간 (초)',
+      packRadius: '모인 적으로 세는 거리 (px, 범위 배율 적용)',
+    },
+    apply(acc, p) {
+      // 상황의 다른 적이 모두 회오리 안에 모였다고 봄 (sim은 끌어와 모은 뒤 실제로 센 수)
+      const m = 1 + (p.perEnemy ?? 0) * Math.min(Math.round(p.cap ?? 0), Math.max(0, acc.targets - 1));
+      acc.targetsPerHit *= m;
+      acc.primaryPerHit *= m;
+    },
+  },
   scatter: { name: '산개 연격', params: MULTI_PARAMS, apply: multiTargets },
   swarm: { name: '비검 산개', params: MULTI_PARAMS, apply: multiTargets },
   sweep: { name: '검풍', params: MULTI_PARAMS, apply: multiTargets },
@@ -407,7 +425,21 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       targets: '이중 칸 혼종이 맞히는 적 수',
     },
   },
+  kill_reset: {
+    name: '처치 초기화',
+    params: {},
+    apply() {
+      // 시전 1회 피해는 그대로 (쿨타임만 바꿈, evaluate의 로테이션 계산이 봄)
+    },
+  },
 };
+
+/**
+ * 처치 초기화 (2026-12-09, 한 방형 발도·천공의 소탕 형태): 이 스킬의 피해로 적을 쓰러뜨리면 쿨타임이 바로 돌아옴.
+ * 시전 1회 피해는 바꾸지 않고, 평가(evaluate)가 적이 여럿인 상황의 로테이션에서 쿨타임을 없는 것으로 봄(매 시전이 처치한다고 가정).
+ * 한 방에 못 쓰러뜨리는 구간은 페이싱 시뮬레이션이 따로 섞음 (ScenarioResult.killReset)
+ */
+export const KILL_RESET: BehaviorType = 'kill_reset';
 
 /** 형태 변화 적용 순서 (고정) */
 // 맞히는 적 수(spin_chase, split, gale 등)와 추가 피해(focus_strike, rush, chain 등)를 먼저 정하고,
@@ -416,6 +448,7 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'spin_chase',
   'split',
   'gale',
+  'maelstrom',
   'scatter',
   'swarm',
   'sweep',
@@ -448,4 +481,5 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'fusion_basic',
   // 이중 융합은 다른 혼종 뒤 (그 시전의 혼종 피해에서 발동)
   'fusion_chain',
+  'kill_reset',
 ];

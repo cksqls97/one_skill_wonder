@@ -253,3 +253,41 @@ describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판
     expect(run(0.3)).toBeGreaterThan(0);
   });
 });
+
+describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 맞지 않고 넘기면 보스가 기절하고 더 아프게 맞음', () => {
+  const gr = f.gate.groggy;
+
+  it('지켜보는 공격(forceAttack watch): 맞으면 dodged false, 범위 밖이면 true', () => {
+    const burst = sandboxConfig.threat.specialAttacks[f.gate.phaseLock.attack]!;
+    for (const far of [false, true]) {
+      const { world, ex } = setup(f.gate.every);
+      const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+      // 보스 곁(맞는 자리) 또는 경기장 반대쪽 끝(범위 밖)
+      world.player.x = far ? (boss.x > A.width / 2 ? 20 : A.width - 20) : boss.x + boss.radius + world.player.radius + 2;
+      world.player.y = boss.y;
+      world.forceAttack(boss, burst, true);
+      let res: { dodged: boolean }[] = [];
+      for (let t = 0; t < burst.windup + 1 && res.length === 0; t += DT) {
+        world.update(DT, { moveX: 0, moveY: 0 });
+        res = world.drainAttackResults();
+      }
+      expect(res).toHaveLength(1);
+      expect(res[0]!.dodged).toBe(far);
+    }
+  });
+
+  it('예고를 피하는 자동 플레이: 첫 대표기 뒤 그로기 (기절 + 받는 피해 배수), seconds초 뒤 풀림', () => {
+    const { world, ex, c } = setup(f.gate.every);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    boss.hp = boss.maxHp = 1e15;
+    boss.hpFloor = undefined;
+    let at = -1;
+    for (let t = 0; t < 12 && at < 0; t += DT) if (step(world, ex, c).some((e) => e.type === 'groggy')) at = world.time;
+    expect(at).toBeGreaterThan(0);
+    expect(boss.damageTaken).toBe(gr.damageTaken);
+    expect(boss.stunnedUntil!).toBeGreaterThan(world.time);
+    for (let t = 0; t < gr.seconds + 0.2; t += DT) step(world, ex, c);
+    expect(boss.damageTaken).toBe(1);
+    expect(boss.stunnedUntil!).toBeLessThanOrEqual(world.time);
+  });
+});

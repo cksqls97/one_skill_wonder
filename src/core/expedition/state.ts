@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
 import type { ModifierDef } from '../data/types';
 import type { ModifierSource, SourcedModifier } from '../modifiers/pipeline';
-import type { CurveDef, ExpeditionFile, FormStepDef, GateBossDef, LadderDef, LaddersFile, LineDef, ScaleDef } from './data';
+import type { CurveDef, ExpeditionFile, FormStepDef, GateBossDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
 
 /**
  * 출정 한 번의 상태와 규칙 (v2 층 0, Phaser 없음). 함수는 상태를 바꾸지 않고 새 상태를 돌려줍니다.
@@ -249,6 +249,16 @@ export function gateTimeLimit(file: ExpeditionFile, tree: TreeLevels): number {
   return file.gate.timeLimit + file.tree.reduce((a, n) => a + (n.gateSeconds ?? 0) * nodeLevel(tree, n.id), 0);
 }
 
+/** 무결성 최대치 (검혼 트리의 양자택일 노드가 늘리거나 줄임, 최소 1) */
+export function integrityMax(file: ExpeditionFile, tree: TreeLevels): number {
+  return Math.max(1, file.integrity.max + file.tree.reduce((a, n) => a + (n.integrity ?? 0) * nodeLevel(tree, n.id), 0));
+}
+
+/** 같은 양자택일 묶음의 노드들 (묶음이 없으면 빈 배열) */
+export function exclusiveGroup(file: ExpeditionFile, node: TreeNodeDef): TreeNodeDef[] {
+  return node.exclusive ? file.tree.filter((n) => n.exclusive === node.exclusive) : [];
+}
+
 /** 라인의 다음 구매 비용 (진화 라인은 검혼 트리의 진화 가속만큼 싸짐: ÷ (1 + Σ formDiscount × 레벨)) */
 export function costFor(file: ExpeditionFile, line: LineDef, n: number, tree: TreeLevels): number {
   if (!line.form) return lineCost(line, n);
@@ -355,9 +365,15 @@ export function gateBoss(file: ExpeditionFile, depth: number): GateBossDef {
 }
 
 /** 결투 전리품을 받는지 (결투형이고 관문을 제한 시간 × within 안에 잡음) */
-export function earnsTrophy(file: ExpeditionFile, dir: Dir | null, clearTime: number): boolean {
+export function earnsTrophy(file: ExpeditionFile, dir: Dir | null, clearTime: number, tree: TreeLevels = {}): boolean {
   const t = dir ? file.directions[dir].trophy : undefined;
-  return !!t && clearTime <= file.gate.timeLimit * t.within;
+  return !!t && clearTime <= trophySeconds(file, tree);
+}
+
+/** 결투 전리품 기준 시간: 기본 제한 시간 × (within + 검혼 트리의 trophyWithin 합) */
+export function trophySeconds(file: ExpeditionFile, tree: TreeLevels = {}): number {
+  const within = (file.directions.a.trophy?.within ?? 0) + file.tree.reduce((a, n) => a + (n.trophyWithin ?? 0) * nodeLevel(tree, n.id), 0);
+  return file.gate.timeLimit * Math.min(1, within);
 }
 
 /** 연속 처치의 기 배수 (소탕형만, 아니면 1) */
@@ -394,10 +410,11 @@ export function checkpointDepth(file: ExpeditionFile, depth: number): number {
 }
 
 /** 귀환할 때 받는 검혼 (이번 출정 최고 깊이 기준) */
-export function soulFor(file: ExpeditionFile, maxDepth: number): number {
+export function soulFor(file: ExpeditionFile, maxDepth: number, integrityLost = 0): number {
   const s = file.soul;
   if (maxDepth < s.minDepth) return 0;
-  return Math.floor(s.base * Math.pow(s.growth, maxDepth - s.minDepth));
+  // 잃은 무결성 하나마다 soulLoss만큼 덜 받음 (2026-12-09: 벽에서 무리하게 버틸지 귀환할지의 결정)
+  return Math.floor(s.base * Math.pow(s.growth, maxDepth - s.minDepth) * Math.max(0, 1 - file.integrity.soulLoss * integrityLost));
 }
 
 /** 출정 시작 상태 (검혼 트리의 출발 노드: 시작 기, 지름길) */

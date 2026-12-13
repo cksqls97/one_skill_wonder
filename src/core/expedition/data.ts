@@ -132,7 +132,7 @@ export interface ScaleDef {
 export interface TreeNodeDef {
   id: string;
   name: string;
-  branch: 'power' | 'form' | 'engrave' | 'start' | 'train';
+  branch: 'power' | 'form' | 'engrave' | 'start' | 'train' | 'choice';
   desc: string;
   maxLevel: number;
   cost: CurveDef;
@@ -148,6 +148,15 @@ export interface TreeNodeDef {
   gateSeconds?: number;
   /** 레벨마다 진화 라인 비용 ÷ (1 + formDiscount × 레벨) */
   formDiscount?: number;
+  /**
+   * 양자택일 묶음 (2026-12-09, 화면: 프로토콜): 같은 묶음의 노드는 하나만 켜짐. 묶음에서 처음 하나를 살 때만 검혼을 내고,
+   * 그 뒤로는 귀환 화면에서 무료로 바꿈 (켜진 노드 레벨 1, 나머지 0)
+   */
+  exclusive?: string;
+  /** 무결성 최대치 증감 (정수, 음수 가능) */
+  integrity?: number;
+  /** 결투 전리품 기준(제한 시간 × directions.a.trophy.within)에 더하는 비율 */
+  trophyWithin?: number;
 }
 
 /** 정수 (화면: 펌웨어): 졸업한 스킬이 남기는 것. 2026-12-08부터 효과는 융합 혼종(fusion.hybrids)이고 여기는 이름만 */
@@ -243,6 +252,8 @@ export interface ExpeditionFile {
     bosses: GateBossDef[];
     phases: GatePhaseDef[];
     phaseLock: { seconds: number; attack: string };
+    /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
+    groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
     escalation: { perGate: number; max: number };
   };
@@ -263,8 +274,11 @@ export interface ExpeditionFile {
   automation: AutomationDef[];
   /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
   march: { kills: number; gateMargin: number };
+  /** 양자택일 묶음(tree[].exclusive)의 화면 이름·설명 */
+  protocols: Record<string, { name: string; desc: string }>;
   /** 무결성: 다이브마다 max개, 쓰러지면 하나를 잃고 가진 기의 kiLoss만큼 잃음, 0이면 출정 강제 종료 */
-  integrity: { max: number; kiLoss: number };
+  /** soulLoss: 잃은 무결성 하나마다 귀환 검혼이 줄어드는 비율 (2026-12-09) */
+  integrity: { max: number; kiLoss: number; soulLoss: number };
   /** 융합 (지금은 융합 체험 훈련장에서만) */
   fusion: FusionDef;
   /** 계승 (프로토타입 2): 졸업 조건(최고 깊이 depth + 검혼 트리 unlock), 졸업마다 계정 배수, 스킬마다 정수 */
@@ -407,8 +421,22 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     if (n.modifiers) checkModifiers(errors, `tree.${n.id}.modifiers`, data, n.modifiers, true);
     for (const [dir, mods] of Object.entries(n.dirModifiers ?? {})) checkModifiers(errors, `tree.${n.id}.dirModifiers.${dir}`, data, mods ?? [], true);
     if (n.startKi && n.startKi.length !== n.maxLevel) errors.push(`tree.${n.id}: startKi는 레벨마다 하나 (${n.maxLevel}개)`);
+    if (n.exclusive !== undefined && n.maxLevel !== 1) errors.push(`tree.${n.id}: 양자택일 노드는 maxLevel 1`);
+    if (n.integrity !== undefined && !Number.isInteger(n.integrity)) errors.push(`tree.${n.id}.integrity는 정수`);
     for (const k of ['kiPercent', 'gateSeconds', 'formDiscount'] as const) if (n[k] !== undefined && !(n[k]! > 0)) errors.push(`tree.${n.id}.${k}는 0보다 커야 함`);
   }
+  // 양자택일 묶음: 노드 둘 이상, 비용이 같아야 함 (어느 쪽을 먼저 사도 같게), 무결성을 깎는 노드를 다 골라도 1 이상
+  const groups = new Map<string, TreeNodeDef[]>();
+  for (const n of file.tree) if (n.exclusive) groups.set(n.exclusive, [...(groups.get(n.exclusive) ?? []), n]);
+  let worstIntegrity = file.integrity?.max ?? 0;
+  for (const [gid, nodes] of groups) {
+    if (nodes.length < 2) errors.push(`tree: 양자택일 묶음 ${gid}에는 노드가 둘 이상`);
+    if (!file.protocols?.[gid]?.name) errors.push(`protocols: 양자택일 묶음 ${gid}의 이름이 없음`);
+    if (nodes.some((n) => n.cost.base !== nodes[0]!.cost.base)) errors.push(`tree: 양자택일 묶음 ${gid}의 노드는 비용이 같아야 함`);
+    worstIntegrity += Math.min(0, ...nodes.map((n) => n.integrity ?? 0));
+  }
+  for (const n of file.tree) if (!n.exclusive && (n.integrity ?? 0) < 0) worstIntegrity += n.integrity! * n.maxLevel;
+  if (worstIntegrity < 1) errors.push('tree: 무결성을 깎는 노드를 모두 골라도 무결성은 1 이상이어야 함');
   for (const l of ladders.ladders) {
     if (!data.skills.has(l.skillId)) errors.push(`ladders: 알 수 없는 스킬 ${l.skillId}`);
     for (const dir of ['a', 'b'] as const) {
@@ -453,11 +481,13 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     if (!(fu.double && fu.double.ratio > 0 && fu.double.name)) errors.push('fusion.double: ratio > 0, name');
   }
   const gl = file.gate;
+  if (!(gl.groggy && gl.groggy.seconds >= 0 && gl.groggy.damageTaken >= 1)) errors.push('gate.groggy: seconds는 0 이상, damageTaken은 1 이상');
   if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
   else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
   if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');
   if (!(gl.escalation && gl.escalation.perGate >= 0 && gl.escalation.max >= 1)) errors.push('gate.escalation: perGate 0 이상, max 1 이상');
   if (!(file.integrity && Number.isInteger(file.integrity.max) && file.integrity.max >= 1 && file.integrity.kiLoss >= 0 && file.integrity.kiLoss <= 1)) errors.push('integrity: max는 1 이상 정수, kiLoss는 0~1');
+  if (!(file.integrity?.soulLoss >= 0 && file.integrity.soulLoss * file.integrity.max < 1)) errors.push('integrity.soulLoss: 0 이상이고 무결성을 모두 잃어도 검혼이 남아야 함 (soulLoss × max < 1)');
   if (!(file.march && file.march.kills > 0 && file.march.kills <= 1 && file.march.gateMargin > 0 && file.march.gateMargin <= 1)) errors.push('march: kills·gateMargin은 0 초과 1 이하');
   if (!file.automation.some((a) => a.id === MARCH_AUTOMATION)) errors.push(`automation: ${MARCH_AUTOMATION}(기록 구간 질주)가 없음`);
   const inh = file.inheritance;

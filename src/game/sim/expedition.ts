@@ -8,6 +8,7 @@ import {
   comboGateMult,
   comboKiMult,
   earnsTrophy,
+  integrityMax,
   gateKi,
   gateTimeLimit,
   stepDef,
@@ -33,7 +34,7 @@ import {
   type TreeLevels,
 } from '../../core/expedition/state';
 import { enemyTypes, type SandboxMode } from './config';
-import type { World } from './world';
+import type { SimEnemy, World } from './world';
 
 /**
  * 출정 한 판의 진행 (v2 층 0, Phaser 없음, 테스트 가능).
@@ -66,6 +67,7 @@ export type ExpeditionEvent =
   | { type: 'gateFail'; depth: number }
   /** 쓰러짐 → 직전 관문 다음 깊이에서 다시 (무결성 하나와 가진 기 일부를 잃음) */
   | { type: 'down'; depth: number; kiLost: number; integrity: number }
+  | { type: 'groggy'; depth: number; seconds: number; damageTaken: number }
   /** 무결성이 0: 출정 강제 종료 (화면이 귀환) */
   | { type: 'breach'; depth: number }
   /** 구매로 마일스톤이나 형태 단계에 닿음 (큰 순간) */
@@ -78,7 +80,7 @@ export class Expedition {
   state: ExpeditionState;
   evaluation: Evaluation;
   /** 관문 보스와 마감 시각 (없으면 null) */
-  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number } | null = null;
+  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number } | null = null;
   /** 관문 실패 뒤 다시 도전할 수 있는 관문 깊이 (null이면 관문 앞이 아님) */
   gateReady: number | null = null;
   /** 다음 무리가 나올 시각 (줄어든 뒤 delay초) */
@@ -95,6 +97,13 @@ export class Expedition {
   readonly recordDepth: number;
   /** 무결성: 쓰러질 때마다 하나씩 잃고, 0이면 출정 강제 종료 */
   integrity: number;
+  /** 이번 출정의 무결성 최대치 (검혼 트리 양자택일 노드 반영) */
+  readonly integrityMax: number;
+
+  /** 잃은 무결성 (귀환 검혼이 그만큼 줄어듦) */
+  get integrityLost(): number {
+    return this.integrityMax - this.integrity;
+  }
 
   constructor(
     private readonly data: GameData,
@@ -110,7 +119,8 @@ export class Expedition {
   ) {
     this.state = newExpedition(file, skillId, tree, bestDepth, legacy);
     this.recordDepth = bestDepth;
-    this.integrity = file.integrity.max;
+    this.integrityMax = integrityMax(file, tree);
+    this.integrity = this.integrityMax;
     this.evaluation = this.evaluate();
     this.lastScale = scaleAt(file, this.state.depth).id;
   }
@@ -235,7 +245,7 @@ export class Expedition {
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)
     const opener = world.phaseOpener(enemy, 0);
-    if (opener) world.forceAttack(enemy, opener);
+    if (opener) world.forceAttack(enemy, opener, true);
     const timeLimit = gateTimeLimit(this.file, this.tree);
     this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1 };
     // 결투 형태로 바뀜. 소탕 기세: 소탕 구간에서 들고 들어간 연속 처치만큼 이 관문 동안 피해 배수
@@ -247,6 +257,13 @@ export class Expedition {
       { type: 'mode', dir: 'a' },
       { type: 'gateStart', depth, boss, timeLimit },
     ];
+  }
+
+  private endGroggy(boss: SimEnemy): void {
+    if (!this.gate || this.gate.groggyUntil === undefined) return;
+    delete this.gate.groggyUntil;
+    boss.damageTaken = 1;
+    boss.stunnedUntil = 0;
   }
 
   /** 관문이 끝나면(통과·실패·쓰러짐) 소탕 기세를 걷고 소탕 형태로 돌아옴 */
@@ -345,7 +362,7 @@ export class Expedition {
         // 관문 통과: 보상 기, 다음 깊이 (보스가 부른 포탑·장판은 함께 사라짐). 결투 형태로 빨리 잡으면 결투 전리품
         world.dismissEnemy(this.gate.bossId);
         const time = this.state.time - this.gate.start;
-        const trophy = earnsTrophy(this.file, this.state.dir, time);
+        const trophy = earnsTrophy(this.file, this.state.dir, time, this.tree);
         const ki = gateKi(this.file, this.gate.depth, trophy) * treeKiMult(this.file, this.tree);
         this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0) };
         events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0 });
@@ -355,6 +372,18 @@ export class Expedition {
         if (!this.gate) this.spawnPack(world);
         return events;
       }
+      // 그로기: 대표기를 맞지 않고 넘기면 보스가 잠깐 기절하고 더 아프게 맞음 (실력으로 넘는 벽)
+      for (const r of world.drainAttackResults()) {
+        const gr = this.file.gate.groggy;
+        if (r.enemyId !== boss.id || !r.dodged || gr.seconds <= 0) continue;
+        // 재구성(무적)이 끝난 뒤부터 셈
+        const from = Math.max(world.time, boss.invulnUntil ?? 0);
+        boss.stunnedUntil = from + gr.seconds;
+        boss.damageTaken = gr.damageTaken;
+        this.gate.groggyUntil = from + gr.seconds;
+        events.push({ type: 'groggy', depth: this.gate.depth, seconds: gr.seconds, damageTaken: gr.damageTaken });
+      }
+      if (this.gate.groggyUntil !== undefined && world.time >= this.gate.groggyUntil) this.endGroggy(boss);
       // 체력 단계: 넘은 단계마다 빨라지고 커지고 공격이 잦아짐 (단계 전용 공격이 열림)
       const phases = this.file.gate.phases ?? [];
       while (this.gate.phase < phases.length && boss.hp / boss.maxHp <= phases[this.gate.phase]!.at) {
@@ -370,7 +399,9 @@ export class Expedition {
         boss.hpFloor = this.gate.phase < phases.length ? phases[this.gate.phase]!.at * boss.maxHp : undefined;
         // 그 단계의 대표기 (보스마다 단계마다 다름), 없으면 공통 폭주 일격
         const burst = world.phaseOpener(boss, this.gate.phase) ?? world.config.threat.specialAttacks[lock.attack];
-        if (burst) world.forceAttack(boss, burst);
+        if (burst) world.forceAttack(boss, burst, true);
+        // 재구성하면 앞 단계의 그로기는 끝남
+        this.endGroggy(boss);
         events.push({ type: 'gatePhase', depth: this.gate.depth, index: this.gate.phase, name: ph.name, lock: lock.seconds });
       }
       if (this.state.time >= this.gate.deadline) {

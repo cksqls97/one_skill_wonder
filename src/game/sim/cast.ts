@@ -192,6 +192,7 @@ export class CastContext {
     if (source !== 'mark') this.damageByEnemy.set(enemy.id, (this.damageByEnemy.get(enemy.id) ?? 0) + amount);
     if (DIRECT_SOURCES.has(source)) this.directByEnemy.set(enemy.id, (this.directByEnemy.get(enemy.id) ?? 0) + amount);
     if (source === 'fusion') this.fusionByEnemy.set(enemy.id, (this.fusionByEnemy.get(enemy.id) ?? 0) + amount);
+    else if (!enemy.alive) for (const b of this.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onKill?.(this, b.params, enemy);
   }
 
   /** 이번 시전에서 직접 피해를 가장 많이 받은 살아 있는 적 (이중 일섬, 집중 천공의 대상) */

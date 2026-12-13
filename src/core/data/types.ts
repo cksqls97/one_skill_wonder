@@ -28,6 +28,7 @@ export type BehaviorType =
   | 'spin_chase'
   | 'split'
   | 'gale'
+  | 'maelstrom'
   | 'scatter'
   | 'swarm'
   | 'sweep'
@@ -58,7 +59,8 @@ export type BehaviorType =
   | 'fusion_barrage'
   | 'fusion_orbit'
   | 'fusion_basic'
-  | 'fusion_chain';
+  | 'fusion_chain'
+  | 'kill_reset';
 
 export interface ModifierCondition {
   /** 해당 형태 변화가 스킬에 붙어 있을 때만 적용 */

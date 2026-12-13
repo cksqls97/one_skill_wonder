@@ -82,6 +82,8 @@ export interface PacingOptions {
   step?: number;
   /** 보정용: 관문에 도전할 때·새 깊이에 들어갈 때의 출정 상태를 받음 (자동 플레이 실측을 같은 세팅으로 재기 위해) */
   observe?: (kind: 'gate' | 'depth', state: ExpeditionState, tree: TreeLevels, soulEarned: number) => void;
+  /** 고를 양자택일 노드 (검혼이 되면 먼저 삼). 없으면 프로토콜 없이 (기준값) */
+  choices?: string[];
 }
 
 const DEFAULTS = { wallSeconds: 90, maxRunSeconds: 3600, step: 1 };
@@ -111,6 +113,21 @@ function scenarioDps(ev: Evaluation, id: string): number {
   return ev.scenarios.find((s) => s.scenario.id === id)!.rotation.dps;
 }
 
+/**
+ * 잡몹 구간의 소탕 DPS (pacing.sweepScenario). 처치 초기화 스킬(발도·천공 소탕 형태)은 한 방에 못 쓰러뜨리면 쿨타임을 기다림:
+ * 대상 하나가 n = ceil(잡몹 체력 ÷ 한 방 피해)번 맞아야 쓰러지면 n번 중 n-1번은 쿨타임을 다 기다리고(그동안 평타) 한 번만 바로 이어 씀
+ */
+export function sweepDps(file: ExpeditionFile, ev: Evaluation, depth: number): number {
+  const sc = ev.scenarios.find((s) => s.scenario.id === file.pacing.sweepScenario)!;
+  const k = sc.killReset;
+  if (!k) return sc.rotation.dps;
+  const hp = mobBaseHp(file, depth) * avgHpScale(file, depth);
+  const n = Math.ceil(hp / Math.max(1e-9, k.primaryDamage));
+  if (n <= 1) return sc.rotation.dps;
+  const wait = (n - 1) * Math.max(k.cooldown, k.castTime);
+  return (wait * k.noReset.dps + k.castTime * sc.rotation.dps) / (wait + k.castTime);
+}
+
 /** 주력 스킬 피해 비중 (군집 로테이션) */
 export function mainShare(ev: Evaluation): number {
   const r = ev.scenarios.find((s) => s.scenario.id === 'crowd')!.rotation;
@@ -125,7 +142,7 @@ export function mainShare(ev: Evaluation): number {
 function pickPurchase(data: GameData, file: ExpeditionFile, ladders: LaddersFile, state: ExpeditionState, tree: TreeLevels, soulEarned: number, base: { crowd: number; single: number }, gateWeight: number): string | null {
   let best: { id: string; score: number } | null = null;
   const value = (s: ExpeditionState) => {
-    const crowd = scenarioDps(evaluateExpedition(data, file, ladders, { ...s, dir: 'b' }, tree, soulEarned), file.pacing.sweepScenario);
+    const crowd = sweepDps(file, evaluateExpedition(data, file, ladders, { ...s, dir: 'b' }, tree, soulEarned), s.depth);
     const single = scenarioDps(evaluateExpedition(data, file, ladders, { ...s, dir: 'a' }, tree, soulEarned), 'single');
     return (1 - gateWeight) * Math.log(Math.max(1e-9, crowd / base.crowd)) + gateWeight * Math.log(Math.max(1e-9, single / base.single));
   };
@@ -195,7 +212,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
 
   const purchaseAll = () => {
     for (let guard = 0; guard < 500; guard++) {
-      const base = { crowd: scenarioDps(ev, file.pacing.sweepScenario), single: scenarioDps(evGate, 'single') };
+      const base = { crowd: sweepDps(file, ev, state.depth), single: scenarioDps(evGate, 'single') };
       const id = pickPurchase(data, file, ladders, state, tree, prog.soulEarned, base, farmingGate !== null ? GATE_WEIGHT.blocked : GATE_WEIGHT.normal);
       if (!id) return;
       const line = file.lines.find((l) => l.id === id)!;
@@ -228,7 +245,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
         continue;
       }
       if (fight <= gateLimit) {
-        const trophy = earnsTrophy(file, 'a', fight);
+        const trophy = earnsTrophy(file, 'a', fight, tree);
         split.gate += fight;
         state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0) };
         moments.push({ t: state.time, kind: 'gate', label: `방화벽 ${state.depth}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
@@ -247,7 +264,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
       continue;
     }
     // 잡몹 한 걸음
-    const rate = killRate(file, scenarioDps(ev, file.pacing.sweepScenario), d);
+    const rate = killRate(file, sweepDps(file, ev, d), d);
     const kills = rate * o.step;
     // 소탕 형태의 연속 처치: 처치 간격이 window보다 짧으면 이어짐 (이번 걸음 처치의 가운데 수로 배수)
     const comboDef = state.dir ? file.directions[state.dir].combo : undefined;
@@ -293,7 +310,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
 }
 
 /** 귀환 사이 검혼 쓰기 */
-export function spendSoul(file: ExpeditionFile, meta: MetaState, skillId: string): MetaState {
+export function spendSoul(file: ExpeditionFile, meta: MetaState, skillId: string, choices: string[] = []): MetaState {
   let m = meta;
   // 각성 해금 → 소탕 각인(잡몹 구간, 출정의 대부분) → 결투 각인 → 지름길 → 싼 것부터
   const priority = ['form3', 'form4', 'sweep_engrave', 'duel_engrave', 'shortcut'];
@@ -301,9 +318,11 @@ export function spendSoul(file: ExpeditionFile, meta: MetaState, skillId: string
     if (!file.tree.some((n) => n.id === id)) continue;
     m = buyNode(file, m, skillId, id) ?? m;
   }
+  // 양자택일 노드는 고른 것만, 해금·각인 다음에 (이미 켜져 있으면 그대로)
+  for (const id of choices) if ((skillProgress(m, skillId).tree[id] ?? 0) === 0) m = buyNode(file, m, skillId, id) ?? m;
   for (let guard = 0; guard < 200; guard++) {
     const options = file.tree
-      .filter((n) => !priority.includes(n.id) && nodeBlock(file, m, skillId, n.id) === null)
+      .filter((n) => !n.exclusive && !priority.includes(n.id) && nodeBlock(file, m, skillId, n.id) === null)
       .map((n) => ({ id: n.id, cost: n.cost.base * Math.pow(n.cost.growth, skillProgress(m, skillId).tree[n.id] ?? 0) }))
       .sort((a, b) => a.cost - b.cost);
     if (options.length === 0) break;
@@ -322,7 +341,7 @@ export function simulateCampaign(data: GameData, file: ExpeditionFile, ladders: 
   for (let i = 1; i <= runs; i++) {
     const { state, trace } = simulateRun(data, file, ladders, meta, opts, i);
     const fin = finishExpedition(file, meta, state);
-    meta = spendSoul(file, fin.meta, state.skillId);
+    meta = spendSoul(file, fin.meta, state.skillId, opts.choices);
     const moments = trace.moments.map((m) => ({
       ...m,
       novel: m.kind === 'form' ? (m.step ?? 0) > best[m.dir ?? 'a'] : m.kind === 'gate' || m.kind === 'scale' ? (m.depth ?? 0) > best.depth : false,

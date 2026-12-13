@@ -1856,6 +1856,8 @@
     "momentFlashMs": 180,
     "_modeComment": "형태 전환(관문에 들어가면 결투 형태, 나오면 소탕 형태)의 화면 번쩍임 길이(ms), 형태 색(ui.duel·ui.sweep)",
     "modeFlashMs": 260,
+    "_killResetFlashComment": "처치 초기화(발도·천공 소탕 형태)로 쿨타임이 돌아온 순간 스킬 슬롯이 하얗게 번쩍이는 시간(ms)",
+    "killResetFlashMs": 220,
     "_invulnComment": "보스 무적 표시 (2026-12-08 사용자 요청: 방화벽 단계 잠금으로 재구성하는 동안 무적인 줄 몰랐음). 무적인 동안 보스 몸 둘레에 도는 육각 방벽(color, alpha, 몸 반지름 + pad px, 초당 spin 라디안 회전, pulseHz로 숨쉬듯 밝아짐: 눈 피로 규칙 2Hz 이하)과 머리 위 '라벨 남은 초'. 막힌 피해는 예전처럼 회색 숫자",
     "invuln": { "color": "#9ffcff", "alpha": 0.8, "pad": 10, "spin": 1.2, "pulseHz": 2, "label": "무적", "labelSize": 9 },
     "_eliteComment": "정예 무리 (2026-12-07): 정예 머리 위 이름표(특성 이름, labelSize 글자 크기, 체력바 위 labelGap px), 체력바 색(barColor), 이펙트 위 외곽 빛(outlineColor·outlineAlpha, 보스 외곽선과 같은 방식)",

@@ -389,6 +389,8 @@ export interface VisualsConfig {
     scaleFlashMs: number;
     momentFlashMs: number;
     modeFlashMs: number;
+    /** 처치 초기화로 쿨타임이 돌아온 순간 스킬 슬롯 번쩍임 (ms) */
+    killResetFlashMs: number;
     /** 보스 무적 표시 (단계 잠금 재구성): 몸 둘레 육각 방벽과 머리 위 글자 */
     invuln: { color: string; alpha: number; pad: number; spin: number; pulseHz: number; label: string; labelSize: number };
     /** 정예 무리: 이름표·체력바·외곽 빛 */
@@ -708,7 +710,7 @@ export function validateVisuals(
     if (!['down', 'right', 'up'].some((d) => manifest[`${sheet}_${d}`])) errors.push(`enemies.attackSheets.${kind}: 시트 ${sheet}_down/right/up이 없음`);
   }
   const ex = v.expedition;
-  if (!(ex && ex.scaleFlashMs >= 0 && ex.momentFlashMs >= 0 && ex.modeFlashMs >= 0)) errors.push('expedition: scaleFlashMs·momentFlashMs·modeFlashMs >= 0');
+  if (!(ex && ex.scaleFlashMs >= 0 && ex.momentFlashMs >= 0 && ex.modeFlashMs >= 0 && ex.killResetFlashMs >= 0)) errors.push('expedition: scaleFlashMs·momentFlashMs·modeFlashMs·killResetFlashMs >= 0');
   const iv = ex?.invuln;
   if (!(iv && isHex(iv.color) && iv.alpha > 0 && iv.pad >= 0 && iv.pulseHz >= 0 && iv.pulseHz <= 2 && iv.labelSize > 0 && iv.label)) errors.push('expedition.invuln: color(#rrggbb)·alpha > 0·pad >= 0·pulseHz 0~2(눈 피로)·label·labelSize > 0');
   for (const k of EXPEDITION_UI_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(ex?.ui?.[k] ?? '')) errors.push(`expedition.ui.${k}는 #rrggbb`);

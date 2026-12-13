@@ -1,3 +1,4 @@
+import { KILL_RESET } from '../../core/combat/behaviors';
 import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { SkillChargeMechanic, SkillDef, SkillMechanicDef } from '../../core/data/types';
@@ -282,10 +283,16 @@ export class SkillController {
   /** 남은 쿨타임을 지금 쿨타임 이하로 (형태가 바뀌어 쿨타임이 짧아졌을 때: 결투 형태의 긴 쿨을 소탕 형태로 들고 오지 않게) */
   capCooldowns(now: number): void {
     for (const [id, until] of this.cooldownUntil) {
-      const cd = this.skills.get(id)?.result.stats.cooldown;
-      if (cd !== undefined && until - now > cd) this.cooldownUntil.set(id, now + cd);
+      const s = this.skills.get(id);
+      const cd = s?.result.stats.cooldown;
+      // 처치 초기화 스킬은 형태가 바뀌어 그 형태가 되는 순간 바로 쓸 수 있게 (방화벽의 긴 쿨타임을 소탕 구간으로 들고 오지 않게)
+      if (s?.result.behaviors.some((b) => b.type === KILL_RESET)) this.cooldownUntil.set(id, now);
+      else if (cd !== undefined && until - now > cd) this.cooldownUntil.set(id, now + cd);
     }
   }
+
+  /** 처치 초기화로 쿨타임이 돌아온 마지막 시각 (화면이 스킬 슬롯을 번쩍임) */
+  killResetAt = -Infinity;
 
   cooldownLeft(world: World, skillId: string): number {
     return Math.max(0, (this.cooldownUntil.get(skillId) ?? 0) - world.time);
@@ -373,6 +380,11 @@ export class SkillController {
   tick(world: World, dt: number): void {
     // 쓰러지면 하던 시전(궁극기 제외)이 끊김
     if (world.isDown() && this.isCasting(world) && !this.lastCast?.ultimateId) this.cancelCast(world);
+    // 처치 초기화: 그 스킬의 쿨타임을 바로 돌려줌 (다음 시전은 시전 잠금이 끝나는 대로)
+    for (const id of world.drainCooldownResets()) {
+      if (this.cooldownLeft(world, id) > 0) this.killResetAt = world.time;
+      this.cooldownUntil.set(id, world.time);
+    }
     const active = this.activeMechanic();
     const m = active?.mechanic;
     const p = world.player;

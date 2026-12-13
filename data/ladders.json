@@ -1,5 +1,5 @@
 {
-  "_comment": "스킬마다 형태 사다리 (v2, 2026-12-07). forms.1 = 형태 a(결투)·b(소탕) (v1 a/b 무기의 형태 변화), forms.2 = 형태 강화 (같은 형태 v1 보조무기의 형태 파라미터·범위), forms.3 = 각성 형태 (v1 방어구 4피스, 두 형태 공통). 극의(4단계)는 data/ultimates.json의 그 스킬·형태 궁극기. mutation = 변이 단계마다 한 번 더해지는 형태 변화(2026-12-08, 소탕은 대상·갈래 +1). stance = 그 형태일 때 진화 단계와 상관없이 늘 붙는 수정자(2026-12-09: 한 방형 발도·천공의 소탕 형태는 v1 b 무기의 쿨타임 회복 그대로 연사, 소탕 구간에서 평타만 쓰던 문제). tune = 형태마다 늘 붙는 주력 피해 배수(스킬 사이 균형, 페이싱 시뮬레이션으로 맞춤). lines = 스킬별 구매 라인 바꿈(예: 쿨타임이 없는 기본 베기는 쿨타임 단축 대신 공격 속도). 소탕 형태는 무리를 한 번에 쓸도록 대상 8(형태 강화 +4, 2026-12-08, 섬광 돌진 연쇄는 5·+2). 공격력·쿨타임·피해 % 같은 수치는 구매 라인(data/expedition.json lines)이 맡음",
+  "_comment": "스킬마다 형태 사다리 (v2, 2026-12-07). forms.1 = 형태 a(결투)·b(소탕) (v1 a/b 무기의 형태 변화), forms.2 = 형태 강화 (같은 형태 v1 보조무기의 형태 파라미터·범위), forms.3 = 각성 형태 (v1 방어구 4피스, 두 형태 공통). 극의(4단계)는 data/ultimates.json의 그 스킬·형태 궁극기. mutation = 변이 단계마다 한 번 더해지는 형태 변화(2026-12-08, 소탕은 대상·갈래 +1). stance = 그 형태일 때 진화 단계와 상관없이 늘 붙는 수정자(2026-12-09: 한 방형 발도·천공의 소탕 형태는 처치 초기화 kill_reset — 쿨타임은 결투 형태와 같이 길고, 그 한 방으로 적을 쓰러뜨리면 쿨타임이 바로 돌아옴). tune = 형태마다 늘 붙는 주력 피해 배수(스킬 사이 균형, 페이싱 시뮬레이션으로 맞춤). lines = 스킬별 구매 라인 바꿈(예: 쿨타임이 없는 기본 베기는 쿨타임 단축 대신 공격 속도). 소탕 형태는 무리를 한 번에 쓸도록 대상 8(형태 강화 +4, 2026-12-08, 섬광 돌진 연쇄는 5·+2). 공격력·쿨타임·피해 % 같은 수치는 구매 라인(data/expedition.json lines)이 맡음",
   "ladders": [
     {
       "skillId": "skill_basic_attack",
@@ -232,8 +232,24 @@
               "behavior": "gale",
               "params": {
                 "targets": 8,
-                "damageRatio": 1.92,
+                "damageRatio": 1.3,
                 "overflow": 0.19
+              }
+            },
+            {
+              "_comment": "흡인 회오리 (2026-12-09 스킬 정체성: 소탕 방식을 스킬마다 다르게): 타격마다 주변 잡몹을 빨아들이고 회오리 안에 모인 다른 적 하나마다 피해 +perEnemy (최대 cap마리, 다 모이면 ×1.6. 칼바람 유도 damageRatio 1.92 → 1.3: 무리 이론 DPS는 전의 약 +8%인데, 적이 몸 둘레에 모여 피하느라 쉬는 시간이 늘어 자동 플레이 처치 속도는 전과 비슷)",
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "maelstrom",
+              "params": {
+                "perEnemy": 0.1,
+                "cap": 6,
+                "pullRadius": 240,
+                "distance": 70,
+                "duration": 0.3,
+                "hold": 2,
+                "packRadius": 110
               }
             }
           ]
@@ -384,7 +400,7 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "stat", "scope": "skill", "target": "skill_iaido", "stat": "cooldown", "op": "percent", "value": 8.7 } ] },
+      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_iaido", "behavior": "kill_reset", "params": {} } ] },
       "tune": {
         "a": 1.03,
         "b": 1.49
@@ -392,7 +408,7 @@
       "lines": {
         "rapid": {
           "name": "일격 강화",
-          "desc": "주력 피해 +20% (한 방형: 결투 형태는 쿨타임 긴 한 방이라 쿨타임 대신 한 방이 커짐, 소탕 형태는 늘 연사)",
+          "desc": "주력 피해 +20% (한 방형: 쿨타임 대신 한 방이 커짐. 소탕 형태는 한 방으로 적을 쓰러뜨리면 쿨타임 초기화)",
           "perBuy": [
             {
               "kind": "stat",
@@ -496,7 +512,7 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "stat", "scope": "skill", "target": "skill_barrage", "stat": "cooldown", "op": "percent", "value": 11.99 } ] },
+      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_barrage", "behavior": "kill_reset", "params": {} } ] },
       "tune": {
         "a": 0.6,
         "b": 0.44
@@ -504,7 +520,7 @@
       "lines": {
         "rapid": {
           "name": "일격 강화",
-          "desc": "주력 피해 +20% (한 방형: 결투 형태는 쿨타임 긴 한 방이라 쿨타임 대신 한 방이 커짐, 소탕 형태는 늘 연사)",
+          "desc": "주력 피해 +20% (한 방형: 쿨타임 대신 한 방이 커짐. 소탕 형태는 한 방으로 적을 쓰러뜨리면 쿨타임 초기화)",
           "perBuy": [
             {
               "kind": "stat",

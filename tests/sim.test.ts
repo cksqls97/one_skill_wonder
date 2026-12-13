@@ -909,6 +909,33 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(be.filter((d) => d.source === 'mark').reduce((a, d) => a + d.amount, 0)).toBeCloseTo(bossDealt * 0.3 * 0.5);
   });
 
+  it('흡인 회오리: 타격마다 주변 잡몹을 끌어오고, 회오리 안에 모인 다른 적 수만큼(최대 cap) 타격이 세짐', () => {
+    const p = { perEnemy: 0.1, cap: 3, pullRadius: 260, distance: 60, duration: 0.2, hold: 2, packRadius: 110 };
+    const total = (behaviors: Parameters<typeof skillWith>[1], dists: number[]) => {
+      const s = skillWith('skill_whirlwind', behaviors);
+      const world = crowdAt(dists);
+      world.enemyMovement = false;
+      executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+      run(world, 3);
+      return { world, dealt: world.drainDamageEvents().reduce((a, d) => a + d.amount, 0) };
+    };
+    // 처음부터 다섯이 회오리 안: 다른 적 4마리지만 cap 3까지만
+    const near = [60, 60, 60, 60, 60];
+    const gale = [{ type: 'gale' as const, params: { targets: 5, damageRatio: 1, overflow: 0 } }];
+    const base = total(gale, near).dealt;
+    expect(total([...gale, { type: 'maelstrom', params: p }], near).dealt).toBeCloseTo(base * (1 + p.perEnemy * p.cap));
+    // 멀리 있던 적은 끌려와 모임 (pullRadius 밖은 그대로)
+    const { world } = total([...gale, { type: 'maelstrom', params: p }], [150, 180, 200, 230, 350]);
+    const pl = world.player;
+    const d = (e: SimEnemy) => Math.hypot(e.x - pl.x, e.y - pl.y);
+    for (const e of world.enemies.slice(0, 4)) expect(d(e)).toBeLessThan(p.distance + 25);
+    expect(d(world.enemies[4]!)).toBeGreaterThan(300);
+    // 회오리 안에 혼자면 보너스 없음 (나머지는 끌어오는 거리 밖)
+    const alone = [60, 400, 400, 400, 400];
+    const one = total(gale, alone).dealt;
+    expect(total([...gale, { type: 'maelstrom', params: p }], alone).dealt).toBeCloseTo(one);
+  });
+
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);

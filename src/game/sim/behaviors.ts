@@ -36,6 +36,8 @@ export interface RuntimeBehavior {
   onDeliveryEnd?(ctx: CastContext, p: Record<string, number>, end: DeliveryEnd): void;
   /** 이 시전의 모든 하위 효과(분신 등)가 끝났을 때 */
   onComplete?(ctx: CastContext, p: Record<string, number>): void;
+  /** 이 시전의 피해(융합 혼종 제외)로 적이 쓰러졌을 때 */
+  onKill?(ctx: CastContext, p: Record<string, number>, enemy: SimEnemy): void;
 }
 
 const color = (ctx: CastContext, key: string) => ctx.config.colors[key] ?? '#ffffff';
@@ -639,6 +641,25 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
     },
   },
   gale: multiTargets('gale'),
+  maelstrom: {
+    // 흡인 회오리 (2026-12-09 스킬 정체성): 타격마다 주변 잡몹을 빨아들이고, 회오리 안에 모인 다른 적 수만큼 그 타격이 세짐
+    modifyAreaHit(ctx, p, hit) {
+      const pl = ctx.world.player;
+      // 잔상 분신의 타격은 끌어오지 않음 (본체만)
+      if (ctx.options.allowEcho) {
+        const pulled = ctx.world.pullEnemies(pl, (p.pullRadius ?? 0) * ctx.areaScale, p.duration ?? 0, p.hold ?? 0, p.distance ?? 0);
+        // 연출은 멀리서 끌려오는 적에게만 (눈 피로)
+        for (const e of pulled) {
+          if (Math.hypot(e.x - pl.x, e.y - pl.y) > ctx.config.effects.gatherFxMinDistance) ctx.flash({ shape: 'line', x1: e.x, y1: e.y, x2: pl.x, y2: pl.y, width: 3, color: color(ctx, 'gather'), alpha: 0.5, key: 'gather_line' }, p.duration ?? 0.3);
+        }
+      }
+      const pack = (p.packRadius ?? 0) * ctx.areaScale;
+      const near = ctx.world.aliveEnemies().filter((e) => Math.hypot(e.x - pl.x, e.y - pl.y) <= pack + e.radius).length;
+      const m = 1 + (p.perEnemy ?? 0) * Math.min(Math.round(p.cap ?? 0), Math.max(0, near - 1));
+      hit.damage *= m;
+      for (const b of hit.bonus) b.damage *= m;
+    },
+  },
   scatter: multiTargets('scatter'),
   // 비검 산개는 비검이 직접 날아가 꽂히는 연출(OrbitBlades.fire)만 씀
   swarm: multiTargets('swarm', false),
@@ -1084,4 +1105,10 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   fusion_orbit: FUSION_RUNTIME.fusion_orbit!,
   fusion_basic: FUSION_RUNTIME.fusion_basic!,
   fusion_chain: FUSION_RUNTIME.fusion_chain!,
+  // 처치 초기화: 이 스킬로 적을 쓰러뜨리면 쿨타임이 바로 돌아옴 (스킬 컨트롤러가 world.drainCooldownResets로 받음)
+  kill_reset: {
+    onKill(ctx) {
+      ctx.world.requestCooldownReset(ctx.skill.skillId);
+    },
+  },
 };

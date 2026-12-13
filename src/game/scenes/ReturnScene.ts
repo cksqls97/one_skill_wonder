@@ -4,6 +4,7 @@ import type { TreeNodeDef } from '../../core/expedition/data';
 import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
 import {
   automationActive,
+  activeChoice,
   buyNode,
   doubleUnlocked,
   fusionLoadoutOf,
@@ -52,7 +53,11 @@ const SKILL_PICK_SIZE = 18;
 /** 레벨 칸을 그리는 노드의 최대 레벨 (이보다 많으면 숫자만) */
 const LEVEL_PIPS_MAX = 12;
 /** 갈래 이름 (data/expedition.json tree[].branch) */
-const BRANCH_NAMES: Record<TreeNodeDef['branch'], string> = { power: '화력', form: '진화', engrave: '각인', start: '출발', train: '단련' };
+const BRANCH_NAMES: Record<TreeNodeDef['branch'], string> = { power: '화력', form: '진화', engrave: '각인', start: '출발', train: '단련', choice: '프로토콜' };
+/** 코어 트리 판에서 프로토콜(양자택일) 보기로 바꾸는 키 */
+const PROTOCOL_KEY = 'G';
+/** 프로토콜 카드 높이·묶음 사이 간격 */
+const CHOICE = { h: 46, rowGap: 8, mid: 16 };
 const hex = (color: string) => parseInt(color.slice(1), 16);
 
 function formatTime(seconds: number): string {
@@ -67,6 +72,8 @@ export class ReturnScene extends Phaser.Scene {
   /** 마우스를 올린 노드 (아래 설명) */
   private hoverNode: string | null = null;
   private detail: Phaser.GameObjects.Text | null = null;
+  /** 코어 트리 판 보기: 트리 / 프로토콜(양자택일) */
+  private treeTab: 'tree' | 'choice' = 'tree';
   /** 업로드 판 (2026-12-08): 열림, 고른 칸(혼종 칸 번호 또는 이중 칸), 마우스를 올린 펌웨어 */
   private board = { open: false, slot: null as number | 'double' | null, hover: null as string | null };
   private boardMessage = '';
@@ -113,8 +120,15 @@ export class ReturnScene extends Phaser.Scene {
       if (e.key === 'Enter') this.go('expedition');
       else if (e.key === 't' || e.key === 'T') this.go('training');
       else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
+      else if (e.key.toUpperCase() === PROTOCOL_KEY) this.switchTreeTab();
     });
     fit();
+  }
+
+  private switchTreeTab(): void {
+    this.treeTab = this.treeTab === 'tree' ? 'choice' : 'tree';
+    this.hoverNode = null;
+    this.render();
   }
 
   private toggleBoard(open: boolean): void {
@@ -256,7 +270,8 @@ export class ReturnScene extends Phaser.Scene {
       }
       const g = this.gfx();
       this.diamond(g, x + PAD + 4, y + 99, 4.5, c.soul);
-      this.text(x + PAD + 12, y + 92, `코어 +${num(run.soul)}`, c.soul, V.hub.fontSize + 3, true);
+      const soulText = this.text(x + PAD + 12, y + 92, `코어 +${num(run.soul)}`, c.soul, V.hub.fontSize + 3, true);
+      if (run.integrityLost > 0) this.text(x + PAD + 16 + soulText.width, y + 95, `무결성 -${Math.round(file.integrity.soulLoss * run.integrityLost * 100)}%`, c.bad, V.hub.fontSize - 1);
       const gates = Math.max(0, Math.floor((run.maxDepth - 1) / file.gate.every));
       const evo = (d: 'a' | 'b') => (run.formSteps[d] > 0 ? `${run.formSteps[d]}단계 · ${stepDef(file, run.formSteps[d]).name}` : '기본 형태');
       const rows: [string, string, string][] = [
@@ -295,18 +310,25 @@ export class ReturnScene extends Phaser.Scene {
     const { x, w } = COL.mid;
     const y = COL.top;
     this.panel(x, y, w, COL.height, `코어 트리 · ${this.gameData.skills.get(skillId)?.name ?? skillId}`, c.soul);
-    const branches = [...new Set(file.tree.map((n) => n.branch))];
+    // 보기 전환: 트리 ↔ 프로토콜 (양자택일 묶음)
+    const hasChoice = file.tree.some((n) => n.exclusive);
+    if (hasChoice) this.button(x + w - PAD - 78, y + 4, 78, 13, this.treeTab === 'tree' ? `프로토콜 [${PROTOCOL_KEY}] ▶` : `◀ 트리 [${PROTOCOL_KEY}]`, () => this.switchTreeTab(), { tone: c.gold, size: V.hub.fontSize - 1 });
+    if (this.treeTab === 'choice' && hasChoice) {
+      this.renderChoices(num);
+      return;
+    }
+    const branches = [...new Set(file.tree.filter((n) => !n.exclusive).map((n) => n.branch))];
     // 갈래가 늘면(2026-12-08 단련) 판 폭에 맞춰 노드를 좁힘
     const colW = Math.min(NODE.w, Math.floor((w - PAD * 2 - (branches.length - 1) * NODE.gap) / branches.length));
     const left = x + (w - (branches.length * colW + (branches.length - 1) * NODE.gap)) / 2;
     const g = this.gfx();
     // 노드 세로 간격: 가장 긴 갈래가 아래 설명 줄 위에 들어가게 (최대 18)
-    const rows = Math.max(...branches.map((br) => file.tree.filter((n) => n.branch === br).length));
+    const rows = Math.max(...branches.map((br) => file.tree.filter((n) => !n.exclusive && n.branch === br).length));
     const vgap = rows > 1 ? Math.min(18, Math.floor((COL.height - 62 - 38 - 4 - rows * NODE.h) / (rows - 1))) : 18;
     branches.forEach((br, bi) => {
       const bx = left + bi * (colW + NODE.gap);
       this.text(bx + colW / 2, y + 24, BRANCH_NAMES[br], c.dim, V.hub.fontSize, true).setOrigin(0.5, 0);
-      const nodes = file.tree.filter((n) => n.branch === br);
+      const nodes = file.tree.filter((n) => !n.exclusive && n.branch === br);
       nodes.forEach((node, ni) => {
         const ny = y + 38 + ni * (NODE.h + vgap);
         // 같은 갈래 노드 사이 연결선
@@ -319,7 +341,81 @@ export class ReturnScene extends Phaser.Scene {
     g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, dy, x + w - PAD, dy);
     this.detail = this.text(x + PAD, dy + 6, '', c.text, V.hub.fontSize).setWordWrapWidth(w - PAD * 2, true).setLineSpacing(2);
     this.showDetail(this.hoverNode ? file.tree.find((n) => n.id === this.hoverNode) : undefined);
-    if (this.message) this.text(x + w - PAD, y + 6, this.message, c.good, V.hub.fontSize, true).setOrigin(1, 0);
+    this.treeMessage();
+  }
+
+  /** 방금 산 것 안내 (판 아래 설명 줄 오른쪽 위) */
+  private treeMessage(): void {
+    const { x, w } = COL.mid;
+    if (this.message) this.text(x + w - PAD, COL.top + COL.height - 62 - 13, this.message, this.c.good, V.hub.fontSize, true).setOrigin(1, 0);
+  }
+
+  /**
+   * 프로토콜 (2026-12-09 결정 만들기): 양자택일 묶음마다 한 줄, 둘 중 하나만 켜짐.
+   * 묶음을 처음 열 때만 코어를 내고(어느 쪽을 골라도 같은 값), 그 뒤로는 다이브 사이에 무료로 바꿈
+   */
+  private renderChoices(num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const { x, w } = COL.mid;
+    const y = COL.top;
+    const groups = [...new Set(file.tree.flatMap((n) => (n.exclusive ? [n.exclusive] : [])))];
+    const g = this.gfx();
+    this.text(x + PAD, y + 22, '둘 중 하나만 켜집니다 · 처음 열 때만 코어, 그 뒤로는 무료 전환', c.dim, V.hub.fontSize - 1);
+    groups.forEach((gid, gi) => {
+      const gy = y + 38 + gi * (12 + CHOICE.h + CHOICE.rowGap);
+      const nodes = file.tree.filter((n) => n.exclusive === gid);
+      const p = file.protocols[gid];
+      this.text(x + PAD, gy, p?.name ?? gid, c.gold, V.hub.fontSize, true);
+      const cw = Math.floor((w - PAD * 2 - (nodes.length - 1) * CHOICE.mid) / nodes.length);
+      nodes.forEach((node, ni) => {
+        const nx = x + PAD + ni * (cw + CHOICE.mid);
+        if (ni > 0) this.text(nx - CHOICE.mid / 2, gy + 12 + CHOICE.h / 2, '↔', c.dim, V.hub.fontSize + 1, true).setOrigin(0.5);
+        this.renderChoice(node, nx, gy + 12, cw, num);
+      });
+    });
+    const dy = y + COL.height - 62;
+    g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, dy, x + w - PAD, dy);
+    this.detail = this.text(x + PAD, dy + 6, '', c.text, V.hub.fontSize).setWordWrapWidth(w - PAD * 2, true).setLineSpacing(2);
+    this.showDetail(this.hoverNode ? file.tree.find((n) => n.id === this.hoverNode) : undefined);
+    this.treeMessage();
+  }
+
+  private renderChoice(node: TreeNodeDef, x: number, y: number, nw: number, num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const skillId = meta.state.current;
+    const on = (skillProgress(meta.state, skillId).tree[node.id] ?? 0) > 0;
+    const opened = !!activeChoice(file, meta.state, skillId, node);
+    const can = !on && nodeBlock(file, meta.state, skillId, node.id) === null;
+    const tone = on ? c.good : can ? (opened ? c.gold : c.soul) : c.border;
+    const g = this.gfx();
+    const draw = (hover: boolean) => {
+      g.clear();
+      const pts = this.cutRect(x, y, nw, CHOICE.h, 4);
+      g.fillStyle(hex(on ? c.good : can ? tone : c.panel), on ? 0.16 : can ? (hover ? 0.22 : 0.08) : 0.9).fillPoints(pts, true);
+      g.lineStyle(on || hover ? 1.5 : 1, hex(tone), on || can ? 0.95 : 0.7).strokePoints(pts, true, true);
+    };
+    draw(false);
+    this.text(x + 6, y + 5, node.name, on ? c.good : c.text, V.hub.fontSize + 0.5, true);
+    this.text(x + nw - 6, y + 5, on ? '사용 중' : opened ? '전환 (무료)' : `◆ ${num(nodeCost(node, 0))}`, on ? c.good : can ? tone : c.dim, V.hub.fontSize, true).setOrigin(1, 0);
+    this.text(x + 6, y + 20, node.desc, on ? c.text : c.dim, V.hub.fontSize - 1).setWordWrapWidth(nw - 12, true).setMaxLines(2);
+    const z = this.add.zone(x, y, nw, CHOICE.h).setOrigin(0).setInteractive({ useHandCursor: can });
+    this.objs.push(z);
+    z.on('pointerover', () => {
+      draw(true);
+      this.hoverNode = node.id;
+      this.showDetail(node);
+    });
+    z.on('pointerout', () => draw(false));
+    z.on('pointerup', () => {
+      if (!on && meta.apply(buyNode(file, meta.state, skillId, node.id))) {
+        this.message = opened ? `${node.name}(으)로 전환` : `${node.name} 프로토콜 사용`;
+        this.render();
+      }
+    });
   }
 
   private renderNode(node: TreeNodeDef, x: number, y: number, nw: number, num: (n: number) => string): void {
@@ -360,7 +456,10 @@ export class ReturnScene extends Phaser.Scene {
     });
     z.on('pointerout', () => draw(false));
     z.on('pointerup', () => {
-      if (meta.apply(buyNode(file, meta.state, skillId, node.id))) this.message = `${node.name} ${node.maxLevel > 1 ? `${lv + 1}레벨` : '해금'}!`;
+      if (meta.apply(buyNode(file, meta.state, skillId, node.id))) {
+        this.message = `${node.name} ${node.maxLevel > 1 ? `${lv + 1}레벨` : '해금'}!`;
+        this.render();
+      }
     });
   }
 
@@ -369,11 +468,14 @@ export class ReturnScene extends Phaser.Scene {
     if (!this.detail) return;
     const c = this.c;
     if (!node) {
-      this.detail.setText(['노드에 마우스를 올리면 설명, 누르면 삽니다.', '코어는 이 스킬의 다이브로만 벌고 이 스킬의 트리에만 씁니다.']).setColor(c.dim);
+      this.detail.setText(this.treeTab === 'choice' ? ['프로토콜은 다이브마다 바꿔 낄 수 있는 양자택일입니다.', '벽이 방화벽이면 돌파 쪽, 다이브가 느리면 수집 쪽처럼 상황에 맞춰 고르세요.'] : ['노드에 마우스를 올리면 설명, 누르면 삽니다.', '코어는 이 스킬의 다이브로만 벌고 이 스킬의 트리에만 씁니다.']).setColor(c.dim);
       return;
     }
     const lv = skillProgress(this.meta.state, this.meta.state.current).tree[node.id] ?? 0;
+    const file2 = this.meta.file;
     const lines = [`${node.name}${node.maxLevel > 1 ? ` (${lv}/${node.maxLevel})` : ''}`, node.desc];
+    if (node.exclusive && file2.protocols[node.exclusive]) lines.push(file2.protocols[node.exclusive]!.desc);
+    if (node.integrity) lines.push(`다이브마다 무결성 ${file2.integrity.max} → ${file2.integrity.max + node.integrity} · 잃은 무결성 하나마다 로그아웃 코어 -${Math.round(file2.integrity.soulLoss * 100)}%`);
     if (node.startKi) lines.push(`레벨마다 다이브 시작 데이터: ${node.startKi.map((k) => formatDamage(k, 'short')).join(' → ')}`);
     this.detail.setText(lines).setColor(c.text);
   }

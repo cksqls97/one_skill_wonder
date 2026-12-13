@@ -624,10 +624,25 @@ export class World {
     return (this.config.threat.attacks[e.type] ?? []).find((a) => a.opener === phase);
   }
 
-  /** 정해진 공격을 바로 예고 (던전 기믹: 보호막을 못 깨면 폭주 일격). 진행 중인 그 적의 예고는 취소 */
-  forceAttack(e: SimEnemy, a: EnemyAttackDef): void {
+  /**
+   * 정해진 공격을 바로 예고 (던전 기믹: 보호막을 못 깨면 폭주 일격). 진행 중인 그 적의 예고는 취소.
+   * watch면 그 공격(반복 포함)이 끝날 때 플레이어가 한 번도 맞지 않았는지를 알려 줌 (drainAttackResults, 관문 대표기 → 그로기)
+   */
+  forceAttack(e: SimEnemy, a: EnemyAttackDef, watch = false): void {
     this.cancelTelegraphs(e.id);
+    this.attackWatch = watch ? { enemyId: e.id, attackId: a.id, hit: false } : this.attackWatch?.enemyId === e.id ? null : this.attackWatch;
     this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
+  }
+
+  /** 지켜보는 공격 (forceAttack watch) */
+  private attackWatch: { enemyId: number; attackId: string; hit: boolean } | null = null;
+  private pendingAttackResults: { enemyId: number; attackId: string; dodged: boolean }[] = [];
+
+  /** 지켜본 공격이 끝남: dodged면 플레이어가 그 공격에 한 번도 맞지 않음 */
+  drainAttackResults(): { enemyId: number; attackId: string; dodged: boolean }[] {
+    const out = this.pendingAttackResults;
+    this.pendingAttackResults = [];
+    return out;
   }
 
   private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number): void {
@@ -722,6 +737,14 @@ export class World {
     const a = t.attack;
     this.pendingImpactsAttack.push({ attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) });
     const hit = this.telegraphCovers(t, p.x, p.y) && this.damagePlayer(t.damage, a.id, a.knockdown ?? 0);
+    const w = this.attackWatch;
+    if (w && w.enemyId === e.id && w.attackId === a.id) {
+      if (hit) w.hit = true;
+      if (t.primary && t.repeatsLeft === 0) {
+        this.pendingAttackResults.push({ enemyId: e.id, attackId: a.id, dodged: !w.hit });
+        this.attackWatch = null;
+      }
+    }
     if (hit && a.pull) {
       // 끌어당김(양수)·밀침(음수): 적 쪽으로 짧게 미끄러짐
       const ang = Math.atan2(e.y - p.y, e.x - p.x);
@@ -1299,6 +1322,17 @@ export class World {
       this.pendingKills.push({ enemyId: enemy.id, kind: enemy.kind, elite: enemy.elite, tag: enemy.tag, x: enemy.x, y: enemy.y });
       enemy.respawnAt = this.time + this.config.respawnDelay;
     }
+  }
+
+  /** 처치 초기화: 쿨타임을 바로 돌려 달라는 요청 (스킬 컨트롤러가 가져감) */
+  private cooldownResets: string[] = [];
+  requestCooldownReset(skillId: string): void {
+    if (!this.cooldownResets.includes(skillId)) this.cooldownResets.push(skillId);
+  }
+  drainCooldownResets(): string[] {
+    const out = this.cooldownResets;
+    this.cooldownResets = [];
+    return out;
   }
 
   /** 새 처치 이벤트를 가져감 (가져가면 비워짐) */

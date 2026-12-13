@@ -1,5 +1,5 @@
 import type { AutomationDef, ExpeditionFile, TreeNodeDef } from '../expedition/data';
-import { curveValue, formStep, fusionVersion, soulFor, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
+import { curveValue, exclusiveGroup, formStep, fusionVersion, soulFor, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
  * 영구 진행 (v2 층 1·2, Phaser·브라우저 없음). 저장은 src/game/metaStore.ts가 함.
@@ -36,6 +36,8 @@ export interface RunSummary {
   automation: string[];
   /** 최고 기록을 넘음 */
   record: boolean;
+  /** 잃은 무결성 (검혼이 그만큼 줄어듦) */
+  integrityLost: number;
 }
 
 export interface MetaState {
@@ -155,13 +157,20 @@ export function nodeCost(node: TreeNodeDef, level: number): number {
   return Math.ceil(curveValue(node.cost, level));
 }
 
-/** 노드를 살 수 없는 이유: max 최대 레벨, soul 검혼 부족 (살 수 있으면 null) */
+/** 양자택일 묶음에서 지금 켜진 노드 (묶음을 아직 열지 않았으면 undefined) */
+export function activeChoice(file: ExpeditionFile, meta: MetaState, skillId: string, node: TreeNodeDef): TreeNodeDef | undefined {
+  const tree = skillProgress(meta, skillId).tree;
+  return exclusiveGroup(file, node).find((n) => (tree[n.id] ?? 0) > 0);
+}
+
+/** 노드를 살 수 없는 이유: max 최대 레벨(양자택일은 지금 켜진 노드), soul 검혼 부족 (살 수 있으면 null. 열린 양자택일 묶음의 다른 노드는 무료 전환이라 null) */
 export function nodeBlock(file: ExpeditionFile, meta: MetaState, skillId: string, nodeId: string): 'max' | 'soul' | null {
   const node = file.tree.find((n) => n.id === nodeId);
   if (!node) throw new Error(`알 수 없는 노드: ${nodeId}`);
   const p = skillProgress(meta, skillId);
   const lv = p.tree[nodeId] ?? 0;
   if (lv >= node.maxLevel) return 'max';
+  if (activeChoice(file, meta, skillId, node)) return null;
   if (p.soul < nodeCost(node, lv)) return 'soul';
   return null;
 }
@@ -172,6 +181,9 @@ export function buyNode(file: ExpeditionFile, meta: MetaState, skillId: string, 
   const node = file.tree.find((n) => n.id === nodeId)!;
   const p = skillProgress(meta, skillId);
   const lv = p.tree[nodeId] ?? 0;
+  // 열린 양자택일 묶음: 켜진 노드를 끄고 이 노드를 켬 (무료)
+  const active = activeChoice(file, meta, skillId, node);
+  if (active) return withSkill(meta, skillId, { ...p, tree: { ...p.tree, [active.id]: 0, [nodeId]: 1 } });
   return withSkill(meta, skillId, { ...p, soul: p.soul - nodeCost(node, lv), tree: { ...p.tree, [nodeId]: lv + 1 } });
 }
 
@@ -203,9 +215,9 @@ export function toggleAutomation(meta: MetaState, id: string): MetaState {
 }
 
 /** 귀환: 검혼 받기, 기록, 자동화 해금 */
-export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState): { meta: MetaState; summary: RunSummary } {
+export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0): { meta: MetaState; summary: RunSummary } {
   const p = skillProgress(meta, state.skillId);
-  const soul = soulFor(file, state.maxDepth);
+  const soul = soulFor(file, state.maxDepth, integrityLost);
   const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
   const summary: RunSummary = {
     skillId: state.skillId,
@@ -215,6 +227,7 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     formSteps: { a: formStep(file, state, p.tree, 'a'), b: formStep(file, state, p.tree, 'b') },
     automation: autos,
     record: state.maxDepth > p.bestDepth,
+    integrityLost,
   };
   let next = withSkill(meta, state.skillId, {
     ...p,
@@ -245,6 +258,13 @@ export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: strin
           const node = file.tree.find((n) => n.id === nid);
           if (node) tree[nid] = Math.min(node.maxLevel, Math.floor(num(lv)));
         }
+      }
+      // 양자택일 묶음은 하나만 켜짐 (저장이 어긋나 있으면 앞의 것만 남김)
+      const seen = new Set<string>();
+      for (const n of file.tree) {
+        if (!n.exclusive || !(tree[n.id]! > 0)) continue;
+        if (seen.has(n.exclusive)) tree[n.id] = 0;
+        seen.add(n.exclusive);
       }
       skills[id] = { soul: Math.floor(num(s.soul)), soulEarned: Math.floor(num(s.soulEarned)), tree, bestDepth: Math.floor(num(s.bestDepth)), runs: Math.floor(num(s.runs)) };
     }

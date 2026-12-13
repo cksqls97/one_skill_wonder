@@ -4,7 +4,7 @@ import type { Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import type { ExpeditionFile, LaddersFile, LineDef } from '../../core/expedition/data';
-import { buyBlock, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, skillLine, soulFor, stepDef, stepUnlocked, type Dir } from '../../core/expedition/state';
+import { buyBlock, costFor, count, formStep, gateTimeLimit, ladderOf, lineMax, nextMilestone, skillLine, soulFor, stepDef, stepUnlocked, trophySeconds, type Dir } from '../../core/expedition/state';
 import { describeModifier } from '../../core/modifiers/describe';
 import type { Expedition } from '../sim/expedition';
 import { skillIcon, visualsConfig as V } from './visuals';
@@ -311,7 +311,7 @@ export class ExpeditionHud {
     this.skillName.set(this.gameData.skills.get(s.skillId)?.name ?? s.skillId).at(tx, k.y + 4);
     this.clock.set(formatTime(s.time)).at(k.x + k.w - 6, k.y + 5);
     // 무결성 (쓰러질 때마다 하나씩, 0이면 다이브 강제 종료): 시계 왼쪽 마름모
-    const imax = this.file.integrity.max;
+    const imax = ex.integrityMax;
     for (let i = 0; i < imax; i++) {
       const cx = k.x + k.w - 10 - this.clock.width - i * 8;
       const cy = k.y + 10;
@@ -378,7 +378,7 @@ export class ExpeditionHud {
     const y = L.perk.y;
     const d = dir ? this.file.directions[dir] : undefined;
     if (d?.trophy) {
-      const sec = Math.round(this.file.gate.timeLimit * d.trophy.within);
+      const sec = Math.round(trophySeconds(this.file, ex.tree));
       this.perkLine.set(`결투 전리품 ${ex.state.trophies ?? 0}개 · ${sec}초 안에 돌파 → 데이터 ×${d.trophy.kiMult}`, c.duel).at(x, y);
       return 14;
     }
@@ -402,9 +402,10 @@ export class ExpeditionHud {
   private soulText(input: HudInput, record: boolean): void {
     const { ex } = input;
     const c = this.c;
-    const soul = soulFor(this.file, ex.state.maxDepth);
+    const soul = soulFor(this.file, ex.state.maxDepth, ex.integrityLost);
     const min = this.file.soul.minDepth;
-    const text = soul > 0 ? `로그아웃 시 코어 +${this.num(soul)}  [${input.keys.exit}]${record ? '  · 새 기록!' : ''}` : `깊이 ${min}부터 로그아웃하면 코어를 받음`;
+    const cut = ex.integrityLost > 0 ? ` (무결성 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '';
+    const text = soul > 0 ? `로그아웃 시 코어 +${this.num(soul)}${cut}  [${input.keys.exit}]${record ? '  · 새 기록!' : ''}` : `깊이 ${min}부터 로그아웃하면 코어를 받음`;
     const x = L.card.x + 2;
     this.soulLine.set(text, soul > 0 ? c.soul : c.dim).at(x + 10, L.soul.y);
     // 검혼 마름모
@@ -432,14 +433,14 @@ export class ExpeditionHud {
       this.depthSub.hide();
       const left = ex.gateTimeLeft() ?? 0;
       const total = gateTimeLimit(this.file, ex.tree);
-      const base = this.file.gate.timeLimit;
       const gy = L.gate.timerY;
       const urgent = left < total * 0.25;
       // 결투형: 전리품까지 남은 시간 / 소탕형: 들고 들어간 소탕 기세
       const dir = ex.state.dir;
       const trophy = dir ? this.file.directions[dir].trophy : undefined;
       // 전리품: 지난 시간이 기본 제한 시간 × within 안 (관문 집중으로 늘어난 시간은 세지 않음)
-      const trophyLeft = trophy ? base * trophy.within - (total - left) : 0;
+      const trophyAt = trophySeconds(this.file, ex.tree);
+      const trophyLeft = trophy ? trophyAt - (total - left) : 0;
       const surge = (ex.state.gateSurge ?? 1) - 1;
       const extra = trophy ? (trophyLeft > 0 ? `   · 전리품까지 ${trophyLeft.toFixed(1)}초` : '   · 전리품 놓침') : surge > 0 ? `   · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
       this.gateLabel.set(`방화벽 ${ex.gate.depth} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
@@ -447,7 +448,7 @@ export class ExpeditionHud {
       this.g.fillStyle(0x05060c, 0.75).fillRect(cx - bw / 2, gy + 13, bw, L.gate.barH);
       this.g.fillStyle(hex(urgent ? c.bad : c.gate), 0.95).fillRect(cx - bw / 2, gy + 13, bw * Math.max(0, left / total), L.gate.barH);
       // 전리품 기준선 (남은 시간이 이 아래로 내려가면 놓침)
-      if (trophy) this.g.fillStyle(hex(c.duel), trophyLeft > 0 ? 1 : 0.4).fillRect(cx - bw / 2 + bw * (1 - (base * trophy.within) / total) - 0.5, gy + 11, 1.5, L.gate.barH + 4);
+      if (trophy) this.g.fillStyle(hex(c.duel), trophyLeft > 0 ? 1 : 0.4).fillRect(cx - bw / 2 + bw * (1 - trophyAt / total) - 0.5, gy + 11, 1.5, L.gate.barH + 4);
       this.rectList.push(new Phaser.Geom.Rectangle(cx - bw / 2, 0, bw, gy + 13 + L.gate.barH));
       return;
     }
@@ -731,12 +732,13 @@ export class ExpeditionHud {
     const y = (V.view.height - m.h) / 2;
     this.panel(this.mg, x, y, m.w, m.h, c.soul, 0.96);
     const cx = V.view.width / 2;
-    const soul = soulFor(this.file, ex.state.maxDepth);
+    const soul = soulFor(this.file, ex.state.maxDepth, ex.integrityLost);
+    const cut = ex.integrityLost > 0 ? ` (무결성 ${ex.integrityLost} 손실 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '';
     const record = ex.state.maxDepth > input.bestDepth;
     this.modalTitle.set('로그아웃할까요?', c.text).at(cx, y + 8);
     this.modalSub.set(`이번 다이브 최고 깊이 ${ex.state.maxDepth}${record ? ' (새 기록)' : ''}`, record ? c.gold : c.dim).at(cx, y + 26);
     const rows: [string, string][] = [
-      [soul > 0 ? `코어 +${this.num(soul)}` : `코어 없음 (깊이 ${this.file.soul.minDepth}부터)`, soul > 0 ? c.soul : c.dim],
+      [soul > 0 ? `코어 +${this.num(soul)}${cut}` : `코어 없음 (깊이 ${this.file.soul.minDepth}부터)`, soul > 0 ? c.soul : c.dim],
       ['남는 것: 코어 · 기록 · 해금', c.text],
       ['사라지는 것: 이번 다이브의 구매 · 데이터', c.dim],
       [`[${input.keys.retry}] 로그아웃        [${input.keys.exit}] 계속 싸우기`, c.gold],

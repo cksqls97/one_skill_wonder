@@ -301,7 +301,17 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
     } else if (action === 'earned') {
       setSkill((p) => ({ ...p, soulEarned: p.soulEarned + SOUL_GIFT }));
     } else if (action === 'tree-all') {
-      setSkill((p) => ({ ...p, tree: Object.fromEntries(meta.file.tree.map((n) => [n.id, n.maxLevel])) }));
+      // 양자택일 묶음은 지금 켜진 노드(없으면 첫 노드)만
+      setSkill((p) => ({
+        ...p,
+        tree: Object.fromEntries(
+          meta.file.tree.map((n) => {
+            const group = n.exclusive ? meta.file.tree.filter((x) => x.exclusive === n.exclusive) : [];
+            const on = group.find((x) => (p.tree[x.id] ?? 0) > 0) ?? group[0];
+            return [n.id, n.exclusive && on !== n ? 0 : n.maxLevel];
+          }),
+        ),
+      }));
     } else if (action === 'auto-all') {
       meta.set(unlockAutomation(meta.state, meta.file.automation.map((a) => a.id), meta.file));
     } else if (action === 'meta-reset') {

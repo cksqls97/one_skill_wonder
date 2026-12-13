@@ -33,11 +33,15 @@ import {
   newExpedition,
   scaleAt,
   soulBonus,
+  earnsTrophy,
+  integrityMax,
   soulFor,
+  trophySeconds,
   type Dir,
   type ExpeditionState,
 } from '../src/core/expedition/state';
 import {
+  activeChoice,
   automationActive,
   buyNode,
   doubleUnlocked,
@@ -224,6 +228,62 @@ describe('영구 진행 (검혼·트리·자동화)', () => {
     expect(m.current).toBe(f.mainSkills[0]);
   });
 
+  it('양자택일(프로토콜): 묶음을 처음 열 때만 검혼을 내고, 그 뒤로는 무료로 바꾸며 하나만 켜짐', () => {
+    const groups = [...new Set(f.tree.flatMap((n) => (n.exclusive ? [n.exclusive] : [])))];
+    expect(groups.length).toBeGreaterThanOrEqual(2);
+    for (const gid of groups) {
+      const [first, second] = f.tree.filter((n) => n.exclusive === gid) as [(typeof f.tree)[0], (typeof f.tree)[0]];
+      const cost = nodeCost(first, 0);
+      let meta = newMeta(f);
+      expect(buyNode(f, meta, MAIN, first.id)).toBeNull();
+      meta = { ...meta, skills: { [MAIN]: { ...skillProgress(meta, MAIN), soul: cost } } };
+      meta = buyNode(f, meta, MAIN, first.id)!;
+      expect(skillProgress(meta, MAIN).soul).toBe(0);
+      expect(activeChoice(f, meta, MAIN, second)?.id).toBe(first.id);
+      // 켜진 노드는 다시 못 사고, 다른 쪽은 검혼 0으로도 바꿈
+      expect(buyNode(f, meta, MAIN, first.id)).toBeNull();
+      meta = buyNode(f, meta, MAIN, second.id)!;
+      expect(skillProgress(meta, MAIN).soul).toBe(0);
+      expect(skillProgress(meta, MAIN).tree).toMatchObject({ [first.id]: 0, [second.id]: 1 });
+      // 저장이 어긋나 둘 다 켜져 있으면 하나만 남김
+      const fixed = sanitizeMeta({ version: META_VERSION, skills: { [MAIN]: { tree: { [first.id]: 1, [second.id]: 1 } } } }, f, data.raw.classDef.skills);
+      expect(f.tree.filter((n) => n.exclusive === gid && (fixed.skills[MAIN]!.tree[n.id] ?? 0) > 0)).toHaveLength(1);
+    }
+  });
+
+  it('프로토콜 효과: 무결성 최대치, 결투 전리품 기준 시간, 결투 형태 피해', () => {
+    const up = f.tree.find((n) => (n.integrity ?? 0) > 0)!;
+    const down = f.tree.find((n) => (n.integrity ?? 0) < 0)!;
+    expect(integrityMax(f, {})).toBe(f.integrity.max);
+    expect(integrityMax(f, { [up.id]: 1 })).toBe(f.integrity.max + up.integrity!);
+    expect(integrityMax(f, { [down.id]: 1 })).toBe(f.integrity.max + down.integrity!);
+    expect(integrityMax(f, { [down.id]: 1 })).toBeGreaterThanOrEqual(1);
+    const hunt = f.tree.find((n) => n.trophyWithin)!;
+    const base = trophySeconds(f, {});
+    expect(base).toBeCloseTo(f.gate.timeLimit * f.directions.a.trophy!.within);
+    expect(trophySeconds(f, { [hunt.id]: 1 })).toBeCloseTo(f.gate.timeLimit * (f.directions.a.trophy!.within + hunt.trophyWithin!));
+    expect(earnsTrophy(f, 'a', base + 1, {})).toBe(false);
+    expect(earnsTrophy(f, 'a', base + 1, { [hunt.id]: 1 })).toBe(true);
+    // 결투 형태에만 붙는 노드는 소탕 형태 수치를 바꾸지 않음
+    const duelOnly = f.tree.find((n) => n.exclusive && n.dirModifiers?.a && !n.dirModifiers.b)!;
+    const dmg = (dir: Dir, tree = {}) => mainSkill({ ...start(), dir }, tree).stats.damage;
+    expect(dmg('a', { [duelOnly.id]: 1 })).toBeGreaterThan(dmg('a') * 1.05);
+    expect(dmg('b', { [duelOnly.id]: 1 })).toBeCloseTo(dmg('b'));
+  });
+
+  it('잃은 무결성 하나마다 귀환 검혼이 soulLoss만큼 줄고, 모두 잃어도 0이 되지 않음', () => {
+    const depth = 60;
+    expect(soulFor(f, depth, 1)).toBeLessThan(soulFor(f, depth));
+    expect(soulFor(f, depth, 1)).toBe(Math.floor(f.soul.base * Math.pow(f.soul.growth, depth - f.soul.minDepth) * (1 - f.integrity.soulLoss)));
+    expect(soulFor(f, depth, 2)).toBeLessThan(soulFor(f, depth, 1));
+    const worst = Math.max(...f.tree.map((n) => integrityMax(f, { [n.id]: 1 })));
+    expect(soulFor(f, depth, worst)).toBeGreaterThan(0);
+    const { meta, summary } = finishExpedition(f, newMeta(f), { ...start(), maxDepth: depth }, 2);
+    expect(summary.soul).toBe(soulFor(f, depth, 2));
+    expect(summary.integrityLost).toBe(2);
+    expect(skillProgress(meta, MAIN).soulEarned).toBe(summary.soul);
+  });
+
   it('저장 버전 1(자동화가 해금과 함께 저절로 켜졌던 저장)은 한 번 꺼짐, 버전 2부터는 켜고 끈 그대로', () => {
     const id = f.automation[0]!.id;
     const v1 = sanitizeMeta({ version: 1, automation: [id], automationOn: [id] }, f, data.raw.classDef.skills);
@@ -377,6 +437,7 @@ describe('출정 한 판 (sim)', () => {
       evs.push(...ex.update(world, DT));
     }
     expect(ex.integrity).toBe(0);
+    expect(ex.integrityLost).toBe(ex.integrityMax);
     expect(evs.filter((e) => e.type === 'down')).toHaveLength(f.integrity.max);
     expect(evs.filter((e) => e.type === 'breach')).toHaveLength(1);
     expect(evs[evs.length - 1]!.type).toBe('breach');
@@ -428,6 +489,43 @@ describe('출정 한 판 (sim)', () => {
     expect(downs).toBe(0);
     expect(ex.state.maxDepth).toBeGreaterThan(3);
   }, 60000);
+});
+
+describe('처치 초기화 실제 판정 (발도·천공 소탕 형태)', () => {
+  /** 첫 다이브 소탕 구간을 seconds초 자동 플레이하고 주력 시전 수를 셈. tanky면 잡몹이 한 방에 쓰러지지 않게 체력을 키움 */
+  const casts = (skillId: string, seconds: number, tanky: boolean) => {
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    const ex = new Expedition(data, f, laddersFile, skillId, {}, 0, 0, () => 0.5);
+    ex.start(world);
+    const c = new SkillController(data);
+    c.setEvaluation(ex.evaluation);
+    let n = 0;
+    let last = 0;
+    for (let t = 0; t < seconds; t += DT) {
+      if (tanky) for (const e of world.aliveEnemies()) e.hp = e.maxHp = 1e15;
+      const dodge = dodgeThreatInput(world, (a) => c.dodge(world, a));
+      if (!holdAutoCast(world, !!dodge, false)) c.autoCast(world);
+      world.update(DT, dodge ?? { moveX: 0, moveY: 0 });
+      c.tick(world, DT);
+      ex.update(world, DT);
+      world.drainDamageEvents();
+      if (c.lastCast && c.lastCast.castNo !== last) {
+        last = c.lastCast.castNo;
+        if (c.lastCast.skillId === skillId) n++;
+      }
+    }
+    return n;
+  };
+  for (const skillId of ['skill_iaido', 'skill_barrage']) {
+    it(`${skillId}: 한 방에 쓰러뜨리면 이어 쓰고, 못 쓰러뜨리면 쿨타임을 기다림`, () => {
+      const stats = evaluateExpedition(data, f, laddersFile, { skillId, dir: 'b', counts: {}, ki: 0, depth: 1, kills: 0, maxDepth: 1, time: 0 }, {}).skills.find((x) => x.skillId === skillId)!.stats;
+      const seconds = 24;
+      // 처치가 이어지면 시전 시간마다 (무리가 다가오는 틈을 빼고 절반 넘게)
+      expect(casts(skillId, seconds, false)).toBeGreaterThan((seconds / stats.castTime) * 0.5);
+      // 못 쓰러뜨리면 쿨타임마다 한 번
+      expect(casts(skillId, seconds, true)).toBeLessThanOrEqual(Math.ceil(seconds / stats.cooldown) + 1);
+    }, 60000);
+  }
 });
 
 describe('계승 (졸업·정수·계정 배수)', () => {
@@ -577,6 +675,16 @@ describe('페이싱 (시뮬레이션 목표, 기획 브리프 8장)', () => {
     }
     expect(worst).toBeLessThanOrEqual(5);
   });
+
+  it('프로토콜(양자택일)은 어느 쪽을 골라도 깊이 100에 닿는 출정이 기준(프로토콜 없음)과 1번 이내 (지배 전략 없음, 페이싱 유지)', () => {
+    const reach = (ts: { maxDepth: number }[]) => ts.findIndex((t) => t.maxDepth >= f.inheritance.depth) + 1;
+    const base = reach(traces);
+    for (const node of f.tree.filter((n) => n.exclusive)) {
+      const r = reach(simulateCampaign(data, f, laddersFile, base + 2, { choices: [node.id] }).traces);
+      expect(r, node.id).toBeGreaterThan(0);
+      expect(Math.abs(r - base), node.id).toBeLessThanOrEqual(1);
+    }
+  }, 60000);
 
   it('깊이 100에 닿기까지 출정마다 처음 보는 순간(더 높은 형태·변이 단계, 기록보다 깊은 관문)이 있음 (2026-12-08 플레이테스트: 업그레이드가 끝나면 의미가 없어짐)', () => {
     const reach = traces.findIndex((t) => t.maxDepth >= 100) + 1;
@@ -746,7 +854,7 @@ describe('결투 형태·소탕 형태 (자동 전환, 형태마다 힘을 버�
   }, 120000);
 });
 
-describe('한 방형(발도·천공): 결투 형태는 한 방, 소탕 형태는 연사 (2026-12-09: 소탕 구간에서 평타만 쓰던 문제)', () => {
+describe('한 방형(발도·천공): 두 형태 모두 긴 쿨타임, 소탕 형태는 처치하면 쿨타임 초기화 (2026-12-09: 소탕 구간에서 평타만 쓰던 문제)', () => {
   for (const skillId of ['skill_iaido', 'skill_barrage']) {
     it(skillId, () => {
       for (const step of [0, 1, 3]) {
@@ -754,11 +862,15 @@ describe('한 방형(발도·천공): 결투 형태는 한 방, 소탕 형태는
         const state = (dir: 'a' | 'b') => ({ skillId, dir, counts: step > 0 ? { [formLine(f, dir).id]: f.forms.steps[step - 1]!.count } : {}, ki: 0, depth: 1, kills: 0, maxDepth: 1, time: 0 });
         const sweep = evaluateExpedition(data, f, laddersFile, state('b'), tree);
         const duel = evaluateExpedition(data, f, laddersFile, state('a'), tree);
-        const s = sweep.skills.find((x) => x.skillId === skillId)!.stats;
-        expect(s.cooldown).toBeLessThanOrEqual(s.castTime);
-        const usage = sweep.scenarios.find((x) => x.scenario.id === f.pacing.sweepScenario)!.rotation.usage;
-        expect(usage.find((u) => u.skillId === f.fillerSkill)?.castsPerSecond ?? 0).toBe(0);
+        expect(sweep.skills.find((x) => x.skillId === skillId)!.stats.cooldown).toBeGreaterThanOrEqual(5);
+        // 무리: 매 시전이 처치한다고 보고 쉬지 않고 씀 (평타 없음). 한 방에 못 쓰러뜨릴 때의 로테이션은 쿨타임을 기다리며 평타
+        const sc = sweep.scenarios.find((x) => x.scenario.id === f.pacing.sweepScenario)!;
+        expect(sc.rotation.usage.find((u) => u.skillId === f.fillerSkill)?.castsPerSecond ?? 0).toBe(0);
+        expect(sc.killReset?.skillId).toBe(skillId);
+        expect(sc.killReset!.noReset.dps).toBeLessThan(sc.rotation.dps);
+        // 방화벽(결투 형태, 보스 하나)에는 붙지 않음
         expect(duel.skills.find((x) => x.skillId === skillId)!.stats.cooldown).toBeGreaterThanOrEqual(5);
+        expect(duel.scenarios.every((x) => !x.killReset)).toBe(true);
       }
     });
   }

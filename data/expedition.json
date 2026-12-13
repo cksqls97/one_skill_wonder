@@ -38,6 +38,8 @@
       { "at": 0.35, "name": "3단계 · 폭주", "speedScale": 1.5, "sizeScale": 1.2, "attackRate": 1.6 }
     ],
     "_threatComment": "방화벽 위협 (2026-12-08 플레이 피드백 '보스가 너무 빨리 죽고 공격이 안 무섭고 져도 손해가 없음'). phaseLock: 단계 경계(phases.at)에서 체력이 잠겨 넘친 피해는 버려지고(궁극기 한 방에 끝나지 않게), seconds초 동안 무적으로 재구성하며 attack(sandbox.json threat.specialAttacks)을 예고. bossDamage: 보스 공격 피해 배율(축척 배율에 곱함). escalation: 방화벽 번호(깊이 ÷ every)마다 공격 빈도 +perGate, 최대 max배(단계 배율에 곱함)",
+    "_groggyComment": "그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(방화벽 시작·단계 잠금 때의 큰 공격, 반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken. 맞으면 없음",
+    "groggy": { "seconds": 4, "damageTaken": 1.5 },
     "phaseLock": { "seconds": 1.8, "attack": "boss_overload" },
     "bossDamage": 1.4,
     "escalation": { "perGate": 0.03, "max": 1.5 },
@@ -737,8 +739,111 @@
         "growth": 2.0
       },
       "formDiscount": 0.1
+    },
+    {
+      "_comment": "양자택일 묶음 (2026-12-09, 화면: 프로토콜, 결정 만들기): 같은 exclusive의 노드는 하나만 켜짐. 묶음을 처음 열 때만 코어를 내고 그 뒤로는 로그아웃 화면에서 무료로 바꿈. 위험(과부하/방벽), 수집(수확/관통), 방화벽(지구전/사냥). 페이싱 시뮬레이션 기준값은 프로토콜 없이 잰 것이고 PacingOptions.choices로 고른 쪽을 잼",
+      "id": "choice_overclock",
+      "name": "과부하",
+      "branch": "choice",
+      "desc": "모든 피해 ×1.2, 무결성 -1",
+      "maxLevel": 1,
+      "cost": {
+        "base": 15,
+        "growth": 1
+      },
+      "exclusive": "protocol_risk",
+      "modifiers": [
+        {
+          "kind": "stat",
+          "scope": "global",
+          "stat": "damage",
+          "op": "mult",
+          "value": 1.2
+        }
+      ],
+      "integrity": -1
+    },
+    {
+      "id": "choice_bulwark",
+      "name": "방벽",
+      "branch": "choice",
+      "desc": "무결성 +1",
+      "maxLevel": 1,
+      "cost": {
+        "base": 15,
+        "growth": 1
+      },
+      "exclusive": "protocol_risk",
+      "integrity": 1
+    },
+    {
+      "id": "choice_harvest",
+      "name": "수확",
+      "branch": "choice",
+      "desc": "처치·방화벽 데이터 +30%",
+      "maxLevel": 1,
+      "cost": {
+        "base": 30,
+        "growth": 1
+      },
+      "exclusive": "protocol_gain",
+      "kiPercent": 0.3
+    },
+    {
+      "id": "choice_pierce",
+      "name": "관통",
+      "branch": "choice",
+      "desc": "결투 형태(방화벽)의 모든 피해 ×1.2",
+      "maxLevel": 1,
+      "cost": {
+        "base": 30,
+        "growth": 1
+      },
+      "exclusive": "protocol_gain",
+      "dirModifiers": {
+        "a": [
+          {
+            "kind": "stat",
+            "scope": "global",
+            "stat": "damage",
+            "op": "mult",
+            "value": 1.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "choice_siege",
+      "name": "지구전",
+      "branch": "choice",
+      "desc": "방화벽 제한 시간 +15초",
+      "maxLevel": 1,
+      "cost": {
+        "base": 50,
+        "growth": 1
+      },
+      "exclusive": "protocol_gate",
+      "gateSeconds": 15
+    },
+    {
+      "id": "choice_hunt",
+      "name": "사냥",
+      "branch": "choice",
+      "desc": "결투 전리품 기준 시간 60% → 85%",
+      "maxLevel": 1,
+      "cost": {
+        "base": 50,
+        "growth": 1
+      },
+      "exclusive": "protocol_gate",
+      "trophyWithin": 0.25
     }
   ],
+  "protocols": {
+    "protocol_risk": { "name": "위험 프로토콜", "desc": "화력을 위해 무결성을 걸지, 무결성을 늘려 안전하게 갈지" },
+    "protocol_gain": { "name": "수집 프로토콜", "desc": "데이터를 더 모아 두 진화를 고르게 올릴지, 방화벽 돌파에 걸지" },
+    "protocol_gate": { "name": "방화벽 프로토콜", "desc": "제한 시간을 늘려 버틸지, 전리품 기준을 넓혀 데이터를 벌지" }
+  },
   "automation": [
     {
       "id": "auto_buy",
@@ -761,8 +866,10 @@
   },
   "integrity": {
     "_comment": "무결성 (2026-12-08 플레이 피드백 '져도 손해가 없음'): 다이브마다 max개. 쓰러지면 하나를 잃고 가진(쓰지 않은) 데이터의 kiLoss만큼 유출, 0이 되면 다이브 강제 종료(로그아웃, 코어는 이번 최고 깊이로 그대로). 출정 안의 것만 잃음(설계 원칙 1)",
+    "_soulLossComment": "2026-12-09 (결정 만들기): 잃은 무결성 하나마다 로그아웃 코어 -soulLoss. 벽에서 무리하게 버틸지 지금 로그아웃할지의 결정. 0이 되어 강제 종료돼도 코어는 받되 그만큼 줄어듦 (2026-12-08 '그대로'를 바꿈)",
     "max": 3,
-    "kiLoss": 0.5
+    "kiLoss": 0.5,
+    "soulLoss": 0.1
   },
   "inheritance": {
     "_comment": "계승 (2026-12-08 프로토타입 2, 브리프 5장): 그 스킬의 최고 깊이가 depth 이상이고 검혼 트리 unlock(극의 해금)을 샀으면 졸업(업로드)할 수 있음. 졸업하면 그 스킬의 정수(펌웨어)를 얻고, 졸업할 때마다 계정 배수(모든 피해 × accountMult)가 곱해짐. 졸업한 스킬로도 다시 출정할 수 있음. 같은 날 정수 6%를 융합으로 바꿈: 펌웨어는 융합 상대(fusion.hybrids)가 되어 혼종 칸에 끼움. essences는 펌웨어 이름",
@@ -853,7 +960,7 @@
     "_sweepScenarioComment": "잡몹 구간(소탕 형태)의 이론 DPS 상황 (data/scenarios.json). 2026-12-07 유도 분열 갈래를 3 → 8(형태 강화 12)로 늘린 뒤, 출정 무리에서 시전 1회에 맞힌 적 수를 재니 갈래가 거의 모두 맞음(8갈래 7.5, 12갈래 11~12): 5마리 상황(crowd)으로는 갈래 수를 늘린 만큼을 못 봐서 무리 상황으로. 처치 속도·구매 가치·HUD 소탕 DPS가 이 상황을 씀. 2026-12-08 변이 단계가 갈래를 12개 넘게 늘려 무리 12 → 20마리(출정 무리 동시 최대 24·40), 처치 효율 0.7 → 0.72·처치 틈 상한 27.5 → 25.5 (자동 플레이 36개를 그 상태의 검혼 트리로 다시 맞춤: 32개 ±30%, 25개 ±15%, 깊이 2~54)",
     "sweepScenario": "horde",
     "crowdEfficiency": 0.72,
-    "singleEfficiency": 0.97,
+    "singleEfficiency": 1.0,
     "killCap": 25.5,
     "comboEfficiency": 1
   }

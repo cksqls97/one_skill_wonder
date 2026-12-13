@@ -6,7 +6,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
@@ -635,7 +635,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const ex = meta.expedition;
     if (ex) {
       meta.expedition = null;
-      meta.set(finishExpedition(meta.file, meta.state, ex.state).meta);
+      meta.set(finishExpedition(meta.file, meta.state, ex.state, ex.integrityLost).meta);
     }
     this.confirmReturn = false;
     this.hud?.setVisible(false);
@@ -681,19 +681,21 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'gateStart') {
         const surge = (ex.state.gateSurge ?? 1) - 1;
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
-        const perk = trophy ? ` · ${Math.round(meta.file.gate.timeLimit * trophy.within)}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
+        const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
         this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
         this.once(`phase:${ev.index}`, () => hud?.banner('phase', `${gateBoss(meta.file, ev.depth).name} · ${ev.name}`, `${ev.lock}초 동안 재구성(무적)하며 폭주 일격 · 예고 원 밖으로 피하세요 · 빨라지고 커지며 새 공격`));
         this.cameras.main.shake(V.threat.impact.bossShakeMs * 2, V.threat.impact.bossShake * 1.5);
+      } else if (ev.type === 'groggy') {
+        this.once('groggy', () => hud?.banner('phase', `대표 기술 회피 · ${V.bossBar.groggyLabel}!`, `보스의 큰 기술을 맞지 않고 넘기면 ${ev.seconds}초 동안 기절하고 받는 피해 +${Math.round((ev.damageTaken - 1) * 100)}%`));
       } else if (ev.type === 'gateClear') {
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파
         if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
-        else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(meta.file.gate.timeLimit * trophy.within)}초 안에` : ''}`));
+        else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
       } else if (ev.type === 'gateFail') {
         hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       } else if (ev.type === 'elitePack') {
@@ -705,10 +707,10 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'down') {
         this.clearEnemies();
         const lost = ev.kiLost > 0 ? ` · 데이터 ${this.num(ev.kiLost)} 유출` : '';
-        hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${meta.file.integrity.max}`, ev.integrity > 0 ? `깊이 ${ev.depth}부터 다시${lost} · 무결성이 0이 되면 다이브 강제 종료` : `무결성 0${lost}`);
+        hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`, ev.integrity > 0 ? `깊이 ${ev.depth}부터 다시${lost} · 로그아웃 코어 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}% · 0이 되면 다이브 강제 종료` : `무결성 0${lost}`);
       } else if (ev.type === 'breach') {
         // 무결성 0: 다이브 강제 종료 (코어는 이번 최고 깊이로 그대로)
-        hud?.banner('down', '무결성 붕괴 · 강제 로그아웃', `이번 다이브 최고 깊이 ${ex.state.maxDepth}로 코어를 받습니다`);
+        hud?.banner('down', '무결성 붕괴 · 강제 로그아웃', `이번 다이브 최고 깊이 ${ex.state.maxDepth}로 코어를 받습니다 (무결성 손실 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}%)`);
         this.breachAt = this.time.now + BREACH_EXIT_MS;
       } else if (ev.type === 'milestone') {
         const line = skillLine(meta.ladders, ex.state.skillId, meta.file.lines.find((l) => l.id === ev.lineId)!);
@@ -1521,6 +1523,26 @@ export class ExpeditionScene extends Phaser.Scene {
     this.invulnLabel.setText(`${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
   }
 
+  private groggyLabel: Phaser.GameObjects.Text | null = null;
+
+  /** 그로기인 방화벽 보스(대표기를 맞지 않고 넘김): 머리 위 '그로기 남은 초 · 피해 +n%' (보스 색은 groggyTint) */
+  private drawGroggy(): void {
+    const gate = this.meta?.expedition?.gate;
+    const now = this.world.time;
+    const e = gate?.groggyUntil !== undefined ? this.world.enemies.find((x) => x.alive && x.id === gate.bossId) : undefined;
+    if (!gate || !e || now >= gate.groggyUntil! || now < (e.invulnUntil ?? 0)) {
+      this.groggyLabel?.setVisible(false);
+      return;
+    }
+    if (!this.groggyLabel) {
+      this.addingDamageText = true;
+      this.groggyLabel = this.add.text(0, 0, '', { ...this.textStyle(V.expedition.invuln.labelSize, V.run.gimmick.groggyColor), stroke: '#05060c', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(DEPTH.text + 2);
+      this.addingDamageText = false;
+    }
+    const bonus = Math.round(((e.damageTaken ?? 1) - 1) * 100);
+    this.groggyLabel.setText(`${V.bossBar.groggyLabel} ${(gate.groggyUntil! - now).toFixed(1)} · 피해 +${bonus}%`).setPosition(e.x, e.y - this.bodyHeight(e) - 6).setVisible(true);
+  }
+
   /** 던전 기믹 (월드): 보호막 원(남은 만큼 굵게), 송신기 → 보호받는 잡몹 연결선, 드론 → 보스 연결선 */
   private drawGimmicks(): void {
     const g = this.gimmickG;
@@ -1541,6 +1563,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     const boss = enemies.find((e) => e.kind === 'boss');
     this.drawInvuln(g, enemies);
+    this.drawGroggy();
     if (boss) {
       g.lineStyle(1, hex(gm.droneTint), gm.shieldAlpha * 0.6);
       for (const d of enemies.filter((e) => e.tag === 'drone')) g.lineBetween(d.x, d.y - 10, boss.x, boss.y - this.bodyHeight(boss) / 2);
@@ -2891,6 +2914,12 @@ export class ExpeditionScene extends Phaser.Scene {
         g.strokeRect(s.frame.x - fw / 2 + 0.5, s.frame.y - fh / 2 + 0.5, fw - 1, fh - 1);
         g.fillStyle(hex(ms.color), 1);
         g.fillRect(s.frame.x - fw / 2, s.frame.y + fh / 2 + ms.barGap, fw, ms.barHeight);
+        // 처치 초기화: 쿨타임이 돌아온 순간 슬롯이 하얗게 번쩍임 (옅어지며 사라짐)
+        const since = (world.time - controller.killResetAt) * 1000;
+        if (since >= 0 && since < V.expedition.killResetFlashMs) {
+          g.fillStyle(0xffffff, 0.7 * (1 - since / V.expedition.killResetFlashMs));
+          g.fillRect(s.frame.x - fw / 2, s.frame.y - fh / 2, fw, fh);
+        }
       }
       if (!s.skillId) {
         slotFrame(s, cu.slotEmpty, 0.5);
