@@ -413,6 +413,37 @@ export class World {
     this.resetMeter();
   }
 
+  /** 궁극기가 만든 효과 (그 효과가 뒤에 만드는 효과까지 이어서 표시) */
+  private ultEffects = new WeakSet<Effect>();
+  private ultScope = false;
+
+  /** fn 안에서 추가되는 효과를 궁극기 것으로 표시 (궁극기 시전) */
+  asUltimate<T>(fn: () => T): T {
+    const prev = this.ultScope;
+    this.ultScope = true;
+    try {
+      return fn();
+    } finally {
+      this.ultScope = prev;
+    }
+  }
+
+  /** 궁극기의 효과(남은 타격·마무리·지속 효과·그림)가 아직 남아 있는지 */
+  ultimateRunning(): boolean {
+    return !!this.ultimateBuff || this.effects.some((e) => !e.done && this.ultEffects.has(e));
+  }
+
+  /** 진행 중인 궁극기의 효과를 모두 끊고 플레이어를 평소 상태로 (궁극기 도중 형태가 바뀔 때: 시간 정지·이동 잠금·돌진·버프 해제) */
+  cancelUltimateEffects(): void {
+    this.effects = this.effects.filter((e) => !this.ultEffects.has(e));
+    this.ultimateBuff = null;
+    this.freezeUntil = 0;
+    this.holdUntil = 0;
+    this.dash = null;
+    this.glide = null;
+    this.moveScale = 1;
+  }
+
   // ── 적의 위협 ─────────────────────────────────────────────
 
   /**
@@ -982,14 +1013,24 @@ export class World {
     this.respawn();
     // 업데이트 중 새로 추가된 효과는 다음 프레임부터 진행
     const current = this.effects;
-    for (const e of current) if (!e.done) e.update(dt, this);
+    for (const e of current) {
+      if (e.done) continue;
+      this.ultScope = this.ultEffects.has(e);
+      e.update(dt, this);
+    }
+    this.ultScope = false;
     this.effects = this.effects.filter((e) => !e.done);
     this.pruneLog();
   }
 
   /** 플레이어가 스킬을 시전했음을 효과들에 알림 (컨트롤러가 시전 직후 부름) */
   notifyPlayerCast(skillId: string, aimAngle: number): void {
-    for (const e of [...this.effects]) if (!e.done) e.onPlayerCast?.(this, skillId, aimAngle);
+    for (const e of [...this.effects]) {
+      if (e.done) continue;
+      this.ultScope = this.ultEffects.has(e);
+      e.onPlayerCast?.(this, skillId, aimAngle);
+    }
+    this.ultScope = false;
   }
 
   /** 타격감 이벤트 (화면이 흔들림·순간 정지로 그림, 판정과 무관) */
@@ -1270,6 +1311,7 @@ export class World {
 
   addEffect(effect: Effect): void {
     this.effects.push(effect);
+    if (this.ultScope) this.ultEffects.add(effect);
   }
 
   /** 진행 중인 시전 (원래 시전 번호, 피해가 모두 끝났는지). 화면이 시전 합계를 언제 띄울지 정할 때 씀 */

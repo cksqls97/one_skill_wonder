@@ -60,10 +60,10 @@ function makeWorld(modeId = 'single', dist = 40): World {
   return world;
 }
 
-function run(world: World, seconds: number, each?: () => void): void {
+function run(world: World, seconds: number, each?: () => void, input = { moveX: 0, moveY: 0 }): void {
   for (let t = 0; t < seconds; t += DT) {
     each?.();
-    world.update(DT, { moveX: 0, moveY: 0 });
+    world.update(DT, input);
   }
 }
 
@@ -1625,6 +1625,34 @@ describe('궁극기 (R)', () => {
     c.resetUltimateCooldown();
     expect(c.ultimateCooldownLeft(world)).toBe(0);
   });
+
+  it.each(['build_barrage_final_aa', 'build_basic_final_aa', 'build_basic_final_bb', 'build_dash_final_aa', 'build_dash_final_bb', 'build_iaido_final_aa', 'build_orbit_final_bb', 'build_whirl_final_aa'])(
+    '궁극기 도중 형태가 바뀌면 즉시 끊김 (%s): 남은 피해·시간 정지·이동 잠금·버프가 사라지고 쿨타임이 돌아와 바로 다시 쓸 수 있음',
+    (build) => {
+      const world = makeWorld('single', 80);
+      const { c } = ultSetup(build, world);
+      expect(c.tryUltimate(world, 0)).toBe(true);
+      run(world, file.windup + 0.3, () => c.tick(world, 1 / 60));
+      expect(c.ultimateActive(world)).toBe(true);
+      expect(c.cancelUltimate(world)).toBe(true);
+      world.drainDamageEvents();
+      expect(c.ultimateActive(world)).toBe(false);
+      expect(world.ultimateRunning()).toBe(false);
+      expect(world.ultimateBuff).toBeNull();
+      expect(world.time).toBeGreaterThanOrEqual(world.freezeUntil);
+      expect(world.isDashing()).toBe(false);
+      expect(c.isCasting(world)).toBe(false);
+      expect(c.ultimateCooldownLeft(world)).toBe(0);
+      // 끊긴 뒤에는 궁극기 피해가 더 들어가지 않고, 플레이어는 바로 움직임
+      const x0 = world.player.x;
+      run(world, 3, () => c.tick(world, 1 / 60), { moveX: 1, moveY: 0 });
+      expect([...ultDamageByEnemy(world).values()]).toHaveLength(0);
+      expect(world.player.x).not.toBe(x0);
+      // 끝난 궁극기는 끊을 것이 없음
+      expect(c.cancelUltimate(world)).toBe(false);
+      expect(c.tryUltimate(world, 0)).toBe(true);
+    },
+  );
 
   it('버프(무한 일섬): 지속 시간 동안 기본 베기를 쉬지 않고 쓰면 대상 하나당 총 피해 = 궁극기 피해, 안 쓰면 거의 0', () => {
     const p = byId('ult_basic_a').pattern!;

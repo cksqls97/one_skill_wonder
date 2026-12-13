@@ -247,6 +247,31 @@ export class SkillController {
     this.ultimateUntil = 0;
   }
 
+  /** 궁극기가 아직 진행 중인지 (시전 잠금·연타·마무리·화면 연출·버프가 끝나기 전) */
+  ultimateActive(world: World): boolean {
+    const u = this.lastUltimate;
+    if (!u) return false;
+    const t = u.timing;
+    return world.ultimateRunning() || world.time < u.at + Math.max(t.lock, t.dimUntil, t.hitsUntil, t.finishAt ?? 0);
+  }
+
+  /**
+   * 진행 중인 궁극기를 즉시 끊고 원래 상태로 (2026-12-13: 궁극기가 끝나기 전에 소탕 ↔ 방화벽으로 바뀔 때).
+   * 남은 타격·마무리·시간 정지·이동 잠금·변신·버프가 모두 사라지고 쿨타임도 돌아옴. 끊었으면 true
+   */
+  cancelUltimate(world: World): boolean {
+    if (!this.ultimateActive(world)) return false;
+    world.cancelUltimateEffects();
+    this.charge = null;
+    this.currentCast = null;
+    this.castLockUntil = Math.min(this.castLockUntil, world.time);
+    this.ultimateUntil = 0;
+    this.lastUltimate = null;
+    world.player.invulnUntil = Math.min(world.player.invulnUntil, world.time + this.data.raw.ultimates.invulnAfter);
+    if (this.lastCast && this.lastCast.at + this.lastCast.castTime > world.time) this.lastCast = { ...this.lastCast, castTime: Math.max(0, world.time - this.lastCast.at) };
+    return true;
+  }
+
   /** 궁극기 쿨타임 남은 시간 (궁극기가 없으면 0) */
   ultimateCooldownLeft(world: World): number {
     return Math.max(0, this.ultimateUntil - world.time);
@@ -265,7 +290,7 @@ export class SkillController {
       this.cancelCast(world);
     }
     const file = this.data.raw.ultimates;
-    const timing = executeUltimate(world, file, ult.def, ult.damage, aimAngle, { skill: (id) => this.skills.get(id) });
+    const timing = world.asUltimate(() => executeUltimate(world, file, ult.def, ult.damage, aimAngle, { skill: (id) => this.skills.get(id) }));
     this.castLockUntil = world.time + timing.lock;
     this.ultimateUntil = world.time + file.cooldown;
     this.lastUltimate = { at: world.time, timing };

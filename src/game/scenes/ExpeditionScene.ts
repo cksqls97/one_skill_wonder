@@ -755,6 +755,11 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'down') {
         this.clearEnemies();
         playSfx(this, 'down');
+        // 무결성을 잃으면 배속은 즉시 꺼짐 (빠르게 돌다 연달아 쓰러지지 않게, 다시 켜는 것은 손으로)
+        if (this.fluxOn) {
+          this.fluxOn = false;
+          hud?.banner('automation', '오버클럭 중단', '무결성을 잃어 배속이 꺼졌습니다');
+        }
         const lost = ev.kiLost > 0 ? ` · 데이터 ${this.num(ev.kiLost)} 유출` : '';
         hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`, ev.integrity > 0 ? `깊이 ${ev.depth}부터 다시${lost} · 로그아웃 코어 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}% · 0이 되면 다이브 강제 종료` : `무결성 0${lost}`);
       } else if (ev.type === 'breach') {
@@ -783,6 +788,11 @@ export class ExpeditionScene extends Phaser.Scene {
         this.softFlash(V.expedition.modeFlashMs, col.red, col.green, col.blue);
         // 형태가 바뀌면 궁극기 쿨타임 초기화 (방화벽에 들어갈 때·나올 때 늘 궁극기를 들고 감)
         this.controller.resetUltimateCooldown();
+        // 궁극기가 끝나기 전에 형태가 바뀌면 즉시 끊고 원래 상태로 (남은 타격·시간 정지·화면 어둡게 해제)
+        if (this.controller.cancelUltimate(this.world)) {
+          this.ultShow = null;
+          this.cameras.main.resetFX();
+        }
         reevaluate = true;
         modeChanged = true;
       }
@@ -1341,7 +1351,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const none = () => false;
       const t0 = performance.now();
       let extra = 0;
-      while (extra < fx.speeds[this.fluxIndex]! - 1 && extra * dt < meta.flux.bank && this.breachAt === null && !world.player.dead && fluxAllowed(ex.state.depth, best, !!meta.challenge) && performance.now() - t0 < fx.frameBudgetMs) {
+      while (this.fluxOn && extra < fx.speeds[this.fluxIndex]! - 1 && extra * dt < meta.flux.bank && this.breachAt === null && !world.player.dead && fluxAllowed(ex.state.depth, best, !!meta.challenge) && performance.now() - t0 < fx.frameBudgetMs) {
         simStep(none);
         extra++;
       }
@@ -2230,6 +2240,11 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     this.camAnchor.x = p.x + ox;
     this.camAnchor.y = p.y + oy;
+    // 배속(오버클럭) 중에는 경기장 가운데에 고정 (빠르게 움직이는 캐릭터를 따라가면 화면이 어지러움)
+    if (this.fluxOn) {
+      this.camAnchor.x = this.world.config.arena.width / 2;
+      this.camAnchor.y = this.world.config.arena.height / 2;
+    }
     if (this.world.isDashing()) this.dashCamUntil = this.world.time + V.camera.dashHold;
     const lerp = this.world.time < this.dashCamUntil ? V.camera.dashLerp : V.camera.followLerp;
     this.cameras.main.setLerp(lerp, lerp);
