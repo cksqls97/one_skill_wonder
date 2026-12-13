@@ -716,7 +716,7 @@ export class ExpeditionScene extends Phaser.Scene {
         reevaluate = true;
         this.softFlash(V.expedition.scaleFlashMs, 255, 255, 255, true);
         playSfx(this, 'scale');
-        this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`, `세계가 한 단계 커집니다 · 카메라가 물러나고 스킬 범위 ×${ev.scale.range}`));
+        this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`, ev.scale.camera < this.cameraScale ? `세계가 한 단계 커집니다 · 카메라가 물러나고 스킬 범위 ×${ev.scale.range}` : `세계가 한 단계 커집니다 · 더 큰 무리와 새 적이 몰려옵니다`));
       } else if (ev.type === 'gateStart') {
         const surge = (ex.state.gateSurge ?? 1) - 1;
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
