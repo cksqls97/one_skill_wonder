@@ -725,6 +725,7 @@
           }
         ]
       },
+      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_orbit_blades", "behavior": "blade_field", "params": { "fieldDuration": 2.5 } } ] },
       "tune": {
         "a": 4.04,
         "b": 3.81

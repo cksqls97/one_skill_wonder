@@ -445,6 +445,13 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
       // 시전 1회 피해는 그대로 (쿨타임만 바꿈, evaluate의 로테이션 계산이 봄)
     },
   },
+  // 검진 전개 (2026-12-13, 부유검 소탕 형태 = 설치형): 궤도가 fieldDuration초 동안 캐릭터를 따라다니며 같은 타격을 나눠 넣음.
+  // 시전 1회 피해·쿨타임은 그대로라 기대값은 바꾸지 않음 (sim의 orbit 시전이 fieldDuration을 읽음)
+  blade_field: {
+    name: '검진 전개',
+    params: { fieldDuration: '검진이 머무는 시간 (초, 그동안 타격을 고르게 나눠 넣음, sim)' },
+    apply() {},
+  },
 };
 
 /**
@@ -496,4 +503,5 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   // 이중 융합은 다른 혼종 뒤 (그 시전의 혼종 피해에서 발동)
   'fusion_chain',
   'kill_reset',
+  'blade_field',
 ];

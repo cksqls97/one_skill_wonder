@@ -977,6 +977,41 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(world.castHaste('skill_basic_attack')).toBe(1);
   });
 
+  it('검진 전개: 부유검 소탕 형태는 검진이 fieldDuration초 동안 따라다니며 같은 피해를 나눠 넣고, 시전이 겹쳐도 검진은 하나만 그려짐 (결투 형태에는 없음)', () => {
+    const sweep = evaluateSetup(data, expeditionFile, laddersFile, { skillId: 'skill_orbit_blades', dir: 'b', step: 1, engrave: false, lines: {} });
+    const duel = evaluateSetup(data, expeditionFile, laddersFile, { skillId: 'skill_orbit_blades', dir: 'a', step: 1, engrave: false, lines: {} });
+    const orbit = sweep.skills.find((x) => x.skillId === 'skill_orbit_blades')!;
+    const field = orbit.behaviors.find((b) => b.type === 'blade_field')!.params.fieldDuration!;
+    expect(duel.skills.find((x) => x.skillId === 'skill_orbit_blades')!.behaviors.some((b) => b.type === 'blade_field')).toBe(false);
+    const def = data.skills.get('skill_orbit_blades')!;
+    const cast = (result: SkillResult) => {
+      const world = crowdAt([60, 70, 80, 90, 100]);
+      world.enemyMovement = false;
+      executeCast(world, def, result, ATTACK, world.player, 0);
+      run(world, field + 0.5);
+      const events = world.drainDamageEvents();
+      return { total: events.reduce((a, d) => a + d.amount, 0), last: Math.max(...events.map((d) => d.time)) };
+    };
+    const withField = cast(orbit);
+    const without = cast({ ...orbit, behaviors: orbit.behaviors.filter((b) => b.type !== 'blade_field') });
+    // 피해는 같고(이론 그대로), 넣는 시간만 길어짐
+    expect(withField.total).toBeCloseTo(without.total, 0);
+    expect(withField.last).toBeGreaterThan(field - 0.1);
+    expect(without.last).toBeLessThan(1);
+    // 시전 세 번이 겹쳐도 도는 비검은 한 검진 몫만 그려짐
+    const world = crowdAt([60, 70, 80, 90, 100]);
+    world.enemyMovement = false;
+    const blades = () => world.effects.flatMap((e) => e.visuals?.(world) ?? []).filter((v) => v.key === 'orbit_blade' && v.alpha > 0 && !v.body).length;
+    executeCast(world, def, orbit, ATTACK, world.player, 0);
+    run(world, 0.05);
+    const one = blades();
+    expect(one).toBeGreaterThan(0);
+    executeCast(world, def, orbit, ATTACK, world.player, 0);
+    executeCast(world, def, orbit, ATTACK, world.player, 0);
+    run(world, 0.02);
+    expect(blades()).toBeLessThanOrEqual(one);
+  });
+
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);

@@ -1118,4 +1118,6 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
       ctx.world.requestCooldownReset(ctx.skill.skillId);
     },
   },
+  // 검진 전개: 동작은 orbit 시전(cast.ts)이 fieldDuration을 읽어 처리 (궤도가 오래 머물고 하나로 보임)
+  blade_field: {},
 };

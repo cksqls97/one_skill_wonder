@@ -412,12 +412,15 @@ export function executeCast(
     ctx.spawn(new DelayedAction(travel + (hits - 1) * interval, (w) => ctx.deliveryEnd({ ...at(w), from })));
   } else if (rt.kind === 'orbit') {
     // 비검이 duration 동안 플레이어를 따라 돌며 타수만큼 나누어 벰 (시전이 끝나도 계속)
-    const interval = rt.duration / hits;
-    ctx.orbit = ctx.spawn(new OrbitBlades(ctx, rt.radius, rt.blades, rt.duration));
+    // 형태 변화의 검진 전개(fieldDuration): 궤도가 그만큼 오래 머물며 같은 타격을 나눠 넣음 (설치형, 2026-12-13)
+    const field = Math.max(0, ...ctx.activeBehaviors().map((b) => b.params.fieldDuration ?? 0));
+    const duration = Math.max(rt.duration, field);
+    const interval = duration / hits;
+    ctx.orbit = ctx.spawn(new OrbitBlades(ctx, rt.radius, rt.blades, duration, field > 0));
     for (let i = 0; i < hits; i++) {
       ctx.spawn(new DelayedAction((i + 1) * interval, (w) => performAreaHit(ctx, { x: w.player.x, y: w.player.y }, 1, 'hit')));
     }
-    ctx.spawn(new DelayedAction(rt.duration, (w) => ctx.deliveryEnd({ x: w.player.x, y: w.player.y })));
+    ctx.spawn(new DelayedAction(duration, (w) => ctx.deliveryEnd({ x: w.player.x, y: w.player.y })));
   } else if (rt.kind !== 'projectile') {
     // 일직선 베기는 시전 시간의 앞부분 동안 기를 모은 뒤 벰
     const charge = rt.kind === 'line' ? skill.stats.castTime * rt.chargeRatio : 0;
@@ -468,7 +471,18 @@ export class OrbitBlades implements Effect {
     private readonly radius: number,
     private readonly blades: number,
     private readonly duration: number,
+    /** 검진 전개: 오래 머무는 검진. 시전이 겹쳐도 검진은 하나로 보임(가장 먼저 시전한 것만 그림, 같은 시계로 돌아 이어짐) */
+    private readonly field = false,
   ) {}
+
+  /** 검진 전개에서 그려지는 검진 (같은 스킬의 살아 있는 검진 중 가장 먼저 시전한 것) */
+  private lead(world: World): OrbitBlades {
+    if (!this.field) return this;
+    let lead: OrbitBlades = this;
+    for (const e of world.effects)
+      if (e instanceof OrbitBlades && e.field && !e.done && e.ctx.skill.skillId === this.ctx.skill.skillId && e.ctx.castId < lead.ctx.castId) lead = e;
+    return lead;
+  }
 
   /** 검진 포위 비검 수 (기본 + 보조무기 추가분) */
   get cageBlades(): number {
@@ -477,7 +491,7 @@ export class OrbitBlades implements Effect {
 
   /** 타격: 비검이 대상마다 하나씩 날아가 꽂혔다가 궤도로 돌아옴 (대상이 비검보다 많으면 비검이 갈라져 더 나감) */
   fire(targets: SimEnemy[]): void {
-    this.dart = targets.length ? { targets, age: 0 } : null;
+    this.lead(this.ctx.world).dart = targets.length ? { targets, age: 0 } : null;
   }
 
   update(dt: number, world: World): void {
@@ -511,13 +525,14 @@ export class OrbitBlades implements Effect {
   visuals(world: World): Visual[] {
     const cage = this.encircleVisuals(world);
     if (cage) return cage;
+    if (this.lead(world) !== this) return [];
     const r = this.radius;
     const spin = this.ctx.config.effects.orbitSpin;
     const color = this.ctx.config.colors.orbit ?? '#ff6ad5';
     const p = world.player;
     const n = Math.round(this.blades);
     const orbitAt = (k: number) => {
-      const a = this.age * spin + ((k % n) / n) * Math.PI * 2;
+      const a = (this.field ? world.time : this.age) * spin + ((k % n) / n) * Math.PI * 2;
       return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, a };
     };
     // 날아가 있는 비검: 0 → 대상 → 0 (가는 동안 칼끝이 대상을, 돌아올 때는 궤도를 향함)

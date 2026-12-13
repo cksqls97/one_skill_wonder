@@ -61,7 +61,8 @@ export type BehaviorType =
   | 'fusion_orbit'
   | 'fusion_basic'
   | 'fusion_chain'
-  | 'kill_reset';
+  | 'kill_reset'
+  | 'blade_field';
 
 export interface ModifierCondition {
   /** 해당 형태 변화가 스킬에 붙어 있을 때만 적용 */
