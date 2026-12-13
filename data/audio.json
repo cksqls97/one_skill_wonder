@@ -5,7 +5,7 @@
   "format": "mp3_44100_128",
   "sounds": {
     "cast_skill_basic_attack": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Very short energy blade swipe: quick neon laser-sword swish with a soft electric hum, tight and dry",
+      "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. One quick katana slash arc: a sharp steel blade swish with a faint bright ring on the edge, fast and clean. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",
       "duration": 0.5,
       "influence": 0.7,
       "volume": 0.22,
@@ -29,7 +29,7 @@
       "detune": 80
     },
     "cast_skill_iaido": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Charged energy blade quick-draw: brief rising electric charge then one ultra sharp clean laser cut with a short digital ring",
+      "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. Iaido quick-draw: a katana sliding fast out of its scabbard with a sharp steel shing, then one decisive horizontal slash. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",
       "duration": 0.8,
       "influence": 0.7,
       "volume": 0.5,
@@ -37,7 +37,7 @@
       "detune": 50
     },
     "cast_skill_flash_dash": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Instant blink dash: tight digital teleport zap with a fast pitch-up whoosh and tiny glitch tail, dry",
+      "prompt": "Video game sound effect, no voice, no music. Fast dash whoosh, a body rushing past, short burst of air. Unpitched, soft attack, no beep, no blip, no laser, no pew, no chime, no ringing tail, pleasant when repeated many times in a row, short and dry.",
       "duration": 0.5,
       "influence": 0.7,
       "volume": 0.38,
@@ -45,7 +45,7 @@
       "detune": 80
     },
     "cast_skill_barrage": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Rapid burst of five tiny laser blade stabs, fast staccato synth zaps rising in pitch, dry",
+      "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. A flurry of rapid energy blade cuts: many quick sizzling slashes overlapping in one tight burst, the last cut slightly stronger. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",
       "duration": 0.9,
       "influence": 0.7,
       "volume": 0.38,
@@ -53,7 +53,7 @@
       "detune": 60
     },
     "cast_skill_orbit_blades": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Hologram blades materializing: glassy digital shimmer rising with a soft synth chime, short",
+      "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. A summoning circle lighting up on the ground: a soft swell of energy with a gentle shimmer as glowing blades rise and begin to orbit. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",
       "duration": 0.7,
       "influence": 0.7,
       "volume": 0.3,
