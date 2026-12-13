@@ -1456,7 +1456,8 @@
         "ult_basic_b": "#22ff7a",
         "ult_dash_a": "#ffae00",
         "ult_dash_b": "#00ffc8",
-        "reversal": "#4dffd2"
+        "reversal": "#4dffd2",
+        "phantom_dash": "#6effc8"
       }
     },
     "buffFx": {

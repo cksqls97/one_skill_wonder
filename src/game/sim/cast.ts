@@ -415,6 +415,8 @@ export function executeCast(
     for (const b of ctx.activeBehaviors()) RUNTIME_BEHAVIORS[b.type].onDashStart?.(ctx, b.params);
     const bodyDash = options.allowEcho && !options.phantom;
     if (bodyDash) world.startDash(delta.x, delta.y, travel);
+    // 분신 돌진: 본체 대신 캐릭터 분신이 달려가 벰 (그리기용)
+    else if (options.phantom) ctx.spawn(new DashPhantom(from, delta, travel, skill.stats.castTime));
     const interval = (skill.stats.castTime - travel) / hits;
     const at = (w: World) => (bodyDash ? { x: w.player.x, y: w.player.y } : { x: from.x + delta.x, y: from.y + delta.y });
     for (let i = 0; i < hits; i++) {
@@ -467,6 +469,28 @@ export function executeCast(
 
   world.addEffect(new CastTracker(ctx));
   return ctx;
+}
+
+/** 분신 돌진의 분신: travel초 동안 돌진 경로를 달리고, 시전이 끝날 때까지 도착 자리에서 옅어짐 (그리기용, 화면이 캐릭터 그림을 ghost 색으로 그림) */
+const DASH_PHANTOM = { id: 'phantom_dash', motion: 'dash', alpha: 0.85 };
+export class DashPhantom implements Effect {
+  done = false;
+  private age = 0;
+  constructor(
+    private readonly from: Vec,
+    private readonly delta: Vec,
+    private readonly travel: number,
+    private readonly life: number,
+  ) {}
+  update(dt: number): void {
+    this.age += dt;
+    if (this.age >= this.life) this.done = true;
+  }
+  visuals(): Visual[] {
+    const u = Math.min(1, this.age / Math.max(1e-6, this.travel));
+    const fade = this.age <= this.travel ? 1 : Math.max(0, 1 - (this.age - this.travel) / Math.max(1e-6, this.life - this.travel));
+    return [{ shape: 'circle', x: this.from.x + this.delta.x * u, y: this.from.y + this.delta.y * u, radius: 1, angle: Math.atan2(this.delta.y, this.delta.x), color: '#ffffff', alpha: DASH_PHANTOM.alpha * fade, t: u, ghost: { ultId: DASH_PHANTOM.id, motion: DASH_PHANTOM.motion } }];
+  }
 }
 
 /** 부유검: 플레이어 주변을 도는 비검 (그리기용, 끝나면 시전 완료 판정에 포함) */
