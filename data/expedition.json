@@ -955,6 +955,42 @@
       }
     }
   },
+  "challenges": {
+    "_comment": "도전 출정 (2026-12-13, 화면 이름 도전 다이브): 규칙(rule)을 묶은 출정. 첫 업로드(졸업 unlockGraduated개) 뒤 로그아웃 화면에서 고름. goalDepth에 닿고 로그아웃하면 달성(계정 전체, 한 번)이고 보상(reward)은 이후 모든 출정에 영구. rule·reward는 이 파일의 숫자 하나를 바꾸는 목록 { path, op(set·mul·add), value }: 코드에 도전마다 분기를 두지 않음. 보상은 피해 배수가 아니라 편의·여유 (슈라이버: 보상이 힘이면 필수 과제가 됨). goalDepth는 페이싱 시뮬레이션(첫 업로드 직후, 업로드한 스킬)으로 잡음: 보통 다이브 110 → 115 → 125, 타임아웃 105 → 110 → 120, 맨몸은 늘 60에서 막힘(코어가 쌓여도 그대로, 업로드 배수·코어 트리로만 밀림). 시뮬레이션은 쓰러짐을 세지 않아 단일 스레드는 실력 몫",
+    "unlockGraduated": 1,
+    "list": [
+      {
+        "id": "challenge_single_thread",
+        "name": "단일 스레드",
+        "desc": "무결성 1개로 다이브 (한 번 쓰러지면 끝)",
+        "goalDepth": 100,
+        "rule": [{ "path": "integrity.max", "op": "set", "value": 1 }],
+        "rewardDesc": "모든 다이브 무결성 +1",
+        "reward": [{ "path": "integrity.max", "op": "add", "value": 1 }]
+      },
+      {
+        "id": "challenge_timeout",
+        "name": "타임아웃",
+        "desc": "방화벽 제한 시간 절반",
+        "goalDepth": 110,
+        "rule": [{ "path": "gate.timeLimit", "op": "mul", "value": 0.5 }],
+        "rewardDesc": "기록 구간 질주가 더 센 방화벽까지 건너뜀 (제한 시간의 50% → 75% 안에 잡히면 통과)",
+        "reward": [{ "path": "march.gateMargin", "op": "set", "value": 0.75 }]
+      },
+      {
+        "id": "challenge_bare",
+        "name": "맨몸",
+        "desc": "코어 누적 피해 보너스와 융합 없이 다이브",
+        "goalDepth": 60,
+        "rule": [
+          { "path": "soul.bonusPerSoul", "op": "set", "value": 0 },
+          { "path": "fusion.cap", "op": "set", "value": 0 }
+        ],
+        "rewardDesc": "쓰러질 때 데이터 유출 절반 (50% → 25%)",
+        "reward": [{ "path": "integrity.kiLoss", "op": "mul", "value": 0.5 }]
+      }
+    ]
+  },
   "pacing": {
     "_comment": "페이싱 시뮬레이션의 이론 가정값, 자동 플레이 실측으로 맞춤 (tests/pacingCalibration.test.ts). 잡몹 초당 처치 = 1 ÷ (평균 체력 ÷ (군집 이론 DPS × crowdEfficiency) + 1 ÷ (killCap × 무리 크기 ÷ 골목 무리 크기)) — 싸우는 시간 + 처치마다 드는 틈(무리가 다가오고 대상을 옮김). 2026-12-07 무리를 키운 뒤 시뮬레이션이 지나가는 세팅 35개를 예고를 피하는 자동 플레이로 60초씩 재어 0.9·5.3 (거리/골목 틈 비율 실측 1.5 = 무리 크기 비율). 관문 singleEfficiency 0.97 (실측 평균 0.98, 12개). 연속 처치 comboEfficiency 1 (5초 창이면 끊기지 않음)",
     "_sweepScenarioComment": "잡몹 구간(소탕 형태)의 이론 DPS 상황 (data/scenarios.json). 2026-12-07 유도 분열 갈래를 3 → 8(형태 강화 12)로 늘린 뒤, 출정 무리에서 시전 1회에 맞힌 적 수를 재니 갈래가 거의 모두 맞음(8갈래 7.5, 12갈래 11~12): 5마리 상황(crowd)으로는 갈래 수를 늘린 만큼을 못 봐서 무리 상황으로. 처치 속도·구매 가치·HUD 소탕 DPS가 이 상황을 씀. 2026-12-08 변이 단계가 갈래를 12개 넘게 늘려 무리 12 → 20마리(출정 무리 동시 최대 24·40), 처치 효율 0.7 → 0.72·처치 틈 상한 27.5 → 25.5 (자동 플레이 36개를 그 상태의 검혼 트리로 다시 맞춤: 32개 ±30%, 25개 ±15%, 깊이 2~54)",

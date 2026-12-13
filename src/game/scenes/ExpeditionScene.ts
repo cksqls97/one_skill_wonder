@@ -9,7 +9,7 @@ import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
-import { automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
+import { activeChallenge, automationActive, finishExpedition, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
 import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
@@ -302,6 +302,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private breachAt: number | null = null;
   /** 이번 출정에서 '새 기록' 안내를 했음 */
   private recordAnnounced = false;
+  /** 이번 도전 출정에서 목표 깊이 도달을 알렸는지 */
+  private challengeAnnounced = false;
   /** 축척 카메라 배율: 지금 값과 목표 (축척이 바뀌면 부드럽게 물러남) */
   private cameraScale = 1;
   private cameraScaleTarget = 1;
@@ -517,9 +519,14 @@ export class ExpeditionScene extends Phaser.Scene {
     const meta = this.meta!;
     const skillId = meta.state.current;
     const p = skillProgress(meta.state, skillId);
-    const ex = new Expedition(this.gameData, meta.file, meta.ladders, skillId, p.tree, p.soulEarned, p.bestDepth, Math.random, legacyOf(meta.file, meta.state));
+    // 도전 출정이면 그 규칙이 들어간 규칙 사본으로 (출정이 끝날 때까지 meta.file이 이 사본)
+    const challenge = activeChallenge(meta.baseFile, meta.state);
+    const file = meta.fileFor(challenge?.id ?? null);
+    const ex = new Expedition(this.gameData, file, meta.ladders, skillId, p.tree, p.soulEarned, p.bestDepth, Math.random, legacyOf(file, meta.state));
     ex.march = automationActive(meta.state, MARCH_AUTOMATION);
+    meta.challenge = challenge?.id ?? null;
     meta.expedition = ex;
+    this.challengeAnnounced = false;
     this.enterArena();
     this.hud?.reset();
     this.hud?.setVisible(true);
@@ -529,6 +536,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.applyZoom();
     const name = this.gameData.skills.get(skillId)?.name ?? skillId;
     const ctl = sandboxConfig.controls;
+    if (challenge) this.hud?.banner('record', `도전 다이브 · ${challenge.name}`, `${challenge.desc}  ·  목표 깊이 ${challenge.goalDepth}  ·  보상: ${challenge.rewardDesc}`);
     this.hud?.banner('start', `다이브 · ${name}`, `깊이 ${ex.state.depth}부터  ·  [${ctl.buyKeys.map((k) => this.keyLabel(k)).join('][')}] 구매  ·  [${this.keyLabel(ctl.dodge)}] 구르기  ·  [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
     // 융합 (업로드 판의 혼종 칸): 이번 다이브에 섞이는 혼종
     const sh = fusionShares(meta.file, skillId, ex.state.fusion);
@@ -637,8 +645,11 @@ export class ExpeditionScene extends Phaser.Scene {
     const meta = this.meta!;
     const ex = meta.expedition;
     if (ex) {
+      const file = meta.file;
+      const challenge = meta.challenge;
       meta.expedition = null;
-      meta.set(finishExpedition(meta.file, meta.state, ex.state, ex.integrityLost).meta);
+      meta.challenge = null;
+      meta.set(finishExpedition(file, meta.state, ex.state, ex.integrityLost, challenge).meta);
     }
     this.confirmReturn = false;
     this.hud?.setVisible(false);
@@ -670,6 +681,12 @@ export class ExpeditionScene extends Phaser.Scene {
         if (best > 0 && ev.depth > best && !this.recordAnnounced) {
           this.recordAnnounced = true;
           hud?.banner('record', `새 기록! 깊이 ${ev.depth}`, `지난 최고 ${best} · 여기서부터는 처음 가는 곳`);
+        }
+        // 도전 출정: 목표 깊이에 닿는 순간 (달성 기록은 로그아웃할 때)
+        const ch = meta.challenge ? meta.file.challenges.list.find((c2) => c2.id === meta.challenge) : undefined;
+        if (ch && ev.depth >= ch.goalDepth && !this.challengeAnnounced) {
+          this.challengeAnnounced = true;
+          hud?.banner('record', `도전 달성! ${ch.name}`, `깊이 ${ch.goalDepth} 도달 · 로그아웃하면 보상: ${ch.rewardDesc}`);
         }
         const autos = newAutomation(meta.file, meta.state, ev.depth);
         if (autos.length) {
@@ -1031,7 +1048,7 @@ export class ExpeditionScene extends Phaser.Scene {
       .setVisible(false);
     // 출정 HUD (출정 카드·깊이·구매 카드·안내 배너·방향/귀환 창)
     if (this.meta) {
-      this.hud = new ExpeditionHud(this, this.gameData, this.meta.file, this.meta.ladders, (size, color) => this.textStyle(size, color), (n) => this.num(n), DEPTH.hud + 4);
+      this.hud = new ExpeditionHud(this, this.gameData, () => this.meta!.file, this.meta.ladders, (size, color) => this.textStyle(size, color), (n) => this.num(n), DEPTH.hud + 4);
       this.hud.create();
       this.hud.setVisible(false);
     }

@@ -224,6 +224,26 @@ export interface DirectionDef {
   combo?: { window: number; perKill: number; max: number; gatePerKill: number; gateMax: number };
 }
 
+/** 출정 규칙 파일의 숫자 하나를 바꿈 (도전 출정의 규칙·보상): path는 점으로 이은 경로 (예: integrity.max) */
+export interface FileOverride {
+  path: string;
+  op: 'set' | 'mul' | 'add';
+  value: number;
+}
+
+/** 도전 출정 (2026-12-13): 규칙을 묶은 출정. goalDepth에 닿으면 달성(계정 전체, 한 번), 보상은 영구 */
+export interface ChallengeDef {
+  id: string;
+  name: string;
+  desc: string;
+  goalDepth: number;
+  /** 도전 출정 동안만 */
+  rule: FileOverride[];
+  rewardDesc: string;
+  /** 달성한 뒤 모든 출정에 영구 */
+  reward: FileOverride[];
+}
+
 export interface ExpeditionFile {
   /** 고를 수 있는 주력 스킬 (프로토타입 1: 검기 날리기) */
   mainSkills: string[];
@@ -283,6 +303,8 @@ export interface ExpeditionFile {
   fusion: FusionDef;
   /** 계승 (프로토타입 2): 졸업 조건(최고 깊이 depth + 검혼 트리 unlock), 졸업마다 계정 배수, 스킬마다 정수 */
   inheritance: InheritanceDef;
+  /** 도전 출정: 졸업한 스킬이 unlockGraduated개 이상이면 열림 */
+  challenges: { unlockGraduated: number; list: ChallengeDef[] };
   /**
    * 페이싱 시뮬레이션의 이론 가정값 (자동 플레이 실측으로 맞춤): 군집·단일 효율(실측 DPS / 이론 DPS),
    * 초당 처치 상한(골목 무리 크기 기준, 무리가 크면 비례해 늘어남: 적이 다가오고 새 무리가 나오는 시간 때문에)
@@ -335,6 +357,32 @@ function checkCurve(errors: string[], at: string, c: CurveDef): void {
 }
 
 /** enemyKinds: 적 종류 ID 목록 (data/enemies.json) */
+/** 경로가 가리키는 값 (없으면 undefined) */
+export function overrideTarget(file: ExpeditionFile, path: string): unknown {
+  let cur: unknown = file;
+  for (const key of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[key];
+  }
+  return cur;
+}
+
+/** 규칙 파일의 숫자들을 바꾼 사본 (원본은 그대로). 바꿀 것이 없으면 원본을 그대로 돌려줌 */
+export function applyOverrides(file: ExpeditionFile, overrides: FileOverride[]): ExpeditionFile {
+  if (overrides.length === 0) return file;
+  const out = structuredClone(file);
+  for (const o of overrides) {
+    const keys = o.path.split('.');
+    const last = keys.pop()!;
+    const parent = overrideTarget(out, keys.join('.')) as Record<string, unknown> | undefined;
+    const cur = keys.length === 0 ? (out as unknown as Record<string, unknown>)[last] : parent?.[last];
+    if (typeof cur !== 'number') throw new Error(`규칙을 바꿀 수 없음: ${o.path}`);
+    const target = keys.length === 0 ? (out as unknown as Record<string, unknown>) : parent!;
+    target[last] = o.op === 'set' ? o.value : o.op === 'mul' ? cur * o.value : cur + o.value;
+  }
+  return out;
+}
+
 export function validateExpedition(data: GameData, file: ExpeditionFile, ladders: LaddersFile, enemyKinds: string[], specialAttackIds: string[]): string[] {
   const errors: string[] = [];
   for (const id of [...file.mainSkills, file.fillerSkill]) if (!data.skills.has(id)) errors.push(`알 수 없는 스킬 ${id}`);
@@ -490,6 +538,22 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(file.integrity?.soulLoss >= 0 && file.integrity.soulLoss * file.integrity.max < 1)) errors.push('integrity.soulLoss: 0 이상이고 무결성을 모두 잃어도 검혼이 남아야 함 (soulLoss × max < 1)');
   if (!(file.march && file.march.kills > 0 && file.march.kills <= 1 && file.march.gateMargin > 0 && file.march.gateMargin <= 1)) errors.push('march: kills·gateMargin은 0 초과 1 이하');
   if (!file.automation.some((a) => a.id === MARCH_AUTOMATION)) errors.push(`automation: ${MARCH_AUTOMATION}(기록 구간 질주)가 없음`);
+  const ch = file.challenges;
+  if (!ch || !Array.isArray(ch.list) || !(ch.unlockGraduated >= 0)) errors.push('challenges: unlockGraduated(0 이상)와 list가 필요');
+  else {
+    const ids = new Set<string>();
+    for (const c of ch.list) {
+      if (ids.has(c.id)) errors.push(`challenges: ID가 겹침 ${c.id}`);
+      ids.add(c.id);
+      if (!c.name || !c.desc || !c.rewardDesc) errors.push(`challenges.${c.id}: name·desc·rewardDesc 필요`);
+      if (!(Number.isInteger(c.goalDepth) && c.goalDepth > 0)) errors.push(`challenges.${c.id}.goalDepth는 1 이상 정수`);
+      if (!c.rule?.length || !c.reward?.length) errors.push(`challenges.${c.id}: rule과 reward가 하나 이상 필요`);
+      for (const o of [...(c.rule ?? []), ...(c.reward ?? [])]) {
+        if (!['set', 'mul', 'add'].includes(o.op) || !Number.isFinite(o.value)) errors.push(`challenges.${c.id}: ${o.path}의 op(set·mul·add)·value가 잘못됨`);
+        if (typeof overrideTarget(file, o.path) !== 'number') errors.push(`challenges.${c.id}: ${o.path}는 출정 규칙의 숫자가 아님`);
+      }
+    }
+  }
   const inh = file.inheritance;
   if (!inh) errors.push('inheritance가 없음');
   else {

@@ -9,7 +9,10 @@ import {
   doubleUnlocked,
   fusionLoadoutOf,
   fusionSlotCount,
+  activeChallenge,
+  challengesUnlocked,
   graduate,
+  selectChallenge,
   graduateBlock,
   legacyOf,
   nodeBlock,
@@ -56,6 +59,10 @@ const LEVEL_PIPS_MAX = 12;
 const BRANCH_NAMES: Record<TreeNodeDef['branch'], string> = { power: '화력', form: '진화', engrave: '각인', start: '출발', train: '단련', choice: '프로토콜' };
 /** 코어 트리 판에서 프로토콜(양자택일) 보기로 바꾸는 키 */
 const PROTOCOL_KEY = 'G';
+/** 도전 다이브 창을 여닫는 키 */
+const CHALLENGE_KEY = 'H';
+/** 도전 다이브 창 배치 (화면 좌표 px): 판, 도전 카드 */
+const CHALLENGE = { x: 70, y: 70, w: 500, h: 220, card: { h: 150, gap: 8 } };
 /** 프로토콜 카드 높이·묶음 사이 간격 */
 const CHOICE = { h: 46, rowGap: 8, mid: 16 };
 const hex = (color: string) => parseInt(color.slice(1), 16);
@@ -77,6 +84,8 @@ export class ReturnScene extends Phaser.Scene {
   /** 업로드 판 (2026-12-08): 열림, 고른 칸(혼종 칸 번호 또는 이중 칸), 마우스를 올린 펌웨어 */
   private board = { open: false, slot: null as number | 'double' | null, hover: null as string | null };
   private boardMessage = '';
+  /** 도전 다이브 창이 열려 있음 */
+  private challengeOpen = false;
   private boardDetailText: Phaser.GameObjects.Text | null = null;
 
   constructor(
@@ -117,6 +126,12 @@ export class ReturnScene extends Phaser.Scene {
         return;
       }
       if (this.board.open) return;
+      if ((e.key.toUpperCase() === CHALLENGE_KEY && challengesUnlocked(this.meta.file, this.meta.state)) || (this.challengeOpen && e.key === 'Escape')) {
+        this.challengeOpen = !this.challengeOpen && e.key !== 'Escape';
+        this.render();
+        return;
+      }
+      if (this.challengeOpen) return;
       if (e.key === 'Enter') this.go('expedition');
       else if (e.key === 't' || e.key === 'T') this.go('training');
       else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
@@ -241,6 +256,7 @@ export class ReturnScene extends Phaser.Scene {
     // 아래: 한 줄 안내
     this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.', c.dim, V.hub.fontSize - 1);
     if (this.board.open) this.renderBoard();
+    else if (this.challengeOpen) this.renderChallenges();
   }
 
   /** 왼쪽: 지난 출정 요약과 기록 */
@@ -287,6 +303,12 @@ export class ReturnScene extends Phaser.Scene {
         const a = file.automation.find((x2) => x2.id === id);
         if (a) this.text(x + PAD, y + 166 + i * 13, `자동화 해금: ${a.name}`, c.ki, V.hub.fontSize, true);
       }
+    }
+    // 도전 출정 결과
+    if (run?.challenge) {
+      const ch = file.challenges.list.find((x2) => x2.id === run.challenge!.id);
+      const cy = y + 166 + run.automation.length * 13;
+      if (ch) this.text(x + PAD, cy, run.challenge.reached ? `도전 달성: ${ch.name}` : `도전 ${ch.name}: 깊이 ${run.maxDepth}/${ch.goalDepth}`, run.challenge.reached ? c.gold : c.dim, V.hub.fontSize, true);
     }
     // 계승 (기록 위): 정수·계정 배수, 졸업 조건 또는 졸업 버튼
     this.renderLegacy(x, y + COL.height - 108, w);
@@ -729,6 +751,57 @@ export class ReturnScene extends Phaser.Scene {
     return this.meta.file.mainSkills.length;
   }
 
+  /**
+   * 도전 다이브 창 (2026-12-13): 규칙을 묶은 다이브를 고름. 목표 깊이에 닿고 로그아웃하면 달성(계정 전체, 한 번)이고 보상은 영구.
+   * 카드를 누르면 다음 다이브에 걸고, 걸린 카드를 다시 누르면 보통 다이브로
+   */
+  private renderChallenges(): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const list = file.challenges.list;
+    const { x, y, w, h } = CHALLENGE;
+    const close = () => {
+      this.challengeOpen = false;
+      this.render();
+    };
+    const shade = this.gfx();
+    shade.fillStyle(0x000000, 0.6).fillRect(0, 0, V.view.width, V.view.height);
+    const block = this.add.zone(0, 0, V.view.width, V.view.height).setOrigin(0).setInteractive();
+    this.objs.push(block);
+    block.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      if (pt.worldX < x || pt.worldX > x + w || pt.worldY < y || pt.worldY > y + h) close();
+    });
+    this.panel(x, y, w, h, `도전 다이브 · 달성 ${s.challengesDone.length}/${list.length}`, c.gold);
+    this.text(x + w - PAD, y + 5, `[${CHALLENGE_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
+    this.text(x + PAD, y + 24, '규칙을 묶은 다이브입니다. 목표 깊이에 닿고 로그아웃하면 달성 (어느 스킬로든 한 번), 보상은 모든 다이브에 영구로 남습니다.', c.dim, V.hub.fontSize - 0.5);
+    const active = activeChallenge(file, s);
+    const K = CHALLENGE.card;
+    const cw = (w - PAD * 2 - K.gap * (list.length - 1)) / list.length;
+    list.forEach((ch, i) => {
+      const cx = x + PAD + i * (cw + K.gap);
+      const cy = y + 42;
+      const done = s.challengesDone.includes(ch.id);
+      const on = active?.id === ch.id;
+      const tone = done ? c.good : on ? c.gold : c.border;
+      const g = this.gfx();
+      g.fillStyle(hex(V.hub.colors.hover), on ? 1 : 0.6).fillPoints(this.cutRect(cx, cy, cw, K.h), true);
+      g.lineStyle(1, hex(tone), 1).strokePoints(this.cutRect(cx, cy, cw, K.h), true, true);
+      const wrap = cw - PAD * 2;
+      this.text(cx + PAD, cy + 6, ch.name, done ? c.good : c.text, V.hub.fontSize + 2, true);
+      this.text(cx + cw - PAD, cy + 8, done ? '✓ 달성' : on ? '걸림' : '', tone, V.hub.fontSize, true).setOrigin(1, 0);
+      this.text(cx + PAD, cy + 26, '규칙', c.dim, V.hub.fontSize - 1, true);
+      this.text(cx + PAD, cy + 37, ch.desc, c.text, V.hub.fontSize).setWordWrapWidth(wrap, true);
+      this.text(cx + PAD, cy + 64, `목표 · 깊이 ${ch.goalDepth}`, c.ki, V.hub.fontSize, true);
+      this.text(cx + PAD, cy + 80, '보상 (영구)', c.dim, V.hub.fontSize - 1, true);
+      this.text(cx + PAD, cy + 91, ch.rewardDesc, done ? c.good : c.gold, V.hub.fontSize).setWordWrapWidth(wrap, true);
+      if (!done)
+        this.button(cx + PAD, cy + K.h - 22, cw - PAD * 2, 16, on ? '보통 다이브로' : '다음 다이브에 걸기', () => meta.apply(selectChallenge(file, meta.state, on ? null : ch.id)), { tone: on ? c.dim : c.gold, filled: !on });
+    });
+    this.text(x + PAD, y + h - 18, active ? `다음 다이브: ${active.name} (달성하거나 여기서 풀 때까지 걸려 있음)` : '다음 다이브: 보통 다이브', active ? c.gold : c.dim, V.hub.fontSize);
+  }
+
   /** 주력 스킬 고르기: 아이콘 한 줄 (누르면 그 스킬이 주력, 지금 스킬은 테두리) */
   private renderSkillPicker(x: number, y: number, w: number): void {
     const c = this.c;
@@ -803,6 +876,15 @@ export class ReturnScene extends Phaser.Scene {
     }
     // 출정·훈련장
     const by = y + COL.height - 58;
+    // 도전 다이브 (첫 업로드 뒤): 고른 도전 또는 달성 수
+    if (challengesUnlocked(file, s)) {
+      const ch = activeChallenge(file, s);
+      const total = file.challenges.list.length;
+      this.button(x + PAD, by - 20, w - PAD * 2, 14, ch ? `도전: ${ch.name} → 깊이 ${ch.goalDepth}` : `도전 다이브 [${CHALLENGE_KEY}] · ${s.challengesDone.length}/${total}`, () => {
+        this.challengeOpen = true;
+        this.render();
+      }, { tone: ch ? c.gold : c.dim, size: V.hub.fontSize - 1 });
+    }
     this.button(x + PAD, by, w - PAD * 2, 26, '다이브  ▶  [Enter]', () => this.go('expedition'), { tone: c.good, filled: true, size: V.hub.fontSize + 3 });
     // 훈련장 | 융합 체험 (2026-12-08: 업로드 전에 지금 주력에 각 스킬을 섞어 보는 맛보기)
     const half = (w - PAD * 2 - 4) / 2;

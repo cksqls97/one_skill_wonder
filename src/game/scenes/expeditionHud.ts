@@ -157,12 +157,17 @@ export class ExpeditionHud {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly gameData: GameData,
-    private readonly file: ExpeditionFile,
+    /** 지금 쓰는 출정 규칙 (도전 출정이면 그 규칙이 들어간 사본이라 출정마다 달라질 수 있음) */
+    private readonly fileSource: () => ExpeditionFile,
     private readonly ladders: LaddersFile,
     private readonly textStyle: (size: number, color?: string) => Phaser.Types.GameObjects.Text.TextStyle,
     private readonly num: (n: number) => string,
     private readonly depthBase: number,
   ) {}
+
+  private get file(): ExpeditionFile {
+    return this.fileSource();
+  }
 
   private get c() {
     return V.expedition.ui;

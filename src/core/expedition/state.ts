@@ -90,7 +90,8 @@ export function fusionShares(file: ExpeditionFile, mainSkillId: string, loadout:
   const f = file.fusion;
   const seen = new Set<string>([mainSkillId]);
   const picks: FusionPick[] = [];
-  for (const p of loadout?.slots ?? []) {
+  // 상한이 0이면 융합 없음 (도전 출정 '맨몸')
+  for (const p of f.cap > 0 ? (loadout?.slots ?? []) : []) {
     if (seen.has(p.partner) || !f.hybrids[p.partner]) continue;
     seen.add(p.partner);
     picks.push(p);

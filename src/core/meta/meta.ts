@@ -1,4 +1,4 @@
-import type { AutomationDef, ExpeditionFile, TreeNodeDef } from '../expedition/data';
+import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type TreeNodeDef } from '../expedition/data';
 import { curveValue, exclusiveGroup, formStep, fusionVersion, soulFor, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
@@ -9,7 +9,8 @@ import { curveValue, exclusiveGroup, formStep, fusionVersion, soulFor, type Dir,
  */
 
 /** 3 (2026-12-08): 계승 graduated 추가. 4 (같은 날): 혼종 칸 fusionSlots·이중 칸 fusionDouble */
-export const META_VERSION = 4;
+/** 5 (2026-12-13): 도전 출정 challengesDone·challenge */
+export const META_VERSION = 5;
 
 export interface SkillProgress {
   /** 쓸 수 있는 검혼 */
@@ -36,6 +37,8 @@ export interface RunSummary {
   automation: string[];
   /** 최고 기록을 넘음 */
   record: boolean;
+  /** 도전 출정이었으면 그 도전과 달성 여부 (done: 이번에 처음 달성) */
+  challenge?: { id: string; reached: boolean; done: boolean };
   /** 잃은 무결성 (검혼이 그만큼 줄어듦) */
   integrityLost: number;
 }
@@ -55,6 +58,10 @@ export interface MetaState {
   fusionSlots: (string | null)[];
   /** 이중 칸에 끼운 펌웨어 (이중 융합 해금 뒤) */
   fusionDouble: string | null;
+  /** 달성한 도전 출정 (계정 전체, 보상은 영구) */
+  challengesDone: string[];
+  /** 다음 출정에 걸 도전 (없으면 보통 출정) */
+  challenge: string | null;
   lastRun: RunSummary | null;
 }
 
@@ -63,7 +70,7 @@ export function emptySkillProgress(): SkillProgress {
 }
 
 export function newMeta(file: ExpeditionFile): MetaState {
-  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, lastRun: null };
+  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, challengesDone: [], challenge: null, lastRun: null };
 }
 
 /** 펌웨어 n개일 때 혼종 칸 수 (업로드 판 마일스톤) */
@@ -138,6 +145,35 @@ export function graduate(file: ExpeditionFile, meta: MetaState, skillId: string)
   const next = tidyFusion(file, { ...meta, graduated: [...meta.graduated, skillId] });
   const empty = next.fusionSlots.indexOf(null);
   return empty >= 0 ? (setFusionSlot(file, next, empty, skillId) ?? next) : next;
+}
+
+/** 도전 출정이 열렸는지 (졸업한 스킬 수) */
+export function challengesUnlocked(file: ExpeditionFile, meta: MetaState): boolean {
+  return meta.graduated.length >= file.challenges.unlockGraduated;
+}
+
+/** 다음 출정에 걸린 도전 (잠겨 있거나 이미 달성했으면 없음) */
+export function activeChallenge(file: ExpeditionFile, meta: MetaState): ChallengeDef | null {
+  if (!meta.challenge || !challengesUnlocked(file, meta) || meta.challengesDone.includes(meta.challenge)) return null;
+  return file.challenges.list.find((c) => c.id === meta.challenge) ?? null;
+}
+
+/** 다음 출정의 도전을 고름 (null이면 보통 출정). 잠겨 있거나 이미 달성했으면 null */
+export function selectChallenge(file: ExpeditionFile, meta: MetaState, id: string | null): MetaState | null {
+  if (id === null) return { ...meta, challenge: null };
+  if (!challengesUnlocked(file, meta) || meta.challengesDone.includes(id) || !file.challenges.list.some((c) => c.id === id)) return null;
+  return { ...meta, challenge: id };
+}
+
+/**
+ * 지금 쓰는 출정 규칙: 원본 + 달성한 도전의 보상(영구) + (도전 출정이면) 그 도전의 규칙.
+ * 코드에 도전마다 분기를 두지 않고 규칙 파일의 숫자를 바꾼 사본을 씀 (데이터 기반). base는 늘 원본 파일
+ */
+export function effectiveFile(base: ExpeditionFile, done: string[], challengeId: string | null = null): ExpeditionFile {
+  const list = base.challenges.list;
+  const rewards = list.filter((c) => done.includes(c.id)).flatMap((c) => c.reward);
+  const rule = challengeId ? (list.find((c) => c.id === challengeId)?.rule ?? []) : [];
+  return applyOverrides(base, [...rewards, ...rule]);
 }
 
 export function skillProgress(meta: MetaState, skillId: string): SkillProgress {
@@ -215,7 +251,7 @@ export function toggleAutomation(meta: MetaState, id: string): MetaState {
 }
 
 /** 귀환: 검혼 받기, 기록, 자동화 해금 */
-export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0): { meta: MetaState; summary: RunSummary } {
+export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0, challengeId: string | null = null): { meta: MetaState; summary: RunSummary } {
   const p = skillProgress(meta, state.skillId);
   const soul = soulFor(file, state.maxDepth, integrityLost);
   const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
@@ -237,6 +273,15 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     runs: p.runs + 1,
   });
   next = unlockAutomation(next, autos, file);
+  // 도전 출정: 목표 깊이에 닿았으면 달성 (계정 전체, 한 번). 달성하면 다음 출정은 보통 출정으로
+  const ch = challengeId ? file.challenges.list.find((c) => c.id === challengeId) : undefined;
+  if (ch) {
+    const reached = state.maxDepth >= ch.goalDepth;
+    const done = reached && !next.challengesDone.includes(ch.id);
+    summary.challenge = { id: ch.id, reached, done };
+    if (done) next = { ...next, challengesDone: [...next.challengesDone, ch.id] };
+    if (reached && next.challenge === ch.id) next = { ...next, challenge: null };
+  }
   return { meta: { ...next, lastRun: summary }, summary };
 }
 
@@ -279,5 +324,8 @@ export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: strin
   // 버전 4 전 저장(혼종 칸 없음)은 업로드한 순서대로 칸을 채움
   const fusionSlots = Array.isArray(r.fusionSlots) ? r.fusionSlots.map((x) => (typeof x === 'string' ? x : null)) : graduated;
   const fusionDouble = typeof r.fusionDouble === 'string' ? r.fusionDouble : null;
-  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, lastRun: null });
+  const challengeIds = file.challenges.list.map((c) => c.id);
+  const challengesDone = Array.isArray(r.challengesDone) ? [...new Set(r.challengesDone.filter((x): x is string => typeof x === 'string' && challengeIds.includes(x)))] : [];
+  const challenge = typeof r.challenge === 'string' && challengeIds.includes(r.challenge) && !challengesDone.includes(r.challenge) && graduated.length >= file.challenges.unlockGraduated ? r.challenge : null;
+  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, challengesDone, challenge, lastRun: null });
 }

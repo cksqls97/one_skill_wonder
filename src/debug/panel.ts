@@ -191,6 +191,7 @@ function renderMeta(data: GameData, meta: MetaStore): string {
     <p class="muted">자동화: ${s.automation.length ? s.automation.join(', ') : '없음'}</p>
     <p class="muted">업로드: ${s.graduated.length ? s.graduated.map((id) => esc(meta.file.inheritance.essences[id]?.name ?? id)).join(', ') : '업로드 없음'} · 계정 피해 ×${num(Math.pow(meta.file.inheritance.accountMult, s.graduated.length))}</p>
     <p><button data-action="grad-ready" title="지금 스킬의 최고 깊이를 업로드 깊이로, 극의 해금 노드를 삼 (로그아웃 화면에서 업로드 버튼이 켜짐)">업로드 조건 채우기</button> <button data-action="grad-next" title="아직 업로드하지 않은 스킬 하나를 조건을 채워 업로드 (업로드 판·혼종 칸 확인용)">펌웨어 하나 더</button> <button data-action="grad-reset">업로드 초기화</button></p>
+    <p class="muted">도전 다이브${s.challenge ? ` (다음 다이브: ${esc(meta.baseFile.challenges.list.find((c) => c.id === s.challenge)?.name ?? s.challenge)})` : ''}: ${meta.baseFile.challenges.list.map((c) => `<button data-action="challenge-toggle" data-id="${esc(c.id)}" title="${esc(`${c.desc} · 목표 깊이 ${c.goalDepth} · 보상: ${c.rewardDesc}`)}">${esc(c.name)} ${s.challengesDone.includes(c.id) ? '✓' : '✗'}</button>`).join(' ')} <span class="muted">(누르면 달성/미달성, 첫 업로드 뒤 로그아웃 화면 [H])</span></p>
     <p><button data-action="soul">코어 +${SOUL_GIFT}</button> <button data-action="soul10">코어 ×10</button> <button data-action="earned">누적 코어 +${SOUL_GIFT}</button>
       <button data-action="tree-all">트리 전부 해금</button> <button data-action="auto-all">자동화 전부 해금</button></p>
     <p><button data-action="meta-reset">영구 진행 초기화</button> <button data-action="wipe-all" class="danger">진행도 완전 초기화</button></p></section>`;
@@ -309,6 +310,10 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
         const ready = { ...meta.state, skills: { ...meta.state.skills, [id]: { ...p, bestDepth: Math.max(p.bestDepth, inh.depth), tree: { ...p.tree, [inh.unlock]: 1 } } } };
         meta.set(graduate(meta.file, ready, id) ?? ready);
       }
+    } else if (action === 'challenge-toggle') {
+      const id = t.dataset.id!;
+      const done = meta.state.challengesDone;
+      meta.set({ ...meta.state, challengesDone: done.includes(id) ? done.filter((x) => x !== id) : [...done, id], challenge: meta.state.challenge === id ? null : meta.state.challenge });
     } else if (action === 'grad-reset') {
       meta.set({ ...meta.state, graduated: [], fusionSlots: [], fusionDouble: null });
     } else if (action === 'soul') {
