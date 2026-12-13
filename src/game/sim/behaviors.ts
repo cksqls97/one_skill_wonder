@@ -1114,6 +1114,10 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   fusion_chain: FUSION_RUNTIME.fusion_chain!,
   // 처치 초기화: 이 스킬로 적을 쓰러뜨리면 쿨타임이 바로 돌아옴 (스킬 컨트롤러가 world.drainCooldownResets로 받음)
   kill_reset: {
+    // 다친 적부터 노림 (2026-12-13: 한 방에 못 쓰러뜨리는 깊이에서 시전마다 다른 적을 골라 30초 동안 한 마리도 못 잡던 문제)
+    onStart(ctx) {
+      ctx.finishWounded = true;
+    },
     onKill(ctx) {
       ctx.world.requestCooldownReset(ctx.skill.skillId);
     },

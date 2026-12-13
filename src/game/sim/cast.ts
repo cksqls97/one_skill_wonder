@@ -120,6 +120,8 @@ export class CastContext {
   extraBlades = 0;
   /** 부유검: 이 시전의 비검 (타격마다 비검이 대상에게 날아가는 연출) */
   orbit: OrbitBlades | undefined;
+  /** 대상을 고를 때 이미 다친 적부터 (처치 초기화: 피해가 무리에 흩어져 아무도 안 쓰러지는 일이 없게) */
+  finishWounded = false;
 
   constructor(
     readonly world: World,
@@ -176,7 +178,11 @@ export class CastContext {
 
   /** 이 스킬의 사거리로 다수기 대상 고르기 (pickTargets) */
   selectTargets(origin: Vec, count: number, exclude: ReadonlySet<number> = new Set()): SimEnemy[] {
-    return pickTargets(this.world, origin, this.aimAngle, this.range, count, exclude, this.locked);
+    if (!this.finishWounded || count === Number.POSITIVE_INFINITY) return pickTargets(this.world, origin, this.aimAngle, this.range, count, exclude, this.locked);
+    // 마무리 우선(처치 초기화): 이미 다친 적부터(남은 체력이 적은 순), 남는 자리는 평소 순서대로
+    const all = pickTargets(this.world, origin, this.aimAngle, this.range, Number.POSITIVE_INFINITY, exclude, this.locked);
+    const wounded = all.filter((e) => e.hp < e.maxHp).sort((a, b) => a.hp - b.hp);
+    return [...wounded, ...all.filter((e) => e.hp >= e.maxHp)].slice(0, count);
   }
 
   /** 시전 시작: origin에서 사거리 안의 적을 이 시전의 대상으로 고정 */

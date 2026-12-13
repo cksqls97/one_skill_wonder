@@ -1065,6 +1065,25 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(phantom.dealt).toBeCloseTo(body.dealt, 0);
   });
 
+  it('처치 초기화는 이미 다친 적부터 노림 (피해가 무리에 흩어져 아무도 안 쓰러지는 일이 없게)', () => {
+    const hitIds = (behaviors: { type: BehaviorType; params: Record<string, number> }[]) => {
+      const s = skillWith('skill_barrage', behaviors);
+      const world = crowdAt([60, 70, 80, 90, 100]);
+      world.enemyMovement = false;
+      // 가장 먼 적(평소에는 대상 3마리에 들지 않음)을 미리 다치게 함
+      const far = world.enemies[4]!;
+      far.hp -= 1;
+      executeCast(world, s.def, s.result, ATTACK, world.player, 0);
+      run(world, 1.5);
+      return { ids: new Set(world.drainDamageEvents().map((d) => d.enemyId)), far: far.id };
+    };
+    const plain = hitIds([]);
+    const reset = hitIds([{ type: 'kill_reset', params: {} }]);
+    expect(plain.ids.has(plain.far)).toBe(false);
+    expect(reset.ids.has(reset.far)).toBe(true);
+    expect(reset.ids.size).toBe(plain.ids.size);
+  });
+
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);
