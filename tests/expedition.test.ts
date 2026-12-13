@@ -541,7 +541,7 @@ describe('계승 (졸업·정수·계정 배수)', () => {
     expect(isGateDepth(f, fin.after + 1)).toBe(false);
     expect(checkpointDepth(f, fin.after + 2)).toBe(fin.after + 1);
     expect(gateBossHp(f, fin.after, true) / gateBossHp(f, fin.after)).toBeGreaterThanOrEqual(2);
-    expect(gateBoss(f, fin.after, true)).toMatchObject({ name: fin.name, sprite: fin.boss });
+    expect(gateBoss(f, fin.after, true)).toMatchObject({ name: fin.name, sprite: fin.boss.sprite });
     expect(gateBoss(f, fin.after).name).not.toBe(fin.name);
     expect(graduateDepth(f)).toBe(fin.after + 1);
     // 깊이 100에 닿은 기록(최종 방화벽을 못 넘음)으로는 업로드할 수 없음

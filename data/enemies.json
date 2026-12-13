@@ -272,6 +272,49 @@
         { "id": "mech_missiles", "name": "미사일", "shape": "circle", "anchor": "player", "trigger": 280, "windup": 0.9, "damage": 2.5, "cooldown": 4.2, "radius": 36, "volley": { "count": 3, "pattern": "random", "spread": 60, "interval": 0.15 }, "followUp": "mech_flame" },
         { "id": "mech_flame", "name": "짧은 화염", "shape": "cone", "anchor": "self", "trigger": 280, "windup": 0.6, "damage": 2, "cooldown": 1, "radius": 90, "angleDeg": 45, "followOnly": true }
       ]
+    },
+    "root_aegis": {
+      "name": "아이기스",
+      "sprite": "enemy_titan_walker",
+      "attackSheet": "enemy_titan_walker_attack",
+      "boss": true,
+      "size": 1.2,
+      "attacks": [
+        {"id": "root_scan", "name": "권한 스캔", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 1.4, "damage": 30, "cooldown": 3, "length": 700, "width": 80, "track": 0.8, "knockdown": 1, "followUp": "root_scan2", "opener": 0},
+        {"id": "root_scan2", "name": "재스캔", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 0.9, "damage": 26, "cooldown": 1, "length": 700, "width": 60, "followOnly": true},
+        {"id": "root_sector", "name": "섹터 삭제", "shape": "cone", "anchor": "self", "trigger": 240, "windup": 1.0, "damage": 24, "cooldown": 3.0, "radius": 200, "angleDeg": 150, "knockdown": 1, "phases": [0]},
+        {"id": "root_lattice", "name": "격자 봉쇄", "shape": "circle", "anchor": "player", "trigger": 500, "windup": 1.0, "damage": 14, "cooldown": 3.0, "radius": 30, "volley": {"count": 0, "pattern": "checker", "spacing": 70, "size": 2, "interval": 0.7}, "phases": [0]},
+        {"id": "root_pierce", "name": "패킷 관통", "shape": "line", "anchor": "self", "trigger": 420, "windup": 0.9, "damage": 22, "cooldown": 3.0, "length": 360, "width": 50, "lunge": true, "phases": [0]},
+        {"id": "root_quarantine", "name": "격리 선언", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 1.9, "damage": 34, "cooldown": 3, "holes": 2, "holeRadius": 55, "knockdown": 1.2, "followUp": "root_nodes", "opener": 1},
+        {"id": "root_nodes", "name": "감시 노드 전개", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 0.8, "damage": 10, "cooldown": 1, "radius": 60, "summon": {"type": "firewall_node", "count": 2, "hpRatio": 0.006, "max": 4}, "followOnly": true},
+        {"id": "root_ripple", "name": "차단 파동", "shape": "ring", "anchor": "self", "trigger": 380, "windup": 0.9, "damage": 14, "cooldown": 3.0, "radius": 40, "inner": 22, "repeat": 3, "persist": 1.4, "expand": 230, "hazardDamage": 14, "hazardInterval": 1, "phases": [1]},
+        {"id": "root_trace", "name": "추적 프로브", "shape": "circle", "anchor": "player", "trigger": 420, "windup": 0.8, "damage": 15, "cooldown": 3.0, "radius": 46, "track": 0.55, "repeat": 3, "phases": [1]},
+        {"id": "root_cross", "name": "십자 차단선", "shape": "line", "anchor": "player", "trigger": 420, "windup": 0.9, "damage": 20, "cooldown": 3.0, "length": 520, "width": 34, "centered": true, "spokes": 4, "spokeOffsetDeg": 22.5, "repeat": 2, "phases": [1]},
+        {"id": "root_backtrace", "name": "역추적", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 1.2, "damage": 8, "cooldown": 3, "radius": 190, "pull": 90, "followUp": "root_purge", "opener": 2},
+        {"id": "root_purge", "name": "강제 삭제", "shape": "circle", "anchor": "self", "trigger": 9999, "windup": 0.85, "damage": 34, "cooldown": 1, "radius": 95, "knockdown": 1.2, "followOnly": true},
+        {"id": "root_flank", "name": "배후 접속", "shape": "cone", "anchor": "self", "trigger": 420, "windup": 0.7, "damage": 24, "cooldown": 2.8, "radius": 130, "angleDeg": 140, "blink": "behind", "blinkDistance": 70, "phases": [2]},
+        {"id": "root_beams", "name": "회전 차단선", "shape": "line", "anchor": "self", "trigger": 380, "windup": 1.0, "damage": 16, "cooldown": 2.8, "length": 380, "width": 26, "spokes": 4, "spokeOffsetDeg": 45, "persist": 2.6, "rotateDeg": 50, "hazardDamage": 10, "hazardInterval": 1, "phases": [2]},
+        {"id": "root_rain", "name": "패킷 폭우", "shape": "circle", "anchor": "player", "trigger": 440, "windup": 0.9, "damage": 13, "cooldown": 2.8, "radius": 38, "volley": {"count": 10, "pattern": "random", "spread": 170, "interval": 0.08}, "phases": [2]},
+        {"id": "root_blackout", "name": "세션 차단", "shape": "safe", "anchor": "player", "trigger": 440, "windup": 1.8, "damage": 24, "cooldown": 2.8, "holes": 1, "holeRadius": 60, "phases": [2]},
+        {"id": "root_override", "name": "루트 권한 발동", "shape": "safe", "anchor": "player", "trigger": 9999, "windup": 2.0, "damage": 40, "cooldown": 3, "holes": 1, "holeRadius": 55, "knockdown": 1.5, "followUp": "root_octa", "opener": 3},
+        {"id": "root_octa", "name": "전방위 차단", "shape": "line", "anchor": "self", "trigger": 9999, "windup": 1.1, "damage": 30, "cooldown": 1, "length": 480, "width": 34, "spokes": 8, "spokeOffsetDeg": 22.5, "followUp": "root_nodes", "followOnly": true},
+        {"id": "root_storm", "name": "차단선 난사", "shape": "line", "anchor": "player", "trigger": 440, "windup": 0.85, "damage": 20, "cooldown": 2.6, "length": 540, "width": 34, "centered": true, "spokes": 4, "spokeOffsetDeg": 22.5, "repeat": 3, "phases": [3]},
+        {"id": "root_nova", "name": "과부하 파동", "shape": "ring", "anchor": "self", "trigger": 400, "windup": 0.9, "damage": 16, "cooldown": 2.6, "radius": 40, "inner": 22, "repeat": 2, "persist": 1.6, "expand": 260, "hazardDamage": 14, "hazardInterval": 1, "phases": [3]},
+        {"id": "root_hunt", "name": "집요한 프로브", "shape": "circle", "anchor": "player", "trigger": 440, "windup": 0.8, "damage": 15, "cooldown": 2.6, "radius": 46, "track": 0.55, "repeat": 5, "phases": [3]},
+        {"id": "root_spin", "name": "절단 회전", "shape": "line", "anchor": "self", "trigger": 400, "windup": 1.0, "damage": 16, "cooldown": 2.6, "length": 640, "width": 30, "centered": true, "spokes": 2, "spokeOffsetDeg": 0, "persist": 3, "rotateDeg": 65, "hazardDamage": 10, "hazardInterval": 1, "phases": [3]},
+        {"id": "root_flank2", "name": "배후 재접속", "shape": "cone", "anchor": "self", "trigger": 440, "windup": 0.7, "damage": 24, "cooldown": 2.6, "radius": 130, "angleDeg": 140, "blink": "behind", "blinkDistance": 70, "followUp": "root_flank_cut", "phases": [3]},
+        {"id": "root_flank_cut", "name": "교차 절단", "shape": "line", "anchor": "player", "trigger": 440, "windup": 0.7, "damage": 20, "cooldown": 1, "length": 520, "width": 40, "centered": true, "spokes": 2, "spokeOffsetDeg": 45, "followOnly": true}
+      ]
+    },
+    "firewall_node": {
+      "name": "감시 노드",
+      "sprite": "enemy_turret",
+      "attackSheet": "enemy_turret_attack",
+      "speed": 0,
+      "size": 0.85,
+      "attacks": [
+        {"id": "node_lock", "name": "노드 조준", "shape": "circle", "anchor": "player", "trigger": 700, "windup": 1.0, "damage": 12, "cooldown": 3.2, "radius": 40, "track": 0.5}
+      ]
     }
   }
 }

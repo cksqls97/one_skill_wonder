@@ -16,6 +16,7 @@ import {
   evaluateExpedition,
   formStep,
   gateBoss,
+  gatePhases,
   gateBossHp,
   gateAttackRate,
   bossCore,
@@ -248,7 +249,7 @@ export class Expedition {
     // 방화벽 위협: 공격 피해·빈도(관문 번호마다), 첫 단계 경계에서 체력이 잠김
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
-    const phases = this.file.gate.phases ?? [];
+    const phases = gatePhases(this.file, depth, !!fin);
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)
     const opener = world.phaseOpener(enemy, 0);
@@ -404,7 +405,7 @@ export class Expedition {
       }
       if (this.gate.groggyUntil !== undefined && world.time >= this.gate.groggyUntil) this.endGroggy(boss);
       // 체력 단계: 넘은 단계마다 빨라지고 커지고 공격이 잦아짐 (단계 전용 공격이 열림)
-      const phases = this.file.gate.phases ?? [];
+      const phases = gatePhases(this.file, this.gate.depth, !!this.gate.final);
       while (this.gate.phase < phases.length && boss.hp / boss.maxHp <= phases[this.gate.phase]!.at) {
         const ph = phases[this.gate.phase]!;
         boss.speedScale = ph.speedScale;

@@ -7,7 +7,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -2928,7 +2928,7 @@ export class ExpeditionScene extends Phaser.Scene {
     g.fillStyle(0x05060c, 0.75).fillRect(x, ny, bb.width, bb.totalHeight);
     g.fillStyle(hex(bb.totalColor), 0.9).fillRect(x, ny, bb.width * (hp / boss.maxHp), bb.totalHeight);
     // 출정 관문: 보스 체력 단계(빨라지고 커지는 지점) 표시
-    const phases = this.expedition?.gate ? this.expedition.file.gate.phases : [];
+    const phases = this.expedition?.gate ? gatePhases(this.expedition.file, this.expedition.gate.depth, !!this.expedition.gate.final) : [];
     for (const ph of phases) g.fillStyle(hex(bb.phaseMarkColor), 0.95).fillRect(x + bb.width * ph.at - 0.5, ny - 1.5, 1, bb.totalHeight + 3);
     ny += bb.totalHeight + 1;
     return ny;

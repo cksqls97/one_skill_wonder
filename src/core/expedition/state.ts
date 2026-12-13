@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
 import type { ModifierDef } from '../data/types';
 import type { ModifierSource, SourcedModifier } from '../modifiers/pipeline';
-import type { CurveDef, ExpeditionFile, FinalGateDef, FormStepDef, GateBossDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
+import type { CurveDef, ExpeditionFile, FinalGateDef, FormStepDef, GateBossDef, GatePhaseDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
 
 /**
  * 출정 한 번의 상태와 규칙 (v2 층 0, Phaser 없음). 함수는 상태를 바꾸지 않고 새 상태를 돌려줍니다.
@@ -365,17 +365,21 @@ export function gateAttackRate(file: ExpeditionFile, depth: number): number {
  */
 export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: number, burst = 0, final = false): number {
   const hp = gateBossHp(file, depth, final);
-  const phases = file.gate.phases ?? [];
+  const phases = gatePhases(file, depth, final);
   const firstCap = phases.length ? (1 - phases[0]!.at) * hp : hp;
   const locks = phases.length * file.gate.phaseLock.seconds;
   return locks + Math.max(0, hp - Math.min(burst, firstCap)) / dps;
 }
 
+/** 그 관문 보스의 체력 단계 (최종 방화벽은 자기 단계가 있으면 그것) */
+export function gatePhases(file: ExpeditionFile, depth: number, final = false): GatePhaseDef[] {
+  return (final ? finalGate(file, depth)?.phases : undefined) ?? file.gate.phases ?? [];
+}
+
 /** 관문 보스 (관문마다 차례로) */
 export function gateBoss(file: ExpeditionFile, depth: number, final = false): GateBossDef {
   const fin = final ? finalGate(file, depth) : undefined;
-  const base = fin && file.gate.bosses.find((b) => b.sprite === fin.boss);
-  if (fin && base) return { ...base, name: fin.name };
+  if (fin) return { ...fin.boss, name: fin.name };
   const i = Math.max(0, Math.floor(depth / file.gate.every) - 1);
   return file.gate.bosses[i % file.gate.bosses.length]!;
 }

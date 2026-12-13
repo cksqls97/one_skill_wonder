@@ -28,9 +28,9 @@
     }
   },
   "gate": {
-    "_finalsComment": "최종 방화벽 (2026-12-13 사용자 결정: 깊이 100 보스를 깬 뒤 그 단계의 최종 보스, 난이도 평소의 2배 이상, 처음 만나면 거의 못 깸. 같은 날: 깊이 101이 아니라 깊이로 세지 않는 별도 스테이지로). after 깊이의 관문 보스를 잡으면 바로 이어 나오는 별도 스테이지이고, 잡아야 다음 깊이(after + 1)로 감. 그 스킬의 최고 기록이 after 이하일 때만 나옴(한 번 넘으면 다시 나오지 않음). boss는 gate.bosses의 sprite, hpScale은 그 깊이 관문 보스 체력에 곱함, damage는 보스 공격 피해(bossDamage)에 곱함. upload가 true면 이 보스를 잡아야(최고 깊이 > after) 업로드할 수 있음. 실패하면 앞 깊이에서 기를 모으고 다시 도전(관문 보스는 다시 싸우지 않음). 크기·공격 빈도는 올리지 않음(이동만으로 피할 수 있다는 규칙 유지)",
+    "_finalsComment": "최종 방화벽 (2026-12-13 사용자 결정: 깊이 100 보스를 깬 뒤 그 단계의 최종 보스, 난이도 평소의 2배 이상, 처음 만나면 거의 못 깸. 같은 날: 깊이 101이 아니라 깊이로 세지 않는 별도 스테이지로). after 깊이의 관문 보스를 잡으면 바로 이어 나오는 별도 스테이지이고, 잡아야 다음 깊이(after + 1)로 감. 그 스킬의 최고 기록이 after 이하일 때만 나옴(한 번 넘으면 다시 나오지 않음). boss는 gate.bosses의 sprite, hpScale은 그 깊이 관문 보스 체력에 곱함, damage는 보스 공격 피해(bossDamage)에 곱함. upload가 true면 이 보스를 잡아야(최고 깊이 > after) 업로드할 수 있음. 실패하면 앞 깊이에서 기를 모으고 다시 도전(관문 보스는 다시 싸우지 않음). 크기·공격 빈도는 올리지 않음(이동만으로 피할 수 있다는 규칙 유지) (같은 날 재설계: 체력만 다른 네온 쇼군이 아니라 전용 보스. boss는 gate.bosses 항목과 같은 형식의 전용 보스 정의(적 종류는 data/enemies.json), phases가 있으면 이 보스만의 체력 단계(gate.phases 대신, 단계 수가 달라도 됨): 아이기스는 4단계이고 단계마다 대표기 + 전용 공격, 2·4단계에 독립적으로 쏘는 감시 노드를 전개)",
     "finals": [
-      { "after": 100, "name": "루트 방화벽 · 네온 쇼군", "boss": "neon_shogun", "hpScale": 2, "damage": 1.3, "upload": true }
+      {"after": 100, "name": "루트 방화벽 · 아이기스", "boss": {"radius": 34, "stopDistance": 120, "sprite": "root_aegis", "movement": {"orbitSpeed": 60, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 2, "damage": 1.3, "upload": true, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.15, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.4}, {"at": 0.25, "name": "4단계 · 루트 권한", "speedScale": 1.45, "sizeScale": 1, "attackRate": 1.6}]}
     ],
     "every": 5,
     "hpScale": 120,

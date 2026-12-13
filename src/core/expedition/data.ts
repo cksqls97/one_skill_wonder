@@ -249,8 +249,10 @@ export interface FinalGateDef {
   /** 이 깊이의 관문 보스를 잡으면 이어서 나옴 (깊이로 세지 않는 별도 스테이지) */
   after: number;
   name: string;
-  /** gate.bosses의 sprite */
-  boss: string;
+  /** 전용 보스 (gate.bosses 항목과 같은 형식, 이름은 name) */
+  boss: Omit<GateBossDef, 'name'>;
+  /** 이 보스만의 체력 단계 (없으면 gate.phases) */
+  phases?: GatePhaseDef[];
   /** 그 깊이 관문 보스 체력에 곱함 */
   hpScale: number;
   /** 보스 공격 피해(gate.bossDamage)에 곱함 */
@@ -420,7 +422,11 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (file.gate.bosses.length === 0) errors.push('gate.bosses가 비어 있음');
   (file.gate.finals ?? []).forEach((fg, i) => {
     if (!(Number.isInteger(fg.after) && fg.after > 0 && fg.after % file.gate.every === 0)) errors.push(`gate.finals[${i}]: after는 관문 깊이여야 함`);
-    if (!file.gate.bosses.some((b) => b.sprite === fg.boss)) errors.push(`gate.finals[${i}]: gate.bosses에 없는 보스 ${fg.boss}`);
+    if (!enemyKinds.includes(fg.boss?.sprite)) errors.push(`gate.finals[${i}]: 알 수 없는 적 종류 ${fg.boss?.sprite}`);
+    (fg.phases ?? []).forEach((ph, k) => {
+      const prev = k > 0 ? fg.phases![k - 1]!.at : 1;
+      if (!(ph.at > 0 && ph.at < prev && ph.speedScale > 0 && ph.sizeScale > 0 && ph.attackRate > 0)) errors.push(`gate.finals[${i}].phases[${k}]: at은 앞 단계보다 작고 배율은 0보다 커야 함`);
+    });
     if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
   });
   file.gate.bosses.forEach((b, i) => {

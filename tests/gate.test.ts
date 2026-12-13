@@ -116,6 +116,29 @@ describe('출정 관문 보스', () => {
     expect(openerNames.size).toBe(f.gate.bosses.length * stages);
   });
 
+  it('최종 방화벽은 전용 보스 (2026-12-13 재설계): 관문 보스들과 다른 적 종류, 자기 단계마다 대표기 하나 + 겹치지 않는 순번 공격 3개 이상, 노드 전개', () => {
+    for (const fg of f.gate.finals ?? []) {
+      expect(f.gate.bosses.map((b) => b.sprite)).not.toContain(fg.boss.sprite);
+      const attacks = enemyTypes[fg.boss.sprite]!.attacks;
+      const stages = (fg.phases ?? f.gate.phases).length + 1;
+      expect(stages).toBeGreaterThan(f.gate.phases.length + 1);
+      const seen = new Set<string>();
+      for (let p = 0; p < stages; p++) {
+        expect(attacks.filter((a) => a.opener === p), `${fg.name} ${p}단계 대표기`).toHaveLength(1);
+        const rot = attacks.filter((a) => attackInPhase(a, p) && !a.followOnly && a.opener === undefined).map((a) => a.id);
+        expect(rot.length, `${fg.name} ${p}단계 순번`).toBeGreaterThanOrEqual(3);
+        for (const id of rot) expect(seen.has(id), `${id} 겹침`).toBe(false);
+        for (const id of rot) seen.add(id);
+      }
+      // 이어지는 공격(followUp)은 모두 있는 공격이고, 소환하는 적 종류도 있음
+      for (const a of attacks) {
+        if (a.followUp) expect(attacks.some((b) => b.id === a.followUp), a.id).toBe(true);
+        if (a.summon) expect(enemyTypes[a.summon.type], a.id).toBeDefined();
+      }
+      expect(attacks.some((a) => a.summon)).toBe(true);
+    }
+  });
+
   it('방화벽 시작 때 그 보스의 첫 단계 대표기를 예고', () => {
     const { world, ex } = setup(f.gate.every);
     const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
@@ -168,6 +191,8 @@ describe('적 공격: 이동만으로 피할 수 있음', () => {
   const pr = sandboxConfig.player.radius;
   const pad = pr * 0.5;
   const phaseSizes = [1, ...(f.gate.phases ?? []).map((p) => p.sizeScale)];
+  // 최종 방화벽 전용 보스는 자기 단계 크기로
+  const finalSizes = new Map((f.gate.finals ?? []).map((fg) => [fg.boss.sprite, [1, ...(fg.phases ?? f.gate.phases).map((p) => p.sizeScale)]]));
   const eliteSize = f.elites.sizeScale * Math.max(1, ...f.scales.map((s) => s.enemySize ?? 1));
 
   /** 벗어나는 데 드는 거리 (못 벗어나면 Infinity) */
@@ -206,9 +231,11 @@ describe('적 공격: 이동만으로 피할 수 있음', () => {
       for (const a of t.attacks) {
         let s: number;
         if (t.boss) {
+          const sizes = finalSizes.get(type) ?? phaseSizes;
+          const all = sizes.map((_, i) => i);
           let phases = a.phases ?? (a.opener !== undefined ? [a.opener] : undefined);
-          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : [0, 1, 2]));
-          s = (t.size ?? 1) * Math.max(...(phases ?? [0, 1, 2]).map((p) => phaseSizes[p] ?? 1));
+          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : all));
+          s = (t.size ?? 1) * Math.max(...(phases ?? all).map((p) => sizes[p] ?? 1));
         } else s = (t.size ?? 1) * eliteSize;
         const need = escape(a, s, (t.boss ? 30 : 14) * s) / speed + (a.track ? 0.2 : 0.25);
         const avail = a.track ?? a.windup;

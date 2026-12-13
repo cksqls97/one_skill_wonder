@@ -1710,6 +1710,7 @@
       "sniper_mines": "enemy_mine",
       "crusher_waves": "enemy_wave",
       "shogun_waves": "enemy_wave",
+      "root_ripple": "enemy_wave", "root_nova": "enemy_wave", "root_beams": "enemy_laser", "root_spin": "enemy_laser",
       "priest_beams": "enemy_laser",
       "shogun_beams": "enemy_laser",
       "titan_flamer": "enemy_flames"
@@ -1829,6 +1830,7 @@
         "shogun_cross": "enemy_cleave",
         "shogun_cross2": "enemy_cleave",
         "shogun_waves": "enemy_wave",
+        "root_scan": "enemy_laser", "root_scan2": "enemy_laser", "root_lattice": "enemy_grid", "root_pierce": "enemy_lunge", "root_ripple": "enemy_wave", "root_nova": "enemy_wave", "root_trace": "enemy_mark", "root_hunt": "enemy_mark", "node_lock": "enemy_mark", "root_cross": "enemy_laser", "root_storm": "enemy_laser", "root_octa": "enemy_laser", "root_flank_cut": "enemy_laser", "root_beams": "enemy_laser", "root_spin": "enemy_laser", "root_rain": "enemy_missile", "root_purge": "enemy_lightning", "root_nodes": "enemy_grid",
         "shogun_beams": "enemy_laser",
         "shogun_rain": "enemy_missile",
         "drone_explode": "enemy_missile",
