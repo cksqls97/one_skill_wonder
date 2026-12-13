@@ -146,6 +146,19 @@ export const BEHAVIORS: Record<BehaviorType, BehaviorComponent> = {
   scatter: { name: '산개 연격', params: MULTI_PARAMS, apply: multiTargets },
   swarm: { name: '비검 산개', params: MULTI_PARAMS, apply: multiTargets },
   sweep: { name: '검풍', params: MULTI_PARAMS, apply: multiTargets },
+  frenzy: {
+    name: '연타 가속',
+    params: {
+      perStack: '가속 하나마다 시전 속도 증가 (합, 시전 시간 ÷ (1 + perStack × 가속))',
+      stacks: '가속 최대 수 (본체 시전이 적을 맞힐 때마다 +1)',
+      window: '이 시간(초) 안에 다시 맞히지 못하면 가속이 모두 사라짐',
+    },
+    apply(acc, p) {
+      // 적이 여럿이면 가속이 가득 찬 채로 이어 벤다고 봄 (sim은 맞힐 때마다 쌓이고 끊기면 사라짐).
+      // 쿨타임 없는 스킬은 시전 시간 ÷ k와 시전 피해 × k의 DPS가 같아 시전 배율로 넣음 (쿨타임 있는 스킬에는 쓰지 않음)
+      if (acc.targets >= 2) acc.castMultiplier *= 1 + (p.perStack ?? 0) * Math.round(p.stacks ?? 0);
+    },
+  },
   combo: {
     name: '연격',
     params: {
@@ -452,6 +465,7 @@ export const BEHAVIOR_ORDER: BehaviorType[] = [
   'scatter',
   'swarm',
   'sweep',
+  'frenzy',
   'encircle',
   'rush',
   'combo',

@@ -29,6 +29,17 @@
                 "damageRatio": 1.46,
                 "overflow": 0.21
               }
+            },
+            {
+              "kind": "behavior",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "frenzy",
+              "params": {
+                "perStack": 0.08,
+                "stacks": 5,
+                "window": 1.5
+              }
             }
           ]
         },
@@ -111,7 +122,7 @@
       },
       "tune": {
         "a": 0.55,
-        "b": 0.57
+        "b": 0.42
       }
     },
     {

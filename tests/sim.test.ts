@@ -936,6 +936,47 @@ describe('집중형 a 세팅 주변 타격', () => {
     expect(total([...gale, { type: 'maelstrom', params: p }], alone).dealt).toBeCloseTo(one);
   });
 
+  it('연타 가속: 본체 시전이 맞힐 때마다 가속이 쌓여 시전이 빨라지고, 맞히지 못하면 사라짐 (이론은 적이 여럿일 때 가득 찬 가속)', () => {
+    const spec: SetupSpec = { skillId: 'skill_basic_attack', dir: 'b', step: 1, engrave: false, lines: {} };
+    const ev = evaluateSetup(data, expeditionFile, laddersFile, spec);
+    const basic = ev.skills.find((x) => x.skillId === 'skill_basic_attack')!;
+    const p = basic.behaviors.find((b) => b.type === 'frenzy')!.params;
+    const full = 1 + p.perStack! * p.stacks!;
+    // 이론: 무리에서는 가속이 가득 찬 속도, 적이 하나면 그대로
+    const without = { ...basic, behaviors: basic.behaviors.filter((b) => b.type !== 'frenzy') };
+    expect(damagePerCast(basic, ev.character.attack, 5)).toBeCloseTo(damagePerCast(without, ev.character.attack, 5) * full);
+    expect(damagePerCast(basic, ev.character.attack, 1)).toBeCloseTo(damagePerCast(without, ev.character.attack, 1));
+    // 실제: 이어 베면 가속이 가득 차고 시전 간격이 시전 시간 ÷ 배율
+    const world = crowdAt([60, 70, 80, 90, 100]);
+    const c = new SkillController(data);
+    c.setEvaluation(ev);
+    c.restrictTo(['skill_basic_attack']);
+    const starts: number[] = [];
+    let last = 0;
+    const step = (seconds: number, cast: boolean) => {
+      for (let t = 0; t < seconds; t += DT) {
+        if (cast) c.autoCast(world);
+        if (c.lastCast && c.lastCast.castNo !== last) {
+          last = c.lastCast.castNo;
+          starts.push(world.time);
+        }
+        world.update(DT, { moveX: 0, moveY: 0 });
+      }
+    };
+    step(8, true);
+    expect(world.hasteStacks('skill_basic_attack')).toEqual({ stacks: p.stacks, max: p.stacks });
+    expect(world.castHaste('skill_basic_attack')).toBeCloseTo(full);
+    const tail = starts.slice(-11);
+    const interval = (tail[10]! - tail[0]!) / 10;
+    expect(interval).toBeCloseTo(basic.stats.castTime / full, 2);
+    // 처음 시전은 가속 없이
+    expect(starts[1]! - starts[0]!).toBeCloseTo(basic.stats.castTime, 1);
+    // window초 넘게 맞히지 못하면 모두 사라짐
+    step(p.window! + 0.2, false);
+    expect(world.hasteStacks('skill_basic_attack').stacks).toBe(0);
+    expect(world.castHaste('skill_basic_attack')).toBe(1);
+  });
+
   it('소탕 몰이: 본체 시전마다 범위 안 잡몹(보스 제외)을 캐릭터 쪽 모이는 거리까지 끌어와, 원거리 적도 잠시 가까이 머묾', () => {
     const p = { radius: 300, duration: 0.25, hold: 1.5, distance: 60 };
     const s = skillWith('skill_whirlwind', [{ type: 'gather', params: p }]);

@@ -1335,6 +1335,24 @@ export class World {
     return out;
   }
 
+  /** 연타 가속: 스킬마다 쌓인 가속 (시전 시간 ÷ (1 + perStack × stacks), until이 지나면 사라짐) */
+  private haste = new Map<string, { stacks: number; perStack: number; max: number; until: number }>();
+  /** 가속 +1 (최대 max), window초 동안 유지 */
+  rampHaste(skillId: string, perStack: number, max: number, window: number): void {
+    const stacks = Math.min(max, this.hasteStacks(skillId).stacks + 1);
+    this.haste.set(skillId, { stacks, perStack, max, until: this.time + window });
+  }
+  /** 지금 가속 수와 최대 (없으면 0) */
+  hasteStacks(skillId: string): { stacks: number; max: number } {
+    const h = this.haste.get(skillId);
+    return h && this.time <= h.until ? { stacks: h.stacks, max: h.max } : { stacks: 0, max: h?.max ?? 0 };
+  }
+  /** 그 스킬의 시전 속도 배율 (가속이 없으면 1) */
+  castHaste(skillId: string): number {
+    const h = this.haste.get(skillId);
+    return h && this.time <= h.until ? 1 + h.perStack * h.stacks : 1;
+  }
+
   /** 새 처치 이벤트를 가져감 (가져가면 비워짐) */
   drainKills(): KillEvent[] {
     const out = this.pendingKills;

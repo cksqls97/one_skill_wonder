@@ -32,6 +32,7 @@ export type BehaviorType =
   | 'scatter'
   | 'swarm'
   | 'sweep'
+  | 'frenzy'
   | 'combo'
   | 'focus_strike'
   | 'cross_slash'

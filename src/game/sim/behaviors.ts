@@ -665,6 +665,13 @@ export const RUNTIME_BEHAVIORS: Record<BehaviorType, RuntimeBehavior> = {
   swarm: multiTargets('swarm', false),
   // 검풍: 기본 베기마다 검풍이 사거리 안 여러 적에게 꽂힘
   sweep: multiTargets('sweep'),
+  frenzy: {
+    // 연타 가속 (2026-12-13 스킬 정체성): 본체 시전이 적을 맞힐 때마다 가속 +1, window초 안에 다시 맞히지 못하면 모두 사라짐.
+    // 가속만큼 다음 시전이 빨라짐 (컨트롤러가 world.castHaste로 시전 시간을 줄임). 잔영 재시전은 쌓지 않음
+    modifyAreaHit(ctx, p, hit) {
+      if (ctx.options.allowEcho && hit.targets.length > 0) ctx.world.rampHaste(ctx.skill.skillId, p.perStack ?? 0, Math.round(p.stacks ?? 0), p.window ?? 0);
+    },
+  },
   combo: {
     // 연격: 기본 베기가 대상 하나만 베고, 이어서 같은 적에게 짧은 간격으로 추가 베기
     modifyAreaHit(_ctx, _p, hit) {

@@ -131,6 +131,9 @@ class ReversalClone implements Effect {
   }
 }
 
+/** 이어 쓰는 시전으로 보는 틈(초): 앞 시전 잠금이 끝난 뒤 이 안에 시작한 시전은 잠금을 앞 잠금 끝부터 셈 */
+const LOCK_CARRY = 0.034;
+
 /** 결정타 표시 크기(맞은 적 반지름 대비)와 피해 숫자 강조 배율 */
 const FINISHER_MARK_SCALE = 2.6;
 const FINISHER_EMPHASIS = 1.6;
@@ -688,11 +691,17 @@ export class SkillController {
     const weave = this.activeMechanic();
     const weaving = weave?.mechanic.type === 'weave' && weave.skillId !== skillId && !weave.mechanic.excludes.includes(skillId);
     if (weaving && weave.mechanic.type === 'weave') this.weaveStacks = weave.mechanic.stacks;
-    const lock = weaving && weave.mechanic.type === 'weave' ? Math.min(s.result.stats.castTime, weave.mechanic.cancelTime) : s.result.stats.castTime;
+    // 연타 가속: 쌓인 가속만큼 이번 시전이 빨라짐 (타격 간격도 함께)
+    const haste = world.castHaste(skillId);
+    const result = haste > 1 ? { ...s.result, stats: { ...s.result.stats, castTime: s.result.stats.castTime / haste } } : s.result;
+    const lock = weaving && weave.mechanic.type === 'weave' ? Math.min(result.stats.castTime, weave.mechanic.cancelTime) : result.stats.castTime;
     // 쿨타임은 시전 시작부터 (core 로테이션 계산과 같은 기준)
-    this.castLockUntil = world.time + lock;
+    // 앞 시전의 잠금이 끝난 직후(한두 프레임 안) 이어 쓰면 잠금은 앞 잠금이 끝난 시각부터 셈:
+    // 시전 시간이 프레임 길이에 가까울 만큼 짧아지면(연타 가속) 프레임 단위 올림으로 시전 수가 10% 넘게 줄었음
+    const since = world.time - this.castLockUntil;
+    this.castLockUntil = (since >= 0 && since < LOCK_CARRY ? this.castLockUntil : world.time) + lock;
     this.cooldownUntil.set(skillId, world.time + s.result.stats.cooldown);
-    const ctx = executeCast(world, s.def, s.result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus });
+    const ctx = executeCast(world, s.def, result, this.attack, world.player, aimAngle, { damageScale, allowEcho: true, hitScale, bonus });
     this.currentCast = ctx;
     if (mechanic?.type === 'reversal' && ctx.dashPath) {
       // 반전 베기: 돌진이 대상(관통 난무 대상, 없으면 돌진 시작 때 가장 가까운 적)을 지나는 시각
