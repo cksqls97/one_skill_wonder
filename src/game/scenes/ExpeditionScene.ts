@@ -189,6 +189,11 @@ export class ExpeditionScene extends Phaser.Scene {
   private fluxSpeedNow = 1;
   /** 자동 조종 중 막힌 관문을 다시 도전할 시각 (월드 시각, 없으면 null) */
   private autoRetryAt: number | null = null;
+
+  /** 배속 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관 */
+  private get fluxLite(): boolean {
+    return this.fluxOn && !!this.expedition;
+  }
   private aimAngle = 0;
   /** 실제로 움직인 방향 (시전 중 걷기에서 뒷걸음 판정) */
   private moveAngle = 0;
@@ -681,7 +686,7 @@ export class ExpeditionScene extends Phaser.Scene {
       if (ev.type === 'kill') {
         killsNow++;
         this.onKill(ev);
-        playSfx(this, ev.elite ? 'elite_kill' : 'kill');
+        if (!this.fluxLite) playSfx(this, ev.elite ? 'elite_kill' : 'kill');
         continue;
       }
       touched = true;
@@ -778,7 +783,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     // 한꺼번에 여러 마리를 쓰러뜨리면 짧은 순간 정지 (마리 수만큼 조금 길게)
     const mk = V.expedition.killFeel.multiKill;
-    if (killsNow >= mk.min) this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + Math.min(mk.maxMs, mk.baseMs + (killsNow - mk.min) * mk.perKillMs));
+    if (killsNow >= mk.min && !this.fluxLite) this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + Math.min(mk.maxMs, mk.baseMs + (killsNow - mk.min) * mk.perKillMs));
     if (reevaluate) this.applyEvaluation(ex.evaluation);
     if (modeChanged) this.controller.capCooldowns(this.world.time);
     if (touched) meta.touch();
@@ -789,6 +794,7 @@ export class ExpeditionScene extends Phaser.Scene {
    * 정예는 더 긴 순간 정지, 큰 타격 이펙트, 머리 위 기 글자
    */
   private onKill(ev: Extract<ExpeditionEvent, { type: 'kill' }>): void {
+    if (this.fluxLite) return;
     const kf = V.expedition.killFeel;
     const v = this.enemies.get(ev.enemyId);
     const e = this.world.enemies.find((x) => x.id === ev.enemyId);
@@ -1067,7 +1073,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number): void {
     // 궁극기 마무리 순간 정지: 그동안 시간을 느리게
-    const slow = this.time.now < this.hitstopUntil ? V.ultimate.hitstop.scale : 1;
+    const slow = this.time.now < this.hitstopUntil && !this.fluxLite ? V.ultimate.hitstop.scale : 1;
     const dt = Math.min(deltaMs / 1000, 0.05) * slow;
     const cfg = sandboxConfig;
     const { world, keys } = this;
@@ -1278,6 +1284,9 @@ export class ExpeditionScene extends Phaser.Scene {
     // 궁극기 (R): 자동 로테이션 중에도 직접 누를 때만
     const alive = !world.player.dead;
     if (alive && justDown(cfg.controls.ultimateKey) && this.controller.tryUltimate(world, this.aimAngle)) this.startUltimateShow();
+    // 자동 조종: 사거리 안에 적이 있으면 궁극기를 쿨타임마다 (형태가 바뀌면 쿨타임이 돌아와 방화벽마다 한 번은 씀). 배속 중에는 연출 없이
+    else if (alive && ex && pilot && this.controller.evaluation?.ultimate && this.controller.ultimateCooldownLeft(world) <= 0 && pickTargets(world, world.player, this.aimAngle, this.maxSkillRange, 1).length > 0 && this.controller.tryUltimate(world, this.aimAngle) && !this.fluxLite)
+      this.startUltimateShow();
 
     // a 세팅 손 조작: 차징 중인 스킬 키를 누르고 있는지, 기세·미리 누른 박자 (자동 로테이션은 탭 = 아무 조작 없음)
     const charge = this.controller.charge;
@@ -1356,7 +1365,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private showPlayerHits(): void {
     for (const h of this.world.drainPlayerHits()) {
       playSfx(this, 'player_hurt');
-      this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
+      if (!this.fluxLite) this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
       this.addingDamageText = true;
       const text = this.add
         .text(h.x, h.y - V.player.bodyHeight, `-${Math.round(h.amount)}`, { ...this.textStyle(V.drops.fontSize + 2, V.threat.hpColor), stroke: '#05060c', strokeThickness: 3 })
@@ -1433,6 +1442,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private collectAttackImpacts(): void {
     const im = V.threat.impact;
     for (const impact of this.world.drainAttackImpacts()) {
+      if (this.fluxLite) continue;
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
       if (impact.boss) {
         this.cameras.main.shake(im.bossShakeMs, im.bossShake);
@@ -2083,7 +2093,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const cam = this.cameras.main;
     for (const lvl of this.world.drainImpacts()) {
       const im = V.ultimate.impacts[lvl];
-      if (!im) continue;
+      if (!im || this.fluxLite) continue;
       cam.shake(im.ms, im.shake, lvl === 'finish');
       this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + im.hitstopMs);
       if (lvl === 'finish') this.finishFlash();
@@ -2212,6 +2222,7 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 다이브 화면 번쩍임 (옅게, 잇달아 터지면 건너뜀. always = 드문 큰 순간(축척)은 간격과 상관없이) */
   private softFlash(ms: number, r: number, g: number, b: number, always = false): void {
     const now = this.time.now;
+    if (this.fluxLite) return;
     if (!always && now - this.lastFlashAt < V.expedition.flashMinGapMs) return;
     this.lastFlashAt = now;
     this.cameras.main.flashEffect.alpha = V.expedition.flashAlpha;
@@ -2318,6 +2329,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const last = this.controller.lastCast;
     if (!last || last.castNo === this.castFxNo) return;
     this.castFxNo = last.castNo;
+    if (this.fluxLite) return;
     playSfx(this, last.ultimateId ? 'ultimate' : castSfx(last.skillId));
     const def = V.castFx[last.skillId];
     if (!def) return;
@@ -2411,7 +2423,7 @@ export class ExpeditionScene extends Phaser.Scene {
     let phantoms = 0;
     const buff = this.world.ultimateBuff;
     const buffMap = buff ? V.ultimate.buffFx[buff.ultId] : undefined;
-    for (const effect of this.world.effects) {
+    for (const effect of this.fluxLite ? [] : this.world.effects) {
       for (const raw of effect.visuals(this.world)) {
         if (raw.ghost) {
           this.drawPhantom(phantoms++, raw);
@@ -2608,6 +2620,10 @@ export class ExpeditionScene extends Phaser.Scene {
    */
   private showDamageNumbers(): void {
     const dn = V.damageNumbers;
+    if (this.fluxLite) {
+      this.world.drainDamageEvents();
+      return;
+    }
     for (const d of this.world.drainDamageEvents()) {
       // 융합 체험: 혼종이 준 피해 몫 (막힌 피해 제외)
       if (this.fusionLab && !d.shielded) {
