@@ -22,6 +22,7 @@ import {
   skillProgress,
   toggleAutomation,
 } from '../../core/meta/meta';
+import { applyFastForward, planFastForward, type FastForwardPlan } from '../../core/meta/offline';
 import type { MetaStore } from '../metaStore';
 import { sandboxConfig } from '../sim/config';
 import type { ExpeditionScene } from './ExpeditionScene';
@@ -61,6 +62,9 @@ const BRANCH_NAMES: Record<TreeNodeDef['branch'], string> = { power: '화력', f
 const PROTOCOL_KEY = 'G';
 /** 도전 다이브 창을 여닫는 키 */
 const CHALLENGE_KEY = 'H';
+/** 오프라인 빨리 감기 창을 여닫는 키, 창 배치 */
+const FORWARD_KEY = 'B';
+const FORWARD = { x: 170, y: 100, w: 300, h: 150 };
 /** 도전 다이브 창 배치 (화면 좌표 px): 판, 도전 카드 */
 const CHALLENGE = { x: 70, y: 70, w: 500, h: 220, card: { h: 150, gap: 8 } };
 /** 프로토콜 카드 높이·묶음 사이 간격 */
@@ -86,6 +90,8 @@ export class ReturnScene extends Phaser.Scene {
   private boardMessage = '';
   /** 도전 다이브 창이 열려 있음 */
   private challengeOpen = false;
+  /** 오프라인 빨리 감기 창 (열 때 한 번 계산한 계획) */
+  private forward: FastForwardPlan | null = null;
   private boardDetailText: Phaser.GameObjects.Text | null = null;
 
   constructor(
@@ -132,6 +138,14 @@ export class ReturnScene extends Phaser.Scene {
         return;
       }
       if (this.challengeOpen) return;
+      if (e.key.toUpperCase() === FORWARD_KEY || (this.forward && e.key === 'Escape')) {
+        this.toggleForward(!this.forward && e.key !== 'Escape');
+        return;
+      }
+      if (this.forward) {
+        if (e.key === 'Enter') this.runForward();
+        return;
+      }
       if (e.key === 'Enter') this.go('expedition');
       else if (e.key === 't' || e.key === 'T') this.go('training');
       else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
@@ -144,6 +158,23 @@ export class ReturnScene extends Phaser.Scene {
     this.treeTab = this.treeTab === 'tree' ? 'choice' : 'tree';
     this.hoverNode = null;
     this.render();
+  }
+
+  private toggleForward(open: boolean): void {
+    const meta = this.meta;
+    this.forward = open ? planFastForward(this.gameData, meta.file, meta.ladders, meta.state, meta.flux.bank) : null;
+    this.render();
+  }
+
+  /** 빨리 감기 실행: 저장 시간을 쓰고 검혼을 받음 */
+  private runForward(): void {
+    const plan = this.forward;
+    if (!plan || plan.dives <= 0) return;
+    const meta = this.meta;
+    meta.spendFlux(plan.spend);
+    this.forward = null;
+    this.message = `빨리 감기 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
+    meta.set(applyFastForward(meta.state, plan));
   }
 
   private toggleBoard(open: boolean): void {
@@ -258,9 +289,10 @@ export class ReturnScene extends Phaser.Scene {
     // 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 다이브의 기록 구간에서 배속으로 씀
     const bank = this.meta.flux.bank;
     const ctl = sandboxConfig.controls;
-    this.text(W - PAD, V.view.height - 14, `저장 시간 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
+    this.text(W - PAD, V.view.height - 14, `저장 시간 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종 · [${FORWARD_KEY}] 빨리 감기`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
     if (this.board.open) this.renderBoard();
     else if (this.challengeOpen) this.renderChallenges();
+    else if (this.forward) this.renderForward(num);
   }
 
   /** 왼쪽: 지난 출정 요약과 기록 */
@@ -753,6 +785,42 @@ export class ReturnScene extends Phaser.Scene {
       if (acc > i) return m.at;
     }
     return this.meta.file.mainSkills.length;
+  }
+
+  /** 오프라인 빨리 감기 창: 저장 시간을 한꺼번에 써서 기록 구간 다이브 여러 번의 코어만 받음 */
+  private renderForward(num: (n: number) => string): void {
+    const c = this.c;
+    const meta = this.meta;
+    const plan = this.forward!;
+    const { x, y, w, h } = FORWARD;
+    const hm = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}`;
+    const shade = this.gfx();
+    shade.fillStyle(0x000000, 0.6).fillRect(0, 0, V.view.width, V.view.height);
+    const block = this.add.zone(0, 0, V.view.width, V.view.height).setOrigin(0).setInteractive();
+    this.objs.push(block);
+    block.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      if (pt.worldX < x || pt.worldX > x + w || pt.worldY < y || pt.worldY > y + h) this.toggleForward(false);
+    });
+    this.panel(x, y, w, h, '오프라인 빨리 감기', c.gold);
+    this.text(x + w - PAD, y + 5, `[${FORWARD_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
+    const name = this.gameData.skills.get(plan.skillId)?.name ?? plan.skillId;
+    this.text(x + PAD, y + 24, `저장 시간으로 ${name}의 기록 구간 다이브를 돌린 결과만 받습니다. 기록 깊이에서 멈추므로 새 깊이·해금은 생기지 않고 코어만 쌓입니다.`, c.dim, V.hub.fontSize - 0.5).setWordWrapWidth(w - PAD * 2, true);
+    if (plan.time <= 0) {
+      this.text(x + PAD, y + 62, '아직 기록이 없습니다. 먼저 직접 다이브해 기록을 만드세요.', c.text, V.hub.fontSize);
+      return;
+    }
+    const eff = Math.round(meta.file.flux.offlineEfficiency * 100);
+    const rows: [string, string][] = [
+      ['다이브 한 번', `깊이 ${plan.depth} · 약 ${(plan.time / 60).toFixed(1)}분 · 코어 +${num(plan.soulPerDive)}`],
+      ['저장 시간', `${hm(meta.flux.bank)} 중 ${hm(plan.spend)} 사용 (효율 ${eff}%)`],
+      ['받는 것', `다이브 ${plan.dives}번 · 코어 +${num(plan.soul)}`],
+    ];
+    rows.forEach(([k, v], i) => {
+      this.text(x + PAD, y + 58 + i * 16, k, c.dim, V.hub.fontSize);
+      this.text(x + w - PAD, y + 58 + i * 16, v, i === 2 ? c.soul : c.text, V.hub.fontSize, i === 2).setOrigin(1, 0);
+    });
+    if (plan.dives > 0) this.button(x + PAD, y + h - 30, w - PAD * 2, 20, '받기  [Enter]', () => this.runForward(), { tone: c.gold, filled: true, size: V.hub.fontSize + 1 });
+    else this.text(x + PAD, y + h - 26, `저장 시간이 모자랍니다 (한 번에 ${hm(plan.time / meta.file.flux.offlineEfficiency)} 필요)`, c.dim, V.hub.fontSize);
   }
 
   /**

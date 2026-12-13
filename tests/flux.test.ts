@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { expeditionFile as f } from '../src/core/expedition/raw';
+import { loadGameData } from '../src/core/data/gameData';
+import { rawGameData } from '../src/core/data/rawData';
+import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
+import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
+import { finishExpedition, newMeta, skillProgress } from '../src/core/meta/meta';
+import { applyFastForward, planFastForward } from '../src/core/meta/offline';
 import { fluxAllowed, newFlux, sanitizeFlux, spendFlux, tickFlux } from '../src/core/meta/flux';
 
 /** 저장 시간 (타임 플럭스, data/expedition.json flux): 떠나 있던 시간이 쌓이고 기록 구간에서만 배속으로 씀 */
@@ -34,4 +39,32 @@ describe('저장 시간', () => {
     expect(sanitizeFlux({ bank: -5, lastSeen: 'x' }, f)).toEqual({ bank: 0, lastSeen: 0 });
     expect(sanitizeFlux({ bank: 1e12, lastSeen: T0 }, f)).toEqual({ bank: f.flux.capSeconds, lastSeen: T0 });
   });
+
+  it('오프라인 빨리 감기: 기록 깊이에서 멈추고 검혼만 쌓임 (기록·해금은 그대로), 저장 시간이 모자라면 0번', () => {
+    const data = loadGameData(rawGameData);
+    const skill = f.mainSkills[0]!;
+    // 기록이 없으면 못 씀
+    expect(planFastForward(data, f, laddersFile, newMeta(f), f.flux.capSeconds).dives).toBe(0);
+    // 출정 세 번 한 계정
+    let meta = newMeta(f);
+    for (let run = 1; run <= 3; run++) {
+      const { state } = simulateRun(data, f, laddersFile, meta, { skillId: skill }, run);
+      meta = spendSoul(f, finishExpedition(f, meta, state).meta, skill);
+    }
+    const before = skillProgress(meta, skill);
+    const plan = planFastForward(data, f, laddersFile, meta, f.flux.capSeconds);
+    console.log('빨리 감기', { best: before.bestDepth, soulEarned: before.soulEarned, ...plan });
+    expect(plan.depth).toBeLessThanOrEqual(before.bestDepth);
+    expect(plan.dives).toBeGreaterThan(0);
+    expect(plan.spend).toBeLessThanOrEqual(f.flux.capSeconds);
+    expect(plan.spend).toBeCloseTo((plan.dives * plan.time) / f.flux.offlineEfficiency);
+    const after = applyFastForward(meta, plan);
+    const p = skillProgress(after, skill);
+    expect(p.soul).toBe(before.soul + plan.soul);
+    expect(p.soulEarned).toBe(before.soulEarned + plan.soul);
+    expect(p.bestDepth).toBe(before.bestDepth);
+    expect(after.automation).toEqual(meta.automation);
+    // 한 번에 드는 저장 시간보다 적으면 0번
+    expect(planFastForward(data, f, laddersFile, meta, plan.time / f.flux.offlineEfficiency - 1).dives).toBe(0);
+  }, 60000);
 });

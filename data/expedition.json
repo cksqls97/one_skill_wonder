@@ -864,6 +864,8 @@
     "capSeconds": 28800,
     "offlineGap": 30,
     "offlineRate": 1,
+    "_offlineComment": "오프라인 빨리 감기 (로그아웃 화면): 저장 시간을 한꺼번에 써서 기록 구간 다이브 여러 번의 코어만 받음(기록 깊이에서 멈춤, 페이싱 모델로 한 번을 계산). offlineEfficiency: 화면에서 돌리는 배속 대비 받는 비율 (한 번에 저장 시간 = 걸리는 시간 ÷ 이 값)",
+    "offlineEfficiency": 0.5,
     "speeds": [2, 4, 8, 16, 30, 60],
     "frameBudgetMs": 10,
     "autoRetry": 20

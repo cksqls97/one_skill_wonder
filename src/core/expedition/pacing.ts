@@ -82,6 +82,8 @@ export interface PacingOptions {
   step?: number;
   /** 보정용: 관문에 도전할 때·새 깊이에 들어갈 때의 출정 상태를 받음 (자동 플레이 실측을 같은 세팅으로 재기 위해) */
   observe?: (kind: 'gate' | 'depth', state: ExpeditionState, tree: TreeLevels, soulEarned: number) => void;
+  /** 이 깊이에 닿으면 출정을 끝냄 (오프라인 빨리 감기: 기록 구간만 돎) */
+  stopDepth?: number;
   /** 고를 양자택일 노드 (검혼이 되면 먼저 삼). 없으면 프로토콜 없이 (기준값) */
   choices?: string[];
 }
@@ -234,6 +236,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
   };
 
   while (state.time < o.maxRunSeconds) {
+    if (o.stopDepth !== undefined && state.depth >= o.stopDepth) break;
     purchaseAll();
     const d = farmingGate ?? state.depth;
     if (farmingGate === null && isGateDepth(file, state.depth)) {
