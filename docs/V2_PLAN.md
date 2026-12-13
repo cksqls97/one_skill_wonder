@@ -81,7 +81,7 @@
 ## 할 일 목록 (2026-12-13 정리, 위에서부터 하나씩·항목마다 커밋)
 
 - [x] T1 스킬 정체성 2: 기본 베기 소탕 = 연타 가속 (frenzy), 시전 잠금 이월
-- [ ] T2 효과음 (사용자 요청 2026-12-13): ElevenLabs로 생성(tools/audio, 키는 .env·브라우저에 넣지 않음) → public/assets/audio, data/audio.json으로 이벤트 연결
+- [x] T2 효과음 (사용자 요청 2026-12-13): ElevenLabs로 24개 생성(tools/audio/generate.mjs) → public/assets/audio, data/audio.json으로 이벤트 연결, 음소거 [L], 디버그 패널 '효과음'. 남은 것: 직접 들어 보고 음량·소리 고르기, 로그아웃 화면 소리, 배경 음악
 - [ ] T3 스킬 정체성 3: 부유검 소탕 = 설치형
 - [ ] T4 발도·천공 처치 초기화의 잡몹 처치 모델 자동 플레이 실측 보정 (tests/pacingCalibration.test.ts는 지금 검기만)
 - [ ] T5 연타 가속·처치 초기화 HUD 표시 (가속 수, 초기화 대기)

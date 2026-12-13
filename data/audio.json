@@ -1,0 +1,32 @@
+{
+  "_comment": "효과음 (2026-12-13). 소리 파일은 tools/audio/generate.mjs가 ElevenLabs 효과음 생성으로 만들어 public/assets/audio/<id>.mp3에 둠(키는 .env·CLI 로그인, 게임·브라우저에는 넣지 않음). prompt·duration(초, 0.5~30)·influence(0~1)는 생성용, volume(0~1, master에 곱함)·minGapMs(같은 소리를 다시 내기까지 최소 간격)·detune(높낮이 흔들림, ±센트)은 재생용. 소리 id는 게임 이벤트 이름: cast_<스킬 id>는 그 스킬 시전, 나머지는 src/game/audio.ts SFX_EVENTS.",
+  "master": 0.6,
+  "model": "eleven_text_to_sound_v3",
+  "format": "mp3_44100_128",
+  "sounds": {
+    "cast_skill_basic_attack": { "prompt": "Single quick light sword swing whoosh, thin blade cutting air, dry and close, no reverb, no music", "duration": 0.5, "influence": 0.6, "volume": 0.3, "minGapMs": 110, "detune": 120 },
+    "cast_skill_sword_wave": { "prompt": "Energy sword wave projectile launch, sharp sci-fi blade swoosh with a bright synth shimmer, short, no music", "duration": 0.6, "influence": 0.6, "volume": 0.4, "minGapMs": 140, "detune": 80 },
+    "cast_skill_whirlwind": { "prompt": "Fast spinning blade whirlwind whoosh, two quick rotations of a heavy sword cutting air, airy, no music", "duration": 0.7, "influence": 0.6, "volume": 0.4, "minGapMs": 220, "detune": 80 },
+    "cast_skill_iaido": { "prompt": "Katana quick-draw slash, short metallic sheath ring then one very sharp clean cut, dry, no music", "duration": 0.8, "influence": 0.6, "volume": 0.55, "minGapMs": 200, "detune": 50 },
+    "cast_skill_flash_dash": { "prompt": "Very fast dash whoosh with a short electric zap, cyberpunk teleport step, dry, no music", "duration": 0.5, "influence": 0.6, "volume": 0.45, "minGapMs": 150, "detune": 80 },
+    "cast_skill_barrage": { "prompt": "Rapid flurry of six fast sword thrusts, quick consecutive thin whooshes, dry, no music", "duration": 0.9, "influence": 0.6, "volume": 0.45, "minGapMs": 250, "detune": 60 },
+    "cast_skill_orbit_blades": { "prompt": "Floating magic swords being summoned, glassy metallic shimmer rising quickly, short, no music", "duration": 0.7, "influence": 0.6, "volume": 0.35, "minGapMs": 250, "detune": 80 },
+    "ultimate": { "prompt": "Ultimate sword attack: short rising energy charge then a massive blade slash with deep explosive impact, cinematic, cyberpunk", "duration": 2.5, "influence": 0.5, "volume": 0.9, "minGapMs": 1000, "detune": 0 },
+    "hit": { "prompt": "Short punchy sword hit on armor, tight sharp transient, very short tail, no music", "duration": 0.5, "influence": 0.7, "volume": 0.22, "minGapMs": 70, "detune": 200 },
+    "kill": { "prompt": "Small digital enemy shattering into pixels, short glitchy burst pop, no music", "duration": 0.5, "influence": 0.7, "volume": 0.3, "minGapMs": 80, "detune": 250 },
+    "elite_kill": { "prompt": "Heavy digital explosion shatter, bass thump with glass and glitch debris scattering, no music", "duration": 1.2, "influence": 0.6, "volume": 0.7, "minGapMs": 200, "detune": 60 },
+    "player_hurt": { "prompt": "Short painful body impact thud with a harsh electric glitch distortion, no voice, no music", "duration": 0.5, "influence": 0.7, "volume": 0.7, "minGapMs": 150, "detune": 60 },
+    "dodge": { "prompt": "Quick body roll dodge whoosh, cloth and air, soft and short, no music", "duration": 0.5, "influence": 0.7, "volume": 0.4, "minGapMs": 150, "detune": 60 },
+    "boss_impact": { "prompt": "Heavy ground slam impact, deep boom with a short debris rattle, no music", "duration": 0.8, "influence": 0.6, "volume": 0.5, "minGapMs": 180, "detune": 120 },
+    "buy": { "prompt": "Short bright futuristic interface confirm blip, single clean tick, no music", "duration": 0.5, "influence": 0.8, "volume": 0.4, "minGapMs": 50, "detune": 60 },
+    "milestone": { "prompt": "Power-up surge: fast rising synth whoosh ending in a bright sparkling hit, short, video game upgrade", "duration": 1.2, "influence": 0.6, "volume": 0.75, "minGapMs": 300, "detune": 0 },
+    "form": { "prompt": "Transformation power-up: deep bass swell rising into a bright neon energy burst with shimmering tail, cyberpunk, video game evolution", "duration": 1.8, "influence": 0.6, "volume": 0.85, "minGapMs": 500, "detune": 0 },
+    "scale": { "prompt": "Huge cinematic whoosh and deep braam as the world zooms out and expands, wide sub bass, cyberpunk", "duration": 2.5, "influence": 0.5, "volume": 0.9, "minGapMs": 1000, "detune": 0 },
+    "gate_start": { "prompt": "Ominous boss warning stinger, deep cyberpunk alarm horn with digital glitch, short", "duration": 1.8, "influence": 0.6, "volume": 0.8, "minGapMs": 1000, "detune": 0 },
+    "boss_phase": { "prompt": "Boss power surge, distorted mechanical growl with a burst of crackling energy, menacing, short", "duration": 1.5, "influence": 0.6, "volume": 0.8, "minGapMs": 500, "detune": 0 },
+    "groggy": { "prompt": "Large machine staggered and stunned, metallic clang followed by an electric short-circuit fizz, short", "duration": 0.9, "influence": 0.6, "volume": 0.7, "minGapMs": 500, "detune": 0 },
+    "gate_clear": { "prompt": "Short triumphant victory stinger, bright synth chord with a firewall shattering like glass, cyberpunk video game", "duration": 1.8, "influence": 0.6, "volume": 0.85, "minGapMs": 1000, "detune": 0 },
+    "gate_fail": { "prompt": "Failure stinger, descending dark synth tone, machine powering down, short", "duration": 1.2, "influence": 0.6, "volume": 0.75, "minGapMs": 1000, "detune": 0 },
+    "down": { "prompt": "Player defeated: system crash, glitching power-down sweep descending to silence, cyberpunk", "duration": 1.5, "influence": 0.6, "volume": 0.85, "minGapMs": 1000, "detune": 0 }
+  }
+}

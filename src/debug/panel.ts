@@ -8,6 +8,7 @@ import { emptySkillProgress, graduate, skillProgress, unlockAutomation } from '.
 import { describeModifier, STAT_NAMES, tagName } from '../core/modifiers/describe';
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
 import { SKILL_STAT_IDS } from '../core/modifiers/statRules';
+import { audioConfig, isMuted, playSfx, toggleMute } from '../game/audio';
 import type { MetaStore } from '../game/metaStore';
 import type { ExpeditionScene } from '../game/scenes/ExpeditionScene';
 
@@ -195,6 +196,16 @@ function renderMeta(data: GameData, meta: MetaStore): string {
     <p><button data-action="meta-reset">영구 진행 초기화</button> <button data-action="wipe-all" class="danger">진행도 완전 초기화</button></p></section>`;
 }
 
+/** 효과음: 음소거와 소리마다 들어 보기 (data/audio.json) */
+function renderAudio(): string {
+  const buttons = Object.keys(audioConfig.sounds)
+    .map((id) => `<button data-action="sfx" data-id="${esc(id)}" title="${esc(audioConfig.sounds[id]!.prompt)}">${esc(id)}</button>`)
+    .join(' ');
+  return `<section><h3>효과음</h3>
+    <p><button data-action="sfx-mute">${isMuted() ? '효과음 켜기' : '효과음 끄기'}</button> <span class="muted">전체 음량 ${audioConfig.master} · 눌러서 들어 보기 (최소 간격 안에는 다시 나지 않음)</span></p>
+    <p>${buttons}</p></section>`;
+}
+
 /** 훈련장 세팅 패널 */
 function renderTraining(data: GameData, sel: TrainingSel): string {
   const skills = data.raw.classDef.skills.map((id) => `<option value="${id}"${id === sel.skillId ? ' selected' : ''}>${esc(data.skills.get(id)!.name)}</option>`).join('');
@@ -231,6 +242,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
       renderMeta(data, meta),
       renderTraining(data, train),
       renderPacing(pacingHtml),
+      renderAudio(),
       renderCombatPower(data, ev),
       ...ev.skills.map((s) => renderSkill(data, ev, s.skillId)),
     ].join('');
@@ -260,6 +272,11 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const action = t.dataset.action;
+    if (action === 'sfx') return playSfx(scene, t.dataset.id!);
+    if (action === 'sfx-mute') {
+      toggleMute();
+      return render();
+    }
     if (!action) return;
     if (action === 'collapse-panel') {
       window.dispatchEvent(new CustomEvent(TOGGLE_PANEL_EVENT));

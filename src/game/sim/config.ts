@@ -212,6 +212,8 @@ export interface SandboxConfig {
     toggleNumberFormat: string;
     /** 이펙트 투명도 단계 바꾸기 (data/visuals.json fxOpacity.levels) */
     toggleFxOpacity: string;
+    /** 효과음 음소거 켜기/끄기 (브라우저에 저장) */
+    toggleSound: string;
     /** 디버그 패널 숨기기/보이기 (숨기면 게임 화면이 남는 공간을 모두 씀, 브라우저에 저장) */
     togglePanel: string;
     /** 출정: 귀환 확인 창 열기·닫기, 훈련장: 귀환 화면으로 */
@@ -342,7 +344,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   const bound = Object.values(ctl.skillKeys ?? {});
   if (new Set(bound).size !== bound.length) errors.push('sandbox.controls.skillKeys: 같은 키에 스킬이 둘 이상 묶여 있음');
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
-  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
+  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
   if (typeof ctl.retryRun !== 'string' || !ctl.retryRun) errors.push('sandbox.controls.retryRun가 없음');
   if (!Array.isArray(ctl.buyKeys) || ctl.buyKeys.length < 2) errors.push('sandbox.controls.buyKeys: 구매 라인 키 (방향 고르기에 앞의 두 키, 2개 이상)');
   else for (const k of ctl.buyKeys) if (all.filter((x) => x === k).length > 0 && !ctl.modeKeys.includes(k)) errors.push(`sandbox.controls.buyKeys: ${k}가 다른 키와 겹침 (훈련장 배치 키만 같아도 됨)`);
@@ -395,6 +397,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   }
   if (typeof ctl.toggleNumberFormat !== 'string' || !ctl.toggleNumberFormat) errors.push('sandbox.controls.toggleNumberFormat가 없음');
   if (typeof ctl.toggleFxOpacity !== 'string' || !ctl.toggleFxOpacity) errors.push('sandbox.controls.toggleFxOpacity가 없음');
+  if (typeof ctl.toggleSound !== 'string' || !ctl.toggleSound) errors.push('sandbox.controls.toggleSound가 없음');
   if (typeof ctl.togglePanel !== 'string' || !ctl.togglePanel) errors.push('sandbox.controls.togglePanel가 없음');
   if (typeof ctl.exitToHub !== 'string' || !ctl.exitToHub) errors.push('sandbox.controls.exitToHub가 없음');
   const dup = all.filter((k, i) => all.indexOf(k) !== i);

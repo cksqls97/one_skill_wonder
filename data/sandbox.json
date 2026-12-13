@@ -140,6 +140,7 @@
     "resetMeter": "G",
     "toggleNumberFormat": "N",
     "toggleFxOpacity": "B",
+    "toggleSound": "L",
     "togglePanel": "P",
     "exitToHub": "ESC",
     "retryRun": "ENTER",

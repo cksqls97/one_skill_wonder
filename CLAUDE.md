@@ -48,7 +48,7 @@
 ## 폴더 구조
 
 ```
-data/                 콘텐츠 JSON (태그, 스킬, 클래스, 상황, 궁극기, 출정 규칙 expedition.json(깊이·적·관문·축척·구매 라인·형태 단계·검혼·트리·자동화·페이싱 가정값), 형태 사다리 ladders.json, 전투 샌드박스 설정, 적 종류·공격 enemies.json(임시), 이론 가정값 보정 항목 calibration.json, 화면 설정 visuals.json)
+data/                 콘텐츠 JSON (태그, 스킬, 클래스, 상황, 궁극기, 출정 규칙 expedition.json(깊이·적·관문·축척·구매 라인·형태 단계·검혼·트리·자동화·페이싱 가정값), 형태 사다리 ladders.json, 전투 샌드박스 설정, 적 종류·공격 enemies.json(임시), 이론 가정값 보정 항목 calibration.json, 화면 설정 visuals.json, 효과음 audio.json)
 src/
   core/               엔진 독립 로직. Phaser를 import하지 않습니다.
     data/             타입 정의, JSON 로드, 데이터 검증(수정자 규칙 modifierErrors)
@@ -65,6 +65,7 @@ src/
 assets/raw/           생성된 픽셀 아트 원본 (크로마키 배경, docs/ASSET_TRACKER.md)
 public/assets/sprites/ 게임용 스프라이트 시트 + manifest.json (tools/art/process.mjs가 생성, 직접 고치지 않음)
 tools/art/            에셋 생성(generate.mjs, Codex CLI)과 후처리(process.mjs, 설정 sprites.json)
+tools/audio/          효과음 생성(generate.mjs, ElevenLabs CLI → public/assets/audio, 정의 data/audio.json)
 tests/                vitest
 ```
 
@@ -415,3 +416,4 @@ tests/                vitest
 - 2026-12-09: **실력으로 넘는 벽: 대표기 회피 그로기 (전반 진단의 '벽이 수치 검사뿐').** 방화벽 보스의 단계 대표기(방화벽 시작·단계 잠금 때의 큰 공격, 반복 포함)를 한 번도 맞지 않고 넘기면 보스가 4초 기절하고 받는 피해 ×1.5(data/expedition.json gate.groggy, v1 그로기의 stunnedUntil·damageTaken 재사용, 재구성 무적이 끝난 뒤부터 셈, 다음 단계 잠금 때 끝남). 맞으면 없음(구르기 무적·궁극기 무적으로 넘긴 것은 회피). world.forceAttack(watch) → drainAttackResults, sim 이벤트 groggy, 화면: 보스 머리 위 '무력화 n.n · 피해 +50%'(기존 그로기 색)와 처음 한 번 안내 배너. 자동 플레이 측정(방화벽 표본 16개): 실측 ÷ 이론 0.906 → 0.992(+9.5%, 손 조작 보너스와 같은 크기), 벽 방화벽(60초)에서는 대표기 1~3번. pacing.singleEfficiency 0.97 → 1.0(8개 표본 실측 1.01), 보스 체력은 그대로 두어 벽 깊이·깊이 100 출정 수 그대로(페이싱 테스트 통과): 대표기를 맞는 사람은 전과 같고 피하는 사람이 약 10% 앞섬.
 - 2026-12-09: **스킬 정체성 1: 회오리 소탕 = 흡인 회오리 (사용자 결정: 소탕 방식을 스킬마다 다르게, 초안 — 검기 유도 분열 그대로, 회오리 끌어모으기, 발도·천공 처치 초기화, 섬광 돌진 손 시전(경로 위 모두 벰), 부유검 설치형, 기본 베기 연타 가속. 회오리부터 하나씩).** 새 독립 컴포넌트 maelstrom(data/ladders.json 회오리 형태 1 b, 칼바람 유도와 함께): 본체 타격마다 pullRadius 240(범위 배율 적용) 안 잡몹을 0.3초에 거리 70까지 끌어오고(world.pullEnemies, 보스·정예 제외, 2초 머묾, 잔상 분신 타격은 끌어오지 않음), 회오리(packRadius 110) 안에 모인 다른 적 하나마다 그 타격 +10%(최대 6마리, ×1.6). core는 상황의 다른 적이 모두 모였다고 봄. 칼바람 유도 damageRatio 1.92 → 1.3(무리 이론 DPS 약 +8%): 적이 몸 둘레에 모여 예고를 피하느라 쉬는 시간이 늘어, 자동 플레이 처치 속도(느린 구간 깊이 52~62, 25개 표본)는 전과 비슷(1.2일 때는 약 10~20% 느렸음). 무리 한가운데 서서 모을수록 세지고 그만큼 위험해지는 방식. 페이싱 테스트(7스킬 벽 ±5깊이) 통과. 화면 연출은 기존 소탕 몰이의 끌어오는 선만 씀(전용 그림 없음).
 - 2026-12-13: **스킬 정체성 2: 기본 베기 소탕 = 연타 가속.** 새 독립 컴포넌트 frenzy(data/ladders.json 기본 베기 형태 1 b, 검풍과 함께): 본체 시전이 적을 맞힐 때마다 가속 +1(최대 5, 하나마다 시전 속도 +8% → 가득 차면 ×1.4), 1.5초 안에 다시 맞히지 못하면 모두 사라짐(잔영 재시전은 쌓지 않음). sim: world.rampHaste·castHaste, 컨트롤러가 그 시전의 시전 시간을 가속만큼 줄임. core: 적이 여럿인 상황은 가득 찬 가속으로 보고 시전 배율 × 1.4(쿨타임 없는 스킬은 시전 시간 ÷ k와 DPS가 같음). tune.b 0.57 → 0.42(이론 무리 DPS 약 +3%, 쌓는 동안·끊길 때 손해 몫)라 페이싱 그대로(테스트 통과). 함께 고친 것: 시전 시간이 프레임 길이에 가까워지면(0.069초 → 60fps에서 0.083초) 프레임 단위 올림으로 시전 수가 10% 넘게 줄던 문제 → 앞 시전 잠금이 끝난 직후(0.034초 안) 이어 쓰는 시전은 잠금을 앞 잠금 끝부터 셈(controller LOCK_CARRY, 모든 스킬, 군집 실측/이론 0.906 → 1.00). 가속 수를 보여 주는 HUD 표시는 아직 없음(칼질이 빨라지는 것으로만 보임).
+- 2026-12-13: **효과음 (사용자 요청, 2026-12-04의 '효과음은 시스템이 완성될 즈음'을 지금으로).** ElevenLabs 효과음 생성(모델 eleven_text_to_sound_v3)으로 24개: 스킬 7개 시전(cast_<스킬 id>), 궁극기, 타격, 처치·정예 처치, 피격, 구르기, 보스 공격 착탄, 구매, 마일스톤 도약, 형태 단계, 축척, 방화벽 시작·단계·무력화·돌파·실패, 쓰러짐. 정의는 data/audio.json(생성용 prompt·duration·influence, 재생용 volume·minGapMs·detune, 전체 음량 master 0.6), 파일은 public/assets/audio/<id>.mp3, 생성은 `node tools/audio/generate.mjs [id들|--force]`(ElevenLabs CLI를 npx로 부름, 새 패키지 없음, 키는 CLI 로그인(`npx -y @elevenlabs/cli@latest onboard init`)이 맡고 .env는 git 제외, 게임·브라우저 코드에는 키가 없음). 재생은 src/game/audio.ts playSfx(씬은 이벤트 이름만 부름, 같은 소리는 minGapMs마다 한 번이라 연사·무리 처치에서 뭉개지지 않음), 음소거 [L](sandbox.json controls.toggleSound, 브라우저 projectone.muted), 디버그 패널 '효과음'(음소거, 소리마다 들어 보기). 판정·수치 영향 없음. 로그아웃 화면(코어 트리 구매 등)과 배경 음악은 아직 없음. 테스트 tests/audio.test.ts(이벤트·주력 스킬마다 소리 정의와 파일).

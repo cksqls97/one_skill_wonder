@@ -1,4 +1,5 @@
 import { applyAppearance, loadAppearance } from '../appearance';
+import { castSfx, playSfx, preloadAudio, toggleMute } from '../audio';
 import { evolutionSheet } from '../evolutionTint';
 import { contentBox, fitPlacement, shapeBox, type ContentBox, type ThreatShape } from './fxFit';
 import * as Phaser from 'phaser';
@@ -406,6 +407,7 @@ export class ExpeditionScene extends Phaser.Scene {
     for (const [key, s] of Object.entries(manifest)) {
       this.load.spritesheet(key, `assets/sprites/${s.file}`, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
     }
+    preloadAudio(this);
   }
 
   /**
@@ -496,7 +498,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.createHud();
 
     const ctl = cfg.controls;
-    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle]);
+    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
     this.keys = this.input.keyboard!.addKeys([...keyNames].join(','), true) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
@@ -657,6 +659,7 @@ export class ExpeditionScene extends Phaser.Scene {
       if (ev.type === 'kill') {
         killsNow++;
         this.onKill(ev);
+        playSfx(this, ev.elite ? 'elite_kill' : 'kill');
         continue;
       }
       touched = true;
@@ -677,26 +680,32 @@ export class ExpeditionScene extends Phaser.Scene {
         this.cameraScaleTarget = ev.scale.camera;
         reevaluate = true;
         this.cameras.main.flash(V.expedition.scaleFlashMs, 255, 255, 255, false);
+        playSfx(this, 'scale');
         this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`, `세계가 한 단계 커집니다 · 카메라가 물러나고 스킬 범위 ×${ev.scale.range}`));
       } else if (ev.type === 'gateStart') {
         const surge = (ex.state.gateSurge ?? 1) - 1;
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
+        playSfx(this, 'gate_start');
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
         this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
         this.once(`phase:${ev.index}`, () => hud?.banner('phase', `${gateBoss(meta.file, ev.depth).name} · ${ev.name}`, `${ev.lock}초 동안 재구성(무적)하며 폭주 일격 · 예고 원 밖으로 피하세요 · 빨라지고 커지며 새 공격`));
         this.cameras.main.shake(V.threat.impact.bossShakeMs * 2, V.threat.impact.bossShake * 1.5);
+        playSfx(this, 'boss_phase');
       } else if (ev.type === 'groggy') {
+        playSfx(this, 'groggy');
         this.once('groggy', () => hud?.banner('phase', `대표 기술 회피 · ${V.bossBar.groggyLabel}!`, `보스의 큰 기술을 맞지 않고 넘기면 ${ev.seconds}초 동안 기절하고 받는 피해 +${Math.round((ev.damageTaken - 1) * 100)}%`));
       } else if (ev.type === 'gateClear') {
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
-        // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파
+        // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
+        if (!ev.auto) playSfx(this, 'gate_clear');
         if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
         else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
       } else if (ev.type === 'gateFail') {
+        playSfx(this, 'gate_fail');
         hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       } else if (ev.type === 'elitePack') {
         const el = meta.file.elites;
@@ -706,6 +715,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.once('combo', () => hud?.banner('combo', `연속 처치 ${ev.combo} · 최대!`, `데이터 ×${ev.mult.toFixed(2)}${combo ? ` · 방화벽에 들고 가면 피해 +${Math.round(Math.min(combo.gateMax, ev.combo * combo.gatePerKill) * 100)}%` : ''} · 끊기지 않게 이어서 처치`));
       } else if (ev.type === 'down') {
         this.clearEnemies();
+        playSfx(this, 'down');
         const lost = ev.kiLost > 0 ? ` · 데이터 ${this.num(ev.kiLost)} 유출` : '';
         hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`, ev.integrity > 0 ? `깊이 ${ev.depth}부터 다시${lost} · 로그아웃 코어 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}% · 0이 되면 다이브 강제 종료` : `무결성 0${lost}`);
       } else if (ev.type === 'breach') {
@@ -716,6 +726,7 @@ export class ExpeditionScene extends Phaser.Scene {
         const line = skillLine(meta.ladders, ex.state.skillId, meta.file.lines.find((l) => l.id === ev.lineId)!);
         this.once(`ms:${ex.state.skillId}:${ev.lineId}:${ev.count}`, () => hud?.banner('milestone', `${line.name} ${ev.count}개째 · 도약!`, this.leapText(line.milestones?.modifiers ?? [])));
         this.cameras.main.flash(V.expedition.momentFlashMs, 255, 230, 160, false);
+        playSfx(this, 'milestone');
         reevaluate = true;
       } else if (ev.type === 'form') {
         const mult = stepDef(meta.file, ev.step).mult;
@@ -725,6 +736,7 @@ export class ExpeditionScene extends Phaser.Scene {
           hud?.banner('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 ${ev.step}단계 · ${ev.name}`, `${this.formLabel(ex, ev.step, ev.dir)} (${where})${mult ? ` · 주력 피해 ×${mult}` : ''}`),
         );
         this.cameras.main.flash(V.expedition.momentFlashMs, 160, 230, 255, false);
+        playSfx(this, 'form');
         reevaluate = true;
       } else if (ev.type === 'mode') {
         // 형태 전환: 관문에 들어가면 결투 형태, 나오면 소탕 형태 (형태 색으로 짧게 번쩍)
@@ -1067,7 +1079,9 @@ export class ExpeditionScene extends Phaser.Scene {
           const k = cfg.controls.buyKeys[i];
           if (!k || !justDown(k)) return;
           this.hud?.pulseCard(i, this.game.loop.time);
+          const before = ex.state.counts[line.id] ?? 0;
           this.handleExpeditionEvents(all ? ex.buyMax(line.id) : ex.buy(line.id));
+          if ((ex.state.counts[line.id] ?? 0) > before) playSfx(this, 'buy');
         });
         // 자동 구매 켜기/끄기 (해금 뒤)
         if (justDown(cfg.controls.toggleAutoBuy) && meta.state.automation.includes('auto_buy')) meta.set(toggleAutomation(meta.state, 'auto_buy'));
@@ -1126,6 +1140,11 @@ export class ExpeditionScene extends Phaser.Scene {
         // 저장할 수 없으면 이번 실행에서만 바뀜
       }
     }
+    if (justDown(cfg.controls.toggleSound)) {
+      const off = toggleMute();
+      if (off) this.sound.stopAll();
+      this.hud?.banner('automation', off ? '효과음 꺼짐' : '효과음 켜짐', `[${this.keyLabel(cfg.controls.toggleSound)}]로 다시 바꿉니다`);
+    }
     if (justDown(cfg.controls.toggleFxOpacity)) {
       const levels = V.fxOpacity.levels;
       this.fxOpacity = levels[(levels.indexOf(this.fxOpacity) + 1) % levels.length]!;
@@ -1151,7 +1170,7 @@ export class ExpeditionScene extends Phaser.Scene {
     // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
     if (justDown(cfg.controls.dodge)) {
       const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : world.player.facing;
-      this.controller.dodge(world, angle);
+      if (this.controller.dodge(world, angle)) playSfx(this, 'dodge');
     }
     // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
     if (this.autoMove && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
@@ -1242,6 +1261,7 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 맞은 피해: 캐릭터 머리 위 빨간 숫자, 작은 흔들림 */
   private showPlayerHits(): void {
     for (const h of this.world.drainPlayerHits()) {
+      playSfx(this, 'player_hurt');
       this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
       this.addingDamageText = true;
       const text = this.add
@@ -1300,6 +1320,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const ref = this.controller.evaluation?.combatPower ?? 0;
     v.hitAt = now;
     v.hitAngle = Math.atan2(e.y - p.y, e.x - p.x);
+    playSfx(this, 'hit');
     // 번쩍·멈춤: 같은 적은 flashEveryMs마다, 보스·정예는 큰 한 방만
     const heavy = e.kind === 'boss' || !!e.elite;
     const ec = V.eyeComfort;
@@ -1319,7 +1340,10 @@ export class ExpeditionScene extends Phaser.Scene {
     const im = V.threat.impact;
     for (const impact of this.world.drainAttackImpacts()) {
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
-      if (impact.boss) this.cameras.main.shake(im.bossShakeMs, im.bossShake);
+      if (impact.boss) {
+        this.cameras.main.shake(im.bossShakeMs, im.bossShake);
+        playSfx(this, 'boss_impact');
+      }
     }
   }
 
@@ -2191,6 +2215,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const last = this.controller.lastCast;
     if (!last || last.castNo === this.castFxNo) return;
     this.castFxNo = last.castNo;
+    playSfx(this, last.ultimateId ? 'ultimate' : castSfx(last.skillId));
     const def = V.castFx[last.skillId];
     if (!def) return;
     const p = this.world.player;
