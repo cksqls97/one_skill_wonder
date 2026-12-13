@@ -3,7 +3,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
+import { bossCore, bossSoulFor, newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
 import { finishExpedition, newMeta, skillProgress } from '../src/core/meta/meta';
 import { applyFastForward, planFastForward } from '../src/core/meta/offline';
 import { fluxAllowed, newFlux, sanitizeFlux, spendFlux, tickFlux } from '../src/core/meta/flux';
@@ -68,6 +68,22 @@ describe('저장 시간', () => {
     // 한 번에 드는 저장 시간보다 적으면 0번
     expect(planFastForward(data, f, laddersFile, meta, plan.time / f.flux.offlineEfficiency - 1).dives).toBe(0);
   }, 60000);
+
+  it('보스 코어: 관문 보스마다 그 깊이 검혼 가치 × bossCore (시간과 무관, 최종 방화벽은 체력 배율만큼 더), 반복 출정 감소를 받지 않음', () => {
+    const skill = f.mainSkills[0]!;
+    const fin = f.gate.finals![0]!;
+    expect(bossCore(f, 100)).toBeCloseTo(f.soul.base * Math.pow(f.soul.growth, 100 - f.soul.minDepth) * f.soul.bossCore);
+    expect(bossCore(f, fin.after, true)).toBeCloseTo(bossCore(f, fin.after) * fin.hpScale);
+    expect(bossCore(f, 1)).toBe(0);
+    // 깊은 보스가 훨씬 값짐 (얕은 보스만 도는 것은 이득이 없음)
+    expect(bossCore(f, 100) / bossCore(f, 55)).toBeGreaterThan(40);
+    // 기록을 넘지 못하고 금방 끝난 출정도 보스 코어는 그대로 받음
+    const best = { ...newMeta(f), skills: { [skill]: { ...skillProgress(newMeta(f), skill), bestDepth: 100 } } };
+    const r = finishExpedition(f, best, { ...newExpedition(f, skill, {}, 0), maxDepth: 100, time: 0, bossSoul: 1234.5 });
+    expect(r.summary).toMatchObject({ soul: 1234, bossSoul: 1234, record: false });
+    // 무결성 벌점은 받음
+    expect(bossSoulFor(f, 1000, 2)).toBe(Math.floor(1000 * (1 - f.integrity.soulLoss * 2)));
+  });
 
   it('반복 출정은 시간 비례: 기록을 넘지 못한 출정의 검혼 × 진행 시간 ÷ repeatSeconds (최대 전부), 횟수로는 줄지 않고 기록을 넘으면 늘 전부', () => {
     const skill = f.mainSkills[0]!;

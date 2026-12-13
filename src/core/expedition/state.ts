@@ -38,6 +38,8 @@ export interface ExpeditionState {
   time: number;
   /** 결투 전리품 수 (결투형: 관문을 빨리 잡을 때마다 하나, 그 관문 보상 기가 배수로) */
   trophies?: number;
+  /** 이번 출정에서 모은 보스 코어 (귀환할 때 검혼에 더함, 소수) */
+  bossSoul?: number;
   /** 소탕 기세 (소탕형: 관문에 들어갈 때의 연속 처치로 정해지는 그 관문 동안의 피해 배수, 관문이 아니면 없음) */
   gateSurge?: number;
   /** 계승 (영구, 출정을 시작할 때 정해짐): 가진 정수(졸업한 스킬 ID, 화면: 펌웨어), 계정 배수 */
@@ -437,9 +439,21 @@ export function repeatFactor(file: ExpeditionFile, seconds: number): number {
 }
 
 /** 귀환할 때 실제로 받는 검혼: 지난 최고 기록(bestDepth)을 넘으면 그대로, 못 넘으면 진행 시간 비례 */
-export function soulForDive(file: ExpeditionFile, maxDepth: number, integrityLost: number, bestDepth: number, seconds: number): number {
+export function soulForDive(file: ExpeditionFile, maxDepth: number, integrityLost: number, bestDepth: number, seconds: number, bossSoul = 0): number {
   const full = soulFor(file, maxDepth, integrityLost);
-  return maxDepth > bestDepth ? full : Math.floor(full * repeatFactor(file, seconds));
+  return (maxDepth > bestDepth ? full : Math.floor(full * repeatFactor(file, seconds))) + bossSoulFor(file, bossSoul, integrityLost);
+}
+
+/** 관문 보스 하나의 보스 코어: 그 깊이의 검혼 가치 × soul.bossCore (최종 방화벽은 그 체력 배율만큼 더). 걸린 시간과 무관 */
+export function bossCore(file: ExpeditionFile, depth: number, final = false): number {
+  const s = file.soul;
+  if (depth < s.minDepth) return 0;
+  return s.base * Math.pow(s.growth, depth - s.minDepth) * s.bossCore * ((final ? finalGate(file, depth)?.hpScale : undefined) ?? 1);
+}
+
+/** 귀환할 때 받는 보스 코어 몫: 반복 출정 감소는 받지 않고 무결성 벌점은 받음 */
+export function bossSoulFor(file: ExpeditionFile, bossSoul: number, integrityLost = 0): number {
+  return Math.floor(bossSoul * Math.max(0, 1 - file.integrity.soulLoss * integrityLost));
 }
 
 /** 출정 시작 상태 (검혼 트리의 출발 노드: 시작 기, 지름길) */

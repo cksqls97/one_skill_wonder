@@ -18,6 +18,7 @@ import {
   gateBoss,
   gateBossHp,
   gateAttackRate,
+  bossCore,
   finalGate,
   gateFightSeconds,
   isGateDepth,
@@ -84,6 +85,8 @@ export class Expedition {
   gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; final?: boolean } | null = null;
   /** 관문 보스를 잡아 최종 방화벽이 기다리는 깊이 (그 깊이의 다음 관문 도전은 최종 방화벽) */
   finalPending: number | null = null;
+  /** 이번 출정에서 최종 방화벽 보스 코어를 이미 받은 비율 (실패해도 깎은 만큼 받고, 합쳐서 한 번 몫까지) */
+  private finalPaid = 0;
   /** 관문 실패 뒤 다시 도전할 수 있는 관문 깊이 (null이면 관문 앞이 아님) */
   gateReady: number | null = null;
   /** 다음 무리가 나올 시각 (줄어든 뒤 delay초) */
@@ -319,7 +322,7 @@ export class Expedition {
       // 기록 구간 질주: 확실히 이기는 관문은 싸우지 않고 지나감 (보상 기는 받고 전리품은 없음)
       if (this.canPassGate(depth)) {
         const ki = gateKi(this.file, depth, false) * treeKiMult(this.file, this.tree);
-        this.state = { ...this.state, ki: this.state.ki + ki };
+        this.state = { ...this.state, ki: this.state.ki + ki, bossSoul: (this.state.bossSoul ?? 0) + bossCore(this.file, depth) };
         events.push({ type: 'gateClear', depth, time: 0, ki, trophy: false, trophies: this.state.trophies ?? 0, auto: true });
         events.push(...this.enterDepth(world, depth + 1));
         return events;
@@ -368,8 +371,11 @@ export class Expedition {
         const time = this.state.time - this.gate.start;
         const trophy = earnsTrophy(this.file, this.state.dir, time, this.tree);
         const ki = gateKi(this.file, this.gate.depth, trophy) * treeKiMult(this.file, this.tree);
-        this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0) };
         const wasFinal = !!this.gate.final;
+        // 보스 코어: 그 보스의 난이도(깊이, 최종 방화벽은 체력 배율)만큼. 최종 방화벽은 실패 때 받은 몫을 뺌
+        const core = bossCore(this.file, this.gate.depth, wasFinal) * (wasFinal ? 1 - this.finalPaid : 1);
+        if (wasFinal) this.finalPaid = 0;
+        this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (this.state.bossSoul ?? 0) + core };
         events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}) });
         events.push(...this.endGateMode());
         // 최종 방화벽: 아직 넘은 적 없는 스킬이면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
@@ -419,6 +425,14 @@ export class Expedition {
       }
       if (this.state.time >= this.gate.deadline) {
         // 관문 실패: 보스는 (소환물·장판과 함께) 물러나고 앞 깊이에서 계속
+        // 최종 방화벽은 실패해도 깎은 체력 비율만큼 보스 코어 (이번 출정에 이미 받은 비율은 뺌)
+        if (this.gate.final) {
+          const done = Math.max(0, Math.min(1, 1 - boss.hp / boss.maxHp));
+          if (done > this.finalPaid) {
+            this.state = { ...this.state, bossSoul: (this.state.bossSoul ?? 0) + bossCore(this.file, this.gate.depth, true) * (done - this.finalPaid) };
+            this.finalPaid = done;
+          }
+        }
         world.dismissEnemy(boss.id);
         events.push({ type: 'gateFail', depth: this.gate.depth });
         events.push(...this.endGateMode());

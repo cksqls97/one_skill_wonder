@@ -1,5 +1,5 @@
 import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type TreeNodeDef } from '../expedition/data';
-import { curveValue, exclusiveGroup, formStep, fusionVersion, graduateDepth, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
+import { curveValue, exclusiveGroup, formStep, bossSoulFor, fusionVersion, graduateDepth, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
  * 영구 진행 (v2 층 1·2, Phaser·브라우저 없음). 저장은 src/game/metaStore.ts가 함.
@@ -43,6 +43,8 @@ export interface RunSummary {
   integrityLost: number;
   /** 기록을 넘지 못한 출정이면 받은 검혼 비율 (진행 시간 비례, repeatFactor) */
   repeat?: number;
+  /** 받은 검혼 가운데 보스 코어 몫 */
+  bossSoul?: number;
 }
 
 export interface MetaState {
@@ -258,7 +260,8 @@ export function toggleAutomation(meta: MetaState, id: string): MetaState {
 export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0, challengeId: string | null = null): { meta: MetaState; summary: RunSummary } {
   const p = skillProgress(meta, state.skillId);
   const record = state.maxDepth > p.bestDepth;
-  const soul = soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, state.time);
+  const soul = soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, state.time, state.bossSoul ?? 0);
+  const boss = bossSoulFor(file, state.bossSoul ?? 0, integrityLost);
   const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
   const summary: RunSummary = {
     skillId: state.skillId,
@@ -270,6 +273,7 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     record,
     integrityLost,
     ...(record ? {} : { repeat: repeatFactor(file, state.time) }),
+    ...(boss > 0 ? { bossSoul: boss } : {}),
   };
   let next = withSkill(meta, state.skillId, {
     ...p,
