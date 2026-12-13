@@ -174,7 +174,7 @@ export class ReturnScene extends Phaser.Scene {
     const meta = this.meta;
     meta.spendFlux(plan.spend);
     this.forward = null;
-    this.message = `빨리 감기 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
+    this.message = `일괄 처리 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
     meta.set(applyFastForward(meta.state, plan));
   }
 
@@ -290,7 +290,7 @@ export class ReturnScene extends Phaser.Scene {
     // 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 다이브의 기록 구간에서 배속으로 씀
     const bank = this.meta.flux.bank;
     const ctl = sandboxConfig.controls;
-    this.text(W - PAD, V.view.height - 14, `저장 시간 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종 · [${FORWARD_KEY}] 빨리 감기`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
+    this.text(W - PAD, V.view.height - 14, `비축 사이클 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종 · [${FORWARD_KEY}] 빨리 감기`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
     if (this.board.open) this.renderBoard();
     else if (this.challengeOpen) this.renderChallenges();
     else if (this.forward) this.renderForward(num);
@@ -570,7 +570,7 @@ export class ReturnScene extends Phaser.Scene {
         block === 'done'
           ? `${name} 업로드함 · ${inh.essences[s.current]?.name ?? ''}`
           : block === 'depth'
-            ? best >= inh.depth && graduateDepth(file) > inh.depth ? `업로드: 최종 방화벽 처치 (깊이 ${graduateDepth(file) - 1})` : `업로드: 최고 깊이 ${inh.depth} + 최종 방화벽 (지금 ${best})`
+            ? best >= inh.depth && graduateDepth(file) > inh.depth ? `업로드: 최종 방화벽 처치 (깊이 ${graduateDepth(file) - 1} 보스 다음)` : `업로드: 최고 깊이 ${inh.depth} + 최종 방화벽 (지금 ${best})`
             : `업로드: 코어 트리 '${file.tree.find((n) => n.id === inh.unlock)?.name ?? inh.unlock}' 필요`;
       this.text(x + PAD, y + 22, why, block === 'done' ? c.good : c.dim, V.hub.fontSize);
     }
@@ -803,10 +803,10 @@ export class ReturnScene extends Phaser.Scene {
     block.on('pointerup', (pt: Phaser.Input.Pointer) => {
       if (pt.worldX < x || pt.worldX > x + w || pt.worldY < y || pt.worldY > y + h) this.toggleForward(false);
     });
-    this.panel(x, y, w, h, '오프라인 빨리 감기', c.gold);
+    this.panel(x, y, w, h, '오프라인 일괄 처리', c.gold);
     this.text(x + w - PAD, y + 5, `[${FORWARD_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
     const name = this.gameData.skills.get(plan.skillId)?.name ?? plan.skillId;
-    this.text(x + PAD, y + 24, `저장 시간으로 ${name}의 기록 구간 다이브를 돌린 결과만 받습니다. 기록 깊이에서 멈추므로 새 깊이·해금은 생기지 않고 코어만 쌓입니다.`, c.dim, V.hub.fontSize - 0.5).setWordWrapWidth(w - PAD * 2, true);
+    this.text(x + PAD, y + 24, `비축 사이클로 ${name}의 기록 구간 다이브를 돌린 결과만 받습니다. 기록 깊이에서 멈추므로 새 깊이·해금은 생기지 않고 코어만 쌓입니다.`, c.dim, V.hub.fontSize - 0.5).setWordWrapWidth(w - PAD * 2, true);
     if (plan.time <= 0) {
       this.text(x + PAD, y + 62, '아직 기록이 없습니다. 먼저 직접 다이브해 기록을 만드세요.', c.text, V.hub.fontSize);
       return;
@@ -814,7 +814,7 @@ export class ReturnScene extends Phaser.Scene {
     const eff = Math.round(meta.file.flux.offlineEfficiency * 100);
     const rows: [string, string][] = [
       ['다이브 한 번', `깊이 ${plan.depth} · 약 ${(plan.time / 60).toFixed(1)}분 · 코어 +${num(plan.soulPerDive)}`],
-      ['저장 시간', `${hm(meta.flux.bank)} 중 ${hm(plan.spend)} 사용 (효율 ${eff}%)`],
+      ['비축 사이클', `${hm(meta.flux.bank)} 중 ${hm(plan.spend)} 사용 (효율 ${eff}%)`],
       ['받는 것', `다이브 ${plan.dives}번 · 코어 +${num(plan.soul)}`],
     ];
     rows.forEach(([k, v], i) => {
@@ -822,7 +822,7 @@ export class ReturnScene extends Phaser.Scene {
       this.text(x + w - PAD, y + 58 + i * 16, v, i === 2 ? c.soul : c.text, V.hub.fontSize, i === 2).setOrigin(1, 0);
     });
     if (plan.dives > 0) this.button(x + PAD, y + h - 30, w - PAD * 2, 20, '받기  [Enter]', () => this.runForward(), { tone: c.gold, filled: true, size: V.hub.fontSize + 1 });
-    else this.text(x + PAD, y + h - 26, `저장 시간이 모자랍니다 (한 번에 ${hm(plan.time / meta.file.flux.offlineEfficiency)} 필요)`, c.dim, V.hub.fontSize);
+    else this.text(x + PAD, y + h - 26, `비축 사이클이 모자랍니다 (한 번에 ${hm(plan.time / meta.file.flux.offlineEfficiency)} 필요)`, c.dim, V.hub.fontSize);
   }
 
   /**

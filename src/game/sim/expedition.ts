@@ -61,7 +61,7 @@ export type ExpeditionEvent =
   /** 관문 보스 등장 */
   | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean }
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
-  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean }
+  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
   | { type: 'gatePhase'; depth: number; index: number; name: string; lock: number }
   /** 관문 실패 (앞 깊이에서 기를 모아 다시 도전) */
@@ -81,7 +81,9 @@ export class Expedition {
   state: ExpeditionState;
   evaluation: Evaluation;
   /** 관문 보스와 마감 시각 (없으면 null) */
-  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number } | null = null;
+  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; final?: boolean } | null = null;
+  /** 관문 보스를 잡아 최종 방화벽이 기다리는 깊이 (그 깊이의 다음 관문 도전은 최종 방화벽) */
+  finalPending: number | null = null;
   /** 관문 실패 뒤 다시 도전할 수 있는 관문 깊이 (null이면 관문 앞이 아님) */
   gateReady: number | null = null;
   /** 다음 무리가 나올 시각 (줄어든 뒤 delay초) */
@@ -231,16 +233,16 @@ export class Expedition {
     world.clearThreats();
     this.nextPackAt = null;
     const depth = this.state.depth;
-    const boss = gateBoss(this.file, depth);
+    const fin = this.finalPending === depth ? finalGate(this.file, depth) : undefined;
+    const boss = gateBoss(this.file, depth, !!fin);
     const p = world.player;
     const side = p.x > world.config.arena.width / 2 ? -1 : 1;
     const enemy = world.addEnemy(
-      { name: boss.name, hp: gateBossHp(this.file, depth), radius: boss.radius, stopDistance: boss.stopDistance, sprite: boss.sprite, movement: boss.movement },
+      { name: boss.name, hp: gateBossHp(this.file, depth, !!fin), radius: boss.radius, stopDistance: boss.stopDistance, sprite: boss.sprite, movement: boss.movement },
       p.x + side * this.scale().pack.spawnDistance,
       p.y,
     );
     // 방화벽 위협: 공격 피해·빈도(관문 번호마다), 첫 단계 경계에서 체력이 잠김
-    const fin = finalGate(this.file, depth);
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
     const phases = this.file.gate.phases ?? [];
@@ -249,7 +251,7 @@ export class Expedition {
     const opener = world.phaseOpener(enemy, 0);
     if (opener) world.forceAttack(enemy, opener, true);
     const timeLimit = gateTimeLimit(this.file, this.tree);
-    this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1 };
+    this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1, ...(fin ? { final: true } : {}) };
     // 결투 형태로 바뀜. 소탕 기세: 소탕 구간에서 들고 들어간 연속 처치만큼 이 관문 동안 피해 배수
     const surge = comboGateMult(this.file, 'b', this.combo);
     this.state = { ...this.state, dir: 'a', ...(surge > 1 ? { gateSurge: surge } : {}) };
@@ -367,9 +369,18 @@ export class Expedition {
         const trophy = earnsTrophy(this.file, this.state.dir, time, this.tree);
         const ki = gateKi(this.file, this.gate.depth, trophy) * treeKiMult(this.file, this.tree);
         this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0) };
-        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0 });
+        const wasFinal = !!this.gate.final;
+        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}) });
         events.push(...this.endGateMode());
+        // 최종 방화벽: 아직 넘은 적 없는 스킬이면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
+        const gateDepth = this.gate.depth;
         this.gate = null;
+        if (wasFinal) this.finalPending = null;
+        else if (this.recordDepth <= gateDepth && finalGate(this.file, gateDepth)) {
+          this.finalPending = gateDepth;
+          events.push(...this.startGate(world));
+          return events;
+        }
         events.push(...this.enterDepth(world, this.state.depth + 1));
         if (!this.gate) this.spawnPack(world);
         return events;

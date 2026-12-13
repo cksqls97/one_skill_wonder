@@ -44,6 +44,30 @@ const BANNER_QUEUE_SPEEDUP = 0.55;
 
 export type BannerKind = 'start' | 'form' | 'milestone' | 'scale' | 'gate' | 'phase' | 'gateClear' | 'trophy' | 'combo' | 'gateFail' | 'down' | 'automation' | 'record' | 'elite';
 
+/** 타임 플럭스 판을 마우스로 누름: 배속 켜기/끄기, 자동 조종, 배속 단계 고르기 */
+export type FluxClick = { kind: 'toggle' } | { kind: 'auto' } | { kind: 'speed'; index: number };
+
+/** 타임 플럭스 판의 누를 수 있는 칸 자리 (그리기와 마우스 판정이 같이 씀) */
+function fluxLayout(speeds: number) {
+  const F = L.flux;
+  const x = F.x;
+  const y = F.bottom - F.h;
+  const rowY = y + 24;
+  const row2 = y + F.h - F.chipH - 2;
+  const chipsX = x + L.pad + F.pillW + 4;
+  const chipW = (x + F.w - L.pad - chipsX - F.chipGap * (speeds - 1)) / speeds;
+  return {
+    x,
+    y,
+    rowY,
+    row2,
+    chipW,
+    toggle: { x: x + L.pad, y: rowY, w: F.pillW, h: F.chipH },
+    auto: { x: x + L.pad, y: row2, w: F.pillW + 14, h: F.chipH },
+    chips: Array.from({ length: speeds }, (_, i) => ({ x: chipsX + i * (chipW + F.chipGap), y: rowY, w: chipW, h: F.chipH })),
+  };
+}
+
 export interface HudKeys {
   buy: string[];
   buyMax: string;
@@ -160,6 +184,8 @@ export class ExpeditionHud {
   private fluxAuto!: Label;
   private fluxHint!: Label;
   private fluxChips: Label[] = [];
+  /** 타임 플럭스 판을 마우스로 눌렀을 때 (화면이 받아 키 입력과 같이 처리) */
+  onFlux: ((click: FluxClick) => void) | null = null;
   private bannerTitle!: Label;
   private bannerSub!: Label;
   private modalTitle!: Label;
@@ -247,6 +273,18 @@ export class ExpeditionHud {
     this.fluxAuto = this.label(7.5, c.text, true, 0.5, 0.5);
     this.fluxHint = this.label(7, c.dim, false, 1, 0.5);
     this.fluxChips = this.file.flux.speeds.map(() => this.label(7.5, c.dim, true, 0.5, 0.5));
+    // 누를 수 있는 칸 (보이지 않는 영역, HUD가 보일 때만 받음)
+    const lay = fluxLayout(this.file.flux.speeds.length);
+    const zone = (r: { x: number; y: number; w: number; h: number }, click: FluxClick) => {
+      const z = this.scene.add.zone(r.x, r.y, r.w, r.h).setOrigin(0, 0).setDepth(this.depthBase + 5).setInteractive({ useHandCursor: true });
+      z.on('pointerdown', () => {
+        if (this.visible) this.onFlux?.(click);
+      });
+      this.all.push(z);
+    };
+    zone(lay.toggle, { kind: 'toggle' });
+    zone(lay.auto, { kind: 'auto' });
+    lay.chips.forEach((r, index) => zone(r, { kind: 'speed', index }));
     this.bannerTitle = this.label(13, c.text, true, 0.5, 0, true);
     this.bannerSub = this.label(8.5, c.text, false, 0.5, 0);
     // 창 글 (창 그림 위)
@@ -335,31 +373,30 @@ export class ExpeditionHud {
     const c = this.c;
     const F = L.flux;
     const g = this.g;
-    const x = F.x;
-    const y = F.bottom - F.h;
+    const lay = fluxLayout(fx.speeds.length);
+    const { x, y } = lay;
     const hms = `${Math.floor(fx.bank / 3600)}:${String(Math.floor((fx.bank % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(fx.bank % 60)).padStart(2, '0')}`;
     this.rectList.push(new Phaser.Geom.Rectangle(x, y, F.w, F.h));
     this.panel(g, x, y, F.w, F.h, fx.on ? c.soul : c.border);
     // 머리: 이름과 저장 시간, 그 아래 저장 시간 막대 (상한 대비)
-    this.fluxTitle.set(fx.allowed ? '타임 플럭스' : '타임 플럭스 · 기록 구간에서만', fx.allowed ? c.soul : c.locked).at(x + L.pad, y + 4);
-    this.fluxBank.set(`저장 시간 ${hms}`, fx.bank > 0 ? c.text : c.dim).at(x + F.w - L.pad, y + 4);
+    this.fluxTitle.set(fx.allowed ? '오버클럭' : '오버클럭 · 기록 구간에서만', fx.allowed ? c.soul : c.locked).at(x + L.pad, y + 4);
+    this.fluxBank.set(`비축 사이클 ${hms}`, fx.bank > 0 ? c.text : c.dim).at(x + F.w - L.pad, y + 4);
     const barW = F.w - L.pad * 2;
     const barY = y + 17;
     g.fillStyle(hex(c.border), 1).fillRect(x + L.pad, barY, barW, F.barH);
     g.fillStyle(hex(fx.allowed ? c.soul : c.locked), 1).fillRect(x + L.pad, barY, barW * Math.min(1, fx.bank / fx.cap), F.barH);
     // 가운데 줄: 배속 켜기/끄기 알약 + 배속 단계 칸 (고른 단계 강조, 켜져 있으면 채움)
-    const rowY = y + 24;
+    const rowY = lay.rowY;
     const pill = (lx: number, w: number, label: Label, text: string, on: boolean) => {
       const col = !fx.allowed ? c.locked : on ? c.good : c.dim;
       g.fillStyle(hex(col), on && fx.allowed ? 0.22 : 0.08).fillRoundedRect(lx, rowY, w, F.chipH, L.radius);
       g.lineStyle(1, hex(col), 0.9).strokeRoundedRect(lx + 0.5, rowY + 0.5, w - 1, F.chipH - 1, L.radius);
       label.set(text, col).at(lx + w / 2, rowY + F.chipH / 2);
     };
-    pill(x + L.pad, F.pillW, this.fluxToggle, `[${fx.keys.toggle}] 배속 ${fx.on ? '켜짐' : '꺼짐'}`, fx.on);
-    const chipsX = x + L.pad + F.pillW + 4;
-    const chipW = (x + F.w - L.pad - chipsX - F.chipGap * (fx.speeds.length - 1)) / fx.speeds.length;
+    pill(x + L.pad, F.pillW, this.fluxToggle, `[${fx.keys.toggle}] ${fx.on ? '켜짐' : '꺼짐'}`, fx.on);
+    const chipW = lay.chipW;
     fx.speeds.forEach((sp, i) => {
-      const cx = chipsX + i * (chipW + F.chipGap);
+      const cx = lay.chips[i]!.x;
       const picked = i === fx.index;
       const col = !fx.allowed ? c.locked : picked ? (fx.on ? c.soul : c.text) : c.dim;
       if (picked) g.fillStyle(hex(col), fx.on && fx.allowed ? 0.3 : 0.1).fillRoundedRect(cx, rowY, chipW, F.chipH, L.radius);
@@ -367,7 +404,7 @@ export class ExpeditionHud {
       this.fluxChips[i]?.set(`×${sp}`, col).at(cx + chipW / 2, rowY + F.chipH / 2);
     });
     // 아래 줄: 자동 조종 알약, 오른쪽에 단계 키 안내 (배속 중이면 실제로 도는 배속)
-    const row2 = y + F.h - F.chipH - 2;
+    const row2 = lay.row2;
     {
       const on = fx.auto || fx.on;
       const col = !fx.allowed ? c.locked : on ? c.good : c.dim;
@@ -375,7 +412,7 @@ export class ExpeditionHud {
       g.lineStyle(1, hex(col), 0.9).strokeRoundedRect(x + L.pad + 0.5, row2 + 0.5, F.pillW + 13, F.chipH - 1, L.radius);
       this.fluxAuto.set(`[${fx.keys.auto}] 자동 조종 ${on ? '켜짐' : '꺼짐'}`, col).at(x + L.pad + (F.pillW + 14) / 2, row2 + F.chipH / 2);
     }
-    const hint = !fx.allowed ? '새 깊이는 손으로' : fx.on ? `지금 ×${fx.speedNow} · [${fx.keys.speed}] 단계` : `[${fx.keys.speed}] 단계 바꾸기`;
+    const hint = !fx.allowed ? '새 깊이는 손으로' : fx.on ? `지금 ×${fx.speedNow} · 칸을 누르거나 [${fx.keys.speed}]` : `칸을 누르거나 [${fx.keys.speed}]`;
     this.fluxHint.set(hint, fx.on && fx.allowed ? c.soul : c.dim).at(x + F.w - L.pad, row2 + F.chipH / 2);
   }
 
@@ -532,7 +569,7 @@ export class ExpeditionHud {
       const trophyLeft = trophy ? trophyAt - (total - left) : 0;
       const surge = (ex.state.gateSurge ?? 1) - 1;
       const extra = trophy ? (trophyLeft > 0 ? `   · 전리품까지 ${trophyLeft.toFixed(1)}초` : '   · 전리품 놓침') : surge > 0 ? `   · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
-      this.gateLabel.set(`방화벽 ${ex.gate.depth} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
+      this.gateLabel.set(`${ex.gate.final ? '최종 방화벽' : `방화벽 ${ex.gate.depth}`} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
       const bw = L.gate.barW;
       this.g.fillStyle(0x05060c, 0.75).fillRect(cx - bw / 2, gy + 13, bw, L.gate.barH);
       this.g.fillStyle(hex(urgent ? c.bad : c.gate), 0.95).fillRect(cx - bw / 2, gy + 13, bw * Math.max(0, left / total), L.gate.barH);

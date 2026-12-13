@@ -9,6 +9,7 @@ import {
   buyBlock,
   buyMax,
   checkpointDepth,
+  finalGate,
   graduateDepth,
   comboKiMult,
   costFor,
@@ -532,23 +533,21 @@ describe('처치 초기화 실제 판정 (발도·천공 소탕 형태)', () => 
 
 describe('계승 (졸업·정수·계정 배수)', () => {
   const inh = f.inheritance;
-  it('최종 방화벽: 깊이 100 보스 다음의 전용 깊이, 보통 방화벽의 2배 이상 체력, 넘어야 업로드, 넘은 뒤 쓰러지면 그 다음 깊이에서', () => {
+  it('최종 방화벽: 깊이 100 보스 뒤의 별도 스테이지(깊이로 세지 않음), 관문 보스의 2배 이상 체력, 넘어야 업로드', () => {
     const fin = f.gate.finals!.find((x) => x.upload)!;
-    expect(fin.depth).toBe(inh.depth + 1);
-    expect(isGateDepth(f, fin.depth)).toBe(true);
-    expect(isGateDepth(f, fin.depth + 1)).toBe(false);
-    expect(fin.hpScale).toBeGreaterThanOrEqual(2);
-    expect(gateBossHp(f, fin.depth) / gateBossHp(f, inh.depth)).toBeGreaterThanOrEqual(2);
-    expect(gateBoss(f, fin.depth)).toMatchObject({ name: fin.name, sprite: fin.boss });
-    expect(graduateDepth(f)).toBe(fin.depth + 1);
-    expect(checkpointDepth(f, fin.depth)).toBe(fin.depth);
-    expect(checkpointDepth(f, fin.depth + 2)).toBe(fin.depth + 1);
-    // 깊이 100에 닿았거나 최종 방화벽 앞에서 막힌 기록으로는 업로드할 수 없음
+    expect(fin.after).toBe(inh.depth);
+    expect(finalGate(f, fin.after)).toBe(fin);
+    // 깊이 번호를 차지하지 않음: 다음 깊이는 잡몹 구간 그대로
+    expect(isGateDepth(f, fin.after + 1)).toBe(false);
+    expect(checkpointDepth(f, fin.after + 2)).toBe(fin.after + 1);
+    expect(gateBossHp(f, fin.after, true) / gateBossHp(f, fin.after)).toBeGreaterThanOrEqual(2);
+    expect(gateBoss(f, fin.after, true)).toMatchObject({ name: fin.name, sprite: fin.boss });
+    expect(gateBoss(f, fin.after).name).not.toBe(fin.name);
+    expect(graduateDepth(f)).toBe(fin.after + 1);
+    // 깊이 100에 닿은 기록(최종 방화벽을 못 넘음)으로는 업로드할 수 없음
     const id = f.mainSkills[0]!;
-    for (const best of [inh.depth, fin.depth]) {
-      const meta = { ...newMeta(f), skills: { [id]: { ...skillProgress(newMeta(f), id), bestDepth: best, tree: { [inh.unlock]: 1 } } } };
-      expect(graduateBlock(f, meta, id)).toBe('depth');
-    }
+    const meta = { ...newMeta(f), skills: { [id]: { ...skillProgress(newMeta(f), id), bestDepth: fin.after, tree: { [inh.unlock]: 1 } } } };
+    expect(graduateBlock(f, meta, id)).toBe('depth');
   });
 
   it('졸업 조건: 최고 깊이 + 극의 해금, 졸업하면 정수와 계정 배수, 두 번 졸업할 수 없음', () => {

@@ -18,6 +18,7 @@ import {
   formStep,
   gateFightSeconds,
   isGateDepth,
+  finalGate,
   kiPerKill,
   eliteKiFactor,
   milestonesReached,
@@ -204,9 +205,11 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
    * 관문에 걸리는 시간: 결투 형태 단일 DPS (소탕 기세 포함). 극의를 열었으면 궁극기 한 번(대상 하나당 전투력 × burstSeconds)이 먼저 깎음
    * (궁극기 쿨타임이 관문 제한 시간보다 길어 관문마다 한 번)
    */
+  /** 관문 보스를 잡아 최종 방화벽이 기다리는 중 (그 깊이의 다음 관문 싸움은 최종 방화벽) */
+  let finalPending = false;
   const gateFight = (depth: number) => {
     const dps = scenarioDps(evGate, 'single') * eff.singleEfficiency * surgeOf(combo);
-    return gateFightSeconds(file, depth, dps, evGate.ultimate?.damage ?? 0);
+    return gateFightSeconds(file, depth, dps, evGate.ultimate?.damage ?? 0, finalPending);
   };
   /** 검혼 트리: 처치·관문 기 배율, 관문 제한 시간 */
   const kiTree = treeKiMult(file, tree);
@@ -253,7 +256,13 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
         const trophy = earnsTrophy(file, 'a', fight, tree);
         split.gate += fight;
         state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0) };
-        moments.push({ t: state.time, kind: 'gate', label: `방화벽 ${state.depth}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
+        moments.push({ t: state.time, kind: 'gate', label: `${finalPending ? '최종 방화벽' : `방화벽 ${state.depth}`}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
+        // 최종 방화벽: 아직 넘은 적 없으면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
+        if (!finalPending && bestAtStart <= state.depth && finalGate(file, state.depth)) {
+          finalPending = true;
+          continue;
+        }
+        finalPending = false;
         const next = state.depth + 1;
         if (scaleAt(file, next).id !== scaleAt(file, state.depth).id) moments.push({ t: state.time, kind: 'scale', label: scaleAt(file, next).name, depth: next });
         state = { ...state, depth: next, kills: 0, maxDepth: Math.max(state.maxDepth, next) };
