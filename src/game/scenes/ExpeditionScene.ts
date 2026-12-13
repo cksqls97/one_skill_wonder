@@ -1,3 +1,4 @@
+import { logPlay, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
 import { castSfx, playSfx, preloadAudio, toggleMute } from '../audio';
 import { evolutionSheet } from '../evolutionTint';
@@ -69,6 +70,8 @@ const BREACH_EXIT_MS = 2500;
 const FUSION_LAB_BANNER_MS = 2600;
 /** 이미 본 안내 배너 키를 저장하는 브라우저 키 */
 const SEEN_BANNERS_KEY = 'projectone.seenBanners';
+/** 플레이 로그 스냅숏 간격 (실제 시간, ms) */
+const LOG_SNAPSHOT_MS = 5000;
 /** 쓰러졌을 때 캐릭터를 눕히는 각도(도) */
 const DOWN_ANGLE = 80;
 /** 시전 중에도 시작 방향을 유지하는 동작 (돌진은 정해진 방향으로 달림) */
@@ -542,6 +545,8 @@ export class ExpeditionScene extends Phaser.Scene {
     ex.march = automationActive(meta.state, MARCH_AUTOMATION);
     meta.challenge = challenge?.id ?? null;
     meta.expedition = ex;
+    logPlay('diveStart', { skill: skillId, challenge: challenge?.id ?? null, best: p.bestDepth, soulEarned: short(p.soulEarned), startDepth: ex.state.depth, ki: short(ex.state.ki), tree: p.tree, essences: ex.state.essences ?? [], accountMult: ex.state.accountMult ?? 1, fusion: ex.state.fusion ?? null, march: ex.march });
+    this.logState = { at: 0, kills: 0, elites: 0, hp: this.world.player.hp, hits: 0, taken: 0, flux: '' };
     this.challengeAnnounced = false;
     this.fluxOn = false;
     this.autoMove = false;
@@ -668,12 +673,80 @@ export class ExpeditionScene extends Phaser.Scene {
       const challenge = meta.challenge;
       meta.expedition = null;
       meta.challenge = null;
+      this.logSnapshot(ex);
+      logPlay('diveEnd', { skill: ex.state.skillId, challenge, maxDepth: ex.state.maxDepth, depth: ex.state.depth, gt: short(ex.state.time), integrityLost: ex.integrityLost, counts: ex.state.counts, bossSoul: short(ex.state.bossSoul ?? 0), trophies: ex.state.trophies ?? 0 });
       meta.set(finishExpedition(file, meta.state, ex.state, ex.integrityLost, challenge).meta);
     }
     this.confirmReturn = false;
     this.hud?.setVisible(false);
     this.scene.wake('ReturnScene');
     this.scene.sleep();
+  }
+
+  /** 플레이 로그: 지난 기록 뒤로 쌓인 값 (처치·맞은 횟수·받은 피해), 마지막 스냅숏 시각, 배속·자동 조종 상태 */
+  private logState = { at: 0, kills: 0, elites: 0, hp: 0, hits: 0, taken: 0, flux: '' };
+
+  /** 플레이 로그: 출정 이벤트 하나 (처치는 스냅숏에 모아서). 객체 값은 이름만 */
+  private logEvent(ex: Expedition, ev: ExpeditionEvent): void {
+    const out: Record<string, unknown> = { gt: short(ex.state.time), d: ex.state.depth };
+    for (const [k, v] of Object.entries(ev)) {
+      if (k === 'type' || k === 'x' || k === 'y') continue;
+      if (typeof v === 'number') out[k] = short(v);
+      else if (v && typeof v === 'object') out[k] = (v as { name?: string; id?: string }).name ?? (v as { id?: string }).id ?? null;
+      else out[k] = v;
+    }
+    logPlay(ev.type, out);
+  }
+
+  /** 플레이 로그: 지금 상태 한 줄 (깊이·기·구매·체력·DPS, 지난 스냅숏 뒤 처치·피격) */
+  private logSnapshot(ex: Expedition): void {
+    const L = this.logState;
+    const p = this.world.player;
+    const dps = (id: string) => short(ex.evaluation.scenarios.find((r) => r.scenario.id === id)?.rotation.dps ?? 0);
+    logPlay('snap', {
+      gt: short(ex.state.time),
+      d: ex.state.depth,
+      max: ex.state.maxDepth,
+      kills: ex.state.kills,
+      ki: short(ex.state.ki),
+      counts: { ...ex.state.counts },
+      dir: ex.state.dir,
+      gate: ex.gate ? { depth: ex.gate.depth, phase: ex.gate.phase, final: !!ex.gate.final, left: short(ex.gate.deadline - this.world.time) } : null,
+      hp: short(p.hp),
+      integrityLost: ex.integrityLost,
+      power: short(ex.evaluation.combatPower),
+      sweepDps: dps(ex.file.pacing.sweepScenario),
+      k: L.kills,
+      elites: L.elites,
+      hits: L.hits,
+      taken: short(L.taken),
+      enemies: this.world.enemies.length,
+      flux: this.fluxOn ? this.meta!.baseFile.flux.speeds[this.fluxIndex] : 0,
+      pilot: this.autoMove,
+      bank: short(this.meta!.flux.bank),
+    });
+    L.kills = 0;
+    L.elites = 0;
+    L.hits = 0;
+    L.taken = 0;
+    L.at = Date.now();
+  }
+
+  /** 플레이 로그: 매 프레임 (맞은 것 세기, 배속·자동 조종이 바뀐 순간, 일정 시간마다 스냅숏) */
+  private logTick(ex: Expedition): void {
+    const L = this.logState;
+    const hp = this.world.player.hp;
+    if (hp < L.hp) {
+      L.hits++;
+      L.taken += L.hp - hp;
+    }
+    L.hp = hp;
+    const flux = `${this.fluxOn ? this.meta!.baseFile.flux.speeds[this.fluxIndex] : 0}|${this.autoMove ? 1 : 0}`;
+    if (flux !== L.flux) {
+      if (L.flux !== '') logPlay('flux', { gt: short(ex.state.time), d: ex.state.depth, speed: this.fluxOn ? this.meta!.baseFile.flux.speeds[this.fluxIndex] : 0, pilot: this.autoMove });
+      L.flux = flux;
+    }
+    if (Date.now() - L.at >= LOG_SNAPSHOT_MS) this.logSnapshot(ex);
   }
 
   /** 출정 진행 이벤트: 큰 순간 안내(HUD 배너 줄), 자동화 해금, 축척 카메라, 평가 다시 */
@@ -690,10 +763,13 @@ export class ExpeditionScene extends Phaser.Scene {
       if (ev.type === 'kill') {
         killsNow++;
         this.onKill(ev);
+        this.logState.kills++;
+        if (ev.elite) this.logState.elites++;
         if (!this.fluxLite) playSfx(this, ev.elite ? 'elite_kill' : 'kill');
         continue;
       }
       touched = true;
+      this.logEvent(ex, ev);
       if (ev.type === 'depth') {
         // 지난 출정까지의 최고 기록을 처음 넘는 순간 (출정마다 한 번)
         const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
@@ -1132,7 +1208,10 @@ export class ExpeditionScene extends Phaser.Scene {
           this.hud?.pulseCard(i, this.game.loop.time);
           const before = ex.state.counts[line.id] ?? 0;
           this.handleExpeditionEvents(all ? ex.buyMax(line.id) : ex.buy(line.id));
-          if ((ex.state.counts[line.id] ?? 0) > before) playSfx(this, 'buy');
+          if ((ex.state.counts[line.id] ?? 0) > before) {
+            playSfx(this, 'buy');
+            logPlay('buy', { gt: short(ex.state.time), d: ex.state.depth, line: line.id, n: ex.state.counts[line.id], all });
+          }
         });
         // 자동 구매 켜기/끄기 (해금 뒤)
         if (justDown(cfg.controls.toggleAutoBuy) && meta.state.automation.includes('auto_buy')) meta.set(toggleAutomation(meta.state, 'auto_buy'));
@@ -1253,6 +1332,7 @@ export class ExpeditionScene extends Phaser.Scene {
     } else if (justDown(cfg.controls.autoMove)) this.autoMove = !this.autoMove;
     // 배속 중에는 자동 조종
     const pilot = this.autoMove || (!!ex && this.fluxOn);
+    if (ex) this.logTick(ex);
     // 전투 한 걸음 (입력 → 시전 → 월드 → 출정 진행). 배속이면 한 프레임에 여러 번 (새로 누른 키는 첫 걸음만 읽음)
     const simStep = (justDown: (name: string) => boolean) => {
 
@@ -1271,7 +1351,10 @@ export class ExpeditionScene extends Phaser.Scene {
     // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
     if (justDown(cfg.controls.dodge)) {
       const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : world.player.facing;
-      if (this.controller.dodge(world, angle)) playSfx(this, 'dodge');
+      if (this.controller.dodge(world, angle)) {
+        playSfx(this, 'dodge');
+        if (ex) logPlay('dodge', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate });
+      }
     }
     // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
     if (pilot && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
@@ -1308,10 +1391,15 @@ export class ExpeditionScene extends Phaser.Scene {
 
     // 궁극기 (R): 자동 로테이션 중에도 직접 누를 때만
     const alive = !world.player.dead;
-    if (alive && justDown(cfg.controls.ultimateKey) && this.controller.tryUltimate(world, this.aimAngle)) this.startUltimateShow();
-    // 자동 조종: 사거리 안에 적이 있으면 궁극기를 쿨타임마다 (형태가 바뀌면 쿨타임이 돌아와 방화벽마다 한 번은 씀). 배속 중에는 연출 없이
-    else if (alive && ex && pilot && this.controller.evaluation?.ultimate && this.controller.ultimateCooldownLeft(world) <= 0 && pickTargets(world, world.player, this.aimAngle, this.maxSkillRange, 1).length > 0 && this.controller.tryUltimate(world, this.aimAngle) && !this.fluxLite)
+    if (alive && justDown(cfg.controls.ultimateKey) && this.controller.tryUltimate(world, this.aimAngle)) {
       this.startUltimateShow();
+      if (ex) logPlay('ult', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate, auto: false });
+    }
+    // 자동 조종: 사거리 안에 적이 있으면 궁극기를 쿨타임마다 (형태가 바뀌면 쿨타임이 돌아와 방화벽마다 한 번은 씀). 배속 중에는 연출 없이
+    else if (alive && ex && pilot && this.controller.evaluation?.ultimate && this.controller.ultimateCooldownLeft(world) <= 0 && pickTargets(world, world.player, this.aimAngle, this.maxSkillRange, 1).length > 0 && this.controller.tryUltimate(world, this.aimAngle)) {
+      logPlay('ult', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate, auto: true });
+      if (!this.fluxLite) this.startUltimateShow();
+    }
 
     // a 세팅 손 조작: 차징 중인 스킬 키를 누르고 있는지, 기세·미리 누른 박자 (자동 로테이션은 탭 = 아무 조작 없음)
     const charge = this.controller.charge;
@@ -2455,7 +2543,9 @@ export class ExpeditionScene extends Phaser.Scene {
     let phantoms = 0;
     const buff = this.world.ultimateBuff;
     const buffMap = buff ? V.ultimate.buffFx[buff.ultId] : undefined;
+    const fxCount = new Map<string, number>();
     for (const effect of this.fluxLite ? [] : this.world.effects) {
+      const seen = new Set<string>();
       for (const raw of effect.visuals(this.world)) {
         if (raw.ghost) {
           this.drawPhantom(phantoms++, raw);
@@ -2466,6 +2556,21 @@ export class ExpeditionScene extends Phaser.Scene {
         // 궁극기 버프 중이면 그 버프의 그림, 아니면 장착한 무기의 세팅별 변형이 있으면 그 그림
         const buffKey = v.key && buffMap ? buffMap[v.key] : undefined;
         const fx = buffKey ? this.tintFx(V.fx[buffKey]) : v.key ? this.skillFx(v.key) : undefined;
+        if (fx?.maxActive !== undefined && v.key) {
+          // 같은 그림을 동시에 그리는 효과 수 상한: 효과마다 처음 보일 때 한 번 정함
+          let gate = this.fxGate.get(effect);
+          if (!gate) this.fxGate.set(effect, (gate = new Map()));
+          let ok = gate.get(v.key);
+          if (ok === undefined) {
+            ok = (fxCount.get(v.key) ?? 0) < fx.maxActive;
+            gate.set(v.key, ok);
+          }
+          if (!ok) continue;
+          if (!seen.has(v.key)) {
+            seen.add(v.key);
+            fxCount.set(v.key, (fxCount.get(v.key) ?? 0) + 1);
+          }
+        }
         if (fx) this.placeFx(this.fxSprite(used++), v, fx);
         else this.drawShape(this.airG, v);
       }
@@ -2517,6 +2622,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const cover = Math.min(1, (w * h) / Math.max(1, b.width * b.height));
     return 1 - (1 - V.bossClarity.coverAlpha) * cover;
   }
+
+  /** 그림 동시 상한(FxDef.maxActive)에 걸려 그릴지 말지: 효과 → 키 → 결정 */
+  private fxGate = new WeakMap<object, Map<string, boolean>>();
 
   private fxSprite(i: number): Phaser.GameObjects.Sprite {
     while (this.fxPool.length <= i) this.fxPool.push(this.add.sprite(0, 0, Object.values(V.fx)[0]!.sheet));

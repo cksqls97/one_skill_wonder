@@ -896,7 +896,7 @@
     "_comment": "계승 (2026-12-08 프로토타입 2, 브리프 5장): 그 스킬의 최고 깊이가 depth 이상이고 검혼 트리 unlock(극의 해금)을 샀으면 졸업(업로드)할 수 있음. 졸업하면 그 스킬의 정수(펌웨어)를 얻고, 졸업할 때마다 계정 배수(모든 피해 × accountMult)가 곱해짐. 졸업한 스킬로도 다시 출정할 수 있음. 같은 날 정수 6%를 융합으로 바꿈: 펌웨어는 융합 상대(fusion.hybrids)가 되어 혼종 칸에 끼움. essences는 펌웨어 이름",
     "depth": 100,
     "unlock": "form4",
-    "accountMult": 2,
+    "accountMult": 1.25,
     "essences": {
       "skill_sword_wave": { "name": "검기의 펌웨어" },
       "skill_whirlwind": { "name": "회오리의 펌웨어" },

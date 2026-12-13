@@ -1,3 +1,4 @@
+import { clearPlayLog, playLogEntries, playLogText, savePlayLog } from '../game/playLog';
 import { BEHAVIORS } from '../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../core/combat/evaluate';
 import type { GameData } from '../core/data/gameData';
@@ -198,6 +199,15 @@ function renderMeta(data: GameData, meta: MetaStore): string {
     <p><button data-action="meta-reset">영구 진행 초기화</button> <button data-action="wipe-all" class="danger">진행도 완전 초기화</button></p></section>`;
 }
 
+/** 플레이 로그: 기록 수와 내려받기·복사·지우기 (src/game/playLog.ts) */
+function renderPlayLog(): string {
+  const list = playLogEntries();
+  const dives = list.filter((e) => e.type === 'diveStart').length;
+  return `<section><h3>플레이 로그</h3>
+    <p class="muted">기록 ${list.length}개 · 다이브 ${dives}번 · 다이브 시작/끝, 깊이·방화벽·쓰러짐·구매·구르기·궁극기·오버클럭, 5초마다 상태, 로그아웃 화면의 모든 변경. 진행도 초기화에도 남음</p>
+    <p><button data-action="log-download">내려받기 (.jsonl)</button> <button data-action="log-copy">복사</button> <button data-action="log-clear">지우기</button></p></section>`;
+}
+
 /** 효과음: 음소거와 소리마다 들어 보기 (data/audio.json) */
 function renderAudio(): string {
   const buttons = Object.keys(audioConfig.sounds)
@@ -245,6 +255,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
       renderTraining(data, train),
       renderPacing(pacingHtml),
       renderAudio(),
+      renderPlayLog(),
       renderCombatPower(data, ev),
       ...ev.skills.map((s) => renderSkill(data, ev, s.skillId)),
     ].join('');
@@ -280,6 +291,23 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
       return render();
     }
     if (!action) return;
+    if (action === 'log-download') {
+      savePlayLog(true);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([playLogText()], { type: 'application/x-ndjson' }));
+      a.download = `oneskill-playlog-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      return;
+    }
+    if (action === 'log-copy') {
+      void navigator.clipboard.writeText(playLogText()).then(() => alert('플레이 로그를 복사했습니다.'), () => alert('복사하지 못했습니다. 내려받기를 써 주세요.'));
+      return;
+    }
+    if (action === 'log-clear') {
+      if (confirm('플레이 로그를 모두 지웁니다.')) clearPlayLog();
+      return render();
+    }
     if (action === 'collapse-panel') {
       window.dispatchEvent(new CustomEvent(TOGGLE_PANEL_EVENT));
     } else if (action === 'reset-cd') {

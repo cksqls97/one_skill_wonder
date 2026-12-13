@@ -1,3 +1,4 @@
+import { logPlay } from './playLog';
 import type { GameData } from '../core/data/gameData';
 import type { ExpeditionFile, LaddersFile } from '../core/expedition/data';
 import { newFlux, sanitizeFlux, spendFlux, tickFlux, type FluxState } from '../core/meta/flux';
@@ -14,6 +15,28 @@ const FLUX_SAVE_MS = 3000;
  * 영구 진행(검혼·트리·기록·자동화)을 들고 있다가 바뀔 때마다 브라우저에 저장하고 구독자(귀환 화면, 출정 화면, 디버그 패널)에게 알림.
  * 상태를 바꾸는 규칙은 core/meta에 있음. 진행 중인 출정(저장하지 않음)도 여기서 같이 들고 있어 디버그 패널이 볼 수 있게 함.
  */
+/** 플레이 로그용: 영구 진행에서 바뀐 값만 (skills는 스킬마다 바뀐 항목만) */
+function metaDiff(prev: MetaState, next: MetaState): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  const a = prev as unknown as Record<string, unknown>;
+  const b = next as unknown as Record<string, unknown>;
+  for (const k of Object.keys(b)) {
+    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
+    if (k !== 'skills') {
+      out[k] = b[k];
+      continue;
+    }
+    const skills: Record<string, unknown> = {};
+    for (const [id, p] of Object.entries(next.skills)) {
+      const before = (prev.skills[id] ?? {}) as unknown as Record<string, unknown>;
+      const changed = Object.entries(p as unknown as Record<string, unknown>).filter(([f, v]) => JSON.stringify(before[f]) !== JSON.stringify(v));
+      if (changed.length) skills[id] = Object.fromEntries(changed);
+    }
+    out.skills = skills;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export class MetaStore {
   private listeners: ((s: MetaState) => void)[] = [];
   state: MetaState;
@@ -98,6 +121,8 @@ export class MetaStore {
   }
 
   set(next: MetaState): void {
+    const diff = metaDiff(this.state, next);
+    if (diff) logPlay('meta', diff);
     this.state = next;
     try {
       localStorage.setItem(SAVE_STORAGE, JSON.stringify(next));

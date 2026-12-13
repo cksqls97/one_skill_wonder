@@ -553,7 +553,7 @@ export class ReturnScene extends Phaser.Scene {
     const g = this.gfx();
     g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, y, x + w - PAD, y);
     this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}`, c.gold, V.hub.fontSize, true);
-    this.text(x + w - PAD, y + 5, `모든 피해 ×${legacy.accountMult}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
+    this.text(x + w - PAD, y + 5, `모든 피해 ×${+legacy.accountMult.toFixed(2)}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
     const name = this.gameData.skills.get(s.current)?.name ?? s.current;
     const block = graduateBlock(file, s, s.current);
     const best = skillProgress(s, s.current).bestDepth;
@@ -607,7 +607,7 @@ export class ReturnScene extends Phaser.Scene {
     });
     this.panel(x, y, w, h, `업로드 판 · 펌웨어 ${n}/${ids.length}`, c.gold);
     const acc = Math.pow(file.inheritance.accountMult, n);
-    this.text(x + w - PAD, y + 5, `모든 피해 ×${acc}  ·  [${BOARD_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
+    this.text(x + w - PAD, y + 5, `모든 피해 ×${+acc.toFixed(2)}  ·  [${BOARD_KEY}] 닫기`, c.dim, V.hub.fontSize).setOrigin(1, 0);
     const loadout = fusionLoadoutOf(file, s);
     const shares = fusionShares(file, s.current, loadout);
     const shareOf = (id: string) => shares.slots.find((x2) => x2.pick.partner === id)?.share ?? (shares.double?.pick.partner === id ? shares.double.share : 0);
