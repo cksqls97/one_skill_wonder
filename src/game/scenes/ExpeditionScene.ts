@@ -207,6 +207,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private bannerSub!: Phaser.GameObjects.Text;
   /** 순간 정지가 끝나는 실제 시각(ms) */
   private hitstopUntil = 0;
+  private lastFlashAt = -Infinity;
   /** 이미 띄운 안내 배너 키 (처음 한 번만, once) */
   private seenBanners: Set<string> | null = null;
   /** 적마다 마지막으로 맞은 월드 시각 (회전 베기 중 바라볼 방향) */
@@ -679,7 +680,7 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'scale') {
         this.cameraScaleTarget = ev.scale.camera;
         reevaluate = true;
-        this.cameras.main.flash(V.expedition.scaleFlashMs, 255, 255, 255, false);
+        this.softFlash(V.expedition.scaleFlashMs, 255, 255, 255, true);
         playSfx(this, 'scale');
         this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`, `세계가 한 단계 커집니다 · 카메라가 물러나고 스킬 범위 ×${ev.scale.range}`));
       } else if (ev.type === 'gateStart') {
@@ -725,7 +726,7 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'milestone') {
         const line = skillLine(meta.ladders, ex.state.skillId, meta.file.lines.find((l) => l.id === ev.lineId)!);
         this.once(`ms:${ex.state.skillId}:${ev.lineId}:${ev.count}`, () => hud?.banner('milestone', `${line.name} ${ev.count}개째 · 도약!`, this.leapText(line.milestones?.modifiers ?? [])));
-        this.cameras.main.flash(V.expedition.momentFlashMs, 255, 230, 160, false);
+        this.softFlash(V.expedition.momentFlashMs, 255, 230, 160);
         playSfx(this, 'milestone');
         reevaluate = true;
       } else if (ev.type === 'form') {
@@ -735,13 +736,13 @@ export class ExpeditionScene extends Phaser.Scene {
         this.once(`form:${ex.state.skillId}:${ev.dir}:${ev.step}`, () =>
           hud?.banner('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 ${ev.step}단계 · ${ev.name}`, `${this.formLabel(ex, ev.step, ev.dir)} (${where})${mult ? ` · 주력 피해 ×${mult}` : ''}`),
         );
-        this.cameras.main.flash(V.expedition.momentFlashMs, 160, 230, 255, false);
+        this.softFlash(V.expedition.momentFlashMs, 160, 230, 255);
         playSfx(this, 'form');
         reevaluate = true;
       } else if (ev.type === 'mode') {
         // 형태 전환: 관문에 들어가면 결투 형태, 나오면 소탕 형태 (형태 색으로 짧게 번쩍)
         const col = Phaser.Display.Color.HexStringToColor(ev.dir === 'a' ? V.expedition.ui.duel : V.expedition.ui.sweep);
-        this.cameras.main.flash(V.expedition.modeFlashMs, col.red, col.green, col.blue, false);
+        this.softFlash(V.expedition.modeFlashMs, col.red, col.green, col.blue);
         // 형태가 바뀌면 궁극기 쿨타임 초기화 (방화벽에 들어갈 때·나올 때 늘 궁극기를 들고 감)
         this.controller.resetUltimateCooldown();
         reevaluate = true;
@@ -2113,6 +2114,15 @@ export class ExpeditionScene extends Phaser.Scene {
     const lerp = this.world.time < this.dashCamUntil ? V.camera.dashLerp : V.camera.followLerp;
     this.cameras.main.setLerp(lerp, lerp);
     this.textCam.setLerp(lerp, lerp);
+  }
+
+  /** 다이브 화면 번쩍임 (옅게, 잇달아 터지면 건너뜀. always = 드문 큰 순간(축척)은 간격과 상관없이) */
+  private softFlash(ms: number, r: number, g: number, b: number, always = false): void {
+    const now = this.time.now;
+    if (!always && now - this.lastFlashAt < V.expedition.flashMinGapMs) return;
+    this.lastFlashAt = now;
+    this.cameras.main.flashEffect.alpha = V.expedition.flashAlpha;
+    this.cameras.main.flash(ms, r, g, b, false);
   }
 
   /** 궁극기 마무리 섬광 */

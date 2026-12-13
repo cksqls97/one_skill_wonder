@@ -389,6 +389,9 @@ export interface VisualsConfig {
     scaleFlashMs: number;
     momentFlashMs: number;
     modeFlashMs: number;
+    /** 화면 번쩍임 시작 진하기(0~1)와 번쩍임 사이 최소 간격(ms) */
+    flashAlpha: number;
+    flashMinGapMs: number;
     /** 처치 초기화로 쿨타임이 돌아온 순간 스킬 슬롯 번쩍임 (ms) */
     killResetFlashMs: number;
     /** 보스 무적 표시 (단계 잠금 재구성): 몸 둘레 육각 방벽과 머리 위 글자 */
@@ -711,6 +714,7 @@ export function validateVisuals(
   }
   const ex = v.expedition;
   if (!(ex && ex.scaleFlashMs >= 0 && ex.momentFlashMs >= 0 && ex.modeFlashMs >= 0 && ex.killResetFlashMs >= 0)) errors.push('expedition: scaleFlashMs·momentFlashMs·modeFlashMs·killResetFlashMs >= 0');
+  if (ex && !(ex.flashAlpha >= 0 && ex.flashAlpha <= 1 && ex.flashMinGapMs >= 0)) errors.push('expedition: flashAlpha 0~1, flashMinGapMs >= 0');
   const iv = ex?.invuln;
   if (!(iv && isHex(iv.color) && iv.alpha > 0 && iv.pad >= 0 && iv.pulseHz >= 0 && iv.pulseHz <= 2 && iv.labelSize > 0 && iv.label)) errors.push('expedition.invuln: color(#rrggbb)·alpha > 0·pad >= 0·pulseHz 0~2(눈 피로)·label·labelSize > 0');
   for (const k of EXPEDITION_UI_COLORS) if (!/^#[0-9a-fA-F]{6}$/.test(ex?.ui?.[k] ?? '')) errors.push(`expedition.ui.${k}는 #rrggbb`);
