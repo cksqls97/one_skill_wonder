@@ -6670,6 +6670,242 @@
       ]
     },
     {
+      "id": "1261",
+      "name": "enemy_root_aegis_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "hovering idle (2 frames, shield plates drifting, eye pulsing) then gliding forward (4 frames, body tilted slightly, plates trailing), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1262",
+      "name": "enemy_root_aegis_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the eye lens is NOT visible. hovering idle (2 frames, shield plates drifting, eye pulsing) then gliding forward (4 frames, body tilted slightly, plates trailing), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1261",
+        "001"
+      ]
+    },
+    {
+      "id": "1263",
+      "name": "enemy_root_aegis_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. hovering idle (2 frames, shield plates drifting, eye pulsing) then gliding forward (4 frames, body tilted slightly, plates trailing), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1261",
+        "001"
+      ]
+    },
+    {
+      "id": "1264",
+      "name": "enemy_root_aegis_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "the eye lens flares bright and the shield plates spread wide open as it unleashes an attack, with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1261",
+        "001"
+      ]
+    },
+    {
+      "id": "1265",
+      "name": "enemy_root_aegis_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the eye lens is NOT visible. the eye lens flares bright and the shield plates spread wide open as it unleashes an attack, with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1261",
+        "001"
+      ]
+    },
+    {
+      "id": "1266",
+      "name": "enemy_root_aegis_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. the eye lens flares bright and the shield plates spread wide open as it unleashes an attack, with flashes (4 frames)",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1261",
+        "001"
+      ]
+    },
+    {
+      "id": "1267",
+      "name": "enemy_root_aegis_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "hovering idle (2 frames, shield plates drifting, eye pulsing) then gliding forward (4 frames, body tilted slightly, plates trailing), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1263",
+        "001"
+      ]
+    },
+    {
+      "id": "1268",
+      "name": "enemy_root_aegis_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a towering hovering firewall guardian machine called AEGIS: a tall dark armored monolith-like core body (#141a2e, #1f2a44) shaped like a faceted octagonal obelisk, with ONE huge glowing magenta (#ff2a6d) eye lens in its center, cyan (#05d9e8) circuit lines running over the armor, and four curved shield plates floating around it. It has NO legs and NO arms: it hovers slightly above the ground with a cyan glow underneath. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "hovering idle (2 frames, shield plates drifting, eye pulsing) then gliding forward (4 frames, body tilted slightly, plates trailing), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1263",
+        "001"
+      ]
+    },
+    {
+      "id": "1271",
+      "name": "enemy_firewall_node_idle_walk_down",
+      "template": "enemy",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "idle (2 frames, eye blinking) then the ring rotating slightly (4 frames), 6 frames total, the pod stays in place",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1272",
+      "name": "enemy_firewall_node_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "BACK VIEW: we see the enemy from behind; the eye lens is NOT visible. idle (2 frames, eye blinking) then the ring rotating slightly (4 frames), 6 frames total, the pod stays in place",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1271",
+        "001"
+      ]
+    },
+    {
+      "id": "1273",
+      "name": "enemy_firewall_node_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames, eye blinking) then the ring rotating slightly (4 frames), 6 frames total, the pod stays in place",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1271",
+        "001"
+      ]
+    },
+    {
+      "id": "1274",
+      "name": "enemy_firewall_node_attack_down",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "down",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "the eye lens charges and fires a shot with a flash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1271",
+        "001"
+      ]
+    },
+    {
+      "id": "1275",
+      "name": "enemy_firewall_node_attack_up",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "up",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "BACK VIEW: we see the enemy from behind; the eye lens is NOT visible. the eye lens charges and fires a shot with a flash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1271",
+        "001"
+      ]
+    },
+    {
+      "id": "1276",
+      "name": "enemy_firewall_node_attack_right",
+      "template": "enemy_ref",
+      "group": "mob",
+      "direction": "right",
+      "vars": {
+        "enemy": "a small hovering surveillance node drone: a dark diamond-shaped armored pod (#141a2e) with ONE magenta (#ff2a6d) eye lens in the center and a thin cyan (#05d9e8) ring around it, no legs, floats in place",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. the eye lens charges and fires a shot with a flash (3 frames)",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "1271",
+        "001"
+      ]
+    },
+    {
       "id": "1301",
       "name": "fx_enemy_laser",
       "template": "effect",

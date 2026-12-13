@@ -957,6 +957,120 @@
     "density": 1.5,
     "sourceScale": 0.1341
   },
+  "enemy_firewall_node_attack_down": {
+    "file": "enemy_firewall_node_attack_down.png",
+    "source": "1274",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.1467
+  },
+  "enemy_firewall_node_attack_right": {
+    "file": "enemy_firewall_node_attack_right.png",
+    "source": "1276",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.1463
+  },
+  "enemy_firewall_node_attack_up": {
+    "file": "enemy_firewall_node_attack_up.png",
+    "source": "1275",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 3,
+    "anims": {
+      "attack": [
+        0,
+        2
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.1204
+  },
+  "enemy_firewall_node_idle_walk_down": {
+    "file": "enemy_firewall_node_idle_walk_down.png",
+    "source": "1271",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.25
+  },
+  "enemy_firewall_node_idle_walk_right": {
+    "file": "enemy_firewall_node_idle_walk_right.png",
+    "source": "1273",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.2374
+  },
+  "enemy_firewall_node_idle_walk_up": {
+    "file": "enemy_firewall_node_idle_walk_up.png",
+    "source": "1272",
+    "kind": "character",
+    "frameWidth": 126,
+    "frameHeight": 96,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.9375,
+    "density": 1.5,
+    "sourceScale": 0.25
+  },
   "enemy_glitch_queen_attack_down": {
     "file": "enemy_glitch_queen_attack_down.png",
     "source": "1064",
@@ -3140,6 +3254,162 @@
     "originY": 0.9375,
     "density": 1.5,
     "sourceScale": 0.1336
+  },
+  "enemy_root_aegis_attack_down": {
+    "file": "enemy_root_aegis_attack_down.png",
+    "source": "1264",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2375
+  },
+  "enemy_root_aegis_attack_right": {
+    "file": "enemy_root_aegis_attack_right.png",
+    "source": "1266",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2408
+  },
+  "enemy_root_aegis_attack_up": {
+    "file": "enemy_root_aegis_attack_up.png",
+    "source": "1265",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2421
+  },
+  "enemy_root_aegis_idle_walk_down": {
+    "file": "enemy_root_aegis_idle_walk_down.png",
+    "source": "1261",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2911
+  },
+  "enemy_root_aegis_idle_walk_down_right": {
+    "file": "enemy_root_aegis_idle_walk_down_right.png",
+    "source": "1267",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2706
+  },
+  "enemy_root_aegis_idle_walk_right": {
+    "file": "enemy_root_aegis_idle_walk_right.png",
+    "source": "1263",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2727
+  },
+  "enemy_root_aegis_idle_walk_up": {
+    "file": "enemy_root_aegis_idle_walk_up.png",
+    "source": "1262",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.293
+  },
+  "enemy_root_aegis_idle_walk_up_right": {
+    "file": "enemy_root_aegis_idle_walk_up_right.png",
+    "source": "1268",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2695
   },
   "enemy_shock_trooper_attack_down": {
     "file": "enemy_shock_trooper_attack_down.png",

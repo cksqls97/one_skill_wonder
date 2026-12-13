@@ -275,8 +275,8 @@
     },
     "root_aegis": {
       "name": "아이기스",
-      "sprite": "enemy_titan_walker",
-      "attackSheet": "enemy_titan_walker_attack",
+      "sprite": "enemy_root_aegis",
+      "attackSheet": "enemy_root_aegis_attack",
       "boss": true,
       "size": 1.2,
       "attacks": [
@@ -308,8 +308,8 @@
     },
     "firewall_node": {
       "name": "감시 노드",
-      "sprite": "enemy_turret",
-      "attackSheet": "enemy_turret_attack",
+      "sprite": "enemy_firewall_node",
+      "attackSheet": "enemy_firewall_node_attack",
       "speed": 0,
       "size": 0.85,
       "attacks": [
