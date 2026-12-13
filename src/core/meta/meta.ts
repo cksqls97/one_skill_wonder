@@ -1,5 +1,5 @@
 import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type TreeNodeDef } from '../expedition/data';
-import { curveValue, exclusiveGroup, formStep, fusionVersion, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
+import { curveValue, exclusiveGroup, formStep, fusionVersion, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
  * 영구 진행 (v2 층 1·2, Phaser·브라우저 없음). 저장은 src/game/metaStore.ts가 함.
@@ -23,8 +23,6 @@ export interface SkillProgress {
   bestDepth: number;
   /** 귀환한 출정 수 */
   runs: number;
-  /** 마지막 기록 뒤 기록을 넘지 못한 출정 수 (반복 체감, 기록을 넘으면 0) */
-  stale: number;
 }
 
 /** 마지막 출정 요약 (귀환 화면) */
@@ -43,7 +41,7 @@ export interface RunSummary {
   challenge?: { id: string; reached: boolean; done: boolean };
   /** 잃은 무결성 (검혼이 그만큼 줄어듦) */
   integrityLost: number;
-  /** 기록을 넘지 못한 출정이면 그 전까지의 반복 수 (검혼이 repeatFactor만큼 줄어듦) */
+  /** 기록을 넘지 못한 출정이면 받은 검혼 비율 (진행 시간 비례, repeatFactor) */
   repeat?: number;
 }
 
@@ -70,7 +68,7 @@ export interface MetaState {
 }
 
 export function emptySkillProgress(): SkillProgress {
-  return { soul: 0, soulEarned: 0, tree: {}, bestDepth: 0, runs: 0, stale: 0 };
+  return { soul: 0, soulEarned: 0, tree: {}, bestDepth: 0, runs: 0 };
 }
 
 export function newMeta(file: ExpeditionFile): MetaState {
@@ -258,7 +256,7 @@ export function toggleAutomation(meta: MetaState, id: string): MetaState {
 export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0, challengeId: string | null = null): { meta: MetaState; summary: RunSummary } {
   const p = skillProgress(meta, state.skillId);
   const record = state.maxDepth > p.bestDepth;
-  const soul = soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, p.stale ?? 0);
+  const soul = soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, state.time);
   const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
   const summary: RunSummary = {
     skillId: state.skillId,
@@ -269,7 +267,7 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     automation: autos,
     record,
     integrityLost,
-    ...(record ? {} : { repeat: p.stale ?? 0 }),
+    ...(record ? {} : { repeat: repeatFactor(file, state.time) }),
   };
   let next = withSkill(meta, state.skillId, {
     ...p,
@@ -277,7 +275,6 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     soulEarned: p.soulEarned + soul,
     bestDepth: Math.max(p.bestDepth, state.maxDepth),
     runs: p.runs + 1,
-    stale: record ? 0 : (p.stale ?? 0) + 1,
   });
   next = unlockAutomation(next, autos, file);
   // 도전 출정: 목표 깊이에 닿았으면 달성 (계정 전체, 한 번). 달성하면 다음 출정은 보통 출정으로
@@ -318,7 +315,7 @@ export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: strin
         if (seen.has(n.exclusive)) tree[n.id] = 0;
         seen.add(n.exclusive);
       }
-      skills[id] = { soul: Math.floor(num(s.soul)), soulEarned: Math.floor(num(s.soulEarned)), tree, bestDepth: Math.floor(num(s.bestDepth)), runs: Math.floor(num(s.runs)), stale: Math.floor(num(s.stale)) };
+      skills[id] = { soul: Math.floor(num(s.soul)), soulEarned: Math.floor(num(s.soulEarned)), tree, bestDepth: Math.floor(num(s.bestDepth)), runs: Math.floor(num(s.runs)) };
     }
   }
   const autoIds = file.automation.map((a) => a.id);

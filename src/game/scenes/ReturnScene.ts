@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { GameData } from '../../core/data/gameData';
 import type { TreeNodeDef } from '../../core/expedition/data';
-import { fusionShares, fusionTargets, fusionVersion, newExpedition, repeatFactor, soulBonus, stepDef } from '../../core/expedition/state';
+import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
 import {
   automationActive,
   activeChoice,
@@ -324,7 +324,7 @@ export class ReturnScene extends Phaser.Scene {
       this.diamond(g, x + PAD + 4, y + 99, 4.5, c.soul);
       const soulText = this.text(x + PAD + 12, y + 92, `코어 +${num(run.soul)}`, c.soul, V.hub.fontSize + 3, true);
       if (run.integrityLost > 0) this.text(x + PAD + 16 + soulText.width, y + 95, `무결성 -${Math.round(file.integrity.soulLoss * run.integrityLost * 100)}%`, c.bad, V.hub.fontSize - 1);
-      else if (run.repeat !== undefined) this.text(x + PAD + 16 + soulText.width, y + 95, `반복 ${Math.round(repeatFactor(file, run.repeat) * 100)}%`, c.dim, V.hub.fontSize - 1);
+      else if (run.repeat !== undefined) this.text(x + PAD + 16 + soulText.width, y + 95, `기록 구간 ${Math.round(run.repeat * 100)}%`, c.dim, V.hub.fontSize - 1);
       const gates = Math.max(0, Math.floor((run.maxDepth - 1) / file.gate.every));
       const evo = (d: 'a' | 'b') => (run.formSteps[d] > 0 ? `${run.formSteps[d]}단계 · ${stepDef(file, run.formSteps[d]).name}` : '기본 형태');
       const rows: [string, string, string][] = [

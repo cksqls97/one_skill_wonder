@@ -14,7 +14,7 @@ const byId = (id: string) => f.challenges.list.find((c) => c.id === id)!;
 /** 도전이 열린 계정: 스킬을 모두 업로드 (첫 스킬은 최고 깊이 = 업로드 깊이, 극의 해금) */
 const uploaded = (): MetaState => ({
   ...newMeta(f),
-  skills: { [FIRST]: { soul: 0, soulEarned: 5000, tree: { [f.inheritance.unlock]: 1 }, bestDepth: f.inheritance.depth, runs: 5, stale: 0 } },
+  skills: { [FIRST]: { soul: 0, soulEarned: 5000, tree: { [f.inheritance.unlock]: 1 }, bestDepth: f.inheritance.depth, runs: 5 } },
   graduated: [...f.mainSkills],
   fusionSlots: [FIRST],
 });

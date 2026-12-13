@@ -289,7 +289,7 @@ export interface ExpeditionFile {
    * 귀환하면 검혼 = floor(base × growth^(이번 출정 최고 깊이 - minDepth)), minDepth 미만이면 0.
    * 지금까지 번 검혼 하나마다 피해 +bonusPerSoul (쓴 검혼도 셈, 잃지 않음: 클리커 히어로즈식 프레스티지)
    */
-  soul: { base: number; growth: number; minDepth: number; bonusPerSoul: number; /** 기록을 넘지 못한 출정의 검혼 체감 (state.ts repeatFactor) */ repeatDecay: number };
+  soul: { base: number; growth: number; minDepth: number; bonusPerSoul: number; /** 기록을 넘지 못한 출정은 진행 시간 ÷ repeatSeconds만큼만 검혼을 받음 (state.ts repeatFactor) */ repeatSeconds: number };
   tree: TreeNodeDef[];
   automation: AutomationDef[];
   /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
@@ -540,7 +540,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(file.integrity?.soulLoss >= 0 && file.integrity.soulLoss * file.integrity.max < 1)) errors.push('integrity.soulLoss: 0 이상이고 무결성을 모두 잃어도 검혼이 남아야 함 (soulLoss × max < 1)');
   if (!(file.march && file.march.kills > 0 && file.march.kills <= 1 && file.march.gateMargin > 0 && file.march.gateMargin <= 1)) errors.push('march: kills·gateMargin은 0 초과 1 이하');
   if (!file.automation.some((a) => a.id === MARCH_AUTOMATION)) errors.push(`automation: ${MARCH_AUTOMATION}(기록 구간 질주)가 없음`);
-  if (!(file.soul?.repeatDecay >= 0)) errors.push('soul.repeatDecay는 0 이상');
+  if (!(file.soul?.repeatSeconds > 0)) errors.push('soul.repeatSeconds는 0보다 커야 함');
   const fx = file.flux;
   if (!fx || !(fx.capSeconds > 0 && fx.offlineGap > 0 && fx.offlineRate > 0 && fx.frameBudgetMs > 0 && fx.autoRetry > 0 && fx.offlineEfficiency > 0 && fx.offlineEfficiency <= 1)) errors.push('flux: capSeconds·offlineGap·offlineRate·frameBudgetMs·autoRetry는 0보다 커야 함');
   else if (!Array.isArray(fx.speeds) || fx.speeds.length === 0 || fx.speeds.some((v, i) => !Number.isInteger(v) || v < 2 || (i > 0 && v <= fx.speeds[i - 1]!))) errors.push('flux.speeds: 2 이상 정수, 커지는 순서');

@@ -2959,7 +2959,6 @@ export class ExpeditionScene extends Phaser.Scene {
       this.hud?.update({
         ex,
         bestDepth: skillProgress(meta.state, ex.state.skillId).bestDepth,
-        stale: skillProgress(meta.state, ex.state.skillId).stale ?? 0,
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
         modal: this.confirmReturn ? 'return' : null,

@@ -69,21 +69,23 @@ describe('저장 시간', () => {
     expect(planFastForward(data, f, laddersFile, meta, plan.time / f.flux.offlineEfficiency - 1).dives).toBe(0);
   }, 60000);
 
-  it('반복 출정 체감: 기록을 넘지 못한 출정의 검혼은 50%·33%… 로 줄고, 기록을 넘으면 전부 받고 처음으로', () => {
+  it('반복 출정은 시간 비례: 기록을 넘지 못한 출정의 검혼 × 진행 시간 ÷ repeatSeconds (최대 전부), 횟수로는 줄지 않고 기록을 넘으면 늘 전부', () => {
     const skill = f.mainSkills[0]!;
-    const dive = (meta: ReturnType<typeof newMeta>, maxDepth: number) => finishExpedition(f, meta, { ...newExpedition(f, skill, {}, 0), maxDepth });
+    const R = f.soul.repeatSeconds;
+    const dive = (meta: ReturnType<typeof newMeta>, maxDepth: number, time: number) => finishExpedition(f, meta, { ...newExpedition(f, skill, {}, 0), maxDepth, time });
     const full = soulFor(f, 40);
-    let r = dive(newMeta(f), 40);
+    let r = dive(newMeta(f), 40, 30);
     expect(r.summary).toMatchObject({ soul: full, record: true });
     expect(r.summary.repeat).toBeUndefined();
-    r = dive(r.meta, 40);
-    expect(r.summary).toMatchObject({ soul: Math.floor(full * repeatFactor(f, 0)), record: false, repeat: 0 });
-    expect(repeatFactor(f, 0)).toBeCloseTo(0.5);
-    r = dive(r.meta, 35);
-    expect(r.summary.soul).toBe(Math.floor(soulFor(f, 35) * repeatFactor(f, 1)));
-    expect(skillProgress(r.meta, skill).stale).toBe(2);
-    r = dive(r.meta, 41);
+    // 짧게 끝난 반복 출정은 그만큼만, 몇 번을 해도 같은 비율 (반복 성장을 막지 않음)
+    for (let i = 0; i < 5; i++) {
+      r = dive(r.meta, 40, R / 4);
+      expect(r.summary).toMatchObject({ soul: Math.floor(full * 0.25), record: false, repeat: 0.25 });
+    }
+    // 충분히 오래 싸운 반복 출정은 전부
+    expect(dive(r.meta, 40, R * 2).summary.soul).toBe(full);
+    expect(repeatFactor(f, 0)).toBe(0);
+    r = dive(r.meta, 41, 10);
     expect(r.summary).toMatchObject({ soul: soulFor(f, 41), record: true });
-    expect(skillProgress(r.meta, skill).stale).toBe(0);
   });
 });
