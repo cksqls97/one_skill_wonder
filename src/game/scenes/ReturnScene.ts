@@ -29,8 +29,9 @@ import {
   rebootPoints,
   selectContract,
   setProgram,
+  toggleVariant,
 } from '../../core/meta/meta';
-import { activeShifts, contractsOpen, kernelLevel, kernelNodeBlock, kernelNodeCost } from '../../core/meta/kernel';
+import { activeShifts, contractsOpen, kernelLevel, kernelNodeBlock, kernelNodeCost, variantOpen } from '../../core/meta/kernel';
 import { applyFastForward, planFastForward, type FastForwardPlan } from '../../core/meta/offline';
 import type { MetaStore } from '../metaStore';
 import { sandboxConfig } from '../sim/config';
@@ -1053,6 +1054,26 @@ export class ReturnScene extends Phaser.Scene {
         });
       });
     });
+    // 변종 형태: 지금 주력 스킬의 소탕·결투 형태를 변종 사다리로 바꿔 끼움 (커널 트리로 연 형태만)
+    const vy = y + 24 + Object.keys(KERNEL_BRANCH).length * KERNEL.row;
+    const ladder = meta.ladders.ladders.find((l) => l.skillId === s.current);
+    const dirs = (['b', 'a'] as const).filter((d) => variantOpen(file, k, d) && ladder?.variants?.[d]);
+    if (dirs.length) {
+      const skillName = this.gameData.skills.get(s.current)?.name ?? s.current;
+      const label = this.text(rx, vy + 3, `변종 · ${skillName}`, c.dim, fs - 0.5, true);
+      const vw = 118;
+      dirs.forEach((d, i) => {
+        const v = ladder!.variants![d]!;
+        const on = (k.variants[s.current] ?? []).includes(d);
+        const bx = rx + label.width + 8 + i * (vw + 4);
+        this.button(bx, vy, vw, 14, `${d === 'b' ? '소탕' : '결투'} · ${v.name} ${on ? '켜짐' : '꺼짐'}`, () => meta.apply(toggleVariant(file, meta.state, s.current, d)), { tone: on ? (d === 'b' ? c.sweep : c.duel) : c.dim, filled: on, size: fs - 1 });
+        const z = this.add.zone(bx, vy, vw, 14).setOrigin(0).setInteractive({ useHandCursor: true });
+        this.objs.push(z);
+        z.on('pointerover', () => detail(`${v.name} — ${v.desc}`));
+        z.on('pointerout', () => detail(''));
+        z.on('pointerup', () => meta.apply(toggleVariant(file, meta.state, s.current, d)));
+      });
+    }
     this.kernelDetailText = this.text(rx, y + h - 34, '', c.text, fs).setWordWrapWidth(w - lw - PAD * 3, true);
     detail('');
   }

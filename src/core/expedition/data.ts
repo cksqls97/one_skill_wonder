@@ -448,8 +448,21 @@ export interface LadderDef {
    * (페이싱 시뮬레이션으로 맞춤, 설계 원칙 5 '기본 DPS 차이는 곱해지는 수단으로 보정')
    */
   tune?: Partial<Record<'a' | 'b', number>>;
+  /**
+   * 변종 형태 (2026-12-16, 커널 트리로 열고 로그아웃 화면에서 스킬마다 켬): 그 형태의 형태 변화(1단계)·형태 강화(2단계)·변이를 대신하는 사다리.
+   * 같은 투자에서 그 형태의 주 상황 이론 DPS가 원래와 비슷해야 함 (tests/kernel.test.ts). tune = 원래 tune에 곱하는 배수
+   */
+  variants?: Partial<Record<'a' | 'b', VariantDef>>;
   /** 스킬별 구매 라인 바꿈 (라인 ID → 이름·설명·한 개 효과·마일스톤 효과). 예: 쿨타임이 없는 기본 베기는 쿨타임 단축 대신 공격 속도 */
   lines?: Record<string, LineOverride>;
+}
+
+export interface VariantDef {
+  name: string;
+  desc: string;
+  forms: { '1': ModifierDef[]; '2': ModifierDef[] };
+  mutation: ModifierDef[];
+  tune?: number;
 }
 
 /** 스킬별 구매 라인 바꿈 (비용·개수·마일스톤 개수는 공통 라인 그대로) */
@@ -622,6 +635,18 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     checkModifiers(errors, `ladders.${l.skillId}.forms.3`, data, l.forms['3'], false);
     for (const dir of ['a', 'b'] as const) if (l.mutation) checkModifiers(errors, `ladders.${l.skillId}.mutation.${dir}`, data, l.mutation[dir], false);
     for (const [dir, mods] of Object.entries(l.stance ?? {})) checkModifiers(errors, `ladders.${l.skillId}.stance.${dir}`, data, mods ?? [], false);
+    for (const [dir, v] of Object.entries(l.variants ?? {})) {
+      const at = `ladders.${l.skillId}.variants.${dir}`;
+      if (!v || !v.name || !v.desc || !v.forms || !Array.isArray(v.forms['1']) || !Array.isArray(v.forms['2']) || !Array.isArray(v.mutation)) {
+        errors.push(`${at}: name·desc·forms.1·forms.2·mutation 필요`);
+        continue;
+      }
+      checkModifiers(errors, `${at}.forms.1`, data, v.forms['1'], false);
+      checkModifiers(errors, `${at}.forms.2`, data, v.forms['2'], false);
+      checkModifiers(errors, `${at}.mutation`, data, v.mutation, false);
+      if (!v.forms['1'].some((m) => m.kind === 'behavior')) errors.push(`${at}.forms.1: 형태 변화가 없음`);
+      if (v.tune !== undefined && !(v.tune > 0)) errors.push(`${at}.tune은 0보다 커야 함`);
+    }
     for (const [dir, v] of Object.entries(l.tune ?? {})) if (!(typeof v === 'number' && v > 0)) errors.push(`ladders.${l.skillId}.tune.${dir}는 0보다 커야 함`);
     for (const [id, o] of Object.entries(l.lines ?? {})) {
       if (!file.lines.some((x) => x.id === id)) errors.push(`ladders.${l.skillId}.lines: 알 수 없는 라인 ${id}`);

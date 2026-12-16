@@ -542,13 +542,16 @@ export function expeditionModifiers(file: ExpeditionFile, ladders: LaddersFile, 
   const stance = state.dir ? ladders.ladders.find((x) => x.skillId === main)?.stance?.[state.dir] : undefined;
   if (stance?.length) out.push(...sourced(stance, { kind: 'form', id: 'stance', name: state.dir === 'b' ? '소탕 형태' : '결투 형태' }));
   // 스킬 사이 균형 배수: 그 형태의 형태 변화(1단계)가 켜진 뒤부터 (형태 변화마다 세기가 달라서 맞추는 배수라, 기본 형태에는 붙이지 않음)
-  const tune = state.dir && step >= 1 ? ladders.ladders.find((x) => x.skillId === main)?.tune?.[state.dir] : undefined;
+  // 변종 형태 (커널): 켜 둔 형태는 형태 변화·형태 강화·변이를 변종 사다리로 대신하고 균형 배수에 변종 배수를 곱함
+  const variant = state.dir && state.variants?.includes(state.dir) ? ladders.ladders.find((x) => x.skillId === main)?.variants?.[state.dir] : undefined;
+  const baseTune = state.dir && step >= 1 ? ladders.ladders.find((x) => x.skillId === main)?.tune?.[state.dir] : undefined;
+  const tune = step >= 1 && variant?.tune !== undefined ? (baseTune ?? 1) * variant.tune : baseTune;
   if (tune !== undefined && tune !== 1) out.push({ def: { kind: 'stat', scope: 'skill', target: main, stat: 'damage', op: 'mult', value: tune }, source: { kind: 'form', id: 'tune', name: '스킬 균형' } });
   if (step > 0 && state.dir) {
     const ladder = ladderOf(ladders, main);
     for (const s of file.forms.steps.filter((x) => x.step <= step)) {
       const source: ModifierSource = { kind: 'form', id: `form${s.step}`, name: `형태 ${s.step} · ${s.name}` };
-      const shape = s.step === 1 ? ladder.forms['1'][state.dir] : s.step === 2 ? ladder.forms['2'][state.dir] : s.step === 3 ? ladder.forms['3'] : [];
+      const shape = s.step === 1 ? (variant?.forms['1'] ?? ladder.forms['1'][state.dir]) : s.step === 2 ? (variant?.forms['2'] ?? ladder.forms['2'][state.dir]) : s.step === 3 ? ladder.forms['3'] : [];
       out.push(...sourced(shape, source));
       if (s.mult !== 1) out.push(...sourced([{ kind: 'stat', scope: 'skill', target: main, stat: 'damage', op: 'mult', value: s.mult }], source));
     }
@@ -557,7 +560,7 @@ export function expeditionModifiers(file: ExpeditionFile, ladders: LaddersFile, 
     if (k > 0) {
       const mu = file.forms.mutation;
       const source: ModifierSource = { kind: 'form', id: 'mutation', name: `${mu.name} ${k}` };
-      out.push(...sourced((ladder.mutation?.[state.dir] ?? []).map((m) => repeatModifier(m, k)), source));
+      out.push(...sourced((variant?.mutation ?? ladder.mutation?.[state.dir] ?? []).map((m) => repeatModifier(m, k)), source));
       if (mu.mult !== 1) out.push(...sourced([{ kind: 'stat', scope: 'skill', target: main, stat: 'damage', op: 'mult', value: Math.pow(mu.mult, k) }], source));
     }
   }

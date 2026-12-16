@@ -3,11 +3,11 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { simulateKernel } from '../src/core/expedition/pacing';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { fusionVersion } from '../src/core/expedition/state';
+import { evaluateExpedition, formLine, fusionVersion, setupState, setupTree } from '../src/core/expedition/state';
 import { kernelNodeCost, kernelOverrides, newKernel } from '../src/core/meta/kernel';
 import {
   allTimeBest, buyKernel, effectiveFile, fluxDepth, legacyOf, newMeta, reboot, rebootBlock, rebootPoints, sanitizeMeta,
-  selectContract, setProgram, type MetaState,
+  selectContract, setProgram, toggleVariant, type MetaState,
 } from '../src/core/meta/meta';
 
 import { enemyTypes, sandboxConfig } from '../src/game/sim/config';
@@ -251,5 +251,47 @@ describe('커널 프로그램', () => {
     }
     expect(r2.anchor).toBeNull();
     expect(r2.cooldownLeft(w2)).toBeGreaterThan(0);
+  });
+});
+
+/** 변종 형태 (data/ladders.json variants): 같은 투자에서 그 형태의 주 상황 DPS는 원래와 비슷하고, 무게가 다른 곳에 실림 */
+describe('변종 형태', () => {
+  const dps = (skillId: string, dir: 'a' | 'b', count: number, variant: boolean, sc: string) => {
+    const spec = { skillId, dir, step: 4, lines: { blade: 50, rapid: 20 } };
+    const st = setupState(f, spec);
+    st.counts[formLine(f, dir).id] = count;
+    const ev = evaluateExpedition(data, f, laddersFile, { ...st, ...(variant ? { variants: [dir] } : {}) }, setupTree(f, spec));
+    return ev.scenarios.find((r) => r.scenario.id === sc)!.rotation.dps;
+  };
+  const counts = [5, 15, 40, 60, 100];
+
+  it.each(skills)('%s: 소탕 변종(집중형)은 무리 DPS가 원래와 같고(±5%) 한 대상에게는 같거나 더 셈', (id) => {
+    for (const n of counts) {
+      const r = dps(id, 'b', n, true, f.pacing.sweepScenario) / dps(id, 'b', n, false, f.pacing.sweepScenario);
+      expect(r, `구매 ${n}`).toBeGreaterThan(0.95);
+      expect(r, `구매 ${n}`).toBeLessThan(1.05);
+      expect(dps(id, 'b', n, true, 'single')).toBeGreaterThanOrEqual(dps(id, 'b', n, false, 'single') * 0.999);
+    }
+  });
+
+  it.each(skills)('%s: 결투 변종(파쇄형)은 주 대상 피해가 조금 낮고(88~96%) 여럿에게는 더 셈', (id) => {
+    for (const n of counts) {
+      const r = dps(id, 'a', n, true, 'single') / dps(id, 'a', n, false, 'single');
+      expect(r, `구매 ${n}`).toBeGreaterThan(0.88);
+      expect(r, `구매 ${n}`).toBeLessThan(0.96);
+      expect(dps(id, 'a', n, true, 'crowd')).toBeGreaterThan(dps(id, 'a', n, false, 'crowd') * 1.05);
+    }
+  });
+
+  it('커널 트리로 연 형태만 켤 수 있고, 켠 것만 다이브에 실림', () => {
+    const id = skills[0]!;
+    const m = withPoints(reboot(f, ready())!, 100);
+    expect(toggleVariant(f, m, id, 'b')).toBeNull();
+    const open = buyKernel(f, m, 'k_variant_b')!;
+    const on = toggleVariant(f, open, id, 'b')!;
+    expect(legacyOf(f, on, id).variants).toEqual(['b']);
+    expect(legacyOf(f, on, skills[1]!).variants).toBeUndefined();
+    expect(toggleVariant(f, on, id, 'a')).toBeNull();
+    expect(legacyOf(f, toggleVariant(f, on, id, 'b')!, id).variants).toBeUndefined();
   });
 });

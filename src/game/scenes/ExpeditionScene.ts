@@ -589,6 +589,10 @@ export class ExpeditionScene extends Phaser.Scene {
       const dbl = sh.double ? `  ·  ${meta.file.fusion.double.name}: ${hyb(sh.double.pick.partner)}` : '';
       this.hud?.banner('start', `융합 · ${list}`, `혼종 몫 ${Math.round(sh.total * 100)}%${dbl}`);
     }
+    // 변종 형태 (커널): 이번 다이브에 켜진 변종
+    const ladder = meta.ladders.ladders.find((l) => l.skillId === skillId);
+    const vs = (ex.state.variants ?? []).flatMap((d) => (ladder?.variants?.[d] ? [`${d === 'b' ? '소탕' : '결투'} ${ladder.variants[d]!.name}`] : []));
+    if (vs.length) this.hud?.banner('start', `변종 형태 · ${vs.join(' · ')}`, (ex.state.variants ?? []).map((d) => ladder?.variants?.[d]?.desc ?? '').filter((t) => t).join('  /  '));
     this.handleExpeditionEvents(ex.start(this.world));
     meta.touch();
   }

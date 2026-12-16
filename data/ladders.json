@@ -123,6 +123,93 @@
       "tune": {
         "a": 0.55,
         "b": 0.3
+      },
+      "variants": {
+        "b": {
+          "name": "중검풍",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_basic_attack",
+                "behavior": "sweep",
+                "params": {
+                  "targets": 4,
+                  "damageRatio": 2.92,
+                  "overflow": 0.21
+                }
+              },
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_basic_attack",
+                "behavior": "frenzy",
+                "params": {
+                  "perStack": 0.08,
+                  "stacks": 5,
+                  "window": 1.5
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_basic_attack",
+                "behavior": "sweep",
+                "param": "targets",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_basic_attack",
+              "behavior": "sweep",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.2433
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 연격",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_basic_attack",
+                "behavior": "combo",
+                "params": {
+                  "splashRatio": 3.76,
+                  "extraHits": 3,
+                  "damageRatio": 0.6
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_basic_attack",
+                "behavior": "combo",
+                "param": "extraHits",
+                "op": "flat",
+                "value": 1
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
+        }
       }
     },
     {
@@ -216,6 +303,92 @@
             "value": 1
           }
         ]
+      },
+      "variants": {
+        "b": {
+          "name": "중갈래 분열",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_sword_wave",
+                "behavior": "split",
+                "params": {
+                  "overflow": 0.01,
+                  "count": 4,
+                  "damageRatio": 2.4
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_sword_wave",
+                "behavior": "split",
+                "param": "count",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "split",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.2
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 집속",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_sword_wave",
+                "behavior": "focus_strike",
+                "params": {
+                  "splashRatio": 1.8,
+                  "extraHits": 3,
+                  "damageRatio": 0.5
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_sword_wave",
+                "behavior": "focus_strike",
+                "param": "extraHits",
+                "op": "flat",
+                "value": 1
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_sword_wave",
+              "behavior": "return_strike",
+              "param": "blades",
+              "op": "flat",
+              "value": 1
+            }
+          ],
+          "tune": 0.92
+        }
       }
     },
     {
@@ -327,6 +500,106 @@
       "tune": {
         "a": 0.89,
         "b": 0.6
+      },
+      "variants": {
+        "b": {
+          "name": "중칼바람",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "behavior": "gale",
+                "params": {
+                  "targets": 4,
+                  "damageRatio": 2.6,
+                  "overflow": 0.19
+                }
+              },
+              {
+                "_comment": "흡인 회오리 (2026-12-09 스킬 정체성: 소탕 방식을 스킬마다 다르게): 타격마다 주변 잡몹을 빨아들이고 회오리 안에 모인 다른 적 하나마다 피해 +perEnemy (최대 cap마리, 다 모이면 ×1.6. 칼바람 유도 damageRatio 1.92 → 1.3: 무리 이론 DPS는 전의 약 +8%인데, 적이 몸 둘레에 모여 피하느라 쉬는 시간이 늘어 자동 플레이 처치 속도는 전과 비슷)",
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "behavior": "maelstrom",
+                "params": {
+                  "perEnemy": 0.1,
+                  "cap": 6,
+                  "pullRadius": 240,
+                  "distance": 70,
+                  "duration": 0.3,
+                  "hold": 2,
+                  "packRadius": 110
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "stat",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "stat": "areaScale",
+                "op": "percent",
+                "value": 0.4
+              },
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "behavior": "gale",
+                "param": "targets",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_whirlwind",
+              "behavior": "gale",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.2167
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 윤무",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "behavior": "spin_chase",
+                "params": {
+                  "splashRatio": 5.38,
+                  "damageRatio": 4.04,
+                  "chaseSpeed": 0
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_whirlwind",
+                "behavior": "spin_chase",
+                "param": "damageRatio",
+                "op": "flat",
+                "value": 0.53
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
+        }
       }
     },
     {
@@ -411,7 +684,17 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_iaido", "behavior": "kill_reset", "params": {} } ] },
+      "stance": {
+        "b": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_iaido",
+            "behavior": "kill_reset",
+            "params": {}
+          }
+        ]
+      },
       "tune": {
         "a": 1.03,
         "b": 2.5
@@ -440,6 +723,82 @@
               "value": 1.5
             }
           ]
+        }
+      },
+      "variants": {
+        "b": {
+          "name": "중일섬",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_iaido",
+                "behavior": "multi_slash",
+                "params": {
+                  "overflow": 0.08,
+                  "mainRatio": 0.31,
+                  "targets": 4,
+                  "damageRatio": 0.2
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_iaido",
+                "behavior": "multi_slash",
+                "param": "targets",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_iaido",
+              "behavior": "multi_slash",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.0167
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 일섬",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_iaido",
+                "behavior": "cross_slash",
+                "params": {
+                  "splashRatio": 1.4,
+                  "damageRatio": 2.2
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_iaido",
+                "behavior": "cross_slash",
+                "param": "damageRatio",
+                "op": "flat",
+                "value": 0.7
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
         }
       }
     },
@@ -523,7 +882,17 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_barrage", "behavior": "kill_reset", "params": {} } ] },
+      "stance": {
+        "b": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_barrage",
+            "behavior": "kill_reset",
+            "params": {}
+          }
+        ]
+      },
       "tune": {
         "a": 0.6,
         "b": 0.44
@@ -552,6 +921,81 @@
               "value": 1.5
             }
           ]
+        }
+      },
+      "variants": {
+        "b": {
+          "name": "집중 산개",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_barrage",
+                "behavior": "scatter",
+                "params": {
+                  "targets": 4,
+                  "damageRatio": 0.7,
+                  "overflow": 0.26
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_barrage",
+                "behavior": "scatter",
+                "param": "targets",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_barrage",
+              "behavior": "scatter",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.0583
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 천공",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_barrage",
+                "behavior": "implode",
+                "params": {
+                  "splashRatio": 1.72,
+                  "damageRatio": 3.22
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_barrage",
+                "behavior": "implode",
+                "param": "damageRatio",
+                "op": "flat",
+                "value": 0.75
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
         }
       }
     },
@@ -638,10 +1082,110 @@
           }
         ]
       },
-      "stance": { "a": [ { "kind": "behavior", "scope": "skill", "target": "skill_flash_dash", "behavior": "phantom_dash", "params": { "towardDeg": 50 } } ], "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_flash_dash", "behavior": "steer_dash", "params": { "pathWidth": 60 } } ] },
+      "stance": {
+        "a": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "phantom_dash",
+            "params": {
+              "towardDeg": 50
+            }
+          }
+        ],
+        "b": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_flash_dash",
+            "behavior": "steer_dash",
+            "params": {
+              "pathWidth": 60
+            }
+          }
+        ]
+      },
       "tune": {
         "a": 1.7,
         "b": 4.1
+      },
+      "variants": {
+        "b": {
+          "name": "단연쇄",
+          "desc": "집중형 소탕: 대상 5 → 3(형태 강화 +1), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_flash_dash",
+                "behavior": "chain",
+                "params": {
+                  "chains": 3,
+                  "damageRatio": 1.8725,
+                  "overflow": 0.413,
+                  "minTravel": 140
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_flash_dash",
+                "behavior": "chain",
+                "param": "chains",
+                "op": "flat",
+                "value": 1
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_flash_dash",
+              "behavior": "chain",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.2675
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 난무",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_flash_dash",
+                "behavior": "rush",
+                "params": {
+                  "splashRatio": 3.38,
+                  "slashes": 4,
+                  "damageRatio": 0.459
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_flash_dash",
+                "behavior": "rush",
+                "param": "slashes",
+                "op": "flat",
+                "value": 1
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
+        }
       }
     },
     {
@@ -726,10 +1270,99 @@
           }
         ]
       },
-      "stance": { "b": [ { "kind": "behavior", "scope": "skill", "target": "skill_orbit_blades", "behavior": "blade_field", "params": { "fieldDuration": 2.5 } } ] },
+      "stance": {
+        "b": [
+          {
+            "kind": "behavior",
+            "scope": "skill",
+            "target": "skill_orbit_blades",
+            "behavior": "blade_field",
+            "params": {
+              "fieldDuration": 2.5
+            }
+          }
+        ]
+      },
       "tune": {
         "a": 4.04,
         "b": 3.81
+      },
+      "variants": {
+        "b": {
+          "name": "중비검",
+          "desc": "집중형 소탕: 대상 8 → 4(형태 강화 +2), 대신 한 발이 그만큼 큼. 변이는 대상 대신 한 발 피해가 커짐. 무리를 쓸어 담는 속도는 느려지고 단단한 적(정예·벽 앞)은 빨리 잡음",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_orbit_blades",
+                "behavior": "swarm",
+                "params": {
+                  "targets": 4,
+                  "damageRatio": 1.78,
+                  "overflow": 0.21
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_orbit_blades",
+                "behavior": "swarm",
+                "param": "targets",
+                "op": "flat",
+                "value": 2
+              }
+            ]
+          },
+          "mutation": [
+            {
+              "kind": "behaviorParam",
+              "scope": "skill",
+              "target": "skill_orbit_blades",
+              "behavior": "swarm",
+              "param": "damageRatio",
+              "op": "flat",
+              "value": 0.1483
+            }
+          ],
+          "tune": 1
+        },
+        "a": {
+          "name": "파쇄 포위",
+          "desc": "파쇄형 결투: 주 대상 피해 -8%, 주변 타격 2배. 호위·소환물이 함께 나오는 방화벽에서 강함",
+          "forms": {
+            "1": [
+              {
+                "kind": "behavior",
+                "scope": "skill",
+                "target": "skill_orbit_blades",
+                "behavior": "encircle",
+                "params": {
+                  "splashRatio": 2.26,
+                  "damageRatio": 1.81,
+                  "extraBlades": 0,
+                  "bladeRatio": 0.22
+                }
+              }
+            ],
+            "2": [
+              {
+                "kind": "behaviorParam",
+                "scope": "skill",
+                "target": "skill_orbit_blades",
+                "behavior": "encircle",
+                "param": "extraBlades",
+                "op": "flat",
+                "value": 1
+              }
+            ]
+          },
+          "mutation": [],
+          "tune": 0.92
+        }
       }
     }
   ]
