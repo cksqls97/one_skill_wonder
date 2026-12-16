@@ -318,12 +318,12 @@ export interface ProgramDef {
   invuln?: number;
 }
 
-/** 네트워크 변조: 리부트를 reboots번 한 뒤부터 세계가 바뀜. bossAffix = 방화벽 보스가 정예 특성 하나, escorts = 방화벽 보스가 정예 호위 n마리와 함께 */
+/** 네트워크 변조: 리부트를 reboots번 한 뒤부터 세계가 바뀜. bossAffix = 방화벽 보스가 정예 특성 하나(특성의 속도·빈도 배율을 그 비율만큼만 0~1), escorts = 방화벽 보스가 정예 호위 n마리와 함께 */
 export interface ShiftDef {
   reboots: number;
   name: string;
   desc: string;
-  bossAffix?: boolean;
+  bossAffix?: number;
   escorts?: number;
   overrides?: FileOverride[];
 }
@@ -716,6 +716,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     kn.shifts.forEach((sh, i) => {
       if (!(Number.isInteger(sh.reboots) && sh.reboots >= 1) || !sh.name || !sh.desc) errors.push(`kernel.shifts[${i}]: reboots는 1 이상 정수, name·desc 필요`);
       if (i > 0 && sh.reboots < kn.shifts[i - 1]!.reboots) errors.push('kernel.shifts: reboots 오름차순');
+      if (sh.bossAffix !== undefined && !(sh.bossAffix > 0 && sh.bossAffix <= 1)) errors.push(`kernel.shifts[${i}]: bossAffix는 0 초과 1 이하`);
       okOverride(`kernel.shifts[${i}]`, sh.overrides);
     });
     const cids = new Set<string>();

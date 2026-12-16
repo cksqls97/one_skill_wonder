@@ -810,6 +810,9 @@ export class ExpeditionScene extends Phaser.Scene {
         if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
         else if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
         else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
+        // 네트워크 변조: 보스가 단 정예 특성·호위 (특성마다 처음 한 번)
+        if (ev.affix) this.once(`shiftAffix:${ev.affix.id}`, () => hud?.banner('elite', `변조 · ${ev.affix!.name} ${ev.boss.name}`, `${ev.affix!.desc}${ev.escorts ? ` · 정예 호위 ${ev.escorts}마리` : ''}`));
+        else if (ev.escorts) this.once('shiftEscort', () => hud?.banner('elite', `변조 · 호위대`, `방화벽 보스가 정예 호위 ${ev.escorts}마리와 함께 나옵니다`));
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
         this.once(`phase:${ev.index}`, () => hud?.banner('phase', `${gateBoss(meta.file, ev.depth, !!ex.gate?.final).name} · ${ev.name}`, `${ev.lock}초 동안 재구성(무적)하며 폭주 일격 · 예고 원 밖으로 피하세요 · 빨라지고 커지며 새 공격`));

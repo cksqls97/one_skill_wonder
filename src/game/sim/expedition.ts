@@ -1,4 +1,5 @@
 import type { Evaluation } from '../../core/combat/evaluate';
+import { activeShifts } from '../../core/meta/kernel';
 import type { GameData } from '../../core/data/gameData';
 import type { EliteAffixDef, ExpeditionFile, GateBossDef, LaddersFile, ScaleDef } from '../../core/expedition/data';
 import {
@@ -63,7 +64,7 @@ export type ExpeditionEvent =
   /** 축척 단계가 바뀜 (카메라·판정 범위) */
   | { type: 'scale'; scale: ScaleDef }
   /** 관문 보스 등장 */
-  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean; unlock?: string }
+  | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean; unlock?: string; affix?: EliteAffixDef; escorts?: number }
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
   | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean; unlock?: string }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
@@ -85,7 +86,7 @@ export class Expedition {
   state: ExpeditionState;
   evaluation: Evaluation;
   /** 관문 보스와 마감 시각 (없으면 null) */
-  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; final?: boolean } | null = null;
+  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; final?: boolean; affixSpeed?: number; affixRate?: number } | null = null;
   /** 관문 보스를 잡아 최종 방화벽이 기다리는 깊이 (그 깊이의 다음 관문 도전은 최종 방화벽) */
   finalPending: number | null = null;
   /** 이번 출정에서 최종 방화벽 보스 코어를 이미 받은 비율 (실패해도 깎은 만큼 받고, 합쳐서 한 번 몫까지) */
@@ -198,7 +199,7 @@ export class Expedition {
     const el = this.file.elites;
     const scale = this.scale();
     const depth = this.gateReady !== null ? this.gateReady - 1 : this.state.depth;
-    const affix = el.affixes[Math.floor(this.rng() * el.affixes.length) % el.affixes.length]!;
+    const affix = this.pickAffix();
     const total = scale.mobs.reduce((a, m) => a + m.weight, 0);
     let r = this.rng() * total;
     const m = scale.mobs.find((x) => (r -= x.weight) < 0) ?? scale.mobs[scale.mobs.length - 1]!;
@@ -236,6 +237,12 @@ export class Expedition {
     return [{ type: 'elitePack', affix, count: n, x: sx / n, y: sy / n, mob: enemyTypes[m.sprite]?.name ?? m.name }];
   }
 
+  /** 정예 특성 하나 (네트워크 변조로 열리는 특성은 리부트를 그만큼 한 뒤부터) */
+  private pickAffix(): EliteAffixDef {
+    const pool = this.file.elites.affixes.filter((a) => (a.shift ?? 0) <= (this.state.shift ?? 0));
+    return pool[Math.floor(this.rng() * pool.length) % pool.length]!;
+  }
+
   /** 관문: 남은 잡몹은 물러나고(그 예고·불길도 사라짐) 보스 하나가 경기장 가운데 쪽에 */
   private startGate(world: World): ExpeditionEvent[] {
     for (const e of world.enemies) e.alive = false;
@@ -257,13 +264,44 @@ export class Expedition {
     enemy.attackRate = gateAttackRate(this.file, depth);
     enemy.speedScale = this.file.gate.speedScale ?? 1;
     if (this.file.gate.reposition) enemy.reposition = this.file.gate.reposition;
+    // 네트워크 변조 (리부트 뒤): 보통 방화벽 보스가 정예 특성을 달고, 정예 호위와 함께 나옴 (전용 최종 보스는 그대로)
+    const shifts = fin ? [] : activeShifts(this.file, this.state.shift ?? 0);
+    const affixScale = Math.max(0, ...shifts.map((s) => s.bossAffix ?? 0));
+    const escorts = Math.max(0, ...shifts.map((s) => s.escorts ?? 0));
+    const affix = affixScale > 0 || escorts > 0 ? this.pickAffix() : undefined;
+    const special = world.config.threat.specialAttacks;
+    const extraAttacks = (affix?.attacks ?? []).map((id) => special[id]!).filter((a) => !!a);
+    const damp = (v: number | undefined) => 1 + ((v ?? 1) - 1) * affixScale;
+    const affixSpeed = affix && affixScale > 0 ? damp(affix.speedScale) : 1;
+    const affixRate = affix && affixScale > 0 ? damp(affix.attackRate) : 1;
+    if (affix && affixScale > 0) {
+      enemy.speedScale = (enemy.speedScale ?? 1) * affixSpeed;
+      enemy.attackRate = (enemy.attackRate ?? 1) * affixRate;
+      if (extraAttacks.length) enemy.extraAttacks = extraAttacks;
+    }
+    if (affix && escorts > 0) {
+      // 호위: 그 축척의 잡몹 한 종류가 정예로 보스 둘레에 (보스가 물러나거나 쓰러지면 함께 사라짐)
+      const el = this.file.elites;
+      const scale = this.scale();
+      const m = scale.mobs[Math.floor(this.rng() * scale.mobs.length) % scale.mobs.length]!;
+      const size = scale.enemySize ?? 1;
+      for (let i = 0; i < escorts; i++) {
+        const a = (i / escorts) * Math.PI * 2 + Math.PI / 2;
+        world.addEnemy(
+          { name: m.name, hp: mobBaseHp(this.file, depth) * m.hpScale * el.hpScale, radius: m.radius * size, stopDistance: m.stopDistance, sprite: m.sprite },
+          enemy.x + Math.cos(a) * (boss.radius + m.radius * 3),
+          enemy.y + Math.sin(a) * (boss.radius + m.radius * 3),
+          { elite: true, eliteName: `호위 · ${affix.name}`, sizeScale: el.sizeScale * size, damageScale: el.damageScale, summonerId: enemy.id, ...(affix.speedScale ? { speedScale: affix.speedScale } : {}), ...(affix.attackRate ? { attackRate: affix.attackRate } : {}), ...(extraAttacks.length ? { extraAttacks } : {}) },
+        );
+      }
+    }
     const phases = gatePhases(this.file, depth, !!fin);
     if (phases.length) enemy.hpFloor = phases[0]!.at * enemy.maxHp;
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)
     const opener = world.phaseOpener(enemy, 0);
     if (opener) world.forceAttack(enemy, opener, true);
     const timeLimit = gateTimeLimit(this.file, this.tree);
-    this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1, ...(fin ? { final: true } : {}) };
+    this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1, ...(fin ? { final: true } : {}), ...(affixSpeed !== 1 ? { affixSpeed } : {}), ...(affixRate !== 1 ? { affixRate } : {}) };
     // 결투 형태로 바뀜. 소탕 기세: 소탕 구간에서 들고 들어간 연속 처치만큼 이 관문 동안 피해 배수
     const surge = comboGateMult(this.file, 'b', this.combo);
     this.state = { ...this.state, dir: 'a', ...(surge > 1 ? { gateSurge: surge } : {}) };
@@ -271,7 +309,7 @@ export class Expedition {
     this.gateReady = null;
     return [
       { type: 'mode', dir: 'a' },
-      { type: 'gateStart', depth, boss, timeLimit, ...(fin ? { final: true } : {}), ...(fin?.unlock ? { unlock: fin.unlock } : {}) },
+      { type: 'gateStart', depth, boss, timeLimit, ...(fin ? { final: true } : {}), ...(fin?.unlock ? { unlock: fin.unlock } : {}), ...(affix && affixScale > 0 ? { affix } : {}), ...(affix && escorts > 0 ? { escorts } : {}) },
     ];
   }
 
@@ -421,9 +459,9 @@ export class Expedition {
       const phases = gatePhases(this.file, this.gate.depth, !!this.gate.final);
       while (this.gate.phase < phases.length && boss.hp <= phases[this.gate.phase]!.at * boss.maxHp * (1 + 1e-9)) {
         const ph = phases[this.gate.phase]!;
-        boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1);
+        boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1) * (this.gate.affixSpeed ?? 1);
         boss.sizeScale = this.gate.baseSize * ph.sizeScale;
-        boss.attackRate = gateAttackRate(this.file, this.gate.depth) * ph.attackRate;
+        boss.attackRate = gateAttackRate(this.file, this.gate.depth) * ph.attackRate * (this.gate.affixRate ?? 1);
         this.gate.phase++;
         boss.phase = this.gate.phase;
         // 단계 잠금: 잠깐 무적으로 재구성하며 큰 공격을 예고, 다음 단계 경계에서 다시 잠김

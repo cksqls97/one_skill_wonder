@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import type { GameData } from '../../core/data/gameData';
-import type { TreeNodeDef } from '../../core/expedition/data';
+import type { KernelNodeDef, TreeNodeDef } from '../../core/expedition/data';
 import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
 import {
   automationActive,
@@ -22,7 +22,15 @@ import {
   setFusionSlot,
   skillProgress,
   toggleAutomation,
+  buyKernel,
+  kernelUnlocked,
+  reboot,
+  rebootBlock,
+  rebootPoints,
+  selectContract,
+  setProgram,
 } from '../../core/meta/meta';
+import { activeShifts, contractsOpen, kernelLevel, kernelNodeBlock, kernelNodeCost } from '../../core/meta/kernel';
 import { applyFastForward, planFastForward, type FastForwardPlan } from '../../core/meta/offline';
 import type { MetaStore } from '../metaStore';
 import { sandboxConfig } from '../sim/config';
@@ -69,6 +77,10 @@ const FORWARD = { x: 170, y: 100, w: 300, h: 150 };
 /** 도전 다이브 창 배치 (화면 좌표 px): 판, 도전 카드 */
 const CHALLENGE = { x: 70, y: 70, w: 500, h: 220, card: { h: 150, gap: 8 } };
 /** 프로토콜 카드 높이·묶음 사이 간격 */
+/** 커널 판 (층 3: 리부트·커널 트리·네트워크 변조·계약): 왼쪽 열 폭, 노드 카드 */
+const KERNEL_KEY = 'K';
+const KERNEL = { x: 16, y: 22, w: 608, h: 320, left: 200, node: { w: 73, h: 42, gap: 4 }, row: 58 };
+const KERNEL_BRANCH: Record<KernelNodeDef['branch'], string> = { power: '가속', auto: '자동화 · 보존', program: '프로그램 (다이브에서 손으로 씀, 하나 장착)', form: '변종 · 계약' };
 const CHOICE = { h: 46, rowGap: 8, mid: 16 };
 const hex = (color: string) => parseInt(color.slice(1), 16);
 
@@ -94,6 +106,9 @@ export class ReturnScene extends Phaser.Scene {
   /** 오프라인 빨리 감기 창 (열 때 한 번 계산한 계획) */
   private forward: FastForwardPlan | null = null;
   private boardDetailText: Phaser.GameObjects.Text | null = null;
+  /** 커널 판: 열림, 리부트 확인(한 번 누른 상태), 안내 글 */
+  private kernel = { open: false, armed: false, message: '' };
+  private kernelDetailText: Phaser.GameObjects.Text | null = null;
 
   constructor(
     private readonly gameData: GameData,
@@ -133,6 +148,11 @@ export class ReturnScene extends Phaser.Scene {
         return;
       }
       if (this.board.open) return;
+      if ((e.key.toUpperCase() === KERNEL_KEY && this.kernelVisible()) || (this.kernel.open && e.key === 'Escape')) {
+        this.toggleKernel(!this.kernel.open && e.key !== 'Escape');
+        return;
+      }
+      if (this.kernel.open) return;
       if ((e.key.toUpperCase() === CHALLENGE_KEY && challengesUnlocked(this.meta.file, this.meta.state)) || (this.challengeOpen && e.key === 'Escape')) {
         this.challengeOpen = !this.challengeOpen && e.key !== 'Escape';
         this.render();
@@ -176,6 +196,17 @@ export class ReturnScene extends Phaser.Scene {
     this.forward = null;
     this.message = `일괄 처리 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
     meta.set(applyFastForward(meta.state, plan));
+  }
+
+  /** 커널 판을 보여 줄 때: 리부트가 열렸거나 한 번이라도 리부트함 */
+  private kernelVisible(): boolean {
+    const s = this.meta.state;
+    return kernelUnlocked(this.meta.file, s) || s.kernel.reboots > 0;
+  }
+
+  private toggleKernel(open: boolean): void {
+    this.kernel = { open, armed: false, message: '' };
+    this.render();
   }
 
   private toggleBoard(open: boolean): void {
@@ -262,6 +293,7 @@ export class ReturnScene extends Phaser.Scene {
     this.objs = [];
     this.detail = null;
     this.boardDetailText = null;
+    this.kernelDetailText = null;
     const c = this.c;
     const file = this.meta.file;
     const s = this.meta.state;
@@ -292,6 +324,7 @@ export class ReturnScene extends Phaser.Scene {
     const ctl = sandboxConfig.controls;
     this.text(W - PAD, V.view.height - 14, `비축 사이클 ${Math.floor(bank / 3600)}:${String(Math.floor((bank % 3600) / 60)).padStart(2, '0')} / ${Math.round(file.flux.capSeconds / 3600)}시간 · 기록 구간에서 [${ctl.fluxToggle}] 배속 · [${ctl.autoMove}] 자동 조종 · [${FORWARD_KEY}] 빨리 감기`, bank > 0 ? c.gold : c.dim, V.hub.fontSize - 1).setOrigin(1, 0);
     if (this.board.open) this.renderBoard();
+    else if (this.kernel.open) this.renderKernel();
     else if (this.challengeOpen) this.renderChallenges();
     else if (this.forward) this.renderForward(num);
   }
@@ -554,7 +587,7 @@ export class ReturnScene extends Phaser.Scene {
     g.lineStyle(1, hex(c.border), 1).lineBetween(x + PAD, y, x + w - PAD, y);
     // 커널 게이트 (펌웨어를 다 모은 뒤의 문): 해금 전에는 어디서 만나는지, 해금 뒤에는 표시
     const kernel = (file.gate.finals ?? []).find((x) => x.unlock);
-    const kernelNote = !kernel || legacy.essences.length < (kernel.requireGraduated ?? 0) ? '' : s.unlocks.includes(kernel.unlock!) ? `  ·  ${kernel.unlockName ?? kernel.unlock} 해금됨 (준비 중)` : `  ·  깊이 ${kernel.after}: ${kernel.name}`;
+    const kernelNote = !kernel || legacy.essences.length < (kernel.requireGraduated ?? 0) ? '' : s.unlocks.includes(kernel.unlock!) ? `  ·  리부트 ${s.kernel.reboots}번` : `  ·  깊이 ${kernel.after}: ${kernel.name}`;
     this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}${kernelNote}`, c.gold, V.hub.fontSize, true);
     this.text(x + w - PAD, y + 5, `모든 피해 ×${+legacy.accountMult.toFixed(2)}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
     const name = this.gameData.skills.get(s.current)?.name ?? s.current;
@@ -582,7 +615,10 @@ export class ReturnScene extends Phaser.Scene {
     const slots = fusionSlotCount(file, legacy.essences.length);
     const used = s.fusionSlots.filter((id) => !!id).length;
     const label = legacy.essences.length ? `업로드 판 [${BOARD_KEY}] · 혼종 칸 ${used}/${slots}` : `업로드 판 [${BOARD_KEY}] · 펌웨어 미리 보기`;
-    this.button(x + PAD, y + 38, w - PAD * 2, 13, label, () => this.toggleBoard(true), { tone: c.gold, size: V.hub.fontSize - 1 });
+    const kv = this.kernelVisible();
+    const bw = kv ? (w - PAD * 2 - 4) * 0.6 : w - PAD * 2;
+    this.button(x + PAD, y + 38, bw, 13, label, () => this.toggleBoard(true), { tone: c.gold, size: V.hub.fontSize - 1 });
+    if (kv) this.button(x + PAD + bw + 4, y + 38, w - PAD * 2 - bw - 4, 13, `커널 [${KERNEL_KEY}] · ◈${s.kernel.points}`, () => this.toggleKernel(true), { tone: c.soul, size: V.hub.fontSize - 1, filled: rebootBlock(file, s) === null });
   }
 
   /**
@@ -878,6 +914,147 @@ export class ReturnScene extends Phaser.Scene {
         this.button(cx + PAD, cy + K.h - 22, cw - PAD * 2, 16, on ? '보통 다이브로' : '다음 다이브에 걸기', () => meta.apply(selectChallenge(file, meta.state, on ? null : ch.id)), { tone: on ? c.dim : c.gold, filled: !on });
     });
     this.text(x + PAD, y + h - 18, active ? `다음 다이브: ${active.name} (달성하거나 여기서 풀 때까지 걸려 있음)` : '다음 다이브: 보통 다이브', active ? c.gold : c.dim, V.hub.fontSize);
+  }
+
+  /**
+   * 커널 판 (층 3, 2026-12-16): 왼쪽 = 리부트(받는 포인트·사라지는 것·남는 것, 두 번 눌러 확정)·네트워크 변조·계약,
+   * 오른쪽 = 커널 트리(갈래마다 한 줄, 누르면 삼. 프로그램 노드는 산 뒤 누르면 장착)
+   */
+  private renderKernel(): void {
+    const c = this.c;
+    const meta = this.meta;
+    const file = meta.file;
+    const s = meta.state;
+    const k = s.kernel;
+    const kd = file.kernel;
+    const { x, y, w, h } = KERNEL;
+    const fs = V.hub.fontSize;
+    const shade = this.gfx();
+    shade.fillStyle(0x000000, 0.6).fillRect(0, 0, V.view.width, V.view.height);
+    const block = this.add.zone(0, 0, V.view.width, V.view.height).setOrigin(0).setInteractive();
+    this.objs.push(block);
+    block.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      if (pt.worldX < x || pt.worldX > x + w || pt.worldY < y || pt.worldY > y + h) this.toggleKernel(false);
+    });
+    this.panel(x, y, w, h, `커널 · 리부트 ${k.reboots}번`, c.soul);
+    this.text(x + w - PAD, y + 5, `커널 포인트 ◈${k.points}   [${KERNEL_KEY}] 닫기`, c.soul, fs, true).setOrigin(1, 0);
+    const detail = (line: string) => this.kernelDetailText?.setText(line || this.kernel.message || '노드에 마우스를 올리면 설명이 보입니다. 커널 트리는 리부트해도 남습니다.');
+
+    // ── 왼쪽: 리부트 ──
+    const lx = x + PAD;
+    const lw = KERNEL.left;
+    let ly = y + 24;
+    const why = rebootBlock(file, s);
+    const pts = rebootPoints(file, s);
+    this.text(lx, ly, '리부트', c.text, fs + 1, true);
+    ly += 14;
+    const wrap = (t: Phaser.GameObjects.Text) => {
+      t.setWordWrapWidth(lw, true);
+      return t.height;
+    };
+    ly += wrap(this.text(lx, ly, '일곱 스킬의 코어·코어 트리·기록·펌웨어·혼종 칸을 비우고 커널 포인트를 받습니다.', c.dim, fs - 0.5)) + 2;
+    ly += wrap(this.text(lx, ly, '남는 것: 커널 트리, 자동화, 도전 보상, 역대 기록, 비축 사이클', c.good, fs - 0.5)) + 4;
+    const got = `펌웨어 버전 합 ${pts.firmware}${pts.contract ? ` + 계약 ${pts.contract}` : ''}`;
+    if (why === 'locked') ly += wrap(this.text(lx, ly, '커널 게이트를 잡아야 열립니다.', c.bad, fs)) + 4;
+    else if (why === 'firmware') ly += wrap(this.text(lx, ly, `펌웨어 ${s.graduated.length}/${kd.requireGraduated} 필요 · 지금까지 ${got}`, c.dim, fs)) + 4;
+    else ly += wrap(this.text(lx, ly, `받는 포인트 ◈${pts.total} (${got}). 깊이를 더 밀어 펌웨어 버전을 올리면 늘어납니다.`, c.gold, fs)) + 4;
+    this.button(lx, ly, lw, 18, this.kernel.armed ? '한 번 더 눌러 리부트 확정' : `리부트 · ◈+${pts.total}`, () => {
+      if (!this.kernel.armed) {
+        this.kernel.armed = true;
+        this.render();
+        return;
+      }
+      const next = reboot(file, meta.state);
+      this.kernel.armed = false;
+      this.kernel.message = next ? `리부트 완료 · 커널 포인트 ◈+${pts.total}. 커널 트리에 쓰고 새 바퀴를 시작하세요.` : '';
+      if (!next || !meta.apply(next)) this.render();
+    }, { tone: this.kernel.armed ? c.bad : c.soul, filled: true, disabled: why !== null });
+    ly += 26;
+
+    // ── 왼쪽: 네트워크 변조 ──
+    const g = this.gfx();
+    g.lineStyle(1, hex(c.border), 1).lineBetween(lx, ly - 4, lx + lw, ly - 4);
+    this.text(lx, ly, '네트워크 변조 (리부트할 때마다 세계가 바뀜)', c.text, fs, true);
+    ly += 12;
+    const on = activeShifts(file, k.reboots);
+    for (const sh of on) {
+      const t = this.text(lx, ly, `▸ ${sh.name}`, c.gate, fs - 0.5).setInteractive();
+      t.on('pointerover', () => detail(`${sh.name} — ${sh.desc}`));
+      t.on('pointerout', () => detail(''));
+      ly += 10;
+    }
+    const nextShift = kd.shifts.filter((sh) => sh.reboots > k.reboots).sort((a, b) => a.reboots - b.reboots)[0];
+    if (nextShift) ly += wrap(this.text(lx, ly, `다음 (리부트 ${nextShift.reboots}번): ${nextShift.name} — ${nextShift.desc}`, c.dim, fs - 0.5)) + 2;
+    else if (!on.length) ly += 10;
+    ly += 6;
+
+    // ── 왼쪽: 계약 ──
+    if (contractsOpen(file, k)) {
+      g.lineStyle(1, hex(c.border), 1).lineBetween(lx, ly - 4, lx + lw, ly - 4);
+      this.text(lx, ly, k.fresh ? '계약 (이번 바퀴 내내, 첫 다이브 전에만 고름)' : '계약 (리부트 직후에만 고를 수 있음)', c.text, fs, true);
+      ly += 12;
+      const cw = (lw - 4) / 2;
+      kd.contracts.forEach((ct, i) => {
+        const bx = lx + (i % 2) * (cw + 4);
+        const by = ly + Math.floor(i / 2) * 16;
+        const sel = k.contract === ct.id;
+        const done = k.contractsDone.includes(ct.id);
+        this.button(bx, by, cw, 13, `${sel ? '● ' : ''}${ct.name} ◈+${ct.points}${done ? ' ✓' : ''}`, () => meta.apply(selectContract(file, meta.state, sel ? null : ct.id)), { tone: sel ? c.gold : c.dim, filled: sel, size: fs - 1, disabled: !k.fresh && !sel });
+        const z = this.add.zone(bx, by, cw, 13).setOrigin(0).setInteractive();
+        this.objs.push(z);
+        z.on('pointerover', () => detail(`${ct.name} — ${ct.desc} · 건 채로 리부트하면 ◈+${ct.points}`));
+        z.on('pointerout', () => detail(''));
+        if (k.fresh) z.on('pointerup', () => meta.apply(selectContract(file, meta.state, sel ? null : ct.id)));
+      });
+    }
+
+    // ── 오른쪽: 커널 트리 ──
+    const rx = x + PAD + lw + 8;
+    const N = KERNEL.node;
+    (Object.keys(KERNEL_BRANCH) as KernelNodeDef['branch'][]).forEach((branch, bi) => {
+      const by = y + 24 + bi * KERNEL.row;
+      this.text(rx, by, KERNEL_BRANCH[branch], c.dim, fs - 0.5, true);
+      kd.nodes.filter((n) => n.branch === branch).forEach((node, i) => {
+        const nx = rx + i * (N.w + N.gap);
+        const ny = by + 11;
+        const lv = kernelLevel(k, node.id);
+        const blockWhy = kernelNodeBlock(file, k, node.id);
+        const equipped = !!node.program && k.program === node.program;
+        const tone = equipped ? c.gold : blockWhy === 'max' ? c.good : blockWhy === null ? c.soul : blockWhy === 'requires' ? c.locked : lv > 0 ? c.ki : c.dim;
+        const card = this.gfx();
+        const draw = (hover: boolean) => {
+          card.clear();
+          const pts2 = this.cutRect(nx, ny, N.w, N.h, 4);
+          card.fillStyle(hex(V.hub.colors.hover), hover ? 1 : lv > 0 ? 0.85 : 0.5).fillPoints(pts2, true);
+          card.lineStyle(1, hex(tone), hover ? 1 : 0.8).strokePoints(pts2, true, true);
+        };
+        draw(false);
+        this.text(nx + 4, ny + 3, node.name, lv > 0 ? c.text : blockWhy === 'requires' ? c.locked : c.dim, fs - 0.5, true).setWordWrapWidth(N.w - 6, true);
+        const cost = kernelNodeCost(node, lv);
+        this.text(nx + 4, ny + N.h - 11, node.maxLevel > 1 ? `Lv ${lv}/${node.maxLevel}` : lv > 0 ? (equipped ? '장착 중' : node.program ? '눌러 장착' : '✓') : '', lv > 0 ? tone : c.dim, fs - 1);
+        if (blockWhy !== 'max') this.text(nx + N.w - 4, ny + N.h - 11, `◈${cost}`, blockWhy === null ? c.soul : c.dim, fs - 1, true).setOrigin(1, 0);
+        const z = this.add.zone(nx, ny, N.w, N.h).setOrigin(0).setInteractive({ useHandCursor: true });
+        this.objs.push(z);
+        const req = node.requires ? kd.nodes.find((n) => n.id === node.requires)?.name : null;
+        z.on('pointerover', () => {
+          draw(true);
+          detail(`${node.name} — ${node.desc}${blockWhy === 'requires' ? ` · '${req}' 먼저` : blockWhy === 'points' ? ` · ◈${cost} 필요` : blockWhy === null ? ` · ◈${cost}` : ''}`);
+        });
+        z.on('pointerout', () => {
+          draw(false);
+          detail('');
+        });
+        z.on('pointerup', () => {
+          if (node.program && lv > 0) meta.apply(setProgram(file, meta.state, equipped ? null : node.program));
+          else if (!meta.apply(buyKernel(file, meta.state, node.id))) {
+            this.kernel.message = blockWhy === 'points' ? `커널 포인트가 모자랍니다 (◈${cost})` : blockWhy === 'requires' ? `'${req}' 노드가 먼저 필요합니다` : '';
+            detail('');
+          }
+        });
+      });
+    });
+    this.kernelDetailText = this.text(rx, y + h - 34, '', c.text, fs).setWordWrapWidth(w - lw - PAD * 3, true);
+    detail('');
   }
 
   /** 주력 스킬 고르기: 아이콘 한 줄 (누르면 그 스킬이 주력, 지금 스킬은 테두리) */

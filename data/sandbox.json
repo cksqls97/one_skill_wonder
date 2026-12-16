@@ -77,7 +77,9 @@
         "length": 260,
         "width": 40,
         "lunge": true
-      }
+      },
+      "elite_barrage": { "id": "elite_barrage", "name": "정예 탄막", "shape": "circle", "anchor": "player", "trigger": 320, "windup": 1.0, "damage": 5, "cooldown": 4.5, "radius": 34, "volley": { "count": 7, "pattern": "random", "spread": 130, "interval": 0.12 } },
+      "elite_cross": { "id": "elite_cross", "name": "정예 교차", "shape": "line", "anchor": "self", "trigger": 240, "windup": 0.9, "damage": 7, "cooldown": 4.5, "length": 260, "width": 30, "spokes": 4, "spokeOffsetDeg": 45 }
     }
   },
   "enemy": {

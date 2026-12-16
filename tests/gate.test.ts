@@ -261,6 +261,62 @@ describe('적 공격: 이동만으로 피할 수 있음', () => {
     }
     expect(fails).toEqual([]);
   });
+
+  it('정예 특성 공격 (네트워크 변조로 열리는 특성 포함, 가장 큰 정예 크기)', () => {
+    const fails: string[] = [];
+    for (const affix of f.elites.affixes) {
+      for (const id of affix.attacks ?? []) {
+        const a = sandboxConfig.threat.specialAttacks[id];
+        expect(a, id).toBeDefined();
+        const need = escape(a!, eliteSize, 20 * eliteSize) / speed + (a!.track ? 0.2 : 0.25);
+        const avail = a!.track ?? a!.windup;
+        if (!(need <= avail + 1e-9)) fails.push(`${id}: 필요 ${need.toFixed(2)}초 > ${avail}초`);
+      }
+    }
+    expect(fails).toEqual([]);
+  });
+});
+
+/** 네트워크 변조 (data/expedition.json kernel.shifts): 리부트한 횟수만큼 세계가 바뀜 */
+describe('네트워크 변조', () => {
+  const gateAt = (shift: number, rng = () => 0.3) => {
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, 0, rng, { essences: [], accountMult: 1, ...(shift ? { shift } : {}) });
+    ex.start(world);
+    const evs = ex.jumpTo(world, f.gate.every);
+    const c = new SkillController(data);
+    c.setEvaluation(ex.evaluation);
+    return { world, ex, c, start: evs.find((e) => e.type === 'gateStart') as Extract<ExpeditionEvent, { type: 'gateStart' }> };
+  };
+
+  it('리부트 전에는 그대로: 특성·호위 없음', () => {
+    const { world, start } = gateAt(0);
+    expect(start.affix).toBeUndefined();
+    expect(world.aliveEnemies()).toHaveLength(1);
+  });
+
+  it('변조 1: 방화벽 보스가 정예 특성 하나 (리부트 3번 전에는 새 특성이 섞이지 않음)', () => {
+    const base = f.elites.affixes.filter((a) => !a.shift);
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      const { start } = gateAt(1, () => r);
+      expect(start.affix).toBeDefined();
+      expect(base).toContain(start.affix);
+    }
+    const late = new Set([0, 0.2, 0.4, 0.6, 0.8, 0.99].map((r) => gateAt(3, () => r).start.affix!.id));
+    expect([...late].some((id) => f.elites.affixes.find((a) => a.id === id)!.shift)).toBe(true);
+  });
+
+  it('변조 2: 정예 호위가 함께 나오고, 방화벽이 끝나면 함께 사라짐', () => {
+    const { world, ex, c, start } = gateAt(2);
+    const n = f.kernel.shifts.find((s) => s.escorts)!.escorts!;
+    expect(start.escorts).toBe(n);
+    const bossId = ex.gate!.bossId;
+    expect(world.aliveEnemies().filter((e) => e.elite && e.summonerId === bossId)).toHaveLength(n);
+    let ended = false;
+    for (let t = 0; t < f.gate.timeLimit + 1 && !ended; t += DT) ended = step(world, ex, c).some((e) => e.type === 'gateFail' || e.type === 'gateClear');
+    expect(ended).toBe(true);
+    expect(world.enemies.filter((e) => e.alive && e.summonerId === bossId)).toHaveLength(0);
+  });
 });
 
 describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판정)', () => {

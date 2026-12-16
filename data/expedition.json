@@ -431,7 +431,9 @@
       { "id": "frenzied", "name": "광폭", "desc": "빠르게 다가와 자주 공격 · 거리를 벌리며 베기", "speedScale": 1.4, "attackRate": 1.6 },
       { "id": "mortar", "name": "포격", "desc": "포탄을 흩뿌림 · 멈춰 서지 말 것", "attacks": ["elite_mortar"] },
       { "id": "nova", "name": "충격파", "desc": "몸 둘레로 퍼지는 고리 · 바짝 붙지 말 것", "attacks": ["elite_nova"] },
-      { "id": "charge", "name": "돌격", "desc": "일직선으로 돌진 · 옆으로 비켜서기", "attacks": ["elite_charge"] }
+      { "id": "charge", "name": "돌격", "desc": "일직선으로 돌진 · 옆으로 비켜서기", "attacks": ["elite_charge"] },
+      { "id": "barrage", "name": "탄막", "desc": "발밑에 탄막이 쏟아짐 · 한 방향으로 계속 움직일 것", "attacks": ["elite_barrage"], "shift": 3 },
+      { "id": "cross", "name": "교차", "desc": "몸에서 십자 절단선 · 선 사이로 비켜서기", "attacks": ["elite_cross"], "shift": 3 }
     ]
   },
   "lines": [
@@ -1109,7 +1111,7 @@
         "reboots": 1,
         "name": "변조 I · 무장 방화벽",
         "desc": "방화벽 보스가 정예 특성을 하나씩 달고 나옴",
-        "bossAffix": true
+        "bossAffix": 0.5
       },
       {
         "reboots": 2,
