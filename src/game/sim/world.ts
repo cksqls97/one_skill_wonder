@@ -704,11 +704,11 @@ export class World {
     return out;
   }
 
-  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number): void {
+  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number, side = false): void {
     const p = this.player;
     const arena = this.config.arena;
     // 순간이동: 예고 전에 자리를 옮김 (반복 공격은 처음 한 번만)
-    if (a.blink && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
+    if (!side && a.blink && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
       const d = a.blinkDistance ?? 80;
       const away = Math.atan2(e.y - p.y, e.x - p.x);
       const angle = a.blink === 'behind' ? p.facing + Math.PI : away;
@@ -743,7 +743,7 @@ export class World {
       const n = Math.max(1, a.spokes ?? 1);
       const step = (a.centered ? Math.PI : Math.PI * 2) / n;
       const off = ((a.spokeOffsetDeg ?? 0) * Math.PI) / 180;
-      for (let i = 0; i < n; i++) spots.push({ x: anchor.x, y: anchor.y, angle: toward + (n > 1 ? off : 0) + i * step, delay: 0 });
+      for (let i = 0; i < n; i++) spots.push({ x: anchor.x, y: anchor.y, angle: toward + (n > 1 ? off : 0) + i * step, delay: i * (a.spokeDelay ?? 0) });
     }
     // 안전지대: 플레이어 둘레에 빈 원
     const holes =
@@ -768,7 +768,7 @@ export class World {
     const last = spots.reduce((m, sp) => Math.max(m, sp.delay), 0);
     let primaryDone = false;
     for (const sp of spots) {
-      const primary = !primaryDone && sp.delay === last;
+      const primary = !side && !primaryDone && sp.delay === last;
       if (primary) primaryDone = true;
       this.telegraphs.push({
         id: this.newId(),
@@ -787,7 +787,16 @@ export class World {
         ...(cooldown !== undefined ? { cooldown } : {}),
       });
     }
+    if (side) return;
     e.busyUntil = this.time + a.windup + last;
+    // 겹치는 패턴: 처음 예고할 때 곁들이는 공격들도 함께 (그 공격들은 판정만)
+    if (a.also && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
+      const list = [...(this.config.threat.attacks[e.type] ?? []), ...(e.extraAttacks ?? [])];
+      for (const id of a.also) {
+        const b = list.find((x) => x.id === id);
+        if (b) this.startTelegraph(e, b, 0, undefined, true);
+      }
+    }
   }
 
   /** 판정 (맞았으면 끌어당김), 위험 지대, 그리고 한 공격의 마지막 예고면 반복·이어지는 공격·소환·자폭·돌진 */

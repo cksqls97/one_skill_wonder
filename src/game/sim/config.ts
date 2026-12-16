@@ -90,6 +90,8 @@ export interface EnemyAttackDef {
   volley?: { count: number; pattern: 'random' | 'line' | 'checker'; spread?: number; spacing?: number; size?: number; interval: number };
   spokes?: number;
   spokeOffsetDeg?: number;
+  /** 여러 방향(spokes)이 이 간격(초)으로 차례로 터짐 (없으면 동시에) */
+  spokeDelay?: number;
   centered?: boolean;
   fixedAngleDeg?: number;
   track?: number;
@@ -113,6 +115,8 @@ export interface EnemyAttackDef {
   knockdown?: number;
   selfStun?: number;
   followUp?: string;
+  /** 이 공격을 예고하는 순간 함께 예고되는 같은 적의 공격 ID들 (겹치는 패턴, 최종 보스 전용). 곁들이는 공격은 반복·돌진·소환·이어지는 공격·순간이동 없이 판정(과 남는 위험 지대)만 */
+  also?: string[];
   /** 평소 공격 순번에 넣지 않음 (다른 공격의 followUp으로만) */
   followOnly?: boolean;
 }

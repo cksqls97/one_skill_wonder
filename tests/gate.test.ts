@@ -251,7 +251,7 @@ describe('적 공격: 이동만으로 피할 수 있음', () => {
           const sizes = finalSizes.get(type) ?? phaseSizes;
           const all = sizes.map((_, i) => i);
           let phases = a.phases ?? (a.opener !== undefined ? [a.opener] : undefined);
-          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : all));
+          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id || b.also?.includes(a.id)).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : all));
           s = (t.size ?? 1) * Math.max(...(phases ?? all).map((p) => sizes[p] ?? 1));
         } else s = (t.size ?? 1) * eliteSize;
         const need = escape(a, s, (t.boss ? 30 : 14) * s) / speed + (a.track ? 0.2 : 0.25);
@@ -320,7 +320,7 @@ describe('네트워크 변조', () => {
 });
 
 describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판정)', () => {
-  /** 글리치 퀸 3단계 크기(×1.2)로 추적 글리치 4연속: 매번 고정 + 반응 0.2초 뒤에 옆으로 걸어 나감 */
+  /** 그림자 쌍검 3단계 크기(×1.2)로 표식 연쇄 4연속: 매번 고정 + 반응 0.2초 뒤에 옆으로 걸어 나감 */
   const run = (track: number) => {
     const world = new World(sandboxConfig, 'single');
     world.threats = true;
@@ -329,14 +329,14 @@ describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판
     for (const e of world.enemies) e.alive = false;
     world.player.x = 400;
     world.player.y = 300;
-    const queen = world.addEnemy({ name: 'q', hp: 1e12, radius: 28, stopDistance: 130, sprite: 'glitch_queen' }, 400, 120, { sizeScale: 1.2 });
+    const queen = world.addEnemy({ name: 'q', hp: 1e12, radius: 28, stopDistance: 130, sprite: 'twin_shadow' }, 400, 120, { sizeScale: 1.2 });
     queen.nextAttackAt = Infinity;
-    const trace = { ...enemyTypes.glitch_queen!.attacks.find((a) => a.id === 'queen_trace')!, track };
+    const trace = { ...enemyTypes.twin_shadow!.attacks.find((a) => a.id === 'shadow_chain')!, track };
     world.forceAttack(queen, trace);
     let dir = 1;
     let lastTarget = -1;
     for (let t = 0; t < 6; t += DT) {
-      const tg = world.telegraphs.find((x) => x.attack.id === 'queen_trace');
+      const tg = world.telegraphs.find((x) => x.attack.id === 'shadow_chain');
       if (tg && tg.id !== lastTarget) {
         lastTarget = tg.id;
         dir = -dir;
@@ -349,7 +349,7 @@ describe('추적 공격: 고정된 것을 보고 움직여도 피함 (실제 판
   };
 
   it('지금 데이터는 4번 모두 피함, 예전 값(고정 0.3초 전)은 맞음', () => {
-    expect(run(enemyTypes.glitch_queen!.attacks.find((a) => a.id === 'queen_trace')!.track!)).toBe(0);
+    expect(run(enemyTypes.twin_shadow!.attacks.find((a) => a.id === 'shadow_chain')!.track!)).toBe(0);
     expect(run(0.3)).toBeGreaterThan(0);
   });
 });
@@ -511,5 +511,51 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(finalGateDue(f, fg.after, 0, newExpedition(f, f.mainSkills[1]!, {}, 0, legacyOf(f, meta1)))).toBeUndefined();
     expect(sanitizeMeta(JSON.parse(JSON.stringify(meta1)), f, f.mainSkills).unlocks).toEqual([fg.unlock]);
     expect(sanitizeMeta({ ...meta1, unlocks: ['nope'] }, f, f.mainSkills).unlocks).toEqual([]);
+  });
+});
+
+describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 패턴, 최종 보스만 겹침', () => {
+  const boss = (type: string, id: string) => {
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: type }, 400, 150);
+    e.nextAttackAt = Infinity;
+    world.forceAttack(e, enemyTypes[type]!.attacks.find((a) => a.id === id)!);
+    return world;
+  };
+
+  it('겹치는 패턴(also)은 최종 보스만 쓰고, 가리키는 공격이 모두 있음', () => {
+    const finals = new Set((f.gate.finals ?? []).map((x) => x.boss.sprite));
+    for (const [type, t] of Object.entries(enemyTypes)) {
+      for (const a of t.attacks) {
+        if (!a.also) continue;
+        expect(finals.has(type), `${type}.${a.id}`).toBe(true);
+        for (const id of a.also) {
+          const b = t.attacks.find((x) => x.id === id);
+          expect(b, `${a.id} → ${id}`).toBeDefined();
+          // 곁들이는 공격은 판정만: 순간이동·소환·돌진·반복·이어지는 공격 없음
+          expect(b!.blink ?? b!.summon ?? b!.lunge ?? b!.repeat ?? b!.followUp, id).toBeUndefined();
+        }
+      }
+    }
+    // 케르베로스는 셋이 겹치는 패턴이 있고 아이기스는 둘까지
+    const most = (type: string) => Math.max(...enemyTypes[type]!.attacks.map((a) => 1 + (a.also?.length ?? 0)));
+    expect(most('root_aegis')).toBe(2);
+    expect(most('kernel_cerberus')).toBe(3);
+  });
+
+  it('also: 예고하는 순간 곁들이는 공격도 함께 예고됨', () => {
+    const world = boss('kernel_cerberus', 'kern_tri1');
+    const ids = new Set(world.telegraphs.map((t) => t.attack.id));
+    expect(ids).toEqual(new Set(['kern_tri1', 'kern_s_quake', 'kern_s_rail']));
+  });
+
+  it('spokeDelay: 삼두 포효는 세 방향이 차례로 터짐', () => {
+    const world = boss('kernel_cerberus', 'kern_howl');
+    const at = world.telegraphs.filter((t) => t.attack.id === 'kern_howl').map((t) => t.at).sort((a, b) => a - b);
+    expect(at).toHaveLength(3);
+    expect(at[1]! - at[0]!).toBeCloseTo(0.35);
+    expect(at[2]! - at[1]!).toBeCloseTo(0.35);
   });
 });
