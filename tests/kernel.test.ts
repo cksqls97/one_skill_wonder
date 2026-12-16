@@ -10,6 +10,10 @@ import {
   selectContract, setProgram, type MetaState,
 } from '../src/core/meta/meta';
 
+import { enemyTypes, sandboxConfig } from '../src/game/sim/config';
+import { ProgramRunner } from '../src/game/sim/program';
+import { World } from '../src/game/sim/world';
+
 const data = loadGameData(rawGameData);
 const skills = f.mainSkills;
 
@@ -162,4 +166,90 @@ describe('커널 · 리부트', () => {
     expect(r[3]!.time).toBeLessThan(r[1]!.time);
     for (const x of r) expect(x.points).toBeGreaterThanOrEqual(skills.length);
   }, 300000);
+});
+
+/** 커널 프로그램 (data/expedition.json kernel.programs): 손으로 쓰는 능력. 피해는 올리지 않음 */
+describe('커널 프로그램', () => {
+  const DT = 1 / 60;
+  const prog = (kind: string) => f.kernel.programs.find((p) => p.kind === kind)!;
+  const arena = () => {
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    world.threats = true;
+    world.resetPlayerHealth();
+    for (const e of world.enemies) e.alive = false;
+    world.player.x = 400;
+    world.player.y = 300;
+    return world;
+  };
+  const mob = (world: World, x: number, y: number) => world.addEnemy({ name: 'm', hp: 1e9, radius: 16, stopDistance: 36, sprite: 'melee' }, x, y);
+
+  it('펄스: 둘레의 잡몹은 기절하고 그 예고가 사라짐, 보스는 그대로, 재사용 대기', () => {
+    const world = arena();
+    const d = prog('pulse');
+    const near = mob(world, 440, 300);
+    const far = mob(world, 400 + d.radius! + 200, 300);
+    const boss = world.addEnemy({ name: 'b', hp: 1e12, radius: 28, stopDistance: 60, sprite: f.gate.bosses[0]!.sprite }, 400, 240);
+    world.forceAttack(near, enemyTypes.melee!.attacks[0]!);
+    world.forceAttack(boss, enemyTypes[f.gate.bosses[0]!.sprite]!.attacks[0]!);
+    expect(world.telegraphs.some((x) => x.enemyId === near.id)).toBe(true);
+    const run = new ProgramRunner(d);
+    const ev = run.use(world)!;
+    expect(ev.type).toBe('pulse');
+    expect(world.telegraphs.some((x) => x.enemyId === near.id)).toBe(false);
+    expect(world.telegraphs.some((x) => x.enemyId === boss.id)).toBe(true);
+    expect(near.stunnedUntil).toBeGreaterThan(world.time);
+    expect(far.stunnedUntil ?? 0).toBeLessThanOrEqual(world.time);
+    expect(boss.stunnedUntil ?? 0).toBeLessThanOrEqual(world.time);
+    expect(run.use(world)).toBeNull();
+    expect(run.cooldownLeft(world)).toBeCloseTo(d.cooldown);
+  });
+
+  it('감속: 그동안 적이 느리게 움직이고 예고가 늦게 떨어짐, 끝나면 원래대로', () => {
+    const d = prog('slow');
+    const walked = (slow: boolean) => {
+      const world = arena();
+      world.threats = false;
+      const m = mob(world, 100, 300);
+      if (slow) new ProgramRunner(d).use(world);
+      for (let t = 0; t < 1; t += DT) world.update(DT, { moveX: 0, moveY: 0 });
+      return m.x - 100;
+    };
+    expect(walked(true)).toBeGreaterThan(0);
+    expect(walked(true) / walked(false)).toBeCloseTo(d.scale!, 1);
+    const world = arena();
+    const m = mob(world, 440, 300);
+    for (let t = 0; t < 6 && !world.telegraphs.some((x) => x.enemyId === m.id); t += DT) world.update(DT, { moveX: 0, moveY: 0 });
+    const tg = world.telegraphs.find((x) => x.enemyId === m.id)!;
+    const left = tg.at - world.time;
+    new ProgramRunner(d).use(world);
+    for (let t = 0; t < left * 0.9; t += DT) world.update(DT, { moveX: 0, moveY: 0 });
+    // 원래라면 거의 떨어질 때인데 아직 한참 남음
+    expect(world.telegraphs.find((x) => x.id === tg.id)!.at - world.time).toBeGreaterThan(left * 0.5);
+    for (let t = 0; t < d.seconds! + 0.1; t += DT) world.update(DT, { moveX: 0, moveY: 0 });
+    expect(world.enemyTimeScale()).toBe(1);
+  });
+
+  it('좌표 귀환: 처음 누르면 자리를 남기고, 다시 누르면 그 자리로 돌아와 잠깐 무적. 안 돌아오면 사라지고 재사용 대기', () => {
+    const world = arena();
+    world.threats = false;
+    const d = prog('recall');
+    const run = new ProgramRunner(d);
+    expect(run.use(world)!.type).toBe('anchor');
+    for (let t = 0; t < 1; t += DT) world.update(DT, { moveX: 1, moveY: 0 });
+    expect(world.player.x).toBeGreaterThan(450);
+    expect(run.use(world)!.type).toBe('recall');
+    expect(world.player.x).toBeCloseTo(400);
+    expect(world.player.invulnUntil).toBeGreaterThan(world.time);
+    expect(run.use(world)).toBeNull();
+    // 쓰지 않은 좌표
+    const w2 = arena();
+    const r2 = new ProgramRunner(d);
+    r2.use(w2);
+    for (let t = 0; t < d.window! + 0.2; t += DT) {
+      w2.update(DT, { moveX: 0, moveY: 0 });
+      r2.tick(w2);
+    }
+    expect(r2.anchor).toBeNull();
+    expect(r2.cooldownLeft(w2)).toBeGreaterThan(0);
+  });
 });

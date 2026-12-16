@@ -343,6 +343,9 @@ export class World {
   ultimateBuff: UltimateBuffStatus | null = null;
   /** 이 시각까지 적이 멈춤 (궁극기 시간 정지, 화면은 흑백) */
   freezeUntil = 0;
+  /** 커널 프로그램 감속: 이 시각까지 적의 시간이 slowScale배로 흐름 (이동·예고·위험 지대·공격 대기) */
+  slowUntil = 0;
+  slowScale = 1;
   /** 소탕 몰이를 다시 쓸 수 있는 시각 (behaviors gather interval) */
   gatherReadyAt = 0;
   /** 플레이어 이동 속도 배율 (발도 자세처럼 기를 모으는 동안 느리게) */
@@ -416,6 +419,7 @@ export class World {
     this.casts = [];
     this.ultimateBuff = null;
     this.freezeUntil = 0;
+    this.slowUntil = 0;
     this.gatherReadyAt = 0;
     this.spawnEnemies();
     this.resetMeter();
@@ -446,6 +450,7 @@ export class World {
     this.effects = this.effects.filter((e) => !this.ultEffects.has(e));
     this.ultimateBuff = null;
     this.freezeUntil = 0;
+    this.slowUntil = 0;
     this.holdUntil = 0;
     this.dash = null;
     this.glide = null;
@@ -919,6 +924,23 @@ export class World {
       this.hazards = [];
       return;
     }
+    // 감속: 적의 시계만 느리게 (예고·위험 지대·공격 대기가 그만큼 밀림)
+    const es = this.enemyTimeScale();
+    if (es < 1) {
+      const lag = dt * (1 - es);
+      for (const t of this.telegraphs) {
+        t.start += lag;
+        t.at += lag;
+      }
+      for (const h of this.hazards) {
+        h.until += lag;
+        h.nextHitAt += lag;
+      }
+      for (const e of this.enemies) {
+        if (e.nextAttackAt !== undefined) e.nextAttackAt += lag;
+        if (e.busyUntil !== undefined) e.busyUntil += lag;
+      }
+    }
     const th = this.config.threat;
     const p = this.player;
     this.updateTraits();
@@ -947,7 +969,7 @@ export class World {
       this.telegraphs = this.telegraphs.filter((x) => x !== t);
       this.resolveTelegraph(t, e);
     }
-    this.updateHazards(dt);
+    this.updateHazards(dt * es);
     // 새 공격 시작
     // 잡몹 동시 공격 수: 보스·정예는 세지 않음 (정예는 읽히는 위협이라 늘 공격)
     const capped = (e: SimEnemy | undefined) => !!e && e.kind !== 'boss' && !e.elite;
@@ -1023,8 +1045,9 @@ export class World {
   update(dt: number, input: PlayerInput): void {
     this.time += dt;
     this.movePlayer(dt, input);
-    this.moveEnemies(dt);
-    this.moveAnchored(dt);
+    const es = this.enemyTimeScale();
+    this.moveEnemies(dt * es);
+    this.moveAnchored(dt * es);
     this.keepEnemiesInArena();
     this.updateThreats(dt);
     this.applyLifesteal(dt);
@@ -1173,6 +1196,37 @@ export class World {
     for (const e of this.enemies) if (ids.has(e.id)) e.alive = false;
     this.telegraphs = this.telegraphs.filter((t) => !ids.has(t.enemyId));
     this.hazards = this.hazards.filter((h) => !ids.has(h.enemyId));
+  }
+
+  /** 적의 시간 배율 (커널 프로그램 감속 중이면 1보다 작음) */
+  enemyTimeScale(): number {
+    return this.time < this.slowUntil ? this.slowScale : 1;
+  }
+
+  /** 커널 프로그램 감속: seconds초 동안 적의 시간이 scale배로 */
+  slowEnemies(scale: number, seconds: number): void {
+    this.slowScale = Math.max(0.05, Math.min(1, scale));
+    this.slowUntil = this.time + seconds;
+  }
+
+  /** 커널 프로그램 펄스: 플레이어 둘레 radius 안의 잡몹·정예를 seconds초 기절시키고 그 예고·위험 지대를 지움 (보스는 그대로). 기절한 수를 돌려줌 */
+  pulse(radius: number, seconds: number): number {
+    const p = this.player;
+    const hit = this.enemies.filter((e) => e.alive && e.kind !== 'boss' && Math.hypot(e.x - p.x, e.y - p.y) - e.radius <= radius);
+    const ids = new Set(hit.map((e) => e.id));
+    for (const e of hit) e.stunnedUntil = Math.max(e.stunnedUntil ?? 0, this.time + seconds);
+    this.telegraphs = this.telegraphs.filter((t) => !ids.has(t.enemyId));
+    this.hazards = this.hazards.filter((h) => !ids.has(h.enemyId));
+    return hit.length;
+  }
+
+  /** 커널 프로그램 좌표 귀환: 플레이어를 그 자리로 (경기장 안), invuln초 무적 */
+  recallPlayer(x: number, y: number, invuln: number): void {
+    const p = this.player;
+    const a = this.config.arena;
+    p.x = Math.max(p.radius, Math.min(a.width - p.radius, x));
+    p.y = Math.max(p.radius, Math.min(a.height - p.radius, y));
+    p.invulnUntil = Math.max(p.invulnUntil, this.time + invuln);
   }
 
   /** 진행 중인 예고와 위험 지대를 모두 지움 (출정 관문 시작: 물러난 잡몹의 불길이 결투에 남지 않게) */

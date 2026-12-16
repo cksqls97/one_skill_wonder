@@ -341,6 +341,8 @@ export interface KernelDef {
   /** 리부트를 여는 계정 해금 (gate.finals[].unlock)과 필요한 펌웨어 수 */
   unlock: string;
   requireGraduated: number;
+  /** 커널 자동화(자동 로그아웃): 자동 조종 중 방화벽에 이만큼 연달아 실패하면 스스로 로그아웃하고 다시 다이브 */
+  autoLogoutFails: number;
   nodes: KernelNodeDef[];
   programs: ProgramDef[];
   shifts: ShiftDef[];
@@ -691,6 +693,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   else {
     if (!(file.gate.finals ?? []).some((x) => x.unlock === kn.unlock)) errors.push(`kernel.unlock: ${kn.unlock}을(를) 주는 최종 방화벽이 없음`);
     if (!(kn.requireGraduated >= 1 && kn.requireGraduated <= file.mainSkills.length)) errors.push('kernel.requireGraduated는 1~주력 스킬 수');
+    if (!(Number.isInteger(kn.autoLogoutFails) && kn.autoLogoutFails >= 1)) errors.push('kernel.autoLogoutFails는 1 이상 정수');
     const okOverride = (at: string, list: FileOverride[] | undefined) => {
       for (const o of list ?? []) {
         if (!['set', 'mul', 'add'].includes(o.op) || !Number.isFinite(o.value)) errors.push(`${at}: ${o.path}의 op·value가 잘못됨`);

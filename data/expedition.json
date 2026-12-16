@@ -897,6 +897,7 @@
     "_comment": "커널 (층 3, 2026-12-16 사용자 결정: 인크리멘탈의 소프트 리셋 층 + 바퀴마다 새로운 것). 커널 게이트(gate.finals unlock)를 잡고 펌웨어 requireGraduated개를 모으면 리부트: 일곱 스킬의 코어·트리·기록·펌웨어를 비우고 커널 포인트(펌웨어 버전 합 + 계약 보너스)를 받음. nodes: 커널 트리(영구, 효과는 필드로 — core/expedition/data.ts KernelNodeDef). programs: 손으로 쓰는 능력(한 번에 하나, [C]). shifts: 네트워크 변조(리부트 횟수마다 세계가 바뀜). contracts: 한 바퀴 내내 걸리는 규칙(리부트 직후에만 고름, 건 채로 리부트하면 포인트 보너스). 변종 형태는 data/ladders.json variants",
     "unlock": "stage2",
     "requireGraduated": 7,
+    "autoLogoutFails": 2,
     "nodes": [
       {
         "id": "k_power",

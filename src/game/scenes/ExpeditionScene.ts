@@ -11,10 +11,13 @@ import type { ModifierDef } from '../../core/data/types';
 import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
-import { activeChallenge, automationActive, finishExpedition, fluxDepth, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
+import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
 import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
+import { ProgramRunner, type ProgramEvent } from '../sim/program';
+import { activeProgram, kernelAuto } from '../../core/meta/kernel';
+import { spendSoul } from '../../core/expedition/pacing';
 import { pickTargets } from '../sim/cast';
 import { SkillController, type AimAssistTarget } from '../sim/controller';
 import { combatMovementInput, dodgeThreatInput } from '../sim/movement';
@@ -181,6 +184,10 @@ interface SlotView {
   hidden?: boolean;
 }
 
+/** 커널 프로그램 연출: 번쩍임 시간(ms), 펄스 고리가 퍼지는 시간(초) */
+const PROGRAM_FLASH_MS = 180;
+const PROGRAM_RING_SECONDS = 0.35;
+
 export class ExpeditionScene extends Phaser.Scene {
   private readonly controller: SkillController;
   private world!: World;
@@ -196,6 +203,11 @@ export class ExpeditionScene extends Phaser.Scene {
   private fluxClicks: FluxClick[] = [];
   /** 자동 조종 중 막힌 관문을 다시 도전할 시각 (월드 시각, 없으면 null) */
   private autoRetryAt: number | null = null;
+  /** 장착한 커널 프로그램 (다이브에서만), 펄스 고리 연출 (월드 시각) */
+  private program: ProgramRunner | null = null;
+  /** 자동 조종 중 연달아 실패한 방화벽 수 (커널 자동화의 자동 로그아웃 기준) */
+  private pilotFails = 0;
+  private programRing: { x: number; y: number; radius: number; at: number } | null = null;
 
   /** 배속·자동 조종 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관 */
   private get fluxLite(): boolean {
@@ -524,7 +536,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.createHud();
 
     const ctl = cfg.controls;
-    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed]);
+    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed, ctl.program]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
     this.keys = this.input.keyboard!.addKeys([...keyNames].join(','), true) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
@@ -555,6 +567,9 @@ export class ExpeditionScene extends Phaser.Scene {
     this.fluxOn = false;
     this.autoMove = false;
     this.autoRetryAt = null;
+    const programDef = activeProgram(meta.file, meta.state.kernel);
+    this.program = programDef ? new ProgramRunner(programDef) : null;
+    this.programRing = null;
     this.enterArena();
     this.hud?.reset();
     this.hud?.setVisible(true);
@@ -670,6 +685,55 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 귀환 화면으로 (출정 중이면 귀환: 이번 출정 최고 깊이로 검혼을 받음) */
   private exitToReturn(): void {
+    this.finishDive();
+    this.confirmReturn = false;
+    this.hud?.setVisible(false);
+    this.scene.wake('ReturnScene');
+    this.scene.sleep();
+  }
+
+  /**
+   * 커널 자동화 (커널 트리 k_autologout·k_autoupload): 자동 조종·오버클럭 중 막히면 스스로 로그아웃 → 코어를 트리에 씀 →
+   * (업로드 조건이 되면 업로드하고 아직 업로드하지 않은 다음 스킬로) → 다시 다이브. 도전 다이브에서는 하지 않고,
+   * 모두 업로드하면 로그아웃 화면에서 멈춤 (리부트는 손으로). 했으면 true
+   */
+  private autoCycle(): boolean {
+    const meta = this.meta!;
+    const ex = meta.expedition;
+    const keep = { flux: this.fluxOn, auto: this.autoMove };
+    if (!ex || meta.challenge || !(keep.flux || keep.auto) || !kernelAuto(meta.baseFile, meta.state.kernel, 'logout')) return false;
+    const skillId = ex.state.skillId;
+    this.finishDive();
+    let s = spendSoul(meta.file, meta.state, skillId);
+    let uploaded = false;
+    if (kernelAuto(meta.baseFile, s.kernel, 'upload') && graduateBlock(meta.file, s, skillId) === null) {
+      const g = graduate(meta.file, s, skillId);
+      if (g) {
+        uploaded = true;
+        const next = meta.file.mainSkills.find((id) => !g.graduated.includes(id));
+        s = next ? { ...g, current: next } : g;
+      }
+    }
+    meta.set(s);
+    logPlay('autoCycle', { skill: skillId, uploaded, next: s.current });
+    if (uploaded && s.graduated.length >= meta.file.mainSkills.length) {
+      // 모두 업로드: 로그아웃 화면에서 멈춤
+      this.confirmReturn = false;
+      this.hud?.setVisible(false);
+      this.scene.wake('ReturnScene');
+      this.scene.sleep();
+      return true;
+    }
+    this.startExpedition();
+    this.autoMove = keep.auto;
+    this.fluxOn = keep.flux && meta.flux.bank > 0;
+    const name = this.gameData.skills.get(skillId)?.name ?? skillId;
+    this.hud?.banner('automation', uploaded ? `자동 업로드 · ${name}` : '자동 로그아웃 · 다시 다이브', uploaded ? `다음 스킬 ${this.gameData.skills.get(s.current)?.name ?? s.current}(으)로 다이브` : '코어를 코어 트리에 쓰고 다시 내려갑니다 · 방향키를 누르면 손이 우선');
+    return true;
+  }
+
+  /** 출정을 끝냄: 이번 출정 최고 깊이로 검혼을 받고 영구 진행에 기록 (화면 전환은 부르는 쪽이) */
+  private finishDive(): void {
     const meta = this.meta!;
     const ex = meta.expedition;
     if (ex) {
@@ -681,10 +745,7 @@ export class ExpeditionScene extends Phaser.Scene {
       logPlay('diveEnd', { skill: ex.state.skillId, challenge, maxDepth: ex.state.maxDepth, depth: ex.state.depth, gt: short(ex.state.time), integrityLost: ex.integrityLost, counts: ex.state.counts, bossSoul: short(ex.state.bossSoul ?? 0), trophies: ex.state.trophies ?? 0 });
       meta.set(finishExpedition(file, meta.state, ex.state, ex.integrityLost, challenge).meta);
     }
-    this.confirmReturn = false;
-    this.hud?.setVisible(false);
-    this.scene.wake('ReturnScene');
-    this.scene.sleep();
+    this.pilotFails = 0;
   }
 
   /** 플레이 로그: 지난 기록 뒤로 쌓인 값 (처치·맞은 횟수·받은 피해), 마지막 스냅숏 시각, 배속·자동 조종 상태 */
@@ -822,16 +883,18 @@ export class ExpeditionScene extends Phaser.Scene {
         playSfx(this, 'groggy');
         this.once('groggy', () => hud?.banner('phase', `대표 기술 회피 · ${V.bossBar.groggyLabel}!`, `보스의 큰 기술을 맞지 않고 넘기면 ${ev.seconds}초 동안 기절하고 받는 피해 +${Math.round((ev.damageTaken - 1) * 100)}%`));
       } else if (ev.type === 'gateClear') {
+        if (!ev.auto) this.pilotFails = 0;
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) playSfx(this, 'gate_clear');
         if (!ev.auto) this.startBossDeath();
-        if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 다음 단계는 준비 중 · 데이터 +${this.num(ev.ki)}`);
+        if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 로그아웃 화면 커널 판 [K]에서 리부트 · 데이터 +${this.num(ev.ki)}`);
         else if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
         else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
         else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
       } else if (ev.type === 'gateFail') {
+        if (this.autoMove || this.fluxOn) this.pilotFails++;
         playSfx(this, 'gate_fail');
         hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       } else if (ev.type === 'elitePack') {
@@ -1258,7 +1321,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (ex && this.breachAt !== null) {
       if (this.time.now >= this.breachAt) {
         this.breachAt = null;
-        this.exitToReturn();
+        if (!this.autoCycle()) this.exitToReturn();
       } else this.updateHud();
       return;
     }
@@ -1399,6 +1462,8 @@ export class ExpeditionScene extends Phaser.Scene {
           this.handleExpeditionEvents(ex.retryGate(world));
         }
       }
+      // 커널 자동화: 자동 조종 중 방화벽에 연달아 막히면 스스로 로그아웃하고 다시 다이브
+      if (!ex.gate && this.pilotFails >= meta.baseFile.kernel.autoLogoutFails && this.autoCycle()) return;
     } else if (justDown(cfg.controls.autoMove)) this.autoMove = !this.autoMove;
     // 배속 중에는 자동 조종
     const pilot = this.autoMove || (!!ex && this.fluxOn);
@@ -1424,6 +1489,14 @@ export class ExpeditionScene extends Phaser.Scene {
       if (this.controller.dodge(world, angle)) {
         playSfx(this, 'dodge');
         if (ex) logPlay('dodge', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate });
+      }
+    }
+    // 커널 프로그램 (다이브에서만): 장착한 능력 하나를 손으로
+    if (ex && this.program) {
+      this.program.tick(world);
+      if (justDown(cfg.controls.program)) {
+        const pe = this.program.use(world);
+        if (pe) this.onProgram(pe, ex);
       }
     }
     // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
@@ -1522,6 +1595,7 @@ export class ExpeditionScene extends Phaser.Scene {
     // 훈련장에서 쓰러지면 바로 체력 회복 (연습용)
     if (!ex && world.player.dead) world.resetPlayerHealth();
     this.drawTelegraphs();
+    this.drawProgram();
     this.drawAttackImpacts();
     this.drawGimmicks();
     this.applyImpacts();
@@ -2411,6 +2485,40 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   /** 다이브 화면 번쩍임 (옅게, 잇달아 터지면 건너뜀. always = 드문 큰 순간(축척)은 간격과 상관없이) */
+  /** 커널 프로그램을 쓴 순간: 옅은 번쩍임·소리·기록, 처음 한 번 안내 */
+  private onProgram(pe: ProgramEvent, ex: Expedition): void {
+    const d = this.program!.def;
+    logPlay('program', { gt: short(ex.state.time), d: ex.state.depth, id: d.id, ev: pe.type, gate: !!ex.gate });
+    playSfx(this, 'dodge');
+    if (pe.type === 'pulse') {
+      this.programRing = { x: pe.x, y: pe.y, radius: pe.radius, at: this.world.time };
+      this.softFlash(PROGRAM_FLASH_MS, 94, 240, 208);
+    } else if (pe.type === 'slow') this.softFlash(PROGRAM_FLASH_MS, 198, 156, 255);
+    else if (pe.type === 'recall') this.softFlash(PROGRAM_FLASH_MS, 61, 255, 181);
+    this.once(`program:${d.id}`, () => this.hud?.banner('automation', `커널 프로그램 · ${d.name}`, d.desc));
+  }
+
+  /** 커널 프로그램 표시 (예고와 같은 바닥 층): 펄스 고리, 좌표 귀환이 남긴 자리 */
+  private drawProgram(): void {
+    const g = this.telegraphG;
+    const now = this.world.time;
+    const ring = this.programRing;
+    if (ring) {
+      const k = (now - ring.at) / PROGRAM_RING_SECONDS;
+      if (k >= 1 || k < 0) this.programRing = null;
+      else if (!this.fluxLite) g.lineStyle(2, 0x5ef0d0, 0.7 * (1 - k)).strokeCircle(ring.x, ring.y, ring.radius * (0.3 + 0.7 * k));
+    }
+    const a = this.program?.anchor;
+    if (a) {
+      const left = Math.max(0, Math.min(1, (a.until - now) / Math.max(0.01, this.program!.def.window ?? 1)));
+      g.lineStyle(1.5, 0x3dffb5, 0.85).strokeCircle(a.x, a.y, 12);
+      g.fillStyle(0x3dffb5, 0.25).slice(a.x, a.y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left, false).fillPath();
+      g.lineStyle(1, 0x3dffb5, 0.35).lineBetween(a.x, a.y, this.world.player.x, this.world.player.y);
+    }
+    // 감속 중: 화면 가장자리에 옅은 보라 테 대신 플레이어 둘레 고리 하나 (눈 피로 규칙: 깜빡임 없음)
+    if (this.world.enemyTimeScale() < 1) g.lineStyle(1, 0xc69cff, 0.5).strokeCircle(this.world.player.x, this.world.player.y, 26);
+  }
+
   private softFlash(ms: number, r: number, g: number, b: number, always = false): void {
     const now = this.time.now;
     if (this.fluxLite) return;
@@ -3159,7 +3267,10 @@ export class ExpeditionScene extends Phaser.Scene {
       const haste = world.hasteStacks(ex.state.skillId);
       const hasteText = haste.max > 0 ? `    연타 가속 ${haste.stacks}/${haste.max} · 속도 ×${world.castHaste(ex.state.skillId).toFixed(2)}` : '';
       // 자동 조종·배속은 HUD의 타임 플럭스 판이 그림
-      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+      const pg = this.program;
+      const pgLeft = pg ? pg.cooldownLeft(world) : 0;
+      const pgText = pg ? `    [${this.keyLabel(ctl.program)}] ${pg.def.name} ${pg.anchor ? `· 다시 눌러 귀환 ${Math.max(0, pg.anchor.until - world.time).toFixed(0)}초` : pgLeft > 0 ? `${Math.ceil(pgLeft)}초` : '준비'}` : '';
+      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}${pgText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
       const auto = meta.file.automation.find((a) => a.id === 'auto_buy');
       this.hud?.update({
         ex,
