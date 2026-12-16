@@ -17,7 +17,7 @@ import type { MetaStore } from '../metaStore';
 import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
 import { ProgramRunner, type ProgramEvent } from '../sim/program';
-import { activeProgram, kernelAuto } from '../../core/meta/kernel';
+import { activeProgram, kernelAuto, kernelSoulMult } from '../../core/meta/kernel';
 import { spendSoul } from '../../core/expedition/pacing';
 import { pickTargets } from '../sim/cast';
 import { SkillController, type AimAssistTarget } from '../sim/controller';
@@ -432,14 +432,14 @@ export class ExpeditionScene extends Phaser.Scene {
     this.controller.resetCooldowns();
   }
 
-  applyEvaluation(ev: Evaluation): void {
+  applyEvaluation(ev: Evaluation, resetMeter = true): void {
     this.controller.setEvaluation(ev);
     this.layoutSlots();
     // 생존 능력치 (다음 판부터 체력에 반영)
     this.world?.setPlayerUtility(ev.character.utility);
     this.world?.setLifestealReference(ev.combatPower);
     // 이전 장비로 잰 피해가 섞이지 않도록 측정 초기화 (씬 생성 전이면 world가 아직 없음)
-    this.world?.resetMeter();
+    if (resetMeter) this.world?.resetMeter();
   }
 
   preload(): void {
@@ -871,6 +871,11 @@ export class ExpeditionScene extends Phaser.Scene {
         const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
         playSfx(this, 'gate_start');
         this.gateBossId = ex.gate?.bossId ?? null;
+        // 타이밍형 손 조작(차징·결정타)은 결투 형태에서 주력 스킬 키로 (처음 한 번 안내)
+        const handType = this.gameData.skills.get(ex.state.skillId)?.mechanics?.a?.type;
+        const handKey = this.keyLabel(sandboxConfig.controls.skillKeys[ex.state.skillId] ?? '');
+        if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `손 조작 · 차징 [${handKey}]`, `방화벽(결투 형태)에서 [${handKey}]를 누르고 있으면 기를 모아 더 세게 벱니다 · 가득 찼을 때 떼면 최대`));
+        if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `손 조작 · 결정타 [${handKey}]`, `방화벽(결투 형태)에서 연격의 마지막 타격 순간에 [${handKey}]를 누르면 추가 피해 · 고리가 판정선에 닿을 때`));
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
         const stage = ev.unlock ? (finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock) : '';
         if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
@@ -956,6 +961,8 @@ export class ExpeditionScene extends Phaser.Scene {
     const mk = V.expedition.killFeel.multiKill;
     if (killsNow >= mk.min && !this.fluxLite) this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + Math.min(mk.maxMs, mk.baseMs + (killsNow - mk.min) * mk.perKillMs));
     if (reevaluate) this.applyEvaluation(ex.evaluation);
+    // 보통 구매(마일스톤·진화가 아닌 한 개)도 바로 전투에 반영 (전에는 다음 큰 순간까지 HUD 숫자만 바뀌었음). DPS 측정은 이어 감
+    else if (ex.evaluation !== this.controller.evaluation) this.applyEvaluation(ex.evaluation, false);
     if (modeChanged) this.controller.capCooldowns(this.world.time);
     if (touched) meta.touch();
   }
@@ -1574,7 +1581,9 @@ export class ExpeditionScene extends Phaser.Scene {
     // a 세팅 손 조작: 차징 중인 스킬 키를 누르고 있는지, 기세·미리 누른 박자 (자동 로테이션은 탭 = 아무 조작 없음)
     const charge = this.controller.charge;
     const chargeKey = charge ? cfg.controls.skillKeys[charge.skillId] : undefined;
-    this.controller.chargeHeld = !auto && !!chargeKey && down(chargeKey);
+    // 다이브: 주력 스킬은 자동 시전이지만 타이밍형 손 조작(차징·결정타)은 그 스킬 키로 (누르고 있으면 차징, 새로 누르면 결정타)
+    const mainKey = ex ? cfg.controls.skillKeys[ex.state.skillId] : undefined;
+    this.controller.chargeHeld = (ex ? !!mainKey && chargeKey === mainKey : !auto) && !!chargeKey && down(chargeKey);
     this.controller.tick(world, dt);
 
     // 스킬 (Q W E A S D X 슬롯). 새로 누름은 키마다 한 번만 읽힘
@@ -1583,7 +1592,10 @@ export class ExpeditionScene extends Phaser.Scene {
       // 쓰러짐: 공격하지 않음
     } else if (auto) {
       const before = this.controller.lastCast?.castNo;
-      this.controller.autoCast(world, { steer });
+      const mainFresh = !!mainKey && !!fresh.get(mainKey);
+      // 결정타: 시전 중 새로 누름 (시전 중이 아니면 아래 자동 시전이 그대로 씀)
+      if (ex && mainFresh && this.controller.isCasting(world)) this.controller.tryCast(world, ex.state.skillId, this.aimAngle, { fresh: true });
+      this.controller.autoCast(world, { steer, ...(mainKey ? { held: down(mainKey), fresh: mainFresh } : {}) });
       const cast = this.controller.lastCast;
       // 방향키로 잡은 돌진을 처음 쓴 순간 한 번 안내
       if (cast && cast.castNo !== before && (steer.x || steer.y) && this.controller.steers(cast.skillId))
@@ -3303,6 +3315,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.hud?.update({
         ex,
         bestDepth: skillProgress(meta.state, ex.state.skillId).bestDepth,
+        soulMult: kernelSoulMult(meta.file, meta.state.kernel),
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
         modal: this.confirmReturn ? 'return' : null,

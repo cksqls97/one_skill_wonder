@@ -420,6 +420,11 @@ export class World {
     this.ultimateBuff = null;
     this.freezeUntil = 0;
     this.slowUntil = 0;
+    // 앞 판의 궁극기·차징이 남긴 이동 잠금·돌진·이동 감속이 새 판으로 넘어오지 않게
+    this.holdUntil = 0;
+    this.dash = null;
+    this.glide = null;
+    this.moveScale = 1;
     this.gatherReadyAt = 0;
     this.spawnEnemies();
     this.resetMeter();
