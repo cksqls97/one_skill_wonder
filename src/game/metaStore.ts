@@ -83,9 +83,10 @@ export class MetaStore {
     return gained;
   }
 
-  /** 배속으로 저장 시간을 씀 */
-  spendFlux(seconds: number): void {
+  /** 저장 시간을 씀. save: 바로 저장 (한꺼번에 쓰는 오프라인 빨리 감기: 받은 검혼은 바로 저장되므로, 쓴 시간도 바로 저장하지 않으면 새로 고쳐 되돌릴 수 있음) */
+  spendFlux(seconds: number, save = false): void {
     this.flux = spendFlux(this.flux, seconds);
+    if (save) this.saveFlux(this.flux.lastSeen, true);
   }
 
   /** 디버그: 저장 시간을 더함 (상한까지) */

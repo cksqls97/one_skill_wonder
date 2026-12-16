@@ -1,9 +1,9 @@
 // 화면 점검 (헤드리스 크롬으로 실제 게임을 돌려 화면 값과 전투 값을 대조). 새 패키지 없이 설치된 크롬과 Node만 씀.
-// 사용: 개발 서버(npm run dev)를 켠 채로  node tools/smoke/run.mjs  [--url http://localhost:5173/] [--only 이름] [--keep]
+// 사용: 개발 서버(npm run dev)를 켠 채로  node tools/smoke/run.mjs  [--url http://localhost:5173/] [--only 이름] [--shots 폴더] [--keep]
 // 규칙·전투 계산은 vitest가 검사하고, 이 도구는 그 둘을 화면에 잇는 부분(ExpeditionScene·ReturnScene·HUD·저장)을 검사합니다.
 // 브라우저 저장은 임시 프로필에만 남습니다(사용자의 진행과 무관). 내부 상태는 개발 서버에서만 window.__osw로 봅니다(src/main.ts).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +11,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const PAGE_URL = opt('--url', 'http://localhost:5173/');
 const ONLY = opt('--only', null);
+const SHOTS = opt('--shots', null);
 const PORT = 9333 + Math.floor(Math.random() * 500);
 const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) {
@@ -345,14 +346,16 @@ const groups = {
         let sawHand = false;
         if (key && (hand === 'charge' || hand === 'finisher')) {
           await ev(`window.__hand = false; window.__handPoll = setInterval(() => { const c = __osw.scene.controller; if (c.charge || (c.finisher && c.finisher.state !== 'pending')) window.__hand = true; }, 8)`);
-          for (let i = 0; i < 14 && !sawHand; i++) {
-            if (hand === 'charge') {
-              await keyDown(key);
-              await sleep(500);
-              await keyUp(key);
-            } else await press(key, 40);
-            await sleep(90);
-            sawHand = await ev('window.__hand');
+          if (hand === 'charge') {
+            // 차징: 쿨타임(8초)이 돌아 시전이 시작되는 순간 키를 누르고 있어야 함 → 볼 때까지 누르고 있음
+            await keyDown(key);
+            sawHand = await until('window.__hand', 14000);
+            await keyUp(key);
+          } else {
+            for (let i = 0; i < 100 && !sawHand; i++) {
+              await press(key, 40);
+              sawHand = await ev('window.__hand');
+            }
           }
           await ev('clearInterval(window.__handPoll)');
           check(sawHand, `손 조작(${hand})이 [${key}] 키로 동작`);
@@ -450,6 +453,241 @@ const groups = {
     const gained = await ev(`__osw.scene.num(__osw.meta.state.skills[__osw.meta.state.current].soul - ${s0})`);
     check(shown.includes(`+${gained}`), '코어 증폭이 있어도 HUD 예상 코어 = 실제로 받은 코어', `화면 "${shown}" / 실제 +${gained}`);
     await invariants('커널 다이브 뒤');
+  },
+  async '훈련장'() {
+    await fresh();
+    await press('t');
+    check(await until(`__osw.game.scene.isActive('ExpeditionScene') && !__t.ex() && __osw.scene.world.enemies.length > 0`, 3000), '[T]로 훈련장 (적 배치)');
+    await sleep(1200);
+    check((await ev('__osw.currentMusic()')) === (await ev('__osw.musicConfig.scales.alley')), '훈련장 곡 (골목)');
+    check(await ev('!!__osw.scene.controller.evaluation'), '훈련장 평가가 전투에 들어감');
+    // 배치 세 가지에서 스킬 키 전부·궁극기·구르기·토글 키를 눌러 예외가 없고 피해가 들어가는지
+    for (const mode of ['1', '2', '3']) {
+      await press(mode);
+      await sleep(400);
+      const hp0 = await ev('__osw.scene.world.enemies.reduce((a, e) => a + e.hp, 0)');
+      const n0 = await ev('__osw.scene.world.totalDamage ?? -1');
+      for (const k of [...Object.values(SKILL_KEYS), 'r', ' ']) {
+        await press(k, 260);
+        await sleep(260);
+      }
+      await sleep(1500);
+      const dealt = await ev('__osw.scene.world.measuredDps()');
+      check(dealt > 0, `배치 ${mode}: 스킬 키로 피해가 들어감`, `측정 DPS ${dealt}, 체력 합 ${hp0}, ${n0}`);
+      await invariants(`훈련장 배치 ${mode}`);
+    }
+    for (const k of ['v', 'h', 'b', 'n', 'm', 'g', 't', 'l', 'l']) await press(k, 60);
+    await sleep(1500);
+    await invariants('훈련장 토글 키');
+    await press('Escape');
+    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), 'Esc로 로그아웃 화면');
+    check(await ev(`localStorage.getItem('projectone.v2') === null || localStorage.getItem('projectone.v2') === JSON.stringify(__osw.meta.state)`), '훈련장은 진행을 바꾸지 않음');
+  },
+
+  async '융합 체험'() {
+    await fresh();
+    await press('y');
+    check(await until(`!!__osw.scene.fusionLab`, 3000), '[Y]로 융합 체험');
+    const cap = await ev('__osw.meta.file.fusion.cap');
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      const lab = await ev('({ partner: __osw.scene.fusionLab.partners[__osw.scene.fusionLab.index], on: __osw.scene.fusionLab.on })');
+      seen.add(lab.partner);
+      current = `융합 체험 ${lab.partner}`;
+      for (const mode of ['1', '2']) {
+        await press(mode);
+        // 모아 터뜨리는 혼종(발도 4번째, 천공 표식 5개)도 나오도록 넉넉히
+        await until('__osw.scene.fusionLab.fused > 0', 9000, 200);
+        await sleep(1500);
+        const r = await ev('({ fused: __osw.scene.fusionLab.fused, total: __osw.scene.fusionLab.total, dir: __osw.scene.controller.evaluation ? __osw.scene.world.mode.scenario : null })');
+        check(r.fused > 0, `배치 ${mode}: 혼종 피해가 들어감`, JSON.stringify(r));
+        check(r.total > 0 && r.fused / r.total <= cap / (1 + cap) + 0.2, `배치 ${mode}: 혼종 몫이 상한 근처를 넘지 않음`, `${(r.fused / r.total).toFixed(3)} (상한 몫 ${(cap / (1 + cap)).toFixed(3)})`);
+        await invariants(`배치 ${mode}`);
+      }
+      await press('c');
+      await sleep(300);
+    }
+    current = '융합 체험';
+    check(seen.size === 6, '[C]로 상대 6개를 모두 돎', [...seen].join(','));
+    // 버전: [Z]로 올리면 혼종 몫 계수가 커짐
+    const v0 = await ev('__osw.scene.fusionLab.version');
+    await press('z');
+    check((await ev('__osw.scene.fusionLab.version')) === v0 + 1, '[Z]로 펌웨어 버전');
+    // 끄기: 혼종 피해가 더 들어가지 않음
+    await sleep(2500);
+    await press('o');
+    await sleep(600);
+    check((await ev('__osw.scene.fusionLab.on')) === false, '[O]로 융합 끄기');
+    // 끄는 순간 날아가던 혼종은 마저 들어가므로, 조금 뒤부터 늘지 않는지 봄
+    await sleep(2500);
+    const off0 = await ev('({ fused: __osw.scene.fusionLab.fused, total: __osw.scene.fusionLab.total })');
+    await sleep(3500);
+    const off = await ev('({ fused: __osw.scene.fusionLab.fused, total: __osw.scene.fusionLab.total })');
+    check(off.fused === off0.fused && off.total > off0.total, '끄면 혼종 피해가 더 들어가지 않음', JSON.stringify([off0, off]));
+    await invariants('융합 끔');
+    await press('Escape');
+    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), 'Esc로 로그아웃 화면');
+  },
+
+  async '도전 다이브'() {
+    await fresh();
+    const M = `import('/src/core/meta/meta.ts')`;
+    const locked = await ev(`(async () => { const m = await ${M}; return m.challengesUnlocked(__osw.meta.file, __osw.meta.state); })()`);
+    check(locked === false, '펌웨어가 모자라면 도전이 잠김');
+    await press('h');
+    check((await ev('__osw.returnScene.challengeOpen')) === false, '잠긴 동안 [H] 창이 열리지 않음');
+    await ev(`document.querySelector('[data-action="kernel-ready"]')?.click()`);
+    await sleep(300);
+    check(await ev(`(async () => { const m = await ${M}; return m.challengesUnlocked(__osw.meta.file, __osw.meta.state); })()`), '펌웨어 7개면 도전이 열림');
+    await press('h');
+    check((await ev('__osw.returnScene.challengeOpen')) === true, '[H]로 도전 창');
+    await press('Escape');
+    const list = await ev('__osw.meta.baseFile.challenges.list.map((c) => ({ id: c.id, goal: c.goalDepth, rule: c.rule, reward: c.reward }))');
+    const get = (path) => `'${path}'.split('.').reduce((o, k) => o?.[k], F)`;
+    for (const c of list) {
+      current = `도전 ${c.id}`;
+      const ok = await ev(`(async () => { const m = await ${M}; return __osw.meta.apply(m.selectChallenge(__osw.meta.file, __osw.meta.state, '${c.id}')); })()`);
+      check(ok, '도전 걸기');
+      const base = await ev(`(() => { const F = __osw.meta.file; return [${c.rule.map((r) => get(r.path)).join(', ')}]; })()`);
+      await dive();
+      const inDive = await ev(`(() => { const F = __t.ex().file; return { v: [${c.rule.map((r) => get(r.path)).join(', ')}], integrity: __t.ex().integrityMax, same: F === __osw.meta.file }; })()`);
+      c.rule.forEach((r, i) => {
+        const want = r.op === 'set' ? r.value : r.op === 'mul' ? base[i] * r.value : base[i] + r.value;
+        check(Math.abs(inDive.v[i] - want) < 1e-9, `규칙 ${r.path}가 다이브에 걸림`, `${base[i]} → ${inDive.v[i]} (기대 ${want})`);
+      });
+      check(inDive.same, '화면이 쓰는 규칙 = 다이브 규칙');
+      // 도전 중에는 자동 조종·오버클럭을 쓸 수 없음
+      await ev(`(() => { const sc = __osw.scene; sc.autoMove = true; sc.fluxOn = true; })()`);
+      await sleep(500);
+      check(await ev('!__osw.scene.fluxOn'), '도전 중에는 오버클럭이 꺼짐');
+      // 목표 깊이에 닿고 로그아웃하면 달성
+      await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; __osw.scene.debugJump(${c.goal}); })()`);
+      await sleep(600);
+      await invariants('도전 다이브 중');
+      check((await ev('__t.ex().state.maxDepth')) >= c.goal, '목표 깊이 도달');
+      await logout();
+      check(await ev(`__osw.meta.state.challengesDone.includes('${c.id}')`), '로그아웃하면 달성 기록');
+      check((await ev('__osw.meta.state.challenge')) === null, '달성하면 걸린 도전이 풀림');
+      const after = await ev(`(() => { const F = __osw.meta.file, B = __osw.meta.baseFile; return ${JSON.stringify(c.reward)}.map((r) => { const g = (o) => r.path.split('.').reduce((x, k) => x?.[k], o); return { path: r.path, now: g(F), base: g(B), op: r.op, value: r.value }; }); })()`);
+      for (const r of after) {
+        // 커널 계약 등 다른 덮어쓰기가 없는 상태라 원본에 보상만 얹힌 값이어야 함
+        const want = r.op === 'set' ? r.value : r.op === 'mul' ? r.base * r.value : r.base + r.value;
+        check(Math.abs(r.now - want) < 1e-9, `보상 ${r.path}가 영구 적용`, `${r.base} → ${r.now} (기대 ${want})`);
+      }
+      await invariants('도전 달성 뒤');
+    }
+    current = '도전 다이브';
+    const json = await ev('JSON.stringify(__osw.meta.state)');
+    await load();
+    check(...(await sameAfterReload(json)));
+    await dive();
+    check((await ev('__t.ex().integrityMax')) === (await ev('__osw.meta.file.integrity.max')), '보상(무결성 +1)이 보통 다이브에 들어감');
+    await ev(`__osw.scene.exitToReturn()`);
+  },
+
+  async '오프라인 일괄 처리'() {
+    await fresh();
+    await press('b');
+    check(await ev('!!__osw.returnScene.forward && __osw.returnScene.forward.dives === 0'), '기록이 없으면 일괄 처리 0번');
+    await press('Enter');
+    check(await ev('!__t.ex()'), '일괄 처리 창이 열린 동안 Enter가 다이브를 시작하지 않음');
+    await press('Escape');
+    await ev(`(() => { const s = __osw.meta.state; __osw.meta.set({ ...s, skills: { ...s.skills, [s.current]: { soul: 300, soulEarned: 1000, tree: {}, bestDepth: 60, runs: 4 } } }); })()`);
+    await sleep(200);
+    await press('b');
+    const plan = await ev('__osw.returnScene.forward');
+    const b0 = await ev('({ bank: __osw.meta.flux.bank, p: __osw.meta.state.skills[__osw.meta.state.current] })');
+    check(plan && plan.dives > 0 && plan.spend <= b0.bank + 1e-6 && plan.depth <= 60, '기록 60이면 계획이 나옴', JSON.stringify(plan));
+    await press('Enter');
+    await sleep(300);
+    const b1 = await ev('({ bank: __osw.meta.flux.bank, p: __osw.meta.state.skills[__osw.meta.state.current], open: !!__osw.returnScene.forward })');
+    check(Math.abs(b0.bank - b1.bank - plan.spend) < 2, '비축 사이클을 계획만큼 씀', `${b0.bank} → ${b1.bank} (계획 ${plan.spend})`);
+    check(b1.p.soul === b0.p.soul + plan.soul && b1.p.soulEarned === b0.p.soulEarned + plan.soul, '코어를 계획만큼 받음');
+    check(b1.p.runs === b0.p.runs + plan.dives && b1.p.bestDepth === 60, '다이브 수만 늘고 기록은 그대로');
+    check(!b1.open, '실행하면 창이 닫힘');
+    await invariants('일괄 처리 뒤');
+    // 남은 비축 사이클로 다시: 모자라면 0번이고 Enter가 아무것도 바꾸지 않음
+    await press('b');
+    const plan2 = await ev('__osw.returnScene.forward');
+    if (plan2.dives === 0) {
+      await press('Enter');
+      check((await ev('__osw.meta.state.skills[__osw.meta.state.current].soul')) === b1.p.soul, '비축 사이클이 모자라면 아무것도 받지 않음');
+    }
+    await press('Escape');
+    const json = await ev('JSON.stringify(__osw.meta.state)');
+    const bank = await ev('__osw.meta.flux.bank');
+    await load();
+    check(...(await sameAfterReload(json)));
+    check(Math.abs((await ev('__osw.meta.flux.bank')) - bank) < 5, '쓴 비축 사이클이 새로 고쳐도 그대로', `${bank} → ${await ev('__osw.meta.flux.bank')}`);
+  },
+  // --shots <폴더>를 줬을 때만: 주요 화면을 그림 파일로 남김 (사람·Claude가 눈으로 배치·겹침을 봄)
+  async '화면 갈무리'() {
+    if (!SHOTS) return;
+    mkdirSync(SHOTS, { recursive: true });
+    const shot = async (name) => {
+      await sleep(350);
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+    };
+    await fresh();
+    await shot('01_logout_first');
+    await press('g');
+    await shot('02_logout_protocol');
+    await press('g');
+    await press('b');
+    await shot('03_forward_empty');
+    await press('Escape');
+    await dive();
+    await sleep(2500);
+    await shot('04_dive_depth1');
+    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, ki: 5e4, counts: { ...ex.state.counts, blade: 22, rapid: 6, form_a: 6, form_b: 6 } }; __osw.scene.debugRefresh(); __osw.scene.debugJump(5); __osw.scene.world.player.invulnUntil = 1e9; })()`);
+    await sleep(2500);
+    await shot('05_gate_depth5');
+    await press('Escape');
+    await shot('06_logout_confirm');
+    await press('Escape');
+    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 120, rapid: 20, form_a: 45, form_b: 45 } }; __osw.scene.debugRefresh(); __osw.scene.debugJump(27); __osw.scene.world.player.invulnUntil = 1e9; })()`);
+    await sleep(4000);
+    await shot('07_dive_street');
+    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 260, form_a: 90, form_b: 90 } }; __osw.scene.debugRefresh(); __osw.scene.debugJump(62); __osw.scene.world.player.invulnUntil = 1e9; })()`);
+    await sleep(4000);
+    await shot('08_dive_district');
+    await ev(`__osw.scene.exitToReturn()`);
+    await sleep(400);
+    await shot('09_logout_after_run');
+    await press('t');
+    await sleep(1500);
+    await press('2');
+    for (const k of ['q', 'a', 'w']) await press(k, 200);
+    await shot('10_training');
+    await press('Escape');
+    await press('y');
+    await sleep(3000);
+    await shot('11_fusion_lab');
+    await press('Escape');
+    await ev(`(() => { document.querySelector('[data-action="kernel-ready"]')?.click(); for (let i = 0; i < 3; i++) document.querySelector('[data-action="kernel-points"]')?.click(); })()`);
+    await sleep(400);
+    await shot('12_logout_7firmware');
+    await press('u');
+    await shot('13_upload_board');
+    await press('Escape');
+    await press('h');
+    await shot('14_challenge');
+    await press('Escape');
+    await press('k');
+    await shot('15_kernel_board');
+    await press('Escape');
+    await press('b');
+    await shot('16_forward_plan');
+    await press('Escape');
+    await dive();
+    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 400, form_a: 120, form_b: 120 } }; __osw.scene.debugRefresh(); __osw.scene.debugJump(100); __osw.scene.world.player.invulnUntil = 1e9; })()`);
+    await sleep(3000);
+    await shot('17_gate_depth100');
+    await ev(`(() => { __osw.scene.debugJump(103); __osw.scene.world.player.invulnUntil = 1e9; const sc = __osw.scene; sc.autoMove = true; })()`);
+    await sleep(4000);
+    await shot('18_dive_city_autopilot');
+    await ev(`__osw.scene.exitToReturn()`);
   },
 };
 

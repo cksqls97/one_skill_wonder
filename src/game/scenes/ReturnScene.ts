@@ -196,7 +196,7 @@ export class ReturnScene extends Phaser.Scene {
     const plan = this.forward;
     if (!plan || plan.dives <= 0) return;
     const meta = this.meta;
-    meta.spendFlux(plan.spend);
+    meta.spendFlux(plan.spend, true);
     this.forward = null;
     this.message = `일괄 처리 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
     meta.set(applyFastForward(meta.state, plan));
@@ -592,8 +592,12 @@ export class ReturnScene extends Phaser.Scene {
     // 커널 게이트 (펌웨어를 다 모은 뒤의 문): 해금 전에는 어디서 만나는지, 해금 뒤에는 표시
     const kernel = (file.gate.finals ?? []).find((x) => x.unlock);
     const kernelNote = !kernel || legacy.essences.length < (kernel.requireGraduated ?? 0) ? '' : s.unlocks.includes(kernel.unlock!) ? `  ·  리부트 ${s.kernel.reboots}번` : `  ·  깊이 ${kernel.after}: ${kernel.name}`;
-    this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}${kernelNote}`, c.gold, V.hub.fontSize, true);
-    this.text(x + w - PAD, y + 5, `모든 피해 ×${+legacy.accountMult.toFixed(2)}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
+    const head = this.text(x + PAD, y + 5, `업로드 · 펌웨어 ${legacy.essences.length}/${file.mainSkills.length}${kernelNote}`, c.gold, V.hub.fontSize, true);
+    const mult = this.text(x + w - PAD, y + 5, `모든 피해 ×${+legacy.accountMult.toFixed(2)}`, legacy.accountMult > 1 ? c.gold : c.dim, V.hub.fontSize).setOrigin(1, 0);
+    // 커널 안내가 붙어 제목이 길어지면 오른쪽 배수와 겹침: 배수는 짧게(×n), 그래도 넘치면 제목을 판 폭에 맞춰 줄임 (배수는 업로드 판에도 나옴)
+    if (head.width + mult.width + 8 > w - PAD * 2) mult.setText(`×${+legacy.accountMult.toFixed(2)}`);
+    const room = w - PAD * 2 - mult.width - 8;
+    if (head.width > room) head.setScale(room / head.width, 1);
     const name = this.gameData.skills.get(s.current)?.name ?? s.current;
     const block = graduateBlock(file, s, s.current);
     const best = skillProgress(s, s.current).bestDepth;
