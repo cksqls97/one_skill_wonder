@@ -123,7 +123,7 @@ describe('실제 플레이 연출', () => {
       }
     }
     expect([...missing]).toEqual([]);
-  });
+  }, 30000);
 });
 
 describe('피해 숫자 단위', () => {

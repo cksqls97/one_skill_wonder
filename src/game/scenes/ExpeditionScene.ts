@@ -1,6 +1,7 @@
 import { logPlay, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
 import { castSfx, playSfx, preloadAudio, toggleMute } from '../audio';
+import { diveTrack, musicConfig, refreshMusic, setMusic } from '../music';
 import { evolutionSheet } from '../evolutionTint';
 import { contentBox, fitPlacement, shapeBox, type ContentBox, type ThreatShape } from './fxFit';
 import * as Phaser from 'phaser';
@@ -8,7 +9,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, scaleAt, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -1301,6 +1302,20 @@ export class ExpeditionScene extends Phaser.Scene {
     this.buildingHud = false;
   }
 
+  /** 배경 음악: 오버클럭 중이면 전용 곡만, 방화벽이면 그 보스 곡, 아니면 지금 축척의 곡 (훈련장은 첫 축척 곡) */
+  private updateMusic(): void {
+    const ex = this.expedition;
+    const file = ex?.file ?? this.meta?.file;
+    if (!file) return;
+    setMusic(
+      diveTrack(musicConfig, {
+        overclock: !!ex && this.fluxOn,
+        bossSprite: ex?.gate ? gateBoss(ex.file, ex.gate.depth, !!ex.gate.final).sprite : null,
+        scaleId: ex ? scaleAt(ex.file, ex.state.depth).id : file.scales[0]!.id,
+      }),
+    );
+  }
+
   update(_time: number, deltaMs: number): void {
     // 궁극기 마무리 순간 정지: 그동안 시간을 느리게
     const slow = this.time.now < this.hitstopUntil && !this.fluxLite ? V.ultimate.hitstop.scale : 1;
@@ -1308,6 +1323,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const cfg = sandboxConfig;
     const { world, keys } = this;
     const justDown = (name: string) => Phaser.Input.Keyboard.JustDown(keys[name]!);
+    this.updateMusic();
 
     const ex = this.expedition;
     // 축척 카메라: 목표 배율로 부드럽게 (물러나는 연출)
@@ -1410,7 +1426,8 @@ export class ExpeditionScene extends Phaser.Scene {
     if (justDown(cfg.controls.toggleSound)) {
       const off = toggleMute();
       if (off) this.sound.stopAll();
-      this.hud?.banner('automation', off ? '효과음 꺼짐' : '효과음 켜짐', `[${this.keyLabel(cfg.controls.toggleSound)}]로 다시 바꿉니다`);
+      refreshMusic();
+      this.hud?.banner('automation', off ? '소리 꺼짐' : '소리 켜짐', `[${this.keyLabel(cfg.controls.toggleSound)}]로 다시 바꿉니다`);
     }
     if (justDown(cfg.controls.toggleFxOpacity)) {
       const levels = V.fxOpacity.levels;

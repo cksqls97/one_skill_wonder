@@ -11,6 +11,7 @@ import { describeModifier, STAT_NAMES, tagName } from '../core/modifiers/describ
 import type { AppliedModifier, Stage } from '../core/modifiers/pipeline';
 import { SKILL_STAT_IDS } from '../core/modifiers/statRules';
 import { audioConfig, isMuted, playSfx, toggleMute } from '../game/audio';
+import { isMusicOff, musicConfig, previewMusic, refreshMusic, toggleMusic } from '../game/music';
 import type { MetaStore } from '../game/metaStore';
 import type { ExpeditionScene } from '../game/scenes/ExpeditionScene';
 
@@ -218,7 +219,11 @@ function renderAudio(): string {
     .join(' ');
   return `<section><h3>효과음</h3>
     <p><button data-action="sfx-mute">${isMuted() ? '효과음 켜기' : '효과음 끄기'}</button> <span class="muted">전체 음량 ${audioConfig.master} · 눌러서 들어 보기 (최소 간격 안에는 다시 나지 않음)</span></p>
-    <p>${buttons}</p></section>`;
+    <p>${buttons}</p>
+    <p><button data-action="music-toggle">${isMusicOff() ? '배경 음악 켜기' : '배경 음악 끄기'}</button> <span class="muted">배경 음악 음량 ${musicConfig.volume} · 곡 바뀜 ${musicConfig.fadeMs}ms · 눌러서 들어 보기</span></p>
+    <p>${Object.entries(musicConfig.tracks)
+      .map(([id, t]) => `<button data-action="music" data-id="${esc(id)}" title="${esc(id)} · 음량 ${t.volume}">♪ ${esc(t.name)}</button>`)
+      .join(' ')} <button data-action="music" data-id="">원래 곡으로</button></p></section>`;
 }
 
 /** 훈련장 세팅 패널 */
@@ -291,6 +296,12 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
     if (action === 'sfx') return playSfx(scene, t.dataset.id!);
     if (action === 'sfx-mute') {
       toggleMute();
+      refreshMusic();
+      return render();
+    }
+    if (action === 'music') return previewMusic(t.dataset.id || null);
+    if (action === 'music-toggle') {
+      toggleMusic();
       return render();
     }
     if (!action) return;

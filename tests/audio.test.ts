@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { expeditionFile } from '../src/core/expedition/raw';
 import { audioConfig, castSfx, SFX_EVENTS } from '../src/game/audio';
+import { diveTrack, musicConfig } from '../src/game/music';
+
+const musicFiles = import.meta.glob('/public/assets/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 /** public/assets/audio 안의 소리 파일 (파일 이름 → 주소) */
 const files = import.meta.glob('/public/assets/audio/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -32,5 +35,40 @@ describe('효과음 데이터', () => {
   it('모든 소리의 파일이 있음 (node tools/audio/generate.mjs)', () => {
     const have = new Set(Object.keys(files).map((f) => f.split('/').pop()));
     for (const id of Object.keys(audioConfig.sounds)) expect(have.has(`${id}.mp3`), `${id}.mp3 없음`).toBe(true);
+  });
+});
+
+describe('배경 음악 데이터', () => {
+  const m = musicConfig;
+  const f = expeditionFile;
+
+  it('로그아웃 화면·오버클럭·모든 축척·모든 방화벽 보스(최종 보스 포함)에 곡이 있고 파일이 있음', () => {
+    const have = new Set(Object.keys(musicFiles).map((p) => p.split('/').pop()));
+    const need = [m.logout, m.overclock, ...f.scales.map((s) => m.scales[s.id]), ...[...f.gate.bosses, ...(f.gate.finals ?? []).map((x) => x.boss)].map((b) => m.bosses[b.sprite])];
+    for (const id of need) {
+      expect(id, '곡이 정해지지 않음').toBeDefined();
+      expect(m.tracks[id!], id).toBeDefined();
+      expect(have.has(`${id}.mp3`), `${id}.mp3 없음`).toBe(true);
+    }
+    // 보스마다 다른 곡, 쓰지 않는 곡 없음
+    expect(new Set(Object.values(m.bosses)).size).toBe(Object.keys(m.bosses).length);
+    expect(new Set(need).size).toBe(Object.keys(m.tracks).length);
+  });
+
+  it('음량: 배경 음악은 효과음 전체 음량보다 작고 곡마다 0~1', () => {
+    expect(m.volume).toBeGreaterThan(0);
+    expect(m.volume).toBeLessThan(audioConfig.master);
+    expect(m.fadeMs).toBeGreaterThan(0);
+    for (const t of Object.values(m.tracks)) {
+      expect(t.volume).toBeGreaterThan(0);
+      expect(t.volume).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('곡 고르기: 오버클럭 중에는 전용 곡만, 방화벽은 보스 곡, 그 밖에는 축척 곡', () => {
+    const boss = f.gate.bosses[0]!.sprite;
+    expect(diveTrack(m, { overclock: true, bossSprite: boss, scaleId: 'alley' })).toBe(m.overclock);
+    expect(diveTrack(m, { overclock: false, bossSprite: boss, scaleId: 'alley' })).toBe(m.bosses[boss]);
+    expect(diveTrack(m, { overclock: false, bossSprite: null, scaleId: 'city' })).toBe(m.scales.city);
   });
 });

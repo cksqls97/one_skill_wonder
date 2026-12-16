@@ -1,0 +1,160 @@
+import audioRaw from '../../data/audio.json';
+import { isMuted } from './audio';
+
+/**
+ * 배경 음악 (2026-12-16). 곡 배치·음량은 data/audio.json music, 파일은 public/assets/music/<id>.mp3.
+ * 한 곡이 수 MB라 미리 불러오지 않고 브라우저 오디오 요소로 흘려 재생합니다(Phaser 로더를 쓰지 않음).
+ * 씬은 지금 나와야 할 곡 id로 setMusic만 부릅니다. 판정·수치와 무관합니다.
+ */
+export interface MusicFile {
+  /** 배경 음악 전체 음량 (효과음보다 작게) */
+  volume: number;
+  /** 곡이 바뀔 때 겹쳐 넘어가는 시간 */
+  fadeMs: number;
+  /** 로그아웃 화면 곡 */
+  logout: string;
+  /** 오버클럭(배속) 중에는 이 곡만 */
+  overclock: string;
+  /** 축척 id → 소탕 구간 곡 */
+  scales: Record<string, string>;
+  /** 방화벽 보스 sprite → 보스 곡 (나올 때마다 처음부터) */
+  bosses: Record<string, string>;
+  /** 곡 id → 곡마다 음량 (곡 사이 크기 차이 보정) */
+  tracks: Record<string, { name: string; volume: number }>;
+}
+
+export const musicConfig = (audioRaw as unknown as { music: MusicFile }).music;
+
+/** 다이브에서 지금 나와야 할 곡: 배속 중이면 전용 곡만, 방화벽이면 그 보스 곡, 아니면 그 축척의 곡 */
+export function diveTrack(m: MusicFile, s: { overclock: boolean; bossSprite?: string | null; scaleId: string }): string | null {
+  if (s.overclock) return m.overclock;
+  if (s.bossSprite && m.bosses[s.bossSprite]) return m.bosses[s.bossSprite]!;
+  return m.scales[s.scaleId] ?? null;
+}
+
+const MUSIC_DIR = 'assets/music';
+/** 배경 음악만 끄기 (브라우저 저장, 진행도 완전 초기화가 지움) */
+const OFF_STORAGE = 'projectone.musicOff';
+const TICK_MS = 50;
+
+interface Playing {
+  el: HTMLAudioElement;
+  /** 지금 음량 비율 (0~1, 겹쳐 넘어가는 중) */
+  gain: number;
+}
+
+const players = new Map<string, Playing>();
+let current: string | null = null;
+let preview: string | null = null;
+let off: boolean | null = null;
+let timer: number | null = null;
+let blocked = false;
+
+export function isMusicOff(): boolean {
+  if (off === null) {
+    try {
+      off = localStorage.getItem(OFF_STORAGE) === '1';
+    } catch {
+      off = false;
+    }
+  }
+  return off;
+}
+
+export function toggleMusic(): boolean {
+  off = !isMusicOff();
+  try {
+    localStorage.setItem(OFF_STORAGE, off ? '1' : '0');
+  } catch {
+    // 저장하지 못해도 이번 실행에서는 적용
+  }
+  start();
+  return off;
+}
+
+const silent = () => isMuted() || isMusicOff() || document.hidden;
+
+function tryPlay(p: Playing): void {
+  p.el.play().then(
+    () => {
+      blocked = false;
+    },
+    () => {
+      // 브라우저가 첫 입력 전 재생을 막음 → 첫 클릭·키 입력 때 다시
+      if (blocked) return;
+      blocked = true;
+      const retry = () => {
+        window.removeEventListener('pointerdown', retry);
+        window.removeEventListener('keydown', retry);
+        blocked = false;
+        start();
+      };
+      window.addEventListener('pointerdown', retry);
+      window.addEventListener('keydown', retry);
+    },
+  );
+}
+
+function tick(): void {
+  const want = silent() ? null : (preview ?? current);
+  const step = TICK_MS / Math.max(TICK_MS, musicConfig.fadeMs);
+  let busy = false;
+  for (const [id, p] of players) {
+    const target = id === want ? 1 : 0;
+    if (p.gain !== target) {
+      p.gain = target > p.gain ? Math.min(1, p.gain + step) : Math.max(0, p.gain - step);
+      busy = true;
+    }
+    p.el.volume = Math.min(1, musicConfig.volume * (musicConfig.tracks[id]?.volume ?? 1) * p.gain);
+    if (target === 1 && p.el.paused && !blocked) tryPlay(p);
+    if (target === 0 && p.gain === 0 && !p.el.paused) p.el.pause();
+  }
+  if (!busy && timer !== null) {
+    window.clearInterval(timer);
+    timer = null;
+  }
+}
+
+function start(): void {
+  if (timer === null) timer = window.setInterval(tick, TICK_MS);
+}
+
+function request(id: string | null, restart: boolean): void {
+  if (!id || !musicConfig.tracks[id]) return;
+  let p = players.get(id);
+  if (!p) {
+    const el = new Audio(`${MUSIC_DIR}/${id}.mp3`);
+    el.loop = true;
+    el.preload = 'auto';
+    el.volume = 0;
+    p = { el, gain: 0 };
+    players.set(id, p);
+    if (players.size === 1) document.addEventListener('visibilitychange', start);
+  } else if (restart && p.gain === 0) p.el.currentTime = 0;
+}
+
+/**
+ * 지금 나와야 할 곡을 알림 (매 프레임 불러도 됨: 같은 곡이면 아무것도 안 함). null이면 음악을 끔.
+ * 보스 곡은 나올 때마다 처음부터, 그 밖의 곡은 멈췄던 자리에서 이어짐
+ */
+export function setMusic(id: string | null): void {
+  if (id === current) {
+    if (id && timer === null && !silent() && players.get(id)?.el.paused && !blocked) start();
+    return;
+  }
+  current = id;
+  request(id, !!id && Object.values(musicConfig.bosses).includes(id));
+  start();
+}
+
+/** 디버그 패널: 곡을 골라 들어 봄 (null이면 원래 곡으로) */
+export function previewMusic(id: string | null): void {
+  preview = id;
+  request(id, true);
+  start();
+}
+
+/** 음소거가 바뀌었을 때 바로 반영 */
+export function refreshMusic(): void {
+  start();
+}

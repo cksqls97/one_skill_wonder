@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { musicConfig, setMusic } from '../music';
 import type { GameData } from '../../core/data/gameData';
 import type { KernelNodeDef, TreeNodeDef } from '../../core/expedition/data';
 import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
@@ -134,7 +135,9 @@ export class ReturnScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(V.hub.colors.background);
     this.input.mouse?.disableContextMenu();
     this.scale.on(Phaser.Scale.Events.RESIZE, fit);
+    setMusic(musicConfig.logout);
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      setMusic(musicConfig.logout);
       this.message = '';
       this.input.keyboard?.resetKeys();
       this.render();

@@ -3,6 +3,44 @@
   "master": 0.5,
   "model": "eleven_text_to_sound_v3",
   "format": "mp3_44100_128",
+  "music": {
+    "_comment": "배경 음악 (2026-12-16, Suno 제작, 가사 없음). 파일은 public/assets/music/<곡 id>.mp3. volume = 배경 음악 전체 음량(효과음 아래에 깔리게 작게), fadeMs = 곡이 바뀔 때 겹쳐 넘어가는 시간. logout = 로그아웃 화면, overclock = 오버클럭(배속) 중에는 이 곡만, scales = 축척 id → 소탕 구간 곡, bosses = 방화벽 보스 sprite → 보스 곡. tracks의 volume은 곡 사이 크기 차이 보정(측정한 통합 음량을 가장 작은 곡 -15.9 LUFS에 맞춤).",
+    "volume": 0.3,
+    "fadeMs": 1000,
+    "logout": "logout",
+    "overclock": "overclock",
+    "scales": { "alley": "back_alley", "street": "neon_street", "district": "district", "city": "city_core" },
+    "bosses": {
+      "swarm_operator": "swarm",
+      "heavy_crusher": "crusher",
+      "twin_shadow": "twin_shadows",
+      "railgun_sniper": "railgun",
+      "plasma_priest": "plasma_priest",
+      "titan_walker": "titan",
+      "glitch_queen": "glitch_queen",
+      "neon_shogun": "neon_shogun",
+      "root_aegis": "aegis",
+      "kernel_cerberus": "cerberus"
+    },
+    "tracks": {
+      "logout": { "name": "로그아웃 화면", "volume": 0.86 },
+      "back_alley": { "name": "골목", "volume": 0.91 },
+      "neon_street": { "name": "거리", "volume": 0.91 },
+      "district": { "name": "구역", "volume": 0.79 },
+      "city_core": { "name": "도시", "volume": 0.79 },
+      "overclock": { "name": "오버클럭", "volume": 0.88 },
+      "swarm": { "name": "스웜 오퍼레이터", "volume": 0.85 },
+      "crusher": { "name": "헤비 크러셔", "volume": 0.86 },
+      "twin_shadows": { "name": "그림자 쌍검", "volume": 1.00 },
+      "railgun": { "name": "레일건 스나이퍼", "volume": 0.93 },
+      "plasma_priest": { "name": "플라즈마 사제", "volume": 0.85 },
+      "titan": { "name": "타이탄 워커", "volume": 0.79 },
+      "glitch_queen": { "name": "글리치 퀸", "volume": 0.97 },
+      "neon_shogun": { "name": "네온 쇼군", "volume": 0.88 },
+      "aegis": { "name": "아이기스", "volume": 0.81 },
+      "cerberus": { "name": "케르베로스", "volume": 0.94 }
+    }
+  },
   "sounds": {
     "cast_skill_basic_attack": {
       "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. One quick katana slash arc: a sharp steel blade swish with a faint bright ring on the edge, fast and clean. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",
