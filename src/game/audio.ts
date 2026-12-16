@@ -43,7 +43,7 @@ export const SFX_EVENTS = [
   'gate_start',
   'boss_phase',
   'groggy',
-  'gate_clear',
+  'boss_kill',
   'gate_fail',
   'down',
 ] as const;

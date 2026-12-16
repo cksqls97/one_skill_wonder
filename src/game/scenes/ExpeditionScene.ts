@@ -891,7 +891,6 @@ export class ExpeditionScene extends Phaser.Scene {
         if (!ev.auto) this.pilotFails = 0;
         const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
-        if (!ev.auto) playSfx(this, 'gate_clear');
         if (!ev.auto) this.startBossDeath();
         if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 로그아웃 화면 커널 판 [K]에서 리부트 · 데이터 +${this.num(ev.ki)}`);
         else if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
@@ -1002,11 +1001,15 @@ export class ExpeditionScene extends Phaser.Scene {
   private startBossDeath(): void {
     const v = this.gateBossId !== null ? this.enemies.get(this.gateBossId) : undefined;
     this.gateBossId = null;
-    if (!v || this.fluxLite) return;
+    // 배속 중에만 건너뜀 (자동 조종만 켠 때는 보여 줌: 드문 큰 순간)
+    if (this.fluxOn) return;
+    playSfx(this, 'boss_kill');
+    if (!v) return;
     this.endBossDeath();
     const bk = V.expedition.killFeel.bossKill;
     const s = v.sprite;
-    const copy = (o: Phaser.GameObjects.Sprite) => o.setOrigin(s.originX, s.originY).setFlipX(s.flipX).setScale(s.scaleX, s.scaleY).setDepth(s.depth);
+    // 이펙트·새로 몰려오는 무리 위에 그려 묻히지 않게
+    const copy = (o: Phaser.GameObjects.Sprite) => o.setOrigin(s.originX, s.originY).setFlipX(s.flipX).setScale(s.scaleX, s.scaleY).setDepth(DEPTH.fx + 3);
     const sprite = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name));
     const flash = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name)).setTintMode(Phaser.TintModes.FILL).setTint(0xffffff).setAlpha(0);
     this.bossDeath = { sprite, flash, x: s.x, y: s.y, w: s.displayWidth, h: s.displayHeight, sx: s.scaleX, sy: s.scaleY, start: this.time.now, bursts: 0, final: false };
@@ -1025,7 +1028,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!d) return;
     const bk = V.expedition.killFeel.bossKill;
     const k = (this.time.now - d.start) / bk.ms;
-    if (k >= 1 || this.fluxLite) return this.endBossDeath();
+    if (k >= 1 || this.fluxOn) return this.endBossDeath();
     const mid = d.y - d.h / 2;
     // 몸 곳곳의 폭발 (큰 폭발 전까지 고르게)
     const due = Math.min(bk.bursts, Math.floor((k / bk.finalAt) * bk.bursts) + 1);
@@ -1319,7 +1322,10 @@ export class ExpeditionScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     // 궁극기 마무리 순간 정지: 그동안 시간을 느리게
     const slow = this.time.now < this.hitstopUntil && !this.fluxLite ? V.ultimate.hitstop.scale : 1;
-    const dt = Math.min(deltaMs / 1000, 0.05) * slow;
+    // 보스 사망 연출: 큰 폭발 전까지 시간이 느리게 흐름 (다음 무리에 묻히지 않게)
+    const bk = V.expedition.killFeel.bossKill;
+    const dying = !!this.bossDeath && !this.fluxOn && this.time.now - this.bossDeath.start < bk.ms * bk.finalAt;
+    const dt = Math.min(deltaMs / 1000, 0.05) * Math.min(slow, dying ? bk.slowScale : 1);
     const cfg = sandboxConfig;
     const { world, keys } = this;
     const justDown = (name: string) => Phaser.Input.Keyboard.JustDown(keys[name]!);
@@ -2481,7 +2487,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private updateCameraLerp(): void {
     // 카메라가 따라갈 지점: 보스를 조준하고 있으면 캐릭터 → 보스 사이 (보스 쪽), 아니면 캐릭터
     const p = this.world.player;
-    const f = this.camFocus?.alive ? this.camFocus : undefined;
+    // 보스 사망 연출 동안은 무너지는 보스 쪽을 봄
+    const f = this.bossDeath ?? (this.camFocus?.alive ? this.camFocus : undefined);
     let ox = 0;
     let oy = 0;
     if (f) {

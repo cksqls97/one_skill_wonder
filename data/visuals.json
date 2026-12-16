@@ -1892,8 +1892,8 @@
       "maxCorpses": 24,
       "multiKill": { "min": 4, "baseMs": 28, "perKillMs": 6, "maxMs": 70 },
       "eliteKill": { "hitstopMs": 120, "fxScale": 2.8, "kiTextSize": 13 },
-      "_bossKillComment": "보스 사망 연출 (2026-12-14, 그림만): 싸워서 잡은 방화벽 보스가 그 자리에 ms 동안 남아 떨며(jitterPx) 하얗게 달아오르고(flashAlpha까지) 몸 곳곳에서 폭발 bursts번(크기 burstScale), finalAt 지점에서 큰 폭발(finalScale)과 함께 납작하게 무너지며 사라짐. 시작할 때 순간 정지 hitstopMs, 큰 폭발 때 흔들림 shake·shakeMs",
-      "bossKill": { "ms": 1300, "hitstopMs": 180, "bursts": 7, "burstScale": [1.6, 2.6], "finalAt": 0.72, "finalScale": 4.5, "jitterPx": 2.5, "flashAlpha": 0.85, "shake": 0.006, "shakeMs": 220 }
+      "_bossKillComment": "보스 사망 연출 (2026-12-14, 2026-12-16 눈에 띄게: 이펙트 위에 그리고, 큰 폭발 전까지 시간이 slowScale배로 느리게 흐르며 카메라가 보스 쪽을 봄): 싸워서 잡은 방화벽 보스가 그 자리에 ms 동안 남아 떨며(jitterPx) 하얗게 달아오르고(flashAlpha까지) 몸 곳곳에서 폭발 bursts번(크기 burstScale), finalAt 지점에서 큰 폭발(finalScale)과 함께 납작하게 무너지며 사라짐. 시작할 때 순간 정지 hitstopMs, 큰 폭발 때 흔들림 shake·shakeMs",
+      "bossKill": { "ms": 1700, "hitstopMs": 180, "slowScale": 0.35, "bursts": 9, "burstScale": [2.4, 4], "finalAt": 0.72, "finalScale": 7, "jitterPx": 2.5, "flashAlpha": 0.85, "shake": 0.006, "shakeMs": 220 }
     },
     "ui": {
       "_comment": "출정 HUD·귀환 화면 색 (2026-12-07 UI 개편, src/game/scenes/expeditionHud.ts·ReturnScene.ts). panel 판 바탕(panelAlpha 진하기), border 테두리, text·dim 글자, ki 기, soul 검혼, gold ×2 도약·기록·방향 고르기, good 살 수 있음·켜짐·DPS 증가, bad 부족·실패, duel 결투형(a), sweep 소탕형(b), gate 관문(결투), locked 잠김. bannerSeconds 안내 배너 하나를 보여 주는 시간(초, 줄이 길면 짧아짐)",

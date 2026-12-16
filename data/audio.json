@@ -210,14 +210,7 @@
       "minGapMs": 500,
       "detune": 0
     },
-    "gate_clear": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Firewall breached: bright triumphant synthwave chord stab with digital glass shatter sparkle, short",
-      "duration": 1.8,
-      "influence": 0.7,
-      "volume": 0.7,
-      "minGapMs": 1000,
-      "detune": 0
-    },
+    "boss_kill": { "prompt": "Short instrumental victory music sting for a cyberpunk action game, no vocals, no voice. A deep soft sub bass impact, then a warm bright synthwave chord progression rising two steps and resolving on a triumphant major chord with gentle shimmering arpeggio sparkle and a smooth reverb tail. Heroic and satisfying, rounded and warm, not harsh, not shrill, no screech, no siren, comfortable on the ears", "duration": 4.5, "influence": 0.6, "volume": 0.8, "minGapMs": 1500, "detune": 0 },
     "gate_fail": {
       "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Access denied: two low descending synth buzz tones, dark, short",
       "duration": 1.2,
