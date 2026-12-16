@@ -848,14 +848,14 @@
       "id": "choice_hunt",
       "name": "사냥",
       "branch": "choice",
-      "desc": "결투 전리품 기준 시간 60% → 85%",
+      "desc": "결투 전리품 기준 시간 60% → 70%",
       "maxLevel": 1,
       "cost": {
         "base": 50,
         "growth": 1
       },
       "exclusive": "protocol_gate",
-      "trophyWithin": 0.25
+      "trophyWithin": 0.1
     }
   ],
   "protocols": {
