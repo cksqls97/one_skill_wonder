@@ -162,6 +162,8 @@ export interface DamageNumbersConfig {
   totalLabel: string;
   /** 합계가 화면 가장자리·HUD와 띄우는 최소 간격 (화면 단위 px) */
   totalScreenPad: number;
+  /** HUD 글자 위에 놓인 정예 이름표의 진하기 (HUD가 읽히게 흐리게) */
+  underHudAlpha: number;
   bonusColor: string;
   /** 피해 숫자 단위 기본값 (화면에서 키로 바꾸면 브라우저에 저장된 선택이 우선): full = 1,234,567 / short = 1.23M */
   format: DamageFormat;
@@ -170,12 +172,17 @@ export interface DamageNumbersConfig {
 /** 피해 숫자 단위: full = 쉼표 숫자 전체, short = K·M·B·T 단위 (유효숫자 3자리) */
 export type DamageFormat = 'full' | 'short';
 export const DAMAGE_FORMATS: readonly DamageFormat[] = ['full', 'short'];
-const SHORT_UNITS = ['', 'K', 'M', 'B', 'T'] as const;
+const SHORT_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'] as const;
 
 /** 피해·DPS 숫자를 고른 단위로 (게임의 모든 피해 표시가 이 함수 하나를 씀) */
 export function formatDamage(n: number, format: DamageFormat): string {
   const v = Math.round(n);
   if (format === 'full' || Math.abs(v) < 1000) return v.toLocaleString('en-US');
+  // 단위(Dc = 10^33)를 넘으면 과학 표기 (1.23e36)
+  if (Math.abs(v) >= 1000 ** SHORT_UNITS.length) {
+    const exp = Math.floor(Math.log10(Math.abs(v)));
+    return `${(v / 10 ** exp).toFixed(2)}e${exp}`;
+  }
   let unit = Math.min(SHORT_UNITS.length - 1, Math.floor(Math.log10(Math.abs(v)) / 3));
   let x = v / 1000 ** unit;
   // 반올림으로 1000이 되면 다음 단위로 (999.95K → 1.00M)
@@ -627,6 +634,7 @@ export function validateVisuals(
     !(dn.totalPopScale >= 1) ||
     !(dn.totalOffsetY >= 0) ||
     !(dn.totalScreenPad >= 0) ||
+    !(dn.underHudAlpha >= 0 && dn.underHudAlpha <= 1) ||
     !(Number.isInteger(dn.totalMinHits) && dn.totalMinHits >= 1) ||
     !isColor(dn.totalColor) ||
     !isColor(dn.ultimateTotalColor) ||

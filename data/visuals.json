@@ -2019,6 +2019,7 @@
     "ultimateTotalScale": 1.6,
     "format": "short",
     "totalScreenPad": 4,
+    "underHudAlpha": 0.2,
     "totalMaxWait": 2,
     "totalPushMs": 120,
     "chainBumpScale": 1.15,

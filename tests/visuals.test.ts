@@ -137,6 +137,14 @@ describe('피해 숫자 단위', () => {
     expect(formatDamage(2.5e9, 'short')).toBe('2.50B');
     expect(formatDamage(3.1e12, 'short')).toBe('3.10T');
   });
+  it('T 다음은 Qa·Qi·Sx·Sp·Oc·No·Dc, 그 위는 과학 표기 (2026-12-16: 깊은 다이브에서 486641417T처럼 길어졌음)', () => {
+    expect(formatDamage(4.86641417e20, 'short')).toBe('487Qi');
+    expect(formatDamage(1.5e15, 'short')).toBe('1.50Qa');
+    expect(formatDamage(2.34e34, 'short')).toBe('23.4Dc');
+    expect(formatDamage(9.99e35, 'short')).toBe('999Dc');
+    expect(formatDamage(1.234e36, 'short')).toBe('1.23e36');
+    expect(formatDamage(5e80, 'short')).toBe('5.00e80');
+  });
   it('반올림으로 1000이 되면 다음 단위', () => {
     expect(formatDamage(999_950, 'short')).toBe('1.00M');
     expect(formatDamage(999_499, 'short')).toBe('999K');

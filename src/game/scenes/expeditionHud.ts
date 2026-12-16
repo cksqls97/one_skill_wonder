@@ -486,11 +486,14 @@ export class ExpeditionHud {
     const record = s.maxDepth > best && best > 0;
     this.soulText(input, record);
     const perkH = this.drawPerk(input);
-    this.rectList.push(new Phaser.Geom.Rectangle(k.x, k.y, k.w, L.soul.y + 12 - k.y + perkH));
     // 기록은 카드 아래 코어 줄 뒤 (진화 칸 줄에 두면 변이 단계가 늘수록 겹쳤음, 2026-12-08)
     const t = ex.state.trophies ?? 0;
     const rec = [best > 0 ? `기록 ${Math.max(best, s.maxDepth)}` : '', t > 0 ? `전리품 ${t}` : ''].filter(Boolean).join(' · ');
     this.recordLabel.set(rec, record ? c.gold : c.dim).at(L.card.x + 12 + this.soulLine.width + 8, L.soul.y + 0.5);
+    // 카드와 그 아래 두 줄(코어·기록, 전리품/연속 처치)이 차지한 자리: 피해 숫자·정예 이름표가 이 위에 겹치지 않게 화면에 알려 줌
+    this.rectList.push(new Phaser.Geom.Rectangle(k.x, k.y, k.w, L.soul.y - k.y));
+    const lineW = Math.max(12 + this.soulLine.width + (rec ? 8 + this.recordLabel.width : 0), perkH > 0 ? this.perkLine.width + 2 : 0) + 4;
+    this.rectList.push(new Phaser.Geom.Rectangle(k.x, L.soul.y - 1, Math.max(k.w, lineW), 13 + perkH));
   }
 
   /**

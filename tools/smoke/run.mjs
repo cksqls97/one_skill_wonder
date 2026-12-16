@@ -471,7 +471,7 @@ const groups = {
         await press(k, 260);
         await sleep(260);
       }
-      await sleep(1500);
+      await until('__osw.scene.world.measuredDps() > 0', 8000, 200);
       const dealt = await ev('__osw.scene.world.measuredDps()');
       check(dealt > 0, `배치 ${mode}: 스킬 키로 피해가 들어감`, `측정 DPS ${dealt}, 체력 합 ${hp0}, ${n0}`);
       await invariants(`훈련장 배치 ${mode}`);
@@ -558,8 +558,7 @@ const groups = {
       check(inDive.same, '화면이 쓰는 규칙 = 다이브 규칙');
       // 도전 중에는 자동 조종·오버클럭을 쓸 수 없음
       await ev(`(() => { const sc = __osw.scene; sc.autoMove = true; sc.fluxOn = true; })()`);
-      await sleep(500);
-      check(await ev('!__osw.scene.fluxOn'), '도전 중에는 오버클럭이 꺼짐');
+      check(await until('!__osw.scene.fluxOn', 4000), '도전 중에는 오버클럭이 꺼짐');
       // 목표 깊이에 닿고 로그아웃하면 달성
       await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; __osw.scene.debugJump(${c.goal}); })()`);
       await sleep(600);

@@ -261,6 +261,8 @@ export interface FinalGateDef {
   hpScale: number;
   /** 제한 시간(gate.timeLimit)에 곱함 (없으면 1). 보스 코어는 난이도 = hpScale ÷ timeScale만큼 */
   timeScale?: number;
+  /** 체력 단계가 넘어갈 때마다 플레이어가 잃은 체력 × phaseHeal을 회복 (없으면 0). 싸움이 긴 최종 보스에서 실수 몇 번을 허용 */
+  phaseHeal?: number;
   /** 보스 공격 피해(gate.bossDamage)에 곱함 */
   damage: number;
   /** 잡아야(최고 깊이 > after) 업로드할 수 있음 */
@@ -541,6 +543,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     });
     if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
     if (fg.timeScale !== undefined && !(fg.timeScale >= 1)) errors.push(`gate.finals[${i}]: timeScale은 1 이상`);
+    if (fg.phaseHeal !== undefined && !(fg.phaseHeal >= 0 && fg.phaseHeal <= 1)) errors.push(`gate.finals[${i}]: phaseHeal은 0~1`);
   });
   file.gate.bosses.forEach((b, i) => {
     if (!enemyKinds.includes(b.sprite)) errors.push(`gate.bosses[${i}]: 알 수 없는 적 종류 ${b.sprite}`);

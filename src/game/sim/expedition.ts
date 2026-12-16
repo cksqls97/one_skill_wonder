@@ -473,6 +473,9 @@ export class Expedition {
         if (burst) world.forceAttack(boss, burst, true);
         // 재구성하면 앞 단계의 그로기는 끝남
         this.endGroggy(boss);
+        // 단계 회복 (최종 보스 데이터 phaseHeal): 잃은 체력의 일부를 돌려줌
+        const phaseHeal = this.gate.final ? (finalGate(this.file, this.gate.depth)?.phaseHeal ?? 0) : 0;
+        if (phaseHeal > 0) world.healMissing(phaseHeal);
         events.push({ type: 'gatePhase', depth: this.gate.depth, index: this.gate.phase, name: ph.name, lock: lock.seconds });
       }
       if (this.state.time >= this.gate.deadline) {

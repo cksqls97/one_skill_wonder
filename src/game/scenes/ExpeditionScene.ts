@@ -330,6 +330,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private keysText!: Phaser.GameObjects.Text;
   /** 귀환 확인 창을 띄운 중 (그동안 멈춤) */
   private confirmReturn = false;
+  /** 왼쪽 위 정보 글의 줄바꿈 폭: 보스 체력바가 있을 때 (없으면 화면 폭까지) */
+  private infoWrap = 0;
   /** 무결성 붕괴: 이 시각(ms)에 로그아웃 화면으로 (안내를 잠깐 보여 줌) */
   private breachAt: number | null = null;
   /** 이번 출정에서 '새 기록' 안내를 했음 */
@@ -1285,7 +1287,8 @@ export class ExpeditionScene extends Phaser.Scene {
     const bx = V.view.width / 2;
     // 왼쪽 위 정보 글은 보스 체력바 왼쪽 끝 전에서 줄바꿈
     const bb = V.bossBar;
-    this.info.setWordWrapWidth(bx - bb.width / 2 - BOSS_BAR_INSET.x - this.info.x - INFO_GAP, true);
+    this.infoWrap = bx - bb.width / 2 - BOSS_BAR_INSET.x - this.info.x - INFO_GAP;
+    this.info.setWordWrapWidth(this.infoWrap, true);
     this.bossFrame = this.add.image(bx, h.bossBarTop + manifest.ui_bar_frame!.frameHeight / 2, 'ui_bar_frame').setDepth(DEPTH.hud).setDisplaySize(bb.width + BOSS_BAR_INSET.x * 2, manifest.ui_bar_frame!.frameHeight).setAlpha(0);
     this.bossFill = this.add
       .image(bx - manifest.ui_bar_frame!.frameWidth / 2 + BOSS_BAR_INSET.x, h.bossBarTop + BOSS_BAR_INSET.y, 'ui_bar_fill')
@@ -2354,7 +2357,10 @@ export class ExpeditionScene extends Phaser.Scene {
       g.fillStyle(hex(V.crispUi.barFill), 0.85).fillRect(e.x - inner / 2 - 1, by - 1, inner + 2, bh + 2);
       g.fillStyle(e.elite ? hex(V.expedition.elite.barColor) : 0xff3b4e, 1).fillRect(e.x - inner / 2, by, inner * Math.max(0, e.hp / e.maxHp), bh);
       g.lineStyle(1, 0x000000, 0.8).strokeRect(e.x - inner / 2 - 1.5, by - 1.5, inner + 3, bh + 3);
-      v.label?.setPosition(e.x, by - 1.5 - V.expedition.elite.labelGap);
+      if (v.label) {
+        const ly = by - 1.5 - V.expedition.elite.labelGap;
+        v.label.setPosition(e.x, ly).setAlpha(this.overHud(e.x, ly - v.label.height / 2) ? V.damageNumbers.underHudAlpha : 1);
+      }
     }
     const showBoss = !!boss;
     this.bossFrame.setVisible(showBoss);
@@ -2995,6 +3001,8 @@ export class ExpeditionScene extends Phaser.Scene {
       // 합계는 시전 1회 기준 (잔상·잔영 재시전도 원래 시전으로, 궁극기는 한 번의 모든 피해)
       this.addToTotal(d.meta?.rootCastId ?? d.meta?.castId, d.meta?.skillId, d.enemyId, d.amount, d.x, d.y, !!d.bonus, d.source === 'ultimate');
       if (this.activeDamageTexts >= MAX_DAMAGE_TEXTS) continue;
+      // HUD 글자 위에 뜰 개별 숫자는 그리지 않음 (합계는 HUD 밖으로 밀어내 그림)
+      if (this.overHud(d.x, d.y) && !(d.emphasis && d.emphasis > 1)) continue;
       // 눈 피로: 개별 숫자는 초당 damageNumbersPerSecond개까지 (합계 숫자는 위에서 모두 모음)
       const rate = V.eyeComfort.damageNumbersPerSecond;
       this.numberTokens = Math.min(rate, this.numberTokens + ((this.time.now - this.numberTokensAt) / 1000) * rate);
@@ -3132,6 +3140,24 @@ export class ExpeditionScene extends Phaser.Scene {
     return text;
   }
 
+  /** HUD가 차지한 자리 (화면 단위 V.view): 보스 체력바, 정보 글, 출정 HUD, 스킬 슬롯 */
+  private hudRects(): Phaser.Geom.Rectangle[] {
+    const huds: Phaser.Geom.Rectangle[] = [];
+    if (this.bossFrame.visible) huds.push(Phaser.Geom.Rectangle.Union(Phaser.Geom.Rectangle.Union(this.bossFrame.getBounds(), this.bossName.getBounds()), this.bossLines.getBounds()));
+    if (this.info.visible) huds.push(this.info.getBounds());
+    if (this.hud) huds.push(...this.hud.rects());
+    for (const s of this.slots) if (s.frame.visible || s.icon?.visible) huds.push(s.frame.getBounds());
+    return huds;
+  }
+
+  /** 월드 좌표의 한 점이 HUD 글자 위에 놓이는지 (개별 피해 숫자·정예 이름표는 피해 숫자 카메라라 HUD 위에 그려짐 → 그 자리에서는 숨기거나 흐리게) */
+  private overHud(x: number, y: number): boolean {
+    const view = this.textCam.worldView;
+    const sx = (x - view.x) * this.cameraScale;
+    const sy = (y - view.y) * this.cameraScale;
+    return this.hudRects().some((r) => r.contains(sx, sy));
+  }
+
   /**
    * 합계 자리 보정: 글(아래 가운데 기준, 튀는 배율 pop, 떠오르는 높이 rise까지)이 화면 안에 있고 HUD와 겹치지 않게.
    * HUD는 화면 단위(V.view)라 피해 숫자 카메라의 보이는 영역 왼쪽 위를 더해 월드 좌표로 바꿈 (두 카메라 배율이 같음)
@@ -3145,11 +3171,7 @@ export class ExpeditionScene extends Phaser.Scene {
     let x = Math.min(Math.max(at.x, view.x + pad + w / 2), view.right - pad - w / 2);
     let y = Math.min(Math.max(at.y, view.y + pad + h + rise), view.bottom - pad);
     // HUD 영역 (화면 위쪽 것은 그 아래로, 아래쪽 것은 그 위로 밀어냄)
-    const huds: Phaser.Geom.Rectangle[] = [];
-    if (this.bossFrame.visible) huds.push(Phaser.Geom.Rectangle.Union(Phaser.Geom.Rectangle.Union(this.bossFrame.getBounds(), this.bossName.getBounds()), this.bossLines.getBounds()));
-    if (this.info.visible) huds.push(this.info.getBounds());
-    if (this.hud) huds.push(...this.hud.rects());
-    for (const s of this.slots) if (s.frame.visible || s.icon?.visible) huds.push(s.frame.getBounds());
+    const huds = this.hudRects();
     // HUD 좌표 → 월드 좌표: 축척 단계에서 월드 카메라가 물러나면(cameraScale < 1) HUD 1px = 월드 1/cameraScale px
     const k = 1 / this.cameraScale;
     for (const r of huds) {
@@ -3357,8 +3379,8 @@ export class ExpeditionScene extends Phaser.Scene {
         `융합 체험 · ${this.skillName(main)} × ${this.skillName(partner)} — ${lab.on ? `${h.name} (${side})` : '융합 꺼짐 (비교용)'}`,
         h.desc,
         `펌웨어 v${lab.version} · 혼종 몫 ${Math.round(fusionShare(file, lab.version) * 100)}% (실측 ${real}%) · 맞히는 적 ${h.targets + file.fusion.targetsPerVersion * (lab.version - 1)}`,
-        `[${cfg.controls.fusionNext}] 상대 (${lab.index + 1}/${lab.partners.length})  [${cfg.controls.fusionVersion}] 버전  [${cfg.controls.fusionToggle}] 융합 ${lab.on ? '켜짐' : '꺼짐'}  ${world.mode.name} [${modeKeys}] = ${form}`,
-        `실시간 DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}  ${cfg.dpsWindow}초 평균 ${this.num(measured)}${versus}  ${exit}`,
+        `[${cfg.controls.fusionNext}] 상대 (${lab.index + 1}/${lab.partners.length})  [${cfg.controls.fusionVersion}] 버전  [${cfg.controls.fusionToggle}] 융합 ${lab.on ? '켜짐' : '꺼짐'}  ·  ${world.mode.name} [${modeKeys}] = ${form}`,
+        `실시간 DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}  ${cfg.dpsWindow}초 평균 ${this.num(measured)}${versus}  ·  ${exit}`,
       ]);
     } else
       this.info.setText([
@@ -3369,6 +3391,8 @@ export class ExpeditionScene extends Phaser.Scene {
         `${compare}  [${cfg.controls.resetMeter} 초기화]  숫자 ${this.numberFormat === 'full' ? '전체' : 'K·M·B'} [${cfg.controls.toggleNumberFormat}]`,
       ]);
 
+    // 정보 글 줄바꿈: 보스 체력바가 없으면 화면 폭까지 (훈련장·융합 체험 안내가 좁게 꺾이지 않게)
+    if (!ex) this.info.setWordWrapWidth(this.bossFrame.visible ? this.infoWrap : V.view.width - this.info.x * 2, true);
     // 슬롯: 준비 / 시전 중 / 쿨타임 (어두운 덮개가 남은 비율만큼)
     const g = this.hudG;
     g.clear();

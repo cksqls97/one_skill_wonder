@@ -390,6 +390,36 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(boss.damageTaken).toBe(1);
     expect(boss.stunnedUntil!).toBeLessThanOrEqual(world.time);
   });
+  it('단계 회복 (2026-12-16 케르베로스): phaseHeal이 있는 최종 보스는 체력 단계가 넘어갈 때마다 잃은 체력의 그 비율을 회복, 없는 보스는 그대로', () => {
+    const run = (depth: number, legacy?: { essences: string[]; accountMult: number }) => {
+      const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+      const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, legacy ? 999 : depth, () => 0.5, legacy);
+      ex.start(world);
+      ex.jumpTo(world, depth);
+      world.threats = false;
+      const hit = (ratio: number) => {
+        const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+        boss.invulnUntil = 0;
+        world.dealDamage(boss, boss.maxHp * ratio, 'test');
+        const evs = ex.update(world, DT);
+        world.update(DT, { moveX: 0, moveY: 0 });
+        return evs;
+      };
+      for (let i = 0; i < 50 && !ex.gate?.final; i++) hit(1);
+      expect(ex.gate?.final).toBe(true);
+      world.player.hp = world.player.maxHp * 0.2;
+      const evs = hit(0.3);
+      expect(evs.some((e) => e.type === 'gatePhase')).toBe(true);
+      return world.player.hp / world.player.maxHp;
+    };
+    const cerberus = f.gate.finals!.find((x) => x.unlock)!;
+    const aegis = f.gate.finals!.find((x) => x.upload)!;
+    expect(cerberus.phaseHeal).toBeGreaterThan(0);
+    expect(run(cerberus.after, { essences: f.mainSkills.slice(0, cerberus.requireGraduated!), accountMult: 1 })).toBeCloseTo(0.2 + 0.8 * cerberus.phaseHeal!);
+    expect(aegis.phaseHeal ?? 0).toBe(0);
+    expect(run(aegis.after)).toBeCloseTo(0.2);
+  });
+
   it('보스 처치 회복: 방화벽 보스를 잡으면 잃은 체력 × gate.clearHeal을 회복 (가득이면 그대로)', () => {
     const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
     const ratio = f.gate.clearHeal ?? 0;
