@@ -31,7 +31,7 @@ const L = {
   shop: { w: 180, cardH: 37, gap: 3, headerH: 20, footerH: 12, right: 634, bottom: 355 },
   banner: { y: 94, w: 310, h: 38, popMs: 140, fadeMs: 320 },
   perk: { y: 74, barW: 150, barH: 2 },
-  ret: { w: 300, h: 126 },
+  ret: { w: 300, h: 142 },
   /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
   flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
   radius: 3,
@@ -74,6 +74,8 @@ export interface HudKeys {
   autoBuy: string;
   retry: string;
   exit: string;
+  /** 옵션 창 열기 (로그아웃 확인 창에서) */
+  options: string;
   dodge: string;
 }
 
@@ -876,6 +878,6 @@ export class ExpeditionHud {
       [`[${input.keys.retry}] 로그아웃        [${input.keys.exit}] 계속 싸우기`, c.gold],
     ];
     rows.forEach(([t, col], i) => this.modalLines[i]!.set(t, col).at(cx, y + 44 + i * 16 + (i === 3 ? 6 : 0)));
-    this.modalLines[4]!.hide();
+    this.modalLines[4]!.set(`[${input.keys.options}] 옵션 (숫자 표기 · 소리 · 화면)`, c.dim).at(cx, y + 44 + 4 * 16 + 6);
   }
 }

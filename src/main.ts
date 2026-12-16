@@ -6,6 +6,8 @@ import { expeditionFile, laddersFile } from './core/expedition/raw';
 import { mountDebugPanel, TOGGLE_PANEL_EVENT } from './debug/panel';
 import { MetaStore } from './game/metaStore';
 import { currentMusic, musicConfig } from './game/music';
+import { bindDebugPanel, closeMenu, menuOpen } from './game/menu';
+import { fmt, getNotation } from './game/settings';
 import { ExpeditionScene } from './game/scenes/ExpeditionScene';
 import { ReturnScene } from './game/scenes/ReturnScene';
 import { manifest, validateVisuals, visualsConfig } from './game/scenes/visuals';
@@ -52,7 +54,7 @@ try {
   const returnScene = new ReturnScene(data, meta);
   mountDebugPanel(panelRoot, data, meta, scene);
 
-  // 디버그 패널: 오른쪽 끝 탭(또는 P 키)으로 확장창처럼 열고 닫음. 닫으면 게임만 가운데에 (일반 유저가 보는 화면)
+  // 디버그 패널: 오른쪽 끝 탭이나 옵션 창으로 확장창처럼 열고 닫음. 닫으면 게임만 가운데에 (일반 유저가 보는 화면)
   // 고른 적이 없으면 배포판(시범 서비스)은 접힌 채로, 개발 서버는 열린 채로 시작
   const savedPanel = localStorage.getItem(PANEL_HIDDEN_STORAGE);
   let panelHidden = savedPanel === null ? import.meta.env.PROD : savedPanel === '1';
@@ -65,7 +67,7 @@ try {
     panelRoot.hidden = panelHidden;
     layout.classList.toggle('panel-closed', panelHidden);
     toggle.textContent = panelHidden ? '◀ 디버그' : '디버그 ▶';
-    toggle.title = `디버그 패널 ${panelHidden ? '열기' : '닫기'} (${sandboxConfig.controls.togglePanel})`;
+    toggle.title = `디버그 패널 ${panelHidden ? '열기' : '닫기'}`;
   };
   showPanel();
   const size = canvasSize(panelHidden);
@@ -81,7 +83,7 @@ try {
     scene: [scene, returnScene],
   });
   // 화면 점검 도구(tools/smoke, 개발 서버에서만): 헤드리스 브라우저가 화면 값과 전투 값을 대조할 수 있게 내부 상태를 내놓음
-  if (import.meta.env.DEV) (window as unknown as { __osw: unknown }).__osw = { game, meta, scene, returnScene, currentMusic, musicConfig };
+  if (import.meta.env.DEV) (window as unknown as { __osw: unknown }).__osw = { game, meta, scene, returnScene, currentMusic, musicConfig, menuOpen, closeMenu, fmt, getNotation };
   // 저장 시간(타임 플럭스): 매 프레임 지금 시각을 알려 줌 (꺼 두거나 탭을 떠나 프레임이 멈춘 시간이 쌓임)
   game.events.on(Phaser.Core.Events.STEP, () => meta.tickFlux(Date.now()));
   const fit = (): void => {
@@ -106,11 +108,8 @@ try {
     togglePanel();
     toggle.blur();
   });
-  window.addEventListener('keydown', (ev) => {
-    if (ev.repeat || ev.key.toUpperCase() !== sandboxConfig.controls.togglePanel.toUpperCase()) return;
-    if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLTextAreaElement) return;
-    togglePanel();
-  });
+  // 옵션 창의 '디버그 패널' 줄 (단축키는 2026-12-16에 없앰)
+  bindDebugPanel(togglePanel, () => !panelHidden);
 } catch (e) {
   panelRoot.innerHTML = `<pre class="error">${String(e instanceof Error ? e.message : e)}</pre>`;
   throw e;

@@ -127,27 +127,39 @@ describe('실제 플레이 연출', () => {
 });
 
 describe('피해 숫자 단위', () => {
-  it('full은 쉼표 숫자 전체, short는 K·M·B·T 유효숫자 3자리', () => {
-    expect(formatDamage(4148172.4, 'full')).toBe('4,148,172');
-    expect(formatDamage(999, 'short')).toBe('999');
-    expect(formatDamage(1234, 'short')).toBe('1.23K');
-    expect(formatDamage(12345, 'short')).toBe('12.3K');
-    expect(formatDamage(123456, 'short')).toBe('123K');
-    expect(formatDamage(4148172, 'short')).toBe('4.15M');
-    expect(formatDamage(2.5e9, 'short')).toBe('2.50B');
-    expect(formatDamage(3.1e12, 'short')).toBe('3.10T');
+  it('standard는 K·M·B·T 유효숫자 3자리', () => {
+    expect(formatDamage(999, 'standard')).toBe('999');
+    expect(formatDamage(1234, 'standard')).toBe('1.23K');
+    expect(formatDamage(12345, 'standard')).toBe('12.3K');
+    expect(formatDamage(123456, 'standard')).toBe('123K');
+    expect(formatDamage(4148172, 'standard')).toBe('4.15M');
+    expect(formatDamage(2.5e9, 'standard')).toBe('2.50B');
+    expect(formatDamage(3.1e12, 'standard')).toBe('3.10T');
   });
   it('T 다음은 Qa·Qi·Sx·Sp·Oc·No·Dc, 그 위는 과학 표기 (2026-12-16: 깊은 다이브에서 486641417T처럼 길어졌음)', () => {
-    expect(formatDamage(4.86641417e20, 'short')).toBe('487Qi');
-    expect(formatDamage(1.5e15, 'short')).toBe('1.50Qa');
-    expect(formatDamage(2.34e34, 'short')).toBe('23.4Dc');
-    expect(formatDamage(9.99e35, 'short')).toBe('999Dc');
-    expect(formatDamage(1.234e36, 'short')).toBe('1.23e36');
-    expect(formatDamage(5e80, 'short')).toBe('5.00e80');
+    expect(formatDamage(4.86641417e20, 'standard')).toBe('487Qi');
+    expect(formatDamage(1.5e15, 'standard')).toBe('1.50Qa');
+    expect(formatDamage(2.34e34, 'standard')).toBe('23.4Dc');
+    expect(formatDamage(9.99e35, 'standard')).toBe('999Dc');
+    expect(formatDamage(1.234e36, 'standard')).toBe('1.23e36');
+    expect(formatDamage(5e80, 'standard')).toBe('5.00e80');
+  });
+  it('scientific·engineering (2026-12-16 옵션): 100만 아래는 쉼표 숫자, 그 위는 지수 (engineering은 지수가 3의 배수)', () => {
+    expect(formatDamage(999, 'scientific')).toBe('999');
+    expect(formatDamage(123456, 'scientific')).toBe('123,456');
+    expect(formatDamage(123456, 'engineering')).toBe('123,456');
+    expect(formatDamage(4148172, 'scientific')).toBe('4.15e6');
+    expect(formatDamage(4148172, 'engineering')).toBe('4.15e6');
+    expect(formatDamage(4.86641417e20, 'scientific')).toBe('4.87e20');
+    expect(formatDamage(4.86641417e20, 'engineering')).toBe('487e18');
+    expect(formatDamage(2.5e10, 'engineering')).toBe('25.0e9');
+    // 반올림으로 자릿수가 넘어가면 지수를 올림
+    expect(formatDamage(9.999e6, 'scientific')).toBe('1.00e7');
+    expect(formatDamage(999.96e9, 'engineering')).toBe('1.00e12');
   });
   it('반올림으로 1000이 되면 다음 단위', () => {
-    expect(formatDamage(999_950, 'short')).toBe('1.00M');
-    expect(formatDamage(999_499, 'short')).toBe('999K');
+    expect(formatDamage(999_950, 'standard')).toBe('1.00M');
+    expect(formatDamage(999_499, 'standard')).toBe('999K');
   });
 });
 

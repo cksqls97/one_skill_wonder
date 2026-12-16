@@ -170,14 +170,34 @@ export interface DamageNumbersConfig {
 }
 
 /** 피해 숫자 단위: full = 쉼표 숫자 전체, short = K·M·B·T 단위 (유효숫자 3자리) */
-export type DamageFormat = 'full' | 'short';
-export const DAMAGE_FORMATS: readonly DamageFormat[] = ['full', 'short'];
+/** 숫자 표기 (2026-12-16, 옵션 창에서 고름): standard K·M·B·T·Qa…, scientific 1.23e9, engineering 지수가 3의 배수(1.23e9, 12.3e9, 123e9) */
+export type DamageFormat = 'standard' | 'scientific' | 'engineering';
+export const DAMAGE_FORMATS: readonly DamageFormat[] = ['standard', 'scientific', 'engineering'];
+/** 과학·공학 표기는 이 값부터 (그 아래는 쉼표 숫자 그대로) */
+const EXPONENT_FROM = 1e6;
 const SHORT_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'] as const;
 
 /** 피해·DPS 숫자를 고른 단위로 (게임의 모든 피해 표시가 이 함수 하나를 씀) */
 export function formatDamage(n: number, format: DamageFormat): string {
   const v = Math.round(n);
-  if (format === 'full' || Math.abs(v) < 1000) return v.toLocaleString('en-US');
+  if (Math.abs(v) < 1000) return v.toLocaleString('en-US');
+  if (format !== 'standard') {
+    if (Math.abs(v) < EXPONENT_FROM) return v.toLocaleString('en-US');
+    let exp = Math.floor(Math.log10(Math.abs(v)));
+    if (format === 'scientific') {
+      // 반올림으로 10.00이 되면 지수를 올림 (9.999e6 → 1.00e7)
+      if (Math.abs(Number((v / 10 ** exp).toFixed(2))) >= 10) exp += 1;
+      return `${(v / 10 ** exp).toFixed(2)}e${exp}`;
+    }
+    exp -= exp % 3;
+    const sig = (y: number) => (Math.abs(y) < 10 ? 2 : Math.abs(y) < 100 ? 1 : 0);
+    let m = v / 10 ** exp;
+    if (Math.abs(Number(m.toFixed(sig(m)))) >= 1000) {
+      exp += 3;
+      m = v / 10 ** exp;
+    }
+    return `${m.toFixed(sig(m))}e${exp}`;
+  }
   // 단위(Dc = 10^33)를 넘으면 과학 표기 (1.23e36)
   if (Math.abs(v) >= 1000 ** SHORT_UNITS.length) {
     const exp = Math.floor(Math.log10(Math.abs(v)));

@@ -37,7 +37,9 @@ import { applyFastForward, planFastForward, type FastForwardPlan } from '../../c
 import type { MetaStore } from '../metaStore';
 import { sandboxConfig } from '../sim/config';
 import type { ExpeditionScene } from './ExpeditionScene';
-import { formatDamage, skillIcon, visualsConfig as V } from './visuals';
+import { skillIcon, visualsConfig as V } from './visuals';
+import { menuOpen, openMenu } from '../menu';
+import { fmt, onSettingsChange } from '../settings';
 
 /**
  * 귀환 화면 (v2, 정비소 대신). 게임은 여기서 시작합니다. 2026-12-07 UI 개편(플레이 피드백 "UI가 매우 쓰레기").
@@ -145,8 +147,12 @@ export class ReturnScene extends Phaser.Scene {
     this.meta.subscribe(() => {
       if (this.scene.isActive()) this.render();
     });
+    // 옵션(숫자 표기 등)이 바뀌면 다시 그림
+    onSettingsChange(() => {
+      if (this.scene.isActive()) this.render();
+    });
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (!this.scene.isActive()) return;
+      if (!this.scene.isActive() || menuOpen()) return;
       if (e.key.toUpperCase() === BOARD_KEY || (this.board.open && e.key === 'Escape')) {
         this.toggleBoard(!this.board.open && e.key !== 'Escape');
         return;
@@ -171,6 +177,8 @@ export class ReturnScene extends Phaser.Scene {
         if (e.key === 'Enter') this.runForward();
         return;
       }
+      // 열린 창이 없을 때 Esc = 옵션 창
+      if (e.key === 'Escape') return openMenu({ title: '옵션' });
       if (e.key === 'Enter') this.go('expedition');
       else if (e.key === 't' || e.key === 'T') this.go('training');
       else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
@@ -198,7 +206,7 @@ export class ReturnScene extends Phaser.Scene {
     const meta = this.meta;
     meta.spendFlux(plan.spend, true);
     this.forward = null;
-    this.message = `일괄 처리 · 다이브 ${plan.dives}번 · 코어 +${formatDamage(plan.soul, 'short')}`;
+    this.message = `일괄 처리 · 다이브 ${plan.dives}번 · 코어 +${fmt(plan.soul)}`;
     meta.set(applyFastForward(meta.state, plan));
   }
 
@@ -304,7 +312,7 @@ export class ReturnScene extends Phaser.Scene {
     const skillId = s.current;
     const skillName = this.gameData.skills.get(skillId)?.name ?? skillId;
     const p = skillProgress(s, skillId);
-    const num = (n: number) => formatDamage(n, 'short');
+    const num = fmt;
     const W = V.view.width;
 
     // 위쪽 바: 제목, 검혼과 누적 보너스
@@ -322,7 +330,7 @@ export class ReturnScene extends Phaser.Scene {
     this.renderNext(num);
 
     // 아래: 한 줄 안내
-    this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.', c.dim, V.hub.fontSize - 1);
+    this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.  ·  [Esc] 옵션', c.dim, V.hub.fontSize - 1);
     // 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 다이브의 기록 구간에서 배속으로 씀
     const bank = this.meta.flux.bank;
     const ctl = sandboxConfig.controls;
@@ -574,7 +582,7 @@ export class ReturnScene extends Phaser.Scene {
     const lines = [`${node.name}${node.maxLevel > 1 ? ` (${lv}/${node.maxLevel})` : ''}`, node.desc];
     if (node.exclusive && file2.protocols[node.exclusive]) lines.push(file2.protocols[node.exclusive]!.desc);
     if (node.integrity) lines.push(`다이브마다 무결성 ${file2.integrity.max} → ${file2.integrity.max + node.integrity} · 잃은 무결성 하나마다 로그아웃 코어 -${Math.round(file2.integrity.soulLoss * 100)}%`);
-    if (node.startKi) lines.push(`레벨마다 다이브 시작 데이터: ${node.startKi.map((k) => formatDamage(k, 'short')).join(' → ')}`);
+    if (node.startKi) lines.push(`레벨마다 다이브 시작 데이터: ${node.startKi.map((k) => fmt(k)).join(' → ')}`);
     this.detail.setText(lines).setColor(c.text);
   }
 

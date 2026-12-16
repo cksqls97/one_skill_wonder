@@ -1,7 +1,9 @@
 import { logPlay, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
-import { castSfx, playSfx, preloadAudio, toggleMute } from '../audio';
-import { diveTrack, musicConfig, refreshMusic, setMusic } from '../music';
+import { castSfx, playSfx, preloadAudio } from '../audio';
+import { menuOpen, openMenu, type MenuRow } from '../menu';
+import { fmt, getFxOpacity } from '../settings';
+import { diveTrack, musicConfig, setMusic } from '../music';
 import { evolutionSheet } from '../evolutionTint';
 import { contentBox, fitPlacement, shapeBox, type ContentBox, type ThreatShape } from './fxFit';
 import * as Phaser from 'phaser';
@@ -24,7 +26,7 @@ import { SkillController, type AimAssistTarget } from '../sim/controller';
 import { combatMovementInput, dodgeThreatInput } from '../sim/movement';
 import { World, type AttackImpact, type EnemyFxEvent, type SimEnemy, type Visual } from '../sim/world';
 import { ExpeditionHud, type FluxClick } from './expeditionHud';
-import { DAMAGE_FORMATS, densityOf, directionOf, formatDamage, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type DamageFormat, type FxDef } from './visuals';
+import { densityOf, directionOf, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type FxDef } from './visuals';
 
 /**
  * 출정·훈련장 화면 (v2). 전투 판정은 sim/의 World와 Expedition이 하고, 이 씬은 입력을 넘기고 상태를 그리기만 합니다.
@@ -93,9 +95,6 @@ const sandboxConfig_ultimateCooldown = (data: GameData) => data.raw.ultimates.co
 /** HUD에 보이는 키 이름 (Phaser 키 코드 → 화면 표시) */
 const KEY_LABELS: Record<string, string> = { ONE: '1', TWO: '2', THREE: '3', FOUR: '4', SPACE: 'Space', ENTER: 'Enter', ESC: 'Esc', SHIFT: 'Shift', F: 'F' };
 const hex = (color: string) => parseInt(color.slice(1), 16);
-/** 피해 숫자 단위 선택을 브라우저에 저장하는 키 */
-const NUMBER_FORMAT_STORAGE = 'projectone.damageFormat';
-const FX_OPACITY_STORAGE = 'projectone.fxOpacity';
 
 /** 시드 고정 난수 (바닥 무늬가 매번 같게) */
 function seeded(seed: number) {
@@ -252,29 +251,9 @@ export class ExpeditionScene extends Phaser.Scene {
   private enemies = new Map<number, EnemyView>();
   /** 도형 이펙트, 그림자, 체력바 채움 */
   private shadowG!: Phaser.GameObjects.Graphics;
-  /** 피해 숫자 단위 (저장된 선택, 없으면 data/visuals.json damageNumbers.format) */
-  private numberFormat: DamageFormat = (() => {
-    try {
-      const saved = localStorage.getItem(NUMBER_FORMAT_STORAGE);
-      if (DAMAGE_FORMATS.includes(saved as DamageFormat)) return saved as DamageFormat;
-    } catch {
-      // 저장소를 못 쓰면 기본값
-    }
-    return V.damageNumbers.format;
-  })();
-  /** 이펙트 투명도 옵션 (저장된 선택, 없으면 data/visuals.json fxOpacity.levels의 첫 값) */
-  private fxOpacity: number = (() => {
-    try {
-      const saved = Number(localStorage.getItem(FX_OPACITY_STORAGE));
-      if (V.fxOpacity.levels.includes(saved)) return saved;
-    } catch {
-      // 저장소를 못 쓰면 기본값
-    }
-    return V.fxOpacity.levels[0]!;
-  })();
-  /** 피해·DPS 숫자를 지금 단위로 */
+  /** 피해·DPS 숫자를 옵션의 숫자 표기로 (src/game/settings.ts) */
   private num(n: number): string {
-    return formatDamage(n, this.numberFormat);
+    return fmt(n);
   }
   /** 피해 숫자 전용 카메라와, 지금 만드는 글이 피해 숫자인지 (그 카메라에만 보이게) */
   private textCam!: Phaser.Cameras.Scene2D.Camera;
@@ -403,6 +382,30 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 디버그 패널: 지금 화면의 최종 수치 (출정이면 출정 평가, 훈련장이면 훈련장 세팅) */
   currentEvaluation(): Evaluation | null {
     return this.controller.evaluation;
+  }
+
+  /** 훈련장 Esc 메뉴의 토글 줄 (예전 단축키 T·V·M·H·G) */
+  private trainingRows(): MenuRow[] {
+    const onOff = (label: string, get: () => boolean, set: (v: boolean) => void, hint?: string): MenuRow => ({
+      label,
+      ...(hint ? { hint } : {}),
+      values: [
+        { label: '켜짐', active: get, pick: () => set(true) },
+        { label: '꺼짐', active: () => !get(), pick: () => set(false) },
+      ],
+    });
+    const world = this.world;
+    return [
+      onOff('자동 시전', () => this.autoRotation, (v) => (this.autoRotation = v)),
+      onOff('자동 이동', () => this.autoMove, (v) => (this.autoMove = v)),
+      onOff('적 이동', () => world.enemyMovement, (v) => (world.enemyMovement = v)),
+      onOff('적 공격', () => world.threats, (v) => {
+        if (world.threats === v) return;
+        world.threats = v;
+        world.resetPlayerHealth();
+      }, '켜면 체력 가득'),
+      { label: 'DPS 측정', values: [{ label: '초기화', active: () => false, pick: () => world.resetMeter() }] },
+    ];
   }
 
   /** 디버그 패널: 출정 상태(기·라인 개수·방향)를 직접 바꾼 뒤 평가·카메라를 다시 맞춤 */
@@ -539,7 +542,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.createHud();
 
     const ctl = cfg.controls;
-    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed, ctl.program]);
+    const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoMove, ctl.options, ctl.exitToHub, ctl.retryRun, ctl.dodge, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed, ctl.program]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
     this.keys = this.input.keyboard!.addKeys([...keyNames].join(','), true) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
@@ -1348,9 +1351,19 @@ export class ExpeditionScene extends Phaser.Scene {
       this.cameraScale = this.cameraScale > this.cameraScaleTarget ? Math.max(this.cameraScaleTarget, this.cameraScale - step) : Math.min(this.cameraScaleTarget, this.cameraScale + step);
       this.applyZoom();
     }
-    // 훈련장: Esc로 귀환 화면
-    if (!ex && this.meta && justDown(cfg.controls.exitToHub)) {
-      this.exitToReturn();
+    // 메뉴·옵션 창이 열려 있으면 멈춤 (그동안 눌린 키는 버림: 닫은 뒤 한꺼번에 처리되지 않게)
+    if (menuOpen()) {
+      for (const k of Object.values(keys)) Phaser.Input.Keyboard.JustDown(k);
+      this.updateHud();
+      return;
+    }
+    // 훈련장: Esc 메뉴 (계속하기, 로그아웃 화면으로, 훈련장 토글과 옵션)
+    if (!ex && justDown(cfg.controls.exitToHub)) {
+      openMenu({
+        title: this.fusionLab ? '융합 체험' : '훈련장',
+        actions: [{ label: '계속하기', key: 'Escape', run: () => {} }, ...(this.meta ? [{ label: '로그아웃 화면으로', key: 'Enter', run: () => this.exitToReturn() }] : [])],
+        extra: { title: '훈련장', rows: this.trainingRows() },
+      });
       return;
     }
     // 무결성 붕괴: 안내를 잠깐 보여 준 뒤 로그아웃
@@ -1367,6 +1380,7 @@ export class ExpeditionScene extends Phaser.Scene {
       if (this.confirmReturn) {
         if (justDown(cfg.controls.retryRun)) return this.exitToReturn();
         if (justDown(cfg.controls.exitToHub)) this.confirmReturn = false;
+        else if (justDown(cfg.controls.options)) openMenu({ title: '옵션' });
       } else {
         if (justDown(cfg.controls.exitToHub)) this.confirmReturn = true;
         // 구매: 1·2·3·4 = 라인 한 개, Shift + 숫자 = 살 수 있는 만큼 (누른 카드가 번쩍)
@@ -1424,37 +1438,6 @@ export class ExpeditionScene extends Phaser.Scene {
         this.showLabBanner(lab.on ? '융합 켜짐' : '융합 꺼짐', lab.on ? '혼종이 다시 섞입니다' : '주력 스킬만 · 같은 배치에서 DPS·손맛을 비교해 보세요');
       }
     }
-    if (justDown(cfg.controls.toggleEnemyMovement)) world.enemyMovement = !world.enemyMovement;
-    // 훈련장: 적 공격 켜기/끄기 (켜면 체력 가득)
-    if (justDown(cfg.controls.toggleThreat) && !ex) {
-      world.threats = !world.threats;
-      world.resetPlayerHealth();
-    }
-    if (justDown(cfg.controls.resetMeter)) world.resetMeter();
-    if (justDown(cfg.controls.toggleNumberFormat)) {
-      this.numberFormat = DAMAGE_FORMATS[(DAMAGE_FORMATS.indexOf(this.numberFormat) + 1) % DAMAGE_FORMATS.length]!;
-      try {
-        localStorage.setItem(NUMBER_FORMAT_STORAGE, this.numberFormat);
-      } catch {
-        // 저장할 수 없으면 이번 실행에서만 바뀜
-      }
-    }
-    if (justDown(cfg.controls.toggleSound)) {
-      const off = toggleMute();
-      if (off) this.sound.stopAll();
-      refreshMusic();
-      this.hud?.banner('automation', off ? '소리 꺼짐' : '소리 켜짐', `[${this.keyLabel(cfg.controls.toggleSound)}]로 다시 바꿉니다`);
-    }
-    if (justDown(cfg.controls.toggleFxOpacity)) {
-      const levels = V.fxOpacity.levels;
-      this.fxOpacity = levels[(levels.indexOf(this.fxOpacity) + 1) % levels.length]!;
-      try {
-        localStorage.setItem(FX_OPACITY_STORAGE, String(this.fxOpacity));
-      } catch {
-        // 저장할 수 없으면 이번 실행에서만 바뀜
-      }
-    }
-    if (justDown(cfg.controls.autoRotation)) this.autoRotation = !this.autoRotation;
     // 자동 조종·배속은 기록 구간(지난 출정까지의 최고 기록보다 얕은 깊이)에서만: 새 깊이를 뚫는 것은 늘 손으로
     const fluxOk = !ex || fluxAllowed(ex.state.depth, fluxDepth(this.meta!.file, this.meta!.state, ex.state.skillId), !!this.meta!.challenge);
     if (ex) {
@@ -2935,7 +2918,7 @@ export class ExpeditionScene extends Phaser.Scene {
     // 보스 몸을 가리는 이펙트는 가린 비율만큼 투명하게 (이펙트가 많아도 보스가 보이게)
     if (this.bossBody) s.setAlpha(s.alpha * this.bossCoverFade(s.getBounds()));
     // 이펙트 투명도 옵션
-    s.setAlpha(s.alpha * this.fxOpacity);
+    s.setAlpha(s.alpha * getFxOpacity());
   }
 
   private drawShape(g: Phaser.GameObjects.Graphics, v: Visual): void {
@@ -3358,6 +3341,7 @@ export class ExpeditionScene extends Phaser.Scene {
           autoBuy: this.keyLabel(ctl.toggleAutoBuy),
           retry: this.keyLabel(ctl.retryRun),
           exit: this.keyLabel(ctl.exitToHub),
+          options: this.keyLabel(ctl.options),
           dodge: this.keyLabel(ctl.dodge),
         },
         now: this.game.loop.time,
@@ -3385,10 +3369,9 @@ export class ExpeditionScene extends Phaser.Scene {
     } else
       this.info.setText([
         `${this.meta ? '훈련장 · ' : ''}${world.mode.name} [${modeKeys}]`,
-        `${exit}이펙트 ${Math.round(this.fxOpacity * 100)}% [${cfg.controls.toggleFxOpacity}]  패널 [${cfg.controls.togglePanel}]  적 이동 ${on(world.enemyMovement)} [${cfg.controls.toggleEnemyMovement}]`,
-        `자동 ${on(this.autoRotation)} [${cfg.controls.autoRotation}]  자동 이동 ${on(this.autoMove)} [${cfg.controls.autoMove}]  적 공격 ${on(world.threats)} [${cfg.controls.toggleThreat}]`,
+        `자동 시전 ${on(this.autoRotation)}  ·  자동 이동 ${on(this.autoMove)}  ·  적 이동 ${on(world.enemyMovement)}  ·  적 공격 ${on(world.threats)}`,
         `실시간 DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}  ${cfg.dpsWindow}초 평균 ${this.num(measured)} (${world.meterSpan().toFixed(0)}초)`,
-        `${compare}  [${cfg.controls.resetMeter} 초기화]  숫자 ${this.numberFormat === 'full' ? '전체' : 'K·M·B'} [${cfg.controls.toggleNumberFormat}]`,
+        `${compare}  ·  [${KEY_LABELS[cfg.controls.exitToHub]}] 메뉴 · 옵션`,
       ]);
 
     // 정보 글 줄바꿈: 보스 체력바가 없으면 화면 폭까지 (훈련장·융합 체험 안내가 좁게 꺾이지 않게)

@@ -134,17 +134,12 @@
       "skill_orbit_blades": "D",
       "skill_basic_attack": "X"
     },
-    "autoRotation": "T",
     "autoMove": "V",
     "ultimateKey": "R",
     "inputBuffer": 0.4,
-    "toggleEnemyMovement": "M",
-    "resetMeter": "G",
-    "toggleNumberFormat": "N",
-    "toggleFxOpacity": "B",
-    "toggleSound": "L",
-    "togglePanel": "P",
     "exitToHub": "ESC",
+    "_optionsComment": "옵션 창 (2026-12-16): 다이브의 Esc 메뉴(로그아웃 확인 창)에서 옵션 열기. 숫자 표기·이펙트 투명도·소리·디버그 패널·훈련장 토글은 단축키 대신 옵션 창에서 바꿈",
+    "options": "O",
     "retryRun": "ENTER",
     "buyKeys": [
       "ONE",
@@ -164,7 +159,6 @@
     "fusionVersion": "Z",
     "fusionToggle": "O",
     "dodge": "SPACE",
-    "toggleThreat": "H",
     "modeKeys": [
       "ONE",
       "TWO",

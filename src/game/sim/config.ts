@@ -199,23 +199,14 @@ export interface SandboxConfig {
     slotKeys: string[];
     /** 스킬 ID → 슬롯 키 */
     skillKeys: Record<string, string>;
-    autoRotation: string;
     /** 자동 이동 켜기/끄기 (combatMovement, 이동하며 싸우는 플레이를 흉내) */
     autoMove: string;
     /** 궁극기 키 (slotKeys에 포함, skillKeys에는 쓰지 않음) */
     ultimateKey: string;
     /** 시전 중에 새로 누른 스킬 키는 시전이 끝날 때까지 기억했다가 바로 이어서 씀. 시전이 끝난 뒤에도 못 쓰면(쿨타임) 이 시간(초) 뒤에 버림 (한 키를 누르고 있어도 다른 키 입력이 묻히지 않게) */
     inputBuffer: number;
-    toggleEnemyMovement: string;
-    resetMeter: string;
-    /** 피해 숫자 단위 바꾸기 (숫자 전체 ↔ K·M·B) */
-    toggleNumberFormat: string;
-    /** 이펙트 투명도 단계 바꾸기 (data/visuals.json fxOpacity.levels) */
-    toggleFxOpacity: string;
-    /** 효과음 음소거 켜기/끄기 (브라우저에 저장) */
-    toggleSound: string;
-    /** 디버그 패널 숨기기/보이기 (숨기면 게임 화면이 남는 공간을 모두 씀, 브라우저에 저장) */
-    togglePanel: string;
+    /** 다이브의 Esc 메뉴에서 옵션 창 열기 (잡다한 토글 단축키는 2026-12-16에 옵션 창으로 옮김) */
+    options: string;
     /** 출정: 귀환 확인 창 열기·닫기, 훈련장: 귀환 화면으로 */
     exitToHub: string;
     /** 출정: 귀환 확인, 관문 다시 도전 */
@@ -349,7 +340,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   const bound = Object.values(ctl.skillKeys ?? {});
   if (new Set(bound).size !== bound.length) errors.push('sandbox.controls.skillKeys: 같은 키에 스킬이 둘 이상 묶여 있음');
   // 이동, 스킬 슬롯, 기타 키가 서로 겹치지 않아야 함
-  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoRotation, ctl.autoMove, ctl.toggleEnemyMovement, ctl.resetMeter, ctl.toggleNumberFormat, ctl.toggleFxOpacity, ctl.toggleSound, ctl.togglePanel, ctl.exitToHub, ctl.retryRun, ctl.dodge, ctl.toggleThreat, ...ctl.modeKeys];
+  const all = [...Object.values(ctl.move ?? {}), ...ctl.slotKeys, ctl.autoMove, ctl.exitToHub, ctl.retryRun, ctl.dodge, ...ctl.modeKeys];
   if (typeof ctl.retryRun !== 'string' || !ctl.retryRun) errors.push('sandbox.controls.retryRun가 없음');
   if (!Array.isArray(ctl.buyKeys) || ctl.buyKeys.length < 2) errors.push('sandbox.controls.buyKeys: 구매 라인 키 (방향 고르기에 앞의 두 키, 2개 이상)');
   else for (const k of ctl.buyKeys) if (all.filter((x) => x === k).length > 0 && !ctl.modeKeys.includes(k)) errors.push(`sandbox.controls.buyKeys: ${k}가 다른 키와 겹침 (훈련장 배치 키만 같아도 됨)`);
@@ -359,7 +350,6 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   for (const k of ['fusionNext', 'fusionVersion', 'fusionToggle', 'fluxToggle', 'fluxSpeed', 'program'] as const)
     if (typeof ctl[k] !== 'string' || !ctl[k] || all.includes(ctl[k]) || ctl.buyKeys?.includes(ctl[k]) || ctl[k] === ctl.toggleAutoBuy) errors.push(`sandbox.controls.${k}가 없거나 다른 키와 겹침`);
   if (typeof ctl.dodge !== 'string' || !ctl.dodge) errors.push('sandbox.controls.dodge가 없음');
-  if (typeof ctl.toggleThreat !== 'string' || !ctl.toggleThreat) errors.push('sandbox.controls.toggleThreat가 없음');
   const t = c.threat;
   positive('threat.playerHp', t?.playerHp);
   positive('threat.hitInvuln', t?.hitInvuln);
@@ -400,10 +390,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
       if (a.opener !== undefined && list.filter((b) => b.opener === a.opener).length > 1) errors.push(`${at}.opener: 같은 단계의 대표기가 둘`);
     }
   }
-  if (typeof ctl.toggleNumberFormat !== 'string' || !ctl.toggleNumberFormat) errors.push('sandbox.controls.toggleNumberFormat가 없음');
-  if (typeof ctl.toggleFxOpacity !== 'string' || !ctl.toggleFxOpacity) errors.push('sandbox.controls.toggleFxOpacity가 없음');
-  if (typeof ctl.toggleSound !== 'string' || !ctl.toggleSound) errors.push('sandbox.controls.toggleSound가 없음');
-  if (typeof ctl.togglePanel !== 'string' || !ctl.togglePanel) errors.push('sandbox.controls.togglePanel가 없음');
+  if (typeof ctl.options !== 'string' || !ctl.options) errors.push('sandbox.controls.options가 없음');
   if (typeof ctl.exitToHub !== 'string' || !ctl.exitToHub) errors.push('sandbox.controls.exitToHub가 없음');
   const dup = all.filter((k, i) => all.indexOf(k) !== i);
   if (dup.length > 0) errors.push(`sandbox.controls: 키가 겹침 (${[...new Set(dup)].join(', ')})`);

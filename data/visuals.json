@@ -2017,7 +2017,7 @@
     "totalGap": 0.2,
     "ultimateGap": 1.2,
     "ultimateTotalScale": 1.6,
-    "format": "short",
+    "format": "standard",
     "totalScreenPad": 4,
     "underHudAlpha": 0.2,
     "totalMaxWait": 2,
@@ -2045,7 +2045,7 @@
     "outlineAlpha": 0.9
   },
   "fxOpacity": {
-    "_comment": "이펙트 투명도 옵션 (B 키로 차례로 바꿈, 선택은 브라우저에 저장). levels: 이펙트 불투명도 배율 단계, 첫 값이 기본",
+    "_comment": "이펙트 투명도 옵션 (옵션 창에서 고름, 선택은 브라우저에 저장). levels: 이펙트 불투명도 배율 단계, 첫 값이 기본",
     "levels": [
       1,
       0.7,

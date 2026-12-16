@@ -707,7 +707,7 @@ describe('조작', () => {
 
   it('키 설정이 서로 겹치면 설정 검증에서 걸린다', () => {
     const bad = structuredClone(sandboxConfig);
-    bad.controls.toggleEnemyMovement = 'Q';
+    bad.controls.dodge = 'Q';
     expect(validateSandboxConfig(bad).join()).toContain('키가 겹침 (Q)');
   });
 
