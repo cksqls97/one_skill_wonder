@@ -104,6 +104,8 @@ export class Expedition {
   march = false;
   /** 출정을 시작할 때의 최고 기록 */
   readonly recordDepth: number;
+  /** 질주하는 구간의 끝: 최고 기록과 역대 기록 구간(커널 트리) 중 깊은 쪽 */
+  readonly marchDepth: number;
   /** 무결성: 쓰러질 때마다 하나씩 잃고, 0이면 출정 강제 종료 */
   integrity: number;
   /** 이번 출정의 무결성 최대치 (검혼 트리 양자택일 노드 반영) */
@@ -128,6 +130,7 @@ export class Expedition {
   ) {
     this.state = newExpedition(file, skillId, tree, bestDepth, legacy);
     this.recordDepth = bestDepth;
+    this.marchDepth = Math.max(bestDepth, legacy?.marchDepth ?? 0);
     this.integrityMax = integrityMax(file, tree);
     this.integrity = this.integrityMax;
     this.evaluation = this.evaluate();
@@ -297,7 +300,7 @@ export class Expedition {
 
   /** 그 깊이를 기록 구간 질주로 지나가는지 (질주가 켜져 있고 출정 시작 때 기록보다 얕음) */
   marching(depth = this.state.depth): boolean {
-    return this.march && depth < this.recordDepth;
+    return this.march && depth < this.marchDepth;
   }
 
   /** 깊이 하나를 넘는 데 필요한 처치 수 (질주 중이면 march.kills배) */

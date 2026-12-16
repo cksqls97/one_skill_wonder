@@ -1,4 +1,5 @@
-import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type TreeNodeDef } from '../expedition/data';
+import { applyOverrides, type AutomationDef, type ChallengeDef, type ExpeditionFile, type FileOverride, type TreeNodeDef } from '../expedition/data';
+import { activeContract, buyKernelNode, contractsOpen, keptBranches, keptFirmware, kernelDamageMult, kernelSoulMult, newKernel, ownedPrograms, recordZone, sanitizeKernel, variantOpen, type KernelState } from './kernel';
 import { curveValue, exclusiveGroup, formStep, bossSoulFor, fusionVersion, graduateDepth, repeatFactor, soulForDive, type Dir, type ExpeditionState, type FusionLoadout, type Legacy, type TreeLevels } from '../expedition/state';
 
 /**
@@ -10,7 +11,8 @@ import { curveValue, exclusiveGroup, formStep, bossSoulFor, fusionVersion, gradu
 
 /** 3 (2026-12-08): 계승 graduated 추가. 4 (같은 날): 혼종 칸 fusionSlots·이중 칸 fusionDouble */
 /** 5 (2026-12-13): 도전 출정 challengesDone·challenge */
-export const META_VERSION = 6;
+/** 7 (2026-12-16): 커널 kernel (리부트·커널 트리·프로그램·계약·변종 형태) */
+export const META_VERSION = 7;
 
 export interface SkillProgress {
   /** 쓸 수 있는 검혼 */
@@ -68,6 +70,8 @@ export interface MetaState {
   challenge: string | null;
   /** 계정 해금 (버전 6: 커널 게이트를 잡으면 stage2). 다음 단계의 문 */
   unlocks: string[];
+  /** 커널 (층 3): 리부트해도 남는 것 */
+  kernel: KernelState;
   lastRun: RunSummary | null;
 }
 
@@ -76,7 +80,7 @@ export function emptySkillProgress(): SkillProgress {
 }
 
 export function newMeta(file: ExpeditionFile): MetaState {
-  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, challengesDone: [], challenge: null, unlocks: [], lastRun: null };
+  return { version: META_VERSION, skills: {}, automation: [], automationOn: [], current: file.mainSkills[0]!, graduated: [], fusionSlots: [], fusionDouble: null, challengesDone: [], challenge: null, unlocks: [], kernel: newKernel(), lastRun: null };
 }
 
 /** 펌웨어 n개일 때 혼종 칸 수 (업로드 판 마일스톤) */
@@ -99,8 +103,23 @@ export function fusionLoadoutOf(file: ExpeditionFile, meta: MetaState): FusionLo
 }
 
 /** 계승으로 얻은 것: 정수(졸업한 스킬), 계정 배수(졸업마다 accountMult), 끼운 혼종 */
-export function legacyOf(file: ExpeditionFile, meta: MetaState): Legacy {
-  return { essences: [...meta.graduated], accountMult: Math.pow(file.inheritance.accountMult, meta.graduated.length), fusion: fusionLoadoutOf(file, meta), unlocks: [...meta.unlocks] };
+export function legacyOf(file: ExpeditionFile, meta: MetaState, skillId: string = meta.current): Legacy {
+  const k = meta.kernel;
+  const variants = (k.variants[skillId] ?? []).filter((d) => variantOpen(file, k, d));
+  return {
+    essences: [...meta.graduated],
+    accountMult: Math.pow(file.inheritance.accountMult, meta.graduated.length) * kernelDamageMult(file, k),
+    fusion: fusionLoadoutOf(file, meta),
+    unlocks: [...meta.unlocks],
+    ...(k.reboots > 0 ? { shift: k.reboots } : {}),
+    ...(recordZone(file, k) && (k.records[skillId] ?? 0) > 0 ? { marchDepth: k.records[skillId]! } : {}),
+    ...(variants.length ? { variants } : {}),
+  };
+}
+
+/** 그 스킬의 역대 최고 깊이 (리부트 전 기록 포함) */
+export function allTimeBest(meta: MetaState, skillId: string): number {
+  return Math.max(meta.kernel.records[skillId] ?? 0, skillProgress(meta, skillId).bestDepth);
 }
 
 /** 칸 수에 맞춰 혼종 칸을 정리: 업로드한 펌웨어만, 겹치지 않게, 칸 수만큼 (빈 칸 null) */
@@ -177,11 +196,12 @@ export function selectChallenge(file: ExpeditionFile, meta: MetaState, id: strin
  * 지금 쓰는 출정 규칙: 원본 + 달성한 도전의 보상(영구) + (도전 출정이면) 그 도전의 규칙.
  * 코드에 도전마다 분기를 두지 않고 규칙 파일의 숫자를 바꾼 사본을 씀 (데이터 기반). base는 늘 원본 파일
  */
-export function effectiveFile(base: ExpeditionFile, done: string[], challengeId: string | null = null): ExpeditionFile {
+export function effectiveFile(base: ExpeditionFile, done: string[], challengeId: string | null = null, extra: FileOverride[] = []): ExpeditionFile {
   const list = base.challenges.list;
   const rewards = list.filter((c) => done.includes(c.id)).flatMap((c) => c.reward);
   const rule = challengeId ? (list.find((c) => c.id === challengeId)?.rule ?? []) : [];
-  return applyOverrides(base, [...rewards, ...rule]);
+  // extra: 커널이 거는 바꿈 (커널 트리·네트워크 변조·계약, kernel.ts kernelOverrides). 도전 규칙이 맨 뒤라 '정하기'는 도전이 이김
+  return applyOverrides(base, [...rewards, ...extra, ...rule]);
 }
 
 export function skillProgress(meta: MetaState, skillId: string): SkillProgress {
@@ -194,7 +214,9 @@ export function skillProgress(meta: MetaState, skillId: string): SkillProgress {
  */
 export function fluxDepth(file: ExpeditionFile, meta: MetaState, skillId: string): number {
   const account = Math.max(0, ...meta.graduated.map((id) => skillProgress(meta, id).bestDepth));
-  return Math.max(skillProgress(meta, skillId).bestDepth, Math.floor(account * file.flux.accountZone));
+  // 역대 기록 구간 (커널 트리): 리부트 전 그 스킬의 역대 최고 기록까지
+  const allTime = recordZone(file, meta.kernel) ? (meta.kernel.records[skillId] ?? 0) : 0;
+  return Math.max(skillProgress(meta, skillId).bestDepth, Math.floor(account * file.flux.accountZone), allTime);
 }
 
 export function treeOf(meta: MetaState, skillId: string): TreeLevels {
@@ -271,8 +293,9 @@ export function toggleAutomation(meta: MetaState, id: string): MetaState {
 export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: ExpeditionState, integrityLost = 0, challengeId: string | null = null): { meta: MetaState; summary: RunSummary } {
   const p = skillProgress(meta, state.skillId);
   const record = state.maxDepth > p.bestDepth;
-  const soul = soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, state.time, state.bossSoul ?? 0);
-  const boss = bossSoulFor(file, state.bossSoul ?? 0, integrityLost);
+  const soulMult = kernelSoulMult(file, meta.kernel);
+  const soul = Math.floor(soulForDive(file, state.maxDepth, integrityLost, p.bestDepth, state.time, state.bossSoul ?? 0) * soulMult);
+  const boss = Math.floor(bossSoulFor(file, state.bossSoul ?? 0, integrityLost) * soulMult);
   const autos = newAutomation(file, meta, state.maxDepth).map((a) => a.id);
   const summary: RunSummary = {
     skillId: state.skillId,
@@ -294,6 +317,8 @@ export function finishExpedition(file: ExpeditionFile, meta: MetaState, state: E
     runs: p.runs + 1,
   });
   next = unlockAutomation(next, autos, file);
+  // 이번 바퀴가 시작됨 (계약은 리부트 직후에만 걸 수 있음)
+  if (next.kernel.fresh) next = { ...next, kernel: { ...next.kernel, fresh: false } };
   // 계정 해금 (커널 게이트): 이번 출정에서 얻은 것을 기록
   const gained = (state.unlocks ?? []).filter((u) => !next.unlocks.includes(u));
   if (gained.length) next = { ...next, unlocks: [...next.unlocks, ...gained] };
@@ -353,5 +378,97 @@ export function sanitizeMeta(raw: unknown, file: ExpeditionFile, skillIds: strin
   const challenge = typeof r.challenge === 'string' && challengeIds.includes(r.challenge) && !challengesDone.includes(r.challenge) && graduated.length >= file.challenges.unlockGraduated ? r.challenge : null;
   const unlockIds = (file.gate.finals ?? []).map((x) => x.unlock).filter((x): x is string => !!x);
   const unlocks = Array.isArray(r.unlocks) ? [...new Set(r.unlocks.filter((x): x is string => typeof x === 'string' && unlockIds.includes(x)))] : [];
-  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, challengesDone, challenge, unlocks, lastRun: null });
+  return tidyFusion(file, { version: META_VERSION, skills, automation, automationOn, current, graduated, fusionSlots, fusionDouble, challengesDone, challenge, unlocks, kernel: sanitizeKernel(r.kernel, file), lastRun: null });
+}
+
+// ── 커널 (층 3): 리부트 ──
+
+/** 리부트가 열렸는지 (커널 게이트를 잡음) */
+export function kernelUnlocked(file: ExpeditionFile, meta: MetaState): boolean {
+  return meta.unlocks.includes(file.kernel.unlock);
+}
+
+/** 리부트할 수 없는 이유: locked 커널 게이트를 아직 못 잡음, firmware 펌웨어가 모자람 (할 수 있으면 null) */
+export function rebootBlock(file: ExpeditionFile, meta: MetaState): 'locked' | 'firmware' | null {
+  if (!kernelUnlocked(file, meta)) return 'locked';
+  if (meta.graduated.length < file.kernel.requireGraduated) return 'firmware';
+  return null;
+}
+
+/** 지금 리부트하면 받는 커널 포인트: 펌웨어 버전 합 + 건 계약의 보너스 */
+export function rebootPoints(file: ExpeditionFile, meta: MetaState): { firmware: number; contract: number; total: number } {
+  const firmware = meta.graduated.reduce((a, id) => a + fusionVersion(file, skillProgress(meta, id).bestDepth), 0);
+  const contract = activeContract(file, meta.kernel)?.points ?? 0;
+  return { firmware, contract, total: firmware + contract };
+}
+
+/**
+ * 리부트: 일곱 스킬의 검혼·트리·기록·펌웨어·혼종 칸을 비우고 커널 포인트를 받음 (설계 원칙 2: 리셋은 흡수로 — 스킬 층이 커널로 흡수됨).
+ * 남는 것: 자동화 해금, 도전 달성, 계정 해금, 역대 기록, 커널 트리. 커널 트리에 따라 검혼 트리의 일부 갈래와 펌웨어 몇 개도 남음
+ */
+export function reboot(file: ExpeditionFile, meta: MetaState): MetaState | null {
+  if (rebootBlock(file, meta)) return null;
+  const k = meta.kernel;
+  const gain = rebootPoints(file, meta).total;
+  const keep = keptBranches(file, k);
+  const records: Record<string, number> = { ...k.records };
+  const skills: Record<string, SkillProgress> = {};
+  for (const [id, p] of Object.entries(meta.skills)) {
+    records[id] = Math.max(records[id] ?? 0, p.bestDepth);
+    const tree: TreeLevels = {};
+    for (const n of file.tree) if (keep.includes(n.branch) && (p.tree[n.id] ?? 0) > 0) tree[n.id] = p.tree[n.id]!;
+    if (Object.keys(tree).length) skills[id] = { ...emptySkillProgress(), tree };
+  }
+  // 펌웨어 캐시: 혼종 칸 앞에서부터 n개는 가진 채 시작
+  const cached = meta.fusionSlots.filter((id): id is string => !!id).slice(0, keptFirmware(file, k));
+  const contract = activeContract(file, k);
+  const next: MetaState = {
+    ...meta,
+    skills,
+    graduated: cached,
+    fusionSlots: cached,
+    fusionDouble: null,
+    challenge: null,
+    lastRun: null,
+    kernel: {
+      ...k,
+      points: k.points + gain,
+      earned: k.earned + gain,
+      reboots: k.reboots + 1,
+      records,
+      contract: null,
+      contractsDone: contract && !k.contractsDone.includes(contract.id) ? [...k.contractsDone, contract.id] : k.contractsDone,
+      fresh: true,
+    },
+  };
+  return tidyFusion(file, next);
+}
+
+/** 커널 포인트로 커널 트리 노드 한 레벨 (못 사면 null) */
+export function buyKernel(file: ExpeditionFile, meta: MetaState, nodeId: string): MetaState | null {
+  const k = buyKernelNode(file, meta.kernel, nodeId);
+  return k ? { ...meta, kernel: k } : null;
+}
+
+/** 커널 프로그램을 장착 (해금한 것만, null이면 뺌) */
+export function setProgram(file: ExpeditionFile, meta: MetaState, id: string | null): MetaState | null {
+  if (id !== null && !ownedPrograms(file, meta.kernel).some((p) => p.id === id)) return null;
+  return { ...meta, kernel: { ...meta.kernel, program: id } };
+}
+
+/** 이번 바퀴의 계약을 고름 (리부트 직후, 계약이 열려 있을 때만. null이면 계약 없음) */
+export function selectContract(file: ExpeditionFile, meta: MetaState, id: string | null): MetaState | null {
+  const k = meta.kernel;
+  if (!k.fresh || !contractsOpen(file, k)) return null;
+  if (id !== null && !file.kernel.contracts.some((c) => c.id === id)) return null;
+  return { ...meta, kernel: { ...k, contract: id } };
+}
+
+/** 그 스킬의 변종 형태를 켜고 끔 (그 형태의 변종이 열려 있을 때만) */
+export function toggleVariant(file: ExpeditionFile, meta: MetaState, skillId: string, dir: Dir): MetaState | null {
+  const k = meta.kernel;
+  if (!variantOpen(file, k, dir) || !file.mainSkills.includes(skillId)) return null;
+  const cur = k.variants[skillId] ?? [];
+  const list = cur.includes(dir) ? cur.filter((d) => d !== dir) : [...cur, dir];
+  return { ...meta, kernel: { ...k, variants: { ...k.variants, [skillId]: list } } };
 }

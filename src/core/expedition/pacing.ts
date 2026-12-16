@@ -1,6 +1,7 @@
 import type { Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
-import { automationActive, buyNode, finishExpedition, graduate, graduateBlock, legacyOf, newMeta, nodeBlock, skillProgress, type MetaState } from '../meta/meta';
+import { kernelOverrides } from '../meta/kernel';
+import { automationActive, buyKernel, buyNode, effectiveFile, finishExpedition, graduate, graduateBlock, legacyOf, newMeta, nodeBlock, reboot, skillProgress, type MetaState } from '../meta/meta';
 import { MARCH_AUTOMATION } from './data';
 import type { ExpeditionFile, LaddersFile, LineDef } from './data';
 import {
@@ -186,7 +187,8 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
   const prog = skillProgress(meta, skillId);
   const tree = prog.tree;
   const eff = file.pacing;
-  let state = newExpedition(file, skillId, tree, prog.bestDepth, legacyOf(file, meta));
+  const legacy = legacyOf(file, meta, skillId);
+  let state = newExpedition(file, skillId, tree, prog.bestDepth, legacy);
   const moments: Moment[] = [];
   const depthAt: number[] = [];
   depthAt[state.depth] = 0;
@@ -202,7 +204,8 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
   const bestAtStart = prog.bestDepth;
   /** 기록 구간 질주 (자동화): 기록보다 얕은 깊이는 처치 march.kills배, 확실히 이기는 관문은 싸우지 않고 지나감 */
   const marchOn = automationActive(meta, MARCH_AUTOMATION);
-  const marching = (depth: number) => marchOn && depth < bestAtStart;
+  const marchEnd = Math.max(bestAtStart, legacy.marchDepth ?? 0);
+  const marching = (depth: number) => marchOn && depth < marchEnd;
   /**
    * 관문에 걸리는 시간: 결투 형태 단일 DPS (소탕 기세 포함). 극의를 열었으면 궁극기 한 번(대상 하나당 전투력 × burstSeconds)이 먼저 깎음
    * (궁극기 쿨타임이 관문 제한 시간보다 길어 관문마다 한 번)
@@ -308,7 +311,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
     const marchKi = farmingGate === null && marching(d) ? 1 / file.march.kills : 1;
     state = { ...state, time: state.time + o.step, ki: state.ki + kills * kiPerKill(file, d) * kiMult * eliteKiFactor(file, d) * kiTree * marchKi };
     if (farmingGate !== null) split.farm += o.step;
-    else if (state.depth < bestAtStart) split.repeat += o.step;
+    else if (state.depth < marchEnd) split.repeat += o.step;
     else split.sweep += o.step;
     if (farmingGate !== null) {
       stuck += o.step;
@@ -399,9 +402,15 @@ export interface LegacyTrace {
  * 스킬마다 maxRuns번 안에 졸업하지 못하면 거기서 멈춤
  */
 export function simulateLegacy(data: GameData, file: ExpeditionFile, ladders: LaddersFile, order: string[], maxRuns = 30, opts: PacingOptions = {}): LegacyTrace[] {
-  let meta = newMeta(file);
+  return runLegacy(data, file, ladders, order, maxRuns, opts, newMeta(file)).traces;
+}
+
+/** 계승 시뮬레이션을 주어진 영구 진행에서 시작 (이미 업로드한 스킬은 건너뜀) */
+export function runLegacy(data: GameData, file: ExpeditionFile, ladders: LaddersFile, order: string[], maxRuns: number, opts: PacingOptions, start: MetaState): { traces: LegacyTrace[]; meta: MetaState } {
+  let meta = start;
   const out: LegacyTrace[] = [];
   for (const id of order) {
+    if (meta.graduated.includes(id)) continue;
     meta = { ...meta, current: id };
     const essences = meta.graduated.length;
     let time = 0;
@@ -417,6 +426,49 @@ export function simulateLegacy(data: GameData, file: ExpeditionFile, ladders: La
     if (g) meta = g;
     out.push({ skillId: id, runs, time, graduated: !!g, essences });
     if (!g) break;
+  }
+  return { traces: out, meta };
+}
+
+/** 커널 시뮬레이션 한 바퀴의 결과 */
+export interface LoopTrace {
+  loop: number;
+  /** 일곱 스킬을 모두 업로드하기까지 다이브 수와 시간(초) */
+  dives: number;
+  time: number;
+  done: boolean;
+  /** 이 바퀴 끝의 리부트로 받은 커널 포인트, 리부트 뒤 커널 트리 */
+  points: number;
+  tree: Record<string, number>;
+}
+
+/**
+ * 커널 (층 3) 시뮬레이션: 일곱 스킬을 업로드 → 리부트 → 커널 포인트를 priority 순서로 씀(살 수 있는 것을 앞에서부터, 되풀이) → 다음 바퀴.
+ * 커널 게이트는 잡은 것으로 봄. base는 원본 규칙 (바퀴마다 커널이 거는 바꿈을 적용한 사본으로 돌림)
+ */
+export function simulateKernel(data: GameData, base: ExpeditionFile, ladders: LaddersFile, loops: number, priority: string[], maxRuns = 30, opts: PacingOptions = {}): LoopTrace[] {
+  let meta: MetaState = { ...newMeta(base), unlocks: [base.kernel.unlock] };
+  const out: LoopTrace[] = [];
+  for (let loop = 1; loop <= loops; loop++) {
+    const file = effectiveFile(base, meta.challengesDone, null, kernelOverrides(base, meta.kernel));
+    const r = runLegacy(data, file, ladders, base.mainSkills, maxRuns, opts, meta);
+    meta = r.meta;
+    const dives = r.traces.reduce((a, t) => a + t.runs, 0);
+    const time = r.traces.reduce((a, t) => a + t.time, 0);
+    const before = meta.kernel.points;
+    const next = reboot(file, meta);
+    if (!next) {
+      out.push({ loop, dives, time, done: false, points: 0, tree: { ...meta.kernel.tree } });
+      break;
+    }
+    meta = next;
+    const points = meta.kernel.points - before;
+    for (let guard = 0; guard < 200; guard++) {
+      const id = priority.find((x) => buyKernel(base, meta, x) !== null);
+      if (!id) break;
+      meta = buyKernel(base, meta, id)!;
+    }
+    out.push({ loop, dives, time, done: true, points, tree: { ...meta.kernel.tree } });
   }
   return out;
 }

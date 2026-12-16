@@ -3,6 +3,7 @@ import type { GameData } from '../core/data/gameData';
 import type { ExpeditionFile, LaddersFile } from '../core/expedition/data';
 import { newFlux, sanitizeFlux, spendFlux, tickFlux, type FluxState } from '../core/meta/flux';
 import { effectiveFile, newMeta, sanitizeMeta, type MetaState } from '../core/meta/meta';
+import { kernelOverrides } from '../core/meta/kernel';
 import type { Expedition } from './sim/expedition';
 
 /** 브라우저 저장소 키 (v2 영구 진행, 형식 버전은 MetaState.version). v1 저장(projectone.save)은 읽지 않음 */
@@ -111,8 +112,9 @@ export class MetaStore {
 
   /** 도전 challengeId를 건 출정의 규칙 (null이면 보통 출정) */
   fileFor(challengeId: string | null): ExpeditionFile {
-    const key = `${this.state.challengesDone.join(',')}|${challengeId ?? ''}`;
-    if (this.fileCache?.key !== key) this.fileCache = { key, file: effectiveFile(this.baseFile, this.state.challengesDone, challengeId) };
+    const k = this.state.kernel;
+    const key = `${this.state.challengesDone.join(',')}|${challengeId ?? ''}|${JSON.stringify(k.tree)}|${k.reboots}|${k.contract ?? ''}`;
+    if (this.fileCache?.key !== key) this.fileCache = { key, file: effectiveFile(this.baseFile, this.state.challengesDone, challengeId, kernelOverrides(this.baseFile, k)) };
     return this.fileCache.file;
   }
 

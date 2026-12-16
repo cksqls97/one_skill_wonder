@@ -891,6 +891,317 @@
     "_accountZoneComment": "계정 기록 구간 (2026-12-13): 업로드한 스킬이 있으면 다른 스킬도 그 스킬들 최고 기록 × accountZone 전까지는 기록 구간처럼 자동 조종·배속을 쓸 수 있음(둘째 스킬부터 같은 길을 손으로 다시 걷는 지루함). 질주·코어 계산은 그대로 그 스킬 자신의 기록 기준. 0이면 끔",
     "accountZone": 0.5
   },
+  "kernel": {
+    "_comment": "커널 (층 3, 2026-12-16 사용자 결정: 인크리멘탈의 소프트 리셋 층 + 바퀴마다 새로운 것). 커널 게이트(gate.finals unlock)를 잡고 펌웨어 requireGraduated개를 모으면 리부트: 일곱 스킬의 코어·트리·기록·펌웨어를 비우고 커널 포인트(펌웨어 버전 합 + 계약 보너스)를 받음. nodes: 커널 트리(영구, 효과는 필드로 — core/expedition/data.ts KernelNodeDef). programs: 손으로 쓰는 능력(한 번에 하나, [C]). shifts: 네트워크 변조(리부트 횟수마다 세계가 바뀜). contracts: 한 바퀴 내내 걸리는 규칙(리부트 직후에만 고름, 건 채로 리부트하면 포인트 보너스). 변종 형태는 data/ladders.json variants",
+    "unlock": "stage2",
+    "requireGraduated": 7,
+    "nodes": [
+      {
+        "id": "k_power",
+        "branch": "power",
+        "name": "커널 가속",
+        "desc": "모든 피해 ×4 (레벨마다)",
+        "maxLevel": 40,
+        "cost": {
+          "base": 1,
+          "growth": 1.5
+        },
+        "damageMult": 4
+      },
+      {
+        "id": "k_soul",
+        "branch": "power",
+        "name": "코어 증폭",
+        "desc": "로그아웃 코어 ×2 (레벨마다)",
+        "maxLevel": 20,
+        "cost": {
+          "base": 2,
+          "growth": 2
+        },
+        "soulMult": 2
+      },
+      {
+        "id": "k_version",
+        "branch": "power",
+        "name": "버전 확장",
+        "desc": "펌웨어 버전 상한 +2 (깊이 250까지) · 리부트 포인트가 늘어남",
+        "maxLevel": 1,
+        "cost": {
+          "base": 5,
+          "growth": 1
+        },
+        "overrides": [
+          {
+            "path": "fusion.maxVersion",
+            "op": "add",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "k_zone",
+        "branch": "auto",
+        "name": "역대 기록 구간",
+        "desc": "리부트 전 역대 최고 기록까지 자동 조종·오버클럭·질주",
+        "maxLevel": 1,
+        "cost": {
+          "base": 1,
+          "growth": 1
+        },
+        "recordZone": true
+      },
+      {
+        "id": "k_preheat",
+        "branch": "auto",
+        "name": "예열된 코어",
+        "desc": "리부트해도 코어 트리의 진화 해금(각성 형태·극의)이 남음",
+        "maxLevel": 1,
+        "cost": {
+          "base": 2,
+          "growth": 1
+        },
+        "keepBranches": [
+          "form"
+        ]
+      },
+      {
+        "id": "k_autologout",
+        "branch": "auto",
+        "name": "자동 로그아웃",
+        "desc": "자동 조종 중 벽에 막히면 스스로 로그아웃해 코어를 쓰고 다시 다이브",
+        "maxLevel": 1,
+        "cost": {
+          "base": 2,
+          "growth": 1
+        },
+        "requires": "k_zone",
+        "auto": "logout"
+      },
+      {
+        "id": "k_autoupload",
+        "branch": "auto",
+        "name": "자동 업로드",
+        "desc": "조건이 되면 스스로 업로드하고 다음 스킬로",
+        "maxLevel": 1,
+        "cost": {
+          "base": 3,
+          "growth": 1
+        },
+        "requires": "k_autologout",
+        "auto": "upload"
+      },
+      {
+        "id": "k_cache",
+        "branch": "auto",
+        "name": "펌웨어 캐시",
+        "desc": "리부트 뒤 혼종 칸 앞에서부터 펌웨어 1개를 가진 채 시작 (레벨마다 +1)",
+        "maxLevel": 3,
+        "cost": {
+          "base": 4,
+          "growth": 2
+        },
+        "keepFirmware": 1
+      },
+      {
+        "id": "k_prog_pulse",
+        "branch": "program",
+        "name": "프로그램 · EMP 펄스",
+        "desc": "둘레의 공격 예고·위험 지대를 지우고 잡몹을 기절",
+        "maxLevel": 1,
+        "cost": {
+          "base": 1,
+          "growth": 1
+        },
+        "program": "pulse"
+      },
+      {
+        "id": "k_prog_slow",
+        "branch": "program",
+        "name": "프로그램 · 시간 감속",
+        "desc": "잠깐 적의 시간만 느리게 흐름",
+        "maxLevel": 1,
+        "cost": {
+          "base": 3,
+          "growth": 1
+        },
+        "program": "slow"
+      },
+      {
+        "id": "k_prog_recall",
+        "branch": "program",
+        "name": "프로그램 · 좌표 복귀",
+        "desc": "좌표를 남기고, 다시 누르면 그 자리로 순간 이동",
+        "maxLevel": 1,
+        "cost": {
+          "base": 3,
+          "growth": 1
+        },
+        "program": "recall"
+      },
+      {
+        "id": "k_variant_b",
+        "branch": "form",
+        "name": "소탕 변종",
+        "desc": "스킬마다 소탕 형태의 두 번째 모습을 골라 쓸 수 있음",
+        "maxLevel": 1,
+        "cost": {
+          "base": 3,
+          "growth": 1
+        },
+        "variants": "b"
+      },
+      {
+        "id": "k_variant_a",
+        "branch": "form",
+        "name": "결투 변종",
+        "desc": "스킬마다 결투 형태의 두 번째 모습을 골라 쓸 수 있음",
+        "maxLevel": 1,
+        "cost": {
+          "base": 4,
+          "growth": 1
+        },
+        "variants": "a"
+      },
+      {
+        "id": "k_contract",
+        "branch": "form",
+        "name": "계약",
+        "desc": "리부트 직후 한 바퀴 내내 걸리는 규칙을 걸 수 있음 · 건 채로 리부트하면 커널 포인트 보너스",
+        "maxLevel": 1,
+        "cost": {
+          "base": 2,
+          "growth": 1
+        },
+        "contracts": true
+      }
+    ],
+    "programs": [
+      {
+        "id": "pulse",
+        "kind": "pulse",
+        "name": "EMP 펄스",
+        "desc": "둘레 260 안의 공격 예고와 위험 지대를 지우고 잡몹을 2.5초 기절 (보스는 기절하지 않음)",
+        "cooldown": 30,
+        "radius": 260,
+        "seconds": 2.5
+      },
+      {
+        "id": "slow",
+        "kind": "slow",
+        "name": "시간 감속",
+        "desc": "5초 동안 적의 움직임·예고·위험 지대가 0.35배로 흐름 (나는 그대로)",
+        "cooldown": 45,
+        "seconds": 5,
+        "scale": 0.35
+      },
+      {
+        "id": "recall",
+        "kind": "recall",
+        "name": "좌표 복귀",
+        "desc": "누르면 지금 자리에 좌표를 남기고, 10초 안에 다시 누르면 그 자리로 순간 이동 (0.5초 무적)",
+        "cooldown": 20,
+        "window": 10,
+        "invuln": 0.5
+      }
+    ],
+    "shifts": [
+      {
+        "reboots": 1,
+        "name": "변조 I · 무장 방화벽",
+        "desc": "방화벽 보스가 정예 특성을 하나씩 달고 나옴",
+        "bossAffix": true
+      },
+      {
+        "reboots": 2,
+        "name": "변조 II · 호위대",
+        "desc": "방화벽 보스가 정예 호위 2마리와 함께 나옴",
+        "escorts": 2
+      },
+      {
+        "reboots": 3,
+        "name": "변조 III · 신종 정예",
+        "desc": "정예 무리에 새 특성(탄막·교차)이 섞임"
+      },
+      {
+        "reboots": 4,
+        "name": "변조 IV · 과밀",
+        "desc": "정예 무리가 더 자주 나옴",
+        "overrides": [
+          {
+            "path": "elites.everyKills",
+            "op": "mul",
+            "value": 0.6
+          }
+        ]
+      },
+      {
+        "reboots": 5,
+        "name": "변조 V · 폭주",
+        "desc": "방화벽 보스의 공격이 더 잦아짐",
+        "overrides": [
+          {
+            "path": "gate.attackRate",
+            "op": "mul",
+            "value": 1.15
+          }
+        ]
+      }
+    ],
+    "contracts": [
+      {
+        "id": "contract_lean",
+        "name": "경량 빌드",
+        "desc": "융합 없음 (혼종이 섞이지 않음)",
+        "rule": [
+          {
+            "path": "fusion.cap",
+            "op": "set",
+            "value": 0
+          }
+        ],
+        "points": 3
+      },
+      {
+        "id": "contract_thread",
+        "name": "단일 스레드",
+        "desc": "모든 다이브의 무결성 1",
+        "rule": [
+          {
+            "path": "integrity.max",
+            "op": "set",
+            "value": 1
+          }
+        ],
+        "points": 2
+      },
+      {
+        "id": "contract_rush",
+        "name": "타임아웃",
+        "desc": "방화벽 제한 시간 ×0.6",
+        "rule": [
+          {
+            "path": "gate.timeLimit",
+            "op": "mul",
+            "value": 0.6
+          }
+        ],
+        "points": 3
+      },
+      {
+        "id": "contract_swarm",
+        "name": "과밀 구역",
+        "desc": "깊이마다 처치 수 ×1.5",
+        "rule": [
+          {
+            "path": "depth.killsPerDepth",
+            "op": "mul",
+            "value": 1.5
+          }
+        ],
+        "points": 2
+      }
+    ]
+  },
   "_marchComment": "기록 구간 질주 (2026-12-08 플레이테스트 '반복되는 구간을 자동으로, 바로 해금되지는 않게, 더 빨리'): 자동화 fast_march가 켜져 있으면 그 스킬의 최고 기록보다 얕은 깊이에서 깊이 하나에 처치 killsPerDepth × kills만 필요(처치 기는 ÷ kills라 깊이 기는 그대로), 관문은 결투 형태 이론 DPS × singleEfficiency로 제한 시간 × gateMargin 안에 잡히면 싸우지 않고 통과(보상 기는 받고 전리품은 없음)",
   "march": {
     "kills": 0.3,

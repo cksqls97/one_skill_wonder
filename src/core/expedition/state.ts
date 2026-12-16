@@ -49,6 +49,9 @@ export interface ExpeditionState {
   unlocks?: string[];
   /** 융합: 혼종 칸·이중 칸에 끼운 펌웨어와 버전 (출정을 시작할 때 영구 진행에서 정해짐, 융합 체험 훈련장은 직접) */
   fusion?: FusionLoadout;
+  /** 커널: 리부트 횟수 (네트워크 변조 단계), 켜 둔 변종 형태 */
+  shift?: number;
+  variants?: Dir[];
 }
 
 /** 끼운 펌웨어 하나: 상대 스킬과 펌웨어 버전 */
@@ -149,6 +152,10 @@ export interface Legacy {
   /** 계정 해금 (커널 게이트 등) */
   unlocks?: string[];
   fusion?: FusionLoadout;
+  /** 커널: 리부트 횟수(네트워크 변조), 역대 기록 구간의 끝(이 깊이 전까지 질주), 켜 둔 변종 형태 */
+  shift?: number;
+  marchDepth?: number;
+  variants?: Dir[];
 }
 
 /** 지수 곡선의 n번째 값 */
@@ -492,7 +499,7 @@ export function newExpedition(file: ExpeditionFile, skillId: string, tree: TreeL
     if (n.startDepthRatio) depth = Math.max(depth, checkpointDepth(file, Math.floor(bestDepth * n.startDepthRatio) + 1));
   }
   // 출정은 잡몹 구간(소탕 형태)에서 시작 (관문 깊이에서 시작하지 않음: 지름길은 관문 다음 깊이)
-  return { skillId, dir: 'b', counts: {}, ki, depth, kills: 0, maxDepth: depth, time: 0, ...(legacy && legacy.essences.length ? { essences: [...legacy.essences], accountMult: legacy.accountMult } : {}), ...(legacy?.fusion ? { fusion: legacy.fusion } : {}), ...(legacy?.unlocks?.length ? { unlocks: [...legacy.unlocks] } : {}) };
+  return { skillId, dir: 'b', counts: {}, ki, depth, kills: 0, maxDepth: depth, time: 0, ...(legacy && (legacy.essences.length || legacy.accountMult !== 1) ? { essences: [...legacy.essences], accountMult: legacy.accountMult } : {}), ...(legacy?.fusion ? { fusion: legacy.fusion } : {}), ...(legacy?.unlocks?.length ? { unlocks: [...legacy.unlocks] } : {}), ...(legacy?.shift ? { shift: legacy.shift } : {}), ...(legacy?.variants?.length ? { variants: [...legacy.variants] } : {}) };
 }
 
 // ── 수정자와 평가 ──
@@ -513,7 +520,7 @@ export function expeditionModifiers(file: ExpeditionFile, ladders: LaddersFile, 
   const bonus = soulBonus(file, soulEarned);
   if (bonus > 1) out.push({ def: { kind: 'stat', scope: 'global', stat: 'damage', op: 'mult', value: bonus }, source: { kind: 'soul', id: 'soul_bonus', name: `코어 누적 ${Math.round(soulEarned)}` } });
   // 계승: 계정 배수, 정수(졸업한 스킬의 대표 형태가 이 주력 스킬에)
-  if ((state.accountMult ?? 1) > 1) out.push({ def: { kind: 'stat', scope: 'global', stat: 'damage', op: 'mult', value: state.accountMult! }, source: { kind: 'essence', id: 'account', name: `업로드 ${state.essences?.length ?? 0}` } });
+  if ((state.accountMult ?? 1) > 1) out.push({ def: { kind: 'stat', scope: 'global', stat: 'damage', op: 'mult', value: state.accountMult! }, source: { kind: 'essence', id: 'account', name: `업로드 ${state.essences?.length ?? 0} · 커널` } });
   // 융합: 혼종 칸·이중 칸에 끼운 펌웨어의 혼종 (주력 몫이 늘 2/3 이상)
   out.push(...fusionModifiers(file, main, state.fusion));
   // 축척 단계: 판정 범위가 카메라와 함께 커짐 (화면 속 스킬 크기는 비슷하고 맞히는 적이 늘어남)

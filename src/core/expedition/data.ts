@@ -65,6 +65,8 @@ export interface EliteAffixDef {
   speedScale?: number;
   attackRate?: number;
   attacks?: string[];
+  /** 리부트를 이만큼 한 뒤에만 나옴 (네트워크 변조, 없으면 처음부터) */
+  shift?: number;
 }
 
 /**
@@ -267,7 +269,87 @@ export interface FinalGateDef {
   unlockName?: string;
 }
 
+/** 커널 트리 노드 (계정 영구, 커널 포인트로 삼). 효과는 필드로: 코드에 노드마다 분기를 두지 않음 */
+export interface KernelNodeDef {
+  id: string;
+  name: string;
+  desc: string;
+  /** 갈래 (화면 열): power 가속, auto 자동화, program 프로그램, form 변종·확장 */
+  branch: 'power' | 'auto' | 'program' | 'form';
+  maxLevel: number;
+  cost: CurveDef;
+  /** 이 노드를 사야 살 수 있음 */
+  requires?: string;
+  /** 레벨마다 모든 피해 × damageMult, 귀환 검혼 × soulMult */
+  damageMult?: number;
+  soulMult?: number;
+  /** 리부트 전 역대 최고 기록까지 자동 조종·배속·질주를 씀 */
+  recordZone?: boolean;
+  /** 리부트해도 남는 검혼 트리 갈래 */
+  keepBranches?: TreeNodeDef['branch'][];
+  /** 커널 자동화: 막히면 스스로 로그아웃하고 다시 다이브 / 조건이 되면 스스로 업로드하고 다음 스킬로 */
+  auto?: 'logout' | 'upload';
+  /** 레벨마다 리부트 뒤 가진 채 시작하는 펌웨어 수 (혼종 칸 앞에서부터) */
+  keepFirmware?: number;
+  /** 출정 규칙의 숫자를 바꿈 (레벨만큼) */
+  overrides?: FileOverride[];
+  /** 계약을 엶 */
+  contracts?: boolean;
+  /** 커널 프로그램을 엶 (kernel.programs의 ID) */
+  program?: string;
+  /** 그 형태(a 결투, b 소탕)의 변종 형태를 엶 */
+  variants?: 'a' | 'b';
+}
+
+/**
+ * 커널 프로그램 (손으로 쓰는 능력, 한 번에 하나 장착). kind: pulse = 둘레의 예고·위험 지대를 지우고 잡몹을 seconds초 기절,
+ * slow = seconds초 동안 적의 시간이 scale배로 흐름, recall = 누르면 좌표를 남기고 window초 안에 다시 누르면 그 자리로 (invuln초 무적)
+ */
+export interface ProgramDef {
+  id: string;
+  name: string;
+  desc: string;
+  kind: 'pulse' | 'slow' | 'recall';
+  cooldown: number;
+  radius?: number;
+  seconds?: number;
+  scale?: number;
+  window?: number;
+  invuln?: number;
+}
+
+/** 네트워크 변조: 리부트를 reboots번 한 뒤부터 세계가 바뀜. bossAffix = 방화벽 보스가 정예 특성 하나, escorts = 방화벽 보스가 정예 호위 n마리와 함께 */
+export interface ShiftDef {
+  reboots: number;
+  name: string;
+  desc: string;
+  bossAffix?: boolean;
+  escorts?: number;
+  overrides?: FileOverride[];
+}
+
+/** 계약: 한 바퀴(리부트부터 다음 리부트까지) 내내 걸리는 규칙. 건 채로 리부트하면 커널 포인트 +points */
+export interface ContractDef {
+  id: string;
+  name: string;
+  desc: string;
+  rule: FileOverride[];
+  points: number;
+}
+
+export interface KernelDef {
+  /** 리부트를 여는 계정 해금 (gate.finals[].unlock)과 필요한 펌웨어 수 */
+  unlock: string;
+  requireGraduated: number;
+  nodes: KernelNodeDef[];
+  programs: ProgramDef[];
+  shifts: ShiftDef[];
+  contracts: ContractDef[];
+}
+
 export interface ExpeditionFile {
+  /** 커널 (층 3): 리부트·커널 트리·프로그램·네트워크 변조·계약 */
+  kernel: KernelDef;
   /** 고를 수 있는 주력 스킬 (프로토타입 1: 검기 날리기) */
   mainSkills: string[];
   /** 주력 쿨타임 동안 남는 시간을 채우는 스킬 (출정 안에서 강화되지 않음) */
@@ -602,6 +684,46 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
         if (!['set', 'mul', 'add'].includes(o.op) || !Number.isFinite(o.value)) errors.push(`challenges.${c.id}: ${o.path}의 op(set·mul·add)·value가 잘못됨`);
         if (typeof overrideTarget(file, o.path) !== 'number') errors.push(`challenges.${c.id}: ${o.path}는 출정 규칙의 숫자가 아님`);
       }
+    }
+  }
+  const kn = file.kernel;
+  if (!kn || !Array.isArray(kn.nodes) || !Array.isArray(kn.programs) || !Array.isArray(kn.shifts) || !Array.isArray(kn.contracts)) errors.push('kernel: nodes·programs·shifts·contracts가 필요');
+  else {
+    if (!(file.gate.finals ?? []).some((x) => x.unlock === kn.unlock)) errors.push(`kernel.unlock: ${kn.unlock}을(를) 주는 최종 방화벽이 없음`);
+    if (!(kn.requireGraduated >= 1 && kn.requireGraduated <= file.mainSkills.length)) errors.push('kernel.requireGraduated는 1~주력 스킬 수');
+    const okOverride = (at: string, list: FileOverride[] | undefined) => {
+      for (const o of list ?? []) {
+        if (!['set', 'mul', 'add'].includes(o.op) || !Number.isFinite(o.value)) errors.push(`${at}: ${o.path}의 op·value가 잘못됨`);
+        if (typeof overrideTarget(file, o.path) !== 'number') errors.push(`${at}: ${o.path}는 출정 규칙의 숫자가 아님`);
+      }
+    };
+    const ids = new Set<string>();
+    for (const n of kn.nodes) {
+      if (ids.has(n.id)) errors.push(`kernel.nodes: ${n.id} 중복`);
+      ids.add(n.id);
+      if (!n.name || !n.desc || !['power', 'auto', 'program', 'form'].includes(n.branch)) errors.push(`kernel.nodes.${n.id}: name·desc·branch 필요`);
+      if (!(Number.isInteger(n.maxLevel) && n.maxLevel >= 1)) errors.push(`kernel.nodes.${n.id}: maxLevel은 1 이상 정수`);
+      checkCurve(errors, `kernel.nodes.${n.id}.cost`, n.cost);
+      if (n.requires && !kn.nodes.some((x) => x.id === n.requires)) errors.push(`kernel.nodes.${n.id}: 알 수 없는 노드 ${n.requires}`);
+      if (n.program && !kn.programs.some((p) => p.id === n.program)) errors.push(`kernel.nodes.${n.id}: 알 수 없는 프로그램 ${n.program}`);
+      if ((n.damageMult !== undefined && !(n.damageMult >= 1)) || (n.soulMult !== undefined && !(n.soulMult >= 1))) errors.push(`kernel.nodes.${n.id}: damageMult·soulMult는 1 이상`);
+      okOverride(`kernel.nodes.${n.id}`, n.overrides);
+    }
+    for (const p of kn.programs) {
+      if (!p.name || !p.desc || !(p.cooldown > 0) || !['pulse', 'slow', 'recall'].includes(p.kind)) errors.push(`kernel.programs.${p.id}: name·desc·kind, cooldown > 0`);
+      if (!kn.nodes.some((n) => n.program === p.id)) errors.push(`kernel.programs.${p.id}: 여는 노드가 없음`);
+    }
+    kn.shifts.forEach((sh, i) => {
+      if (!(Number.isInteger(sh.reboots) && sh.reboots >= 1) || !sh.name || !sh.desc) errors.push(`kernel.shifts[${i}]: reboots는 1 이상 정수, name·desc 필요`);
+      if (i > 0 && sh.reboots < kn.shifts[i - 1]!.reboots) errors.push('kernel.shifts: reboots 오름차순');
+      okOverride(`kernel.shifts[${i}]`, sh.overrides);
+    });
+    const cids = new Set<string>();
+    for (const c of kn.contracts) {
+      if (cids.has(c.id)) errors.push(`kernel.contracts: ${c.id} 중복`);
+      cids.add(c.id);
+      if (!c.name || !c.desc || !c.rule?.length || !(Number.isInteger(c.points) && c.points >= 1)) errors.push(`kernel.contracts.${c.id}: name·desc·rule, points는 1 이상 정수`);
+      okOverride(`kernel.contracts.${c.id}`, c.rule);
     }
   }
   const inh = file.inheritance;
