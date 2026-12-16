@@ -1,7 +1,7 @@
 import { logPlay, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
 import { castSfx, playSfx, preloadAudio } from '../audio';
-import { menuOpen, openMenu, type MenuRow } from '../menu';
+import { menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getFxOpacity } from '../settings';
 import { diveTrack, musicConfig, setMusic } from '../music';
 import { evolutionSheet } from '../evolutionTint';
@@ -11,7 +11,7 @@ import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, scaleAt, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, type Dir } from '../../core/expedition/state';
+import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, scaleAt, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, repeatFactor, soulForDive, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -308,7 +308,6 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 출정: 왼쪽 아래 조작 안내 */
   private keysText!: Phaser.GameObjects.Text;
   /** 귀환 확인 창을 띄운 중 (그동안 멈춤) */
-  private confirmReturn = false;
   /** 왼쪽 위 정보 글의 줄바꿈 폭: 보스 체력바가 있을 때 (없으면 화면 폭까지) */
   private infoWrap = 0;
   /** 무결성 붕괴: 이 시각(ms)에 로그아웃 화면으로 (안내를 잠깐 보여 줌) */
@@ -382,6 +381,78 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 디버그 패널: 지금 화면의 최종 수치 (출정이면 출정 평가, 훈련장이면 훈련장 세팅) */
   currentEvaluation(): Evaluation | null {
     return this.controller.evaluation;
+  }
+
+  /** 일시 정지 메뉴 (Esc): 다이브 = 로그아웃 확인까지, 훈련장·융합 체험 = 훈련장 토글 탭 */
+  private openPause(): void {
+    const ctl = sandboxConfig.controls;
+    const ex = this.expedition;
+    const meta = this.meta;
+    const optionsKey = ctl.options;
+    if (ex && meta) {
+      const st = ex.state;
+      const challenge = activeChallenge(meta.baseFile, meta.state);
+      const logout: MenuAction = { label: '로그아웃', key: 'L', hint: '코어를 받고 다이브를 끝냄', danger: true, confirm: () => this.logoutConfirm(), run: () => this.exitToReturn() };
+      openMenu({
+        tag: 'DIVE // PAUSED',
+        title: '일시 정지',
+        subtitle: `${this.skillName(st.skillId)} · 깊이 ${st.depth} · ${scaleAt(ex.file, st.depth).name}${challenge ? ` · 도전: ${challenge.name}` : ''}`,
+        actions: [logout],
+        controls: this.controlsHelp(),
+        optionsKey,
+      });
+      return;
+    }
+    const title = this.fusionLab ? '융합 체험' : '훈련장';
+    openMenu({
+      tag: 'TRAINING // PAUSED',
+      title,
+      subtitle: '진행에 영향을 주지 않는 연습 공간',
+      actions: meta ? [{ label: '로그아웃 화면으로', key: 'L', hint: `${title} 나가기`, run: () => this.exitToReturn() }] : [],
+      extra: { title: '훈련장', rows: this.trainingRows() },
+      controls: this.controlsHelp(),
+      optionsKey,
+    });
+  }
+
+  /** 로그아웃 확인 화면: 지금 로그아웃하면 받는 코어 (HUD 예상 코어와 같은 식 = 실제 정산) */
+  private logoutConfirm(): MenuConfirm {
+    const meta = this.meta!;
+    const ex = this.expedition!;
+    const file = ex.file;
+    const st = ex.state;
+    const best = skillProgress(meta.state, st.skillId).bestDepth;
+    const soul = Math.floor(soulForDive(file, st.maxDepth, ex.integrityLost, best, st.time, st.bossSoul ?? 0) * kernelSoulMult(meta.file, meta.state.kernel));
+    const record = st.maxDepth > best;
+    const lines: MenuConfirm['lines'] = [{ text: soul > 0 ? `코어 +${fmt(soul)}` : `코어 없음 (깊이 ${file.soul.minDepth}부터)`, tone: soul > 0 ? 'soul' : 'dim' }];
+    if (ex.integrityLost > 0) lines.push({ text: `무결성 ${ex.integrityLost} 손실 · 코어 -${Math.round(file.integrity.soulLoss * ex.integrityLost * 100)}%`, tone: 'warn' });
+    if (!record) lines.push({ text: `기록 ${best}을 못 넘음 · 진행 시간 비례 ${Math.round(repeatFactor(file, st.time) * 100)}% (${Math.round(file.soul.repeatSeconds / 60)}분이면 전부)`, tone: 'dim' });
+    lines.push({ text: '남는 것 — 코어 · 기록 · 해금' }, { text: '사라지는 것 — 이번 다이브의 구매 · 데이터', tone: 'dim' });
+    return { title: '로그아웃할까요?', sub: `이번 다이브 최고 깊이 ${st.maxDepth}${record ? ' · 새 기록' : ''}`, lines, yes: '로그아웃' };
+  }
+
+  /** 조작법 화면: 지금 화면에서 쓰는 키 */
+  private controlsHelp(): MenuControls[] {
+    const ctl = sandboxConfig.controls;
+    const k = (key: string) => this.keyLabel(key);
+    const ex = this.expedition;
+    const out: MenuControls[] = [{ title: '전투', keys: [['← ↑ ↓ →', '이동'], [k(ctl.dodge), '구르기 (쓰러졌을 때는 기상기)'], [k(ctl.ultimateKey), '궁극기 (극의 뒤)']] }];
+    if (ex) {
+      const skill = ex.state.skillId;
+      const hand = ctl.skillKeys[skill];
+      const mech = this.gameData.skills.get(skill)?.mechanics?.a?.type;
+      if (hand && (mech === 'charge' || mech === 'finisher')) out[0]!.keys.push([k(hand), mech === 'charge' ? '차징 (방화벽에서 누르고 있기)' : '결정타 (방화벽에서 마지막 타격 순간)']);
+      if (this.program) out[0]!.keys.push([k(ctl.program), `커널 프로그램 · ${this.program.def.name}`]);
+      out.push({ title: '구매', keys: [[ctl.buyKeys.map(k).join(' '), '라인 한 개 구매'], [`${k(ctl.buyMaxModifier)} + 숫자`, '살 수 있는 만큼'], [k(ctl.toggleAutoBuy), '자동 구매 켜기/끄기 (해금 뒤)']] });
+      out.push({ title: '방화벽', keys: [[k(ctl.retryRun), '방화벽 다시 도전']] });
+      out.push({ title: '기록 구간', keys: [[k(ctl.autoMove), '자동 조종'], [k(ctl.fluxToggle), '오버클럭 켜기/끄기'], [k(ctl.fluxSpeed), '오버클럭 단계']] });
+    } else {
+      out[0]!.keys.push([Object.values(ctl.skillKeys).map(k).join(' '), '스킬']);
+      out.push({ title: '훈련장', keys: [[ctl.modeKeys.map(k).join(' '), '배치 바꾸기'], [k(ctl.autoMove), '자동 이동']] });
+      if (this.fusionLab) out.push({ title: '융합 체험', keys: [[k(ctl.fusionNext), '융합 상대 바꾸기'], [k(ctl.fusionVersion), '펌웨어 버전'], [k(ctl.fusionToggle), '융합 켜기/끄기']] });
+    }
+    out.push({ title: '메뉴', keys: [[k(ctl.exitToHub), '일시 정지 메뉴']] });
+    return out;
   }
 
   /** 훈련장 Esc 메뉴의 토글 줄 (예전 단축키 T·V·M·H·G) */
@@ -586,7 +657,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const name = this.gameData.skills.get(skillId)?.name ?? skillId;
     const ctl = sandboxConfig.controls;
     if (challenge) this.hud?.banner('record', `도전 다이브 · ${challenge.name}`, `${challenge.desc}  ·  목표 깊이 ${challenge.goalDepth}  ·  보상: ${challenge.rewardDesc}`);
-    this.hud?.banner('start', `다이브 · ${name}`, `깊이 ${ex.state.depth}부터  ·  [${ctl.buyKeys.map((k) => this.keyLabel(k)).join('][')}] 구매  ·  [${this.keyLabel(ctl.dodge)}] 구르기  ·  [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+    this.hud?.banner('start', `다이브 · ${name}`, `깊이 ${ex.state.depth}부터  ·  [${ctl.buyKeys.map((k) => this.keyLabel(k)).join('][')}] 구매  ·  [${this.keyLabel(ctl.dodge)}] 구르기  ·  [${this.keyLabel(ctl.exitToHub)}] 메뉴`);
     // 융합 (업로드 판의 혼종 칸): 이번 다이브에 섞이는 혼종
     const sh = fusionShares(meta.file, skillId, ex.state.fusion);
     if (sh.slots.length) {
@@ -686,7 +757,6 @@ export class ExpeditionScene extends Phaser.Scene {
     this.controller.resetCooldowns();
     this.autoRotation = false;
     this.autoMove = false;
-    this.confirmReturn = false;
     this.breachAt = null;
     this.clearEnemies();
     // 귀환 화면에 있는 동안 눌린 키가 입장하자마자 쓰이지 않게
@@ -696,7 +766,6 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 귀환 화면으로 (출정 중이면 귀환: 이번 출정 최고 깊이로 검혼을 받음) */
   private exitToReturn(): void {
     this.finishDive();
-    this.confirmReturn = false;
     this.hud?.setVisible(false);
     this.scene.wake('ReturnScene');
     this.scene.sleep();
@@ -728,7 +797,6 @@ export class ExpeditionScene extends Phaser.Scene {
     logPlay('autoCycle', { skill: skillId, uploaded, next: s.current });
     if (uploaded && s.graduated.length >= meta.file.mainSkills.length) {
       // 모두 업로드: 로그아웃 화면에서 멈춤
-      this.confirmReturn = false;
       this.hud?.setVisible(false);
       this.scene.wake('ReturnScene');
       this.scene.sleep();
@@ -910,7 +978,7 @@ export class ExpeditionScene extends Phaser.Scene {
       } else if (ev.type === 'gateFail') {
         if (this.autoMove || this.fluxOn) this.pilotFails++;
         playSfx(this, 'gate_fail');
-        hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+        hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 메뉴에서 로그아웃`);
       } else if (ev.type === 'elitePack') {
         const el = meta.file.elites;
         this.once(`elite:${ev.affix.id}`, () => hud?.banner('elite', `정예 무리 · ${ev.affix.name}`, `${ev.mob} 정예 ${ev.count} · ${ev.affix.desc} · 하나가 ${el.killWeight}마리 몫, 데이터 ×${el.kiMult}`));
@@ -1357,13 +1425,9 @@ export class ExpeditionScene extends Phaser.Scene {
       this.updateHud();
       return;
     }
-    // 훈련장: Esc 메뉴 (계속하기, 로그아웃 화면으로, 훈련장 토글과 옵션)
+    // 훈련장: Esc = 일시 정지 메뉴 (옵션에 훈련장 토글)
     if (!ex && justDown(cfg.controls.exitToHub)) {
-      openMenu({
-        title: this.fusionLab ? '융합 체험' : '훈련장',
-        actions: [{ label: '계속하기', key: 'Escape', run: () => {} }, ...(this.meta ? [{ label: '로그아웃 화면으로', key: 'Enter', run: () => this.exitToReturn() }] : [])],
-        extra: { title: '훈련장', rows: this.trainingRows() },
-      });
+      this.openPause();
       return;
     }
     // 무결성 붕괴: 안내를 잠깐 보여 준 뒤 로그아웃
@@ -1377,12 +1441,13 @@ export class ExpeditionScene extends Phaser.Scene {
     // 출정: 귀환 확인 창, 방향 고르기 (그동안 멈춤)
     if (ex) {
       const meta = this.meta!;
-      if (this.confirmReturn) {
-        if (justDown(cfg.controls.retryRun)) return this.exitToReturn();
-        if (justDown(cfg.controls.exitToHub)) this.confirmReturn = false;
-        else if (justDown(cfg.controls.options)) openMenu({ title: '옵션' });
-      } else {
-        if (justDown(cfg.controls.exitToHub)) this.confirmReturn = true;
+      // Esc = 일시 정지 메뉴 (계속하기 · 옵션 · 조작법 · 로그아웃). 열려 있는 동안 멈춤
+      if (justDown(cfg.controls.exitToHub)) {
+        this.openPause();
+        this.updateHud();
+        return;
+      }
+      {
         // 구매: 1·2·3·4 = 라인 한 개, Shift + 숫자 = 살 수 있는 만큼 (누른 카드가 번쩍)
         const all = keys[cfg.controls.buyMaxModifier]?.isDown ?? false;
         ex.file.lines.forEach((line, i) => {
@@ -1400,10 +1465,6 @@ export class ExpeditionScene extends Phaser.Scene {
         if (justDown(cfg.controls.toggleAutoBuy) && meta.state.automation.includes('auto_buy')) meta.set(toggleAutomation(meta.state, 'auto_buy'));
         if (automationActive(meta.state, 'auto_buy')) this.handleExpeditionEvents(ex.autoBuy());
         if (justDown(cfg.controls.retryRun)) this.handleExpeditionEvents(ex.retryGate(world));
-      }
-      if (this.confirmReturn) {
-        this.updateHud();
-        return;
       }
     }
     // 모드/토글 (배치 바꾸기는 훈련장에서만)
@@ -3315,7 +3376,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const pg = this.program;
       const pgLeft = pg ? pg.cooldownLeft(world) : 0;
       const pgText = pg ? `    [${this.keyLabel(ctl.program)}] ${pg.def.name} ${pg.anchor ? `· 다시 눌러 귀환 ${Math.max(0, pg.anchor.until - world.time).toFixed(0)}초` : pgLeft > 0 ? `${Math.ceil(pgLeft)}초` : '준비'}` : '';
-      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}${pgText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 로그아웃`);
+      this.keysText.setText(`DPS ${this.num(world.measuredDps(undefined, cfg.dpsRealtimeWindow))}${hasteText}${pgText}    [${this.keyLabel(ctl.dodge)}] 구르기    [${this.keyLabel(ctl.exitToHub)}] 메뉴 · 로그아웃`);
       const auto = meta.file.automation.find((a) => a.id === 'auto_buy');
       this.hud?.update({
         ex,
@@ -3323,7 +3384,6 @@ export class ExpeditionScene extends Phaser.Scene {
         soulMult: kernelSoulMult(meta.file, meta.state.kernel),
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
-        modal: this.confirmReturn ? 'return' : null,
         flux: {
           allowed: fluxAllowed(ex.state.depth, fluxDepth(meta.file, meta.state, ex.state.skillId), !!meta.challenge),
           on: this.fluxOn,
@@ -3341,7 +3401,6 @@ export class ExpeditionScene extends Phaser.Scene {
           autoBuy: this.keyLabel(ctl.toggleAutoBuy),
           retry: this.keyLabel(ctl.retryRun),
           exit: this.keyLabel(ctl.exitToHub),
-          options: this.keyLabel(ctl.options),
           dodge: this.keyLabel(ctl.dodge),
         },
         now: this.game.loop.time,

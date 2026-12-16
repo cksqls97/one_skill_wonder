@@ -30,6 +30,18 @@ let fxOpacity: number = (() => {
   return V.fxOpacity.levels.includes(saved) ? saved : V.fxOpacity.levels[0]!;
 })();
 
+const SFX_VOLUME_STORAGE = 'projectone.sfxVolume';
+const MUSIC_VOLUME_STORAGE = 'projectone.musicVolume';
+
+function readVolume(key: string): number {
+  const saved = read(key);
+  const v = saved === null ? 1 : Number(saved);
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+}
+
+let sfxVolume = readVolume(SFX_VOLUME_STORAGE);
+let musicVolume = readVolume(MUSIC_VOLUME_STORAGE);
+
 const listeners: (() => void)[] = [];
 
 /** 옵션이 바뀌면 부름 (화면을 다시 그릴 곳에서 등록) */
@@ -63,6 +75,26 @@ export function setFxOpacity(v: number): void {
   fxOpacity = v;
   write(FX_OPACITY_STORAGE, String(v));
   changed();
+}
+
+/** 효과음 음량 (0~1, 데이터의 음량에 곱함) */
+export function getSfxVolume(): number {
+  return sfxVolume;
+}
+
+export function setSfxVolume(v: number): void {
+  sfxVolume = Math.max(0, Math.min(1, v));
+  write(SFX_VOLUME_STORAGE, String(sfxVolume));
+}
+
+/** 배경 음악 음량 (0~1, 데이터의 음량에 곱함) */
+export function getMusicVolume(): number {
+  return musicVolume;
+}
+
+export function setMusicVolume(v: number): void {
+  musicVolume = Math.max(0, Math.min(1, v));
+  write(MUSIC_VOLUME_STORAGE, String(musicVolume));
 }
 
 /** 피해·DPS·데이터·코어 숫자를 지금 표기로 */

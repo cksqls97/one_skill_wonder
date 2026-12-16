@@ -177,8 +177,8 @@ export class ReturnScene extends Phaser.Scene {
         if (e.key === 'Enter') this.runForward();
         return;
       }
-      // 열린 창이 없을 때 Esc = 옵션 창
-      if (e.key === 'Escape') return openMenu({ title: '옵션' });
+      // 열린 창이 없을 때 Esc = 메뉴 (옵션 · 조작법)
+      if (e.key === 'Escape') return this.openSystemMenu();
       if (e.key === 'Enter') this.go('expedition');
       else if (e.key === 't' || e.key === 'T') this.go('training');
       else if (e.key.toUpperCase() === FUSION_LAB_KEY) this.go('fusion');
@@ -225,6 +225,19 @@ export class ReturnScene extends Phaser.Scene {
     this.board = { open, slot: null, hover: null };
     this.boardMessage = '';
     this.render();
+  }
+
+  /** Esc 메뉴: 옵션과 이 화면의 키 안내 */
+  private openSystemMenu(): void {
+    const keys: [string, string][] = [['Enter', '다이브 시작'], ['T', '훈련장'], [FUSION_LAB_KEY, '융합 체험'], [PROTOCOL_KEY, '코어 트리 ↔ 프로토콜'], [BOARD_KEY, '업로드 판'], [FORWARD_KEY, '오프라인 일괄 처리']];
+    if (challengesUnlocked(this.meta.file, this.meta.state)) keys.push([CHALLENGE_KEY, '도전 다이브']);
+    if (this.kernelVisible()) keys.push([KERNEL_KEY, '커널 판']);
+    openMenu({
+      tag: 'LOGGED OUT',
+      title: '시스템 메뉴',
+      subtitle: '원 스킬 원더',
+      controls: [{ title: '로그아웃 화면', keys }, { title: '창', keys: [['Esc', '열린 창 닫기 · 메뉴'], ['마우스', '코어 트리 · 버튼 누르기']] }],
+    });
   }
 
   /** 출정 또는 훈련장으로 */
@@ -330,7 +343,7 @@ export class ReturnScene extends Phaser.Scene {
     this.renderNext(num);
 
     // 아래: 한 줄 안내
-    this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.  ·  [Esc] 옵션', c.dim, V.hub.fontSize - 1);
+    this.text(PAD, V.view.height - 14, '코어는 스킬마다 따로 쌓이고 잃지 않습니다. 다이브 안에서 산 강화와 데이터는 로그아웃하면 사라집니다.  ·  [Esc] 메뉴 · 옵션', c.dim, V.hub.fontSize - 1);
     // 저장 시간 (타임 플럭스): 꺼 둔 시간이 쌓이고 다이브의 기록 구간에서 배속으로 씀
     const bank = this.meta.flux.bank;
     const ctl = sandboxConfig.controls;

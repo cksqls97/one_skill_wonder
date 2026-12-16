@@ -31,7 +31,6 @@ const L = {
   shop: { w: 180, cardH: 37, gap: 3, headerH: 20, footerH: 12, right: 634, bottom: 355 },
   banner: { y: 94, w: 310, h: 38, popMs: 140, fadeMs: 320 },
   perk: { y: 74, barW: 150, barH: 2 },
-  ret: { w: 300, h: 142 },
   /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
   flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
   radius: 3,
@@ -74,8 +73,6 @@ export interface HudKeys {
   autoBuy: string;
   retry: string;
   exit: string;
-  /** 옵션 창 열기 (로그아웃 확인 창에서) */
-  options: string;
   dodge: string;
 }
 
@@ -88,8 +85,6 @@ export interface HudInput {
   /** 자동 구매 상태와 해금 깊이 */
   autoBuy: 'locked' | 'off' | 'on';
   autoBuyDepth: number;
-  /** 열린 창 (그동안 게임이 멈춤) */
-  modal: 'return' | null;
   keys: HudKeys;
   /** 타임 플럭스 (자동 조종·저장 시간 배속) */
   flux: {
@@ -158,8 +153,6 @@ interface CardView {
 
 export class ExpeditionHud {
   private g!: Phaser.GameObjects.Graphics;
-  /** 창(방향·귀환)은 다른 HUD 위에 */
-  private mg!: Phaser.GameObjects.Graphics;
   private icon!: Phaser.GameObjects.Image;
   private skillName!: Label;
   private clock!: Label;
@@ -192,9 +185,6 @@ export class ExpeditionHud {
   onFlux: ((click: FluxClick) => void) | null = null;
   private bannerTitle!: Label;
   private bannerSub!: Label;
-  private modalTitle!: Label;
-  private modalSub!: Label;
-  private modalLines: Label[] = [];
   private all: Phaser.GameObjects.GameObject[] = [];
   private visible = false;
 
@@ -239,8 +229,7 @@ export class ExpeditionHud {
   create(): void {
     const c = this.c;
     this.g = this.scene.add.graphics().setDepth(this.depthBase);
-    this.mg = this.scene.add.graphics().setDepth(this.depthBase + 3);
-    this.all.push(this.g, this.mg);
+    this.all.push(this.g);
     this.icon = this.scene.add.image(0, 0, Object.values(V.icons)[0]!.base).setDepth(this.depthBase + 1).setVisible(false);
     this.all.push(this.icon);
     this.skillName = this.label(10, c.text, true);
@@ -291,15 +280,6 @@ export class ExpeditionHud {
     lay.chips.forEach((r, index) => zone(r, { kind: 'speed', index }));
     this.bannerTitle = this.label(13, c.text, true, 0.5, 0, true);
     this.bannerSub = this.label(8.5, c.text, false, 0.5, 0);
-    // 창 글 (창 그림 위)
-    const top = (size: number, color: string, bold = false, ox = 0, oy = 0) => {
-      const l = this.label(size, color, bold, ox, oy);
-      l.text.setDepth(this.depthBase + 4);
-      return l;
-    };
-    this.modalTitle = top(12, c.text, true, 0.5, 0);
-    this.modalSub = top(8, c.dim, false, 0.5, 0);
-    this.modalLines = Array.from({ length: 5 }, (_, i) => top(8.5, c.text, i === 0, 0.5, 0));
   }
 
   setVisible(on: boolean): void {
@@ -307,12 +287,10 @@ export class ExpeditionHud {
     if (!on) {
       for (const o of this.all) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
       this.g.clear();
-      this.mg.clear();
       this.banners = [];
       this.rectList = [];
     } else {
       this.g.setVisible(true);
-      this.mg.setVisible(true);
     }
   }
 
@@ -343,14 +321,12 @@ export class ExpeditionHud {
     if (!this.visible) return;
     const g = this.g;
     g.clear();
-    this.mg.clear();
     this.rectList = [];
     this.drawRunCard(input);
     this.drawDepth(input);
     this.drawShop(input);
     this.drawFlux(input);
     this.drawBanner(input.now);
-    this.drawModal(input);
   }
 
   // ── 그리기 도우미 ──
@@ -841,43 +817,5 @@ export class ExpeditionHud {
     this.bannerSub.set(head.sub, this.c.text).at(cx, y + 22 * pop);
     this.bannerSub.text.setAlpha(alpha);
     this.rectList.push(new Phaser.Geom.Rectangle(x, y, w, h));
-  }
-
-  // ── 창: 방향 고르기·귀환 확인 ──
-
-  private drawModal(input: HudInput): void {
-    const retOpen = input.modal === 'return';
-    if (!retOpen) {
-      this.modalTitle.hide();
-      this.modalSub.hide();
-      for (const l of this.modalLines) l.hide();
-      return;
-    }
-    const mg = this.mg;
-    mg.fillStyle(0x05060c, 0.55).fillRect(0, 0, V.view.width, V.view.height);
-    this.drawReturn(input);
-  }
-
-  private drawReturn(input: HudInput): void {
-    const { ex } = input;
-    const c = this.c;
-    const m = L.ret;
-    const x = (V.view.width - m.w) / 2;
-    const y = (V.view.height - m.h) / 2;
-    this.panel(this.mg, x, y, m.w, m.h, c.soul, 0.96);
-    const cx = V.view.width / 2;
-    const soul = Math.floor(soulForDive(this.file, ex.state.maxDepth, ex.integrityLost, input.bestDepth, ex.state.time, ex.state.bossSoul ?? 0) * input.soulMult);
-    const record = ex.state.maxDepth > input.bestDepth;
-    const cut = (ex.integrityLost > 0 ? ` (무결성 ${ex.integrityLost} 손실 -${Math.round(this.file.integrity.soulLoss * ex.integrityLost * 100)}%)` : '') + (record ? '' : ` (기록 ${input.bestDepth}을 못 넘음 · 진행 시간 비례 ${Math.round(repeatFactor(this.file, ex.state.time) * 100)}%, ${Math.round(this.file.soul.repeatSeconds / 60)}분이면 전부)`);
-    this.modalTitle.set('로그아웃할까요?', c.text).at(cx, y + 8);
-    this.modalSub.set(`이번 다이브 최고 깊이 ${ex.state.maxDepth}${record ? ' (새 기록)' : ''}`, record ? c.gold : c.dim).at(cx, y + 26);
-    const rows: [string, string][] = [
-      [soul > 0 ? `코어 +${this.num(soul)}${cut}` : `코어 없음 (깊이 ${this.file.soul.minDepth}부터)`, soul > 0 ? c.soul : c.dim],
-      ['남는 것: 코어 · 기록 · 해금', c.text],
-      ['사라지는 것: 이번 다이브의 구매 · 데이터', c.dim],
-      [`[${input.keys.retry}] 로그아웃        [${input.keys.exit}] 계속 싸우기`, c.gold],
-    ];
-    rows.forEach(([t, col], i) => this.modalLines[i]!.set(t, col).at(cx, y + 44 + i * 16 + (i === 3 ? 6 : 0)));
-    this.modalLines[4]!.set(`[${input.keys.options}] 옵션 (숫자 표기 · 소리 · 화면)`, c.dim).at(cx, y + 44 + 4 * 16 + 6);
   }
 }

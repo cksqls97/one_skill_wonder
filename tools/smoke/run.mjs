@@ -149,10 +149,14 @@ async function dive() {
   await until('!!__t.ex()', 2000);
   await sleep(300);
 }
-/** 로그아웃 (Esc → 확인 창 → Enter) */
+/** 지금 메뉴 화면 (main·options·controls·confirm, 닫혀 있으면 null) */
+const menuPage = () => ev('document.querySelector("#osw-menu")?.dataset.menuPage ?? null');
+/** 로그아웃 (Esc 메뉴 → [L] 확인 화면 → Enter) */
 async function logout() {
   await press('Escape');
-  check(await until('__osw.scene.confirmReturn === true', 2000), 'Esc로 로그아웃 확인 창');
+  check(await until('document.querySelector("#osw-menu")?.dataset.menuPage === "main"', 2000), 'Esc로 일시 정지 메뉴');
+  await press('l');
+  check((await menuPage()) === 'confirm', '[L]로 로그아웃 확인 화면');
   await press('Enter');
   const ok = await until(`!__t.ex() && __osw.game.scene.isActive('ReturnScene')`, 3000);
   check(ok, '확인 창에서 Enter로 로그아웃');
@@ -397,10 +401,11 @@ const groups = {
         if (rnd() < 0.12) {
           await press(keys[Math.floor(rnd() * keys.length)], 30);
           if (await ev('!!document.querySelector("#osw-menu")')) {
+            await ev(`document.querySelector('[data-menu-action="옵션"]')?.click()`);
             const nb = await ev('document.querySelectorAll("#osw-menu .vals button").length');
             // 디버그 패널 줄은 건드리지 않음 (패널 버튼으로 상태를 만들기 때문)
             await ev(`(() => { const b = [...document.querySelectorAll('#osw-menu .vals button')].filter((x) => !x.dataset.menuValue.startsWith('디버그'))[${Math.floor(rnd() * 100)} % ${Math.max(1, nb - 2)}]; b?.click(); })()`);
-            await press('Escape', 30);
+            await ev('__osw.closeMenu()');
           }
         } else {
           const n = await ev('__t.zones().length');
@@ -492,7 +497,12 @@ const groups = {
     check((await ev(`JSON.stringify([__osw.scene.autoRotation, __osw.scene.world.enemyMovement, __osw.scene.world.threats, __osw.getNotation(), document.getElementById('layout').classList.contains('panel-closed')])`)) === before, '없앤 단축키는 동작하지 않음');
     // Esc 메뉴: 훈련장 토글이 옵션 줄로
     await press('Escape');
-    check(await ev('__osw.menuOpen() && !!document.querySelector("#osw-menu")'), 'Esc로 훈련장 메뉴');
+    check((await ev('__osw.menuOpen()')) && (await menuPage()) === 'main', 'Esc로 훈련장 메뉴');
+    for (const k of ['ArrowDown', 'ArrowDown', 'ArrowUp']) await press(k, 40);
+    check(await ev(`document.querySelector('#osw-menu .item.focus')?.dataset.menuAction === '옵션'`), '방향키로 항목 고르기');
+    await press('Enter');
+    check((await menuPage()) === 'options', 'Enter로 옵션 화면');
+    check(await ev(`document.querySelector('#osw-menu .tabbtn.on')?.dataset.menuTab === '훈련장'`), '훈련장에서는 훈련장 탭이 먼저');
     const t0 = await ev('__osw.scene.world.time');
     await sleep(500);
     check((await ev('__osw.scene.world.time')) === t0, '메뉴가 열려 있는 동안 전투가 멈춤');
@@ -502,6 +512,16 @@ const groups = {
       check((await ev(get)) === !v0, `메뉴에서 ${row} 바꾸기`);
       await ev(`document.querySelector('[data-menu-value="${row}:${v0 ? '켜짐' : '꺼짐'}"]').click()`);
     }
+    // 키보드로 값 바꾸기: 첫 줄(자동 시전)에서 ←→
+    await ev(`document.querySelector('[data-menu-tab="훈련장"]').click()`);
+    const ar0 = await ev('__osw.scene.autoRotation');
+    await press(ar0 ? 'ArrowRight' : 'ArrowLeft', 40);
+    check((await ev('__osw.scene.autoRotation')) === !ar0, '←→로 값 바꾸기');
+    await press(ar0 ? 'ArrowLeft' : 'ArrowRight', 40);
+    await press('e', 40);
+    check(await ev(`document.querySelector('#osw-menu .tabbtn.on')?.dataset.menuTab === '화면'`), '[E]로 다음 탭');
+    await press('Escape');
+    check((await menuPage()) === 'main', 'Esc로 첫 화면으로');
     await press('Escape');
     check(await ev('!document.querySelector("#osw-menu")'), 'Esc로 메뉴 닫기');
     await sleep(300);
@@ -509,8 +529,8 @@ const groups = {
     await sleep(1200);
     await invariants('훈련장 메뉴 뒤');
     await press('Escape');
-    await press('Enter');
-    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), '메뉴에서 Enter로 로그아웃 화면');
+    await press('l');
+    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), '메뉴에서 [L]로 로그아웃 화면');
     check(await ev(`localStorage.getItem('projectone.v2') === null || localStorage.getItem('projectone.v2') === JSON.stringify(__osw.meta.state)`), '훈련장은 진행을 바꾸지 않음');
   },
 
@@ -556,8 +576,8 @@ const groups = {
     check(off.fused === off0.fused && off.total > off0.total, '끄면 혼종 피해가 더 들어가지 않음', JSON.stringify([off0, off]));
     await invariants('융합 끔');
     await press('Escape');
-    await press('Enter');
-    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), 'Esc로 로그아웃 화면');
+    await press('l');
+    check(await until(`__osw.game.scene.isActive('ReturnScene')`, 3000), 'Esc → [L]로 로그아웃 화면');
   },
 
   async '도전 다이브'() {
@@ -655,7 +675,9 @@ const groups = {
     // 로그아웃 화면: Esc = 옵션 창, 숫자 표기 세 가지
     await ev(`(() => { const s = __osw.meta.state; __osw.meta.set({ ...s, skills: { ...s.skills, [s.current]: { soul: 123456789, soulEarned: 4.5e15, tree: {}, bestDepth: 40, runs: 3 } } }); })()`);
     await press('Escape');
-    check(await ev('!!document.querySelector("#osw-menu")'), '로그아웃 화면에서 Esc로 옵션 창');
+    check((await menuPage()) === 'main', '로그아웃 화면에서 Esc로 메뉴');
+    await press('o');
+    check((await menuPage()) === 'options', '[O]로 옵션 화면');
     const texts = () => ev(`__osw.returnScene.children.list.filter((o) => o.type === 'Text').map((o) => o.text).join('|')`);
     for (const [name, soul, earned] of [['Scientific', '1.23e8', '4.50e15'], ['Engineering', '123e6', '4.50e15'], ['Standard', '123M', '4.50Qa']]) {
       await ev(`[...document.querySelectorAll('#osw-menu .vals button')].find((b) => b.textContent.startsWith('${name}')).click()`);
@@ -672,6 +694,21 @@ const groups = {
     check((await ev('__osw.currentMusic()')) === null || (await ev(`[...document.querySelectorAll('audio')].every((a) => a.paused || a.muted || a.volume === 0)`)) !== false, '소리를 끄면 배경 음악도 멈춤');
     await ev(`document.querySelector('[data-menu-value="전체 소리:켜짐"]').click()`);
     check((await ev(`localStorage.getItem('projectone.muted')`)) !== '1', '전체 소리 켜기');
+    // 음량 막대: 소리 탭에서 키보드로 (둘째 줄 효과음, 넷째 줄 배경 음악)
+    await ev(`document.querySelector('[data-menu-tab="소리"]').click()`);
+    await press('ArrowDown', 40);
+    for (let i = 0; i < 3; i++) await press('ArrowLeft', 40);
+    check((await ev(`localStorage.getItem('projectone.sfxVolume')`)) === '0.7', '효과음 음량 막대', await ev(`localStorage.getItem('projectone.sfxVolume')`));
+    for (let i = 0; i < 3; i++) await press('ArrowRight', 40);
+    await press('ArrowDown', 40);
+    await press('ArrowDown', 40);
+    for (let i = 0; i < 5; i++) await press('ArrowLeft', 40);
+    check((await ev(`localStorage.getItem('projectone.musicVolume')`)) === '0.5', '배경 음악 음량 막대');
+    await sleep(1300);
+    const vols = await ev(`[...document.querySelectorAll('audio')].filter((a) => !a.paused).map((a) => a.volume)`);
+    const musicMax = await ev('__osw.musicConfig.volume');
+    check(vols.every((v) => v <= musicMax * 0.5 + 1e-6), '배경 음악 음량이 실제 재생에 반영', JSON.stringify(vols));
+    for (let i = 0; i < 5; i++) await press('ArrowRight', 40);
     await ev(`document.querySelector('[data-menu-value="배경 음악:꺼짐"]').click()`);
     check((await ev(`localStorage.getItem('projectone.musicOff')`)) === '1', '배경 음악만 끄기');
     await ev(`document.querySelector('[data-menu-value="배경 음악:켜짐"]').click()`);
@@ -687,8 +724,9 @@ const groups = {
     await press('Enter');
     check(await ev('!__t.ex()'), '옵션 창이 열린 동안 Enter가 다이브를 시작하지 않음');
     await press('Escape');
+    await press('Escape');
     await sleep(250);
-    check(await ev('!document.querySelector("#osw-menu") && !__osw.menuOpen()'), 'Esc로 닫힘 (다시 열리지 않음)');
+    check(await ev('!document.querySelector("#osw-menu") && !__osw.menuOpen()'), 'Esc 두 번으로 닫힘 (다시 열리지 않음)');
     // 새로 고쳐도 표기 유지
     await load();
     check((await ev('__osw.getNotation()')) === 'engineering', '표기가 새로 고쳐도 유지');
@@ -698,19 +736,25 @@ const groups = {
     await sleep(300);
     check((await ev(`__osw.scene.hud.kiText?.text?.text ?? __osw.fmt(2.5e10)`)).includes('e9'), '다이브 HUD 숫자도 Engineering 표기');
     await press('Escape');
-    check(await ev('__osw.scene.confirmReturn === true'), 'Esc로 로그아웃 확인 창');
+    check((await menuPage()) === 'main', 'Esc로 일시 정지 메뉴');
     await press('o');
-    check(await ev('!!document.querySelector("#osw-menu")'), '확인 창에서 [O]로 옵션 창');
+    check((await menuPage()) === 'options', '메뉴에서 [O]로 옵션 화면');
     const t0 = await ev('__t.ex().state.time');
     await sleep(500);
     check((await ev('__t.ex().state.time')) === t0, '옵션 창이 열린 동안 다이브가 멈춤');
     await ev(`[...document.querySelectorAll('#osw-menu .vals button')].find((b) => b.textContent.startsWith('Standard')).click()`);
     await press('Escape');
-    await sleep(250);
-    check(await ev('__osw.scene.confirmReturn === true && !!__t.ex()'), '옵션을 닫으면 확인 창으로 돌아옴');
+    check((await menuPage()) === 'main' && (await ev('!!__t.ex()')), '옵션에서 Esc로 첫 화면');
+    await press('l');
+    check((await menuPage()) === 'confirm' && (await ev(`document.querySelector('#osw-menu .line.soul, #osw-menu .line.dim') !== null`)), '[L]로 로그아웃 확인 화면 (받을 코어 표시)');
     await press('Escape');
-    await sleep(200);
-    check(await ev('__osw.scene.confirmReturn === false'), 'Esc로 계속 싸우기');
+    check((await menuPage()) === 'main' && (await ev('!!__t.ex()')), '확인 화면에서 Esc로 취소');
+    await press('Escape');
+    await sleep(250);
+    check((await ev('!__osw.menuOpen() && !!__t.ex()')), 'Esc로 계속 싸우기');
+    const t1 = await ev('__t.ex().state.time');
+    await sleep(400);
+    check((await ev('__t.ex().state.time')) > t1, '닫으면 다이브가 다시 흐름');
     // 없앤 단축키: 다이브에서도 소리·표기·투명도가 바뀌지 않음
     for (const k of ['l', 'n', 'b', 'p']) await press(k, 50);
     check((await ev(`[localStorage.getItem('projectone.muted') === '1', __osw.getNotation(), localStorage.getItem('projectone.fxOpacity')].join()`)) === 'false,standard,1', '없앤 단축키(L·N·B·P)는 다이브에서 동작하지 않음');
@@ -742,12 +786,25 @@ const groups = {
     await sleep(2500);
     await shot('05_gate_depth5');
     await press('Escape');
-    await shot('06_logout_confirm');
-    await press('o');
-    await shot('06b_dive_options');
-    await press('Escape');
     await sleep(300);
+    await shot('06_pause_menu');
+    await press('o');
+    await sleep(300);
+    await shot('06b_options_display');
+    await press('e');
+    await shot('06c_options_sound');
     await press('Escape');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('Enter');
+    await sleep(300);
+    await shot('06d_controls');
+    await press('Escape');
+    await press('l');
+    await sleep(300);
+    await shot('06e_logout_confirm');
+    await ev('__osw.closeMenu()');
+    await sleep(200);
     await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 120, rapid: 20, form_a: 45, form_b: 45 } }; __osw.scene.debugRefresh(); __osw.scene.debugJump(27); __osw.scene.world.player.invulnUntil = 1e9; })()`);
     await sleep(4000);
     await shot('07_dive_street');
@@ -763,13 +820,21 @@ const groups = {
     for (const k of ['q', 'a', 'w']) await press(k, 200);
     await shot('10_training');
     await press('Escape');
+    await sleep(300);
     await shot('10b_training_menu');
-    await press('Enter');
+    await press('o');
+    await sleep(300);
+    await shot('10c_training_options');
+    await ev('__osw.closeMenu()');
+    await sleep(200);
+    await ev('__osw.scene.exitToReturn()');
+    await sleep(300);
     await press('y');
     await sleep(3000);
     await shot('11_fusion_lab');
     await press('Escape');
-    await press('Enter');
+    await press('l');
+    await sleep(300);
     await ev(`(() => { document.querySelector('[data-action="kernel-ready"]')?.click(); for (let i = 0; i < 3; i++) document.querySelector('[data-action="kernel-points"]')?.click(); })()`);
     await sleep(400);
     await shot('12_logout_7firmware');

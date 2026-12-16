@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 import audioRaw from '../../data/audio.json';
+import { getSfxVolume } from './settings';
 
 /**
  * 효과음 (2026-12-13). 소리 정의·음량·간격은 data/audio.json, 파일은 public/assets/audio/<id>.mp3 (tools/audio/generate.mjs가 생성).
@@ -93,14 +94,14 @@ export function preloadAudio(scene: Phaser.Scene): void {
  */
 export function playSfx(scene: Phaser.Scene, id: SfxEvent | string, scale = 1): void {
   const def = audioConfig.sounds[id];
-  if (!def || isMuted()) return;
+  if (!def || isMuted() || getSfxVolume() <= 0) return;
   const key = KEY_PREFIX + id;
   if (!scene.cache.audio.exists(key)) return;
   const now = scene.game.loop.time;
   if (now - (lastPlayed.get(id) ?? -Infinity) < def.minGapMs) return;
   lastPlayed.set(id, now);
   scene.sound.play(key, {
-    volume: Math.min(1, audioConfig.master * def.volume * scale),
+    volume: Math.min(1, audioConfig.master * def.volume * scale * getSfxVolume()),
     detune: def.detune > 0 ? (Math.random() * 2 - 1) * def.detune : 0,
   });
 }

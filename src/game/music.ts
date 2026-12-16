@@ -1,5 +1,6 @@
 import audioRaw from '../../data/audio.json';
 import { isMuted } from './audio';
+import { getMusicVolume } from './settings';
 
 /**
  * 배경 음악 (2026-12-16). 곡 배치·음량은 data/audio.json music, 파일은 public/assets/music/<id>.mp3.
@@ -105,7 +106,7 @@ function tick(): void {
       p.gain = target > p.gain ? Math.min(1, p.gain + step) : Math.max(0, p.gain - step);
       busy = true;
     }
-    p.el.volume = Math.min(1, musicConfig.volume * (musicConfig.tracks[id]?.volume ?? 1) * p.gain);
+    p.el.volume = Math.min(1, musicConfig.volume * (musicConfig.tracks[id]?.volume ?? 1) * p.gain * getMusicVolume());
     if (target === 1 && p.el.paused && !blocked) tryPlay(p);
     if (target === 0 && p.gain === 0 && !p.el.paused) p.el.pause();
   }
