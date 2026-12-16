@@ -857,7 +857,7 @@ export class ExpeditionScene extends Phaser.Scene {
       ki: short(ex.state.ki),
       counts: { ...ex.state.counts },
       dir: ex.state.dir,
-      gate: ex.gate ? { depth: ex.gate.depth, phase: ex.gate.phase, final: !!ex.gate.final, left: short(ex.gate.deadline - this.world.time) } : null,
+      gate: ex.gate ? { depth: ex.gate.depth, phase: ex.gate.phase, final: !!ex.gate.final, left: short(Math.max(0, ex.gate.deadline - ex.state.time)) } : null,
       hp: short(p.hp),
       integrityLost: ex.integrityLost,
       power: short(ex.evaluation.combatPower),

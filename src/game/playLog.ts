@@ -35,7 +35,9 @@ function load(): PlayLogEntry[] {
   } catch {
     // 못 읽으면 빈 로그에서
   }
-  const build = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : 'dev';
+  // 개발 서버에서는 이 값이 서버를 켠 시각이라(코드를 고쳐도 그대로) 'dev'를 붙여 배포판의 빌드 시각과 구분
+  const stamp = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
+  const build = import.meta.env?.DEV ? `dev (서버 시작 ${stamp})` : stamp || 'dev';
   entries.push({ t: Date.now(), s: session, type: 'session', build, url: typeof location === 'undefined' ? '' : location.host + location.pathname });
   dirty = true;
   if (typeof window !== 'undefined') {
