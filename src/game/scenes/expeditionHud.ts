@@ -559,7 +559,7 @@ export class ExpeditionHud {
       this.scaleChip.hide();
       this.depthSub.hide();
       const left = ex.gateTimeLeft() ?? 0;
-      const total = gateTimeLimit(this.file, ex.tree);
+      const total = gateTimeLimit(this.file, ex.tree, ex.gate.depth, !!ex.gate.final);
       const gy = L.gate.timerY;
       const urgent = left < total * 0.25;
       // 결투형: 전리품까지 남은 시간 / 소탕형: 들고 들어간 소탕 기세

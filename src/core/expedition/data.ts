@@ -259,6 +259,8 @@ export interface FinalGateDef {
   phases?: GatePhaseDef[];
   /** 그 깊이 관문 보스 체력에 곱함 */
   hpScale: number;
+  /** 제한 시간(gate.timeLimit)에 곱함 (없으면 1). 보스 코어는 난이도 = hpScale ÷ timeScale만큼 */
+  timeScale?: number;
   /** 보스 공격 피해(gate.bossDamage)에 곱함 */
   damage: number;
   /** 잡아야(최고 깊이 > after) 업로드할 수 있음 */
@@ -538,6 +540,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
       if (!(ph.at > 0 && ph.at < prev && ph.speedScale > 0 && ph.sizeScale > 0 && ph.attackRate > 0)) errors.push(`gate.finals[${i}].phases[${k}]: at은 앞 단계보다 작고 배율은 0보다 커야 함`);
     });
     if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
+    if (fg.timeScale !== undefined && !(fg.timeScale >= 1)) errors.push(`gate.finals[${i}]: timeScale은 1 이상`);
   });
   file.gate.bosses.forEach((b, i) => {
     if (!enemyKinds.includes(b.sprite)) errors.push(`gate.bosses[${i}]: 알 수 없는 적 종류 ${b.sprite}`);

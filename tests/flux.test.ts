@@ -3,7 +3,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { bossCore, bossSoulFor, newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
+import { bossCore, bossSoulFor, gateTimeLimit, newExpedition, repeatFactor, soulFor } from '../src/core/expedition/state';
 import { finishExpedition, fluxDepth, newMeta, skillProgress } from '../src/core/meta/meta';
 import { applyFastForward, planFastForward } from '../src/core/meta/offline';
 import { fluxAllowed, newFlux, sanitizeFlux, spendFlux, tickFlux } from '../src/core/meta/flux';
@@ -86,11 +86,16 @@ describe('저장 시간', () => {
     expect(planFastForward(data, f, laddersFile, meta, plan.time / f.flux.offlineEfficiency - 1).dives).toBe(0);
   }, 60000);
 
-  it('보스 코어: 관문 보스마다 그 깊이 검혼 가치 × bossCore (시간과 무관, 최종 방화벽은 체력 배율만큼 더), 반복 출정 감소를 받지 않음', () => {
+  it('보스 코어: 관문 보스마다 그 깊이 검혼 가치 × bossCore (시간과 무관, 최종 방화벽은 체력 배율 ÷ 제한 시간 배율만큼 더), 반복 출정 감소를 받지 않음', () => {
     const skill = f.mainSkills[0]!;
     const fin = f.gate.finals![0]!;
     expect(bossCore(f, 100)).toBeCloseTo(f.soul.base * Math.pow(f.soul.growth, 100 - f.soul.minDepth) * f.soul.bossCore);
-    expect(bossCore(f, fin.after, true)).toBeCloseTo(bossCore(f, fin.after) * fin.hpScale);
+    // 최종 방화벽: 체력 배율 ÷ 제한 시간 배율 (요구 화력 = 난이도만큼)
+    expect(bossCore(f, fin.after, true)).toBeCloseTo((bossCore(f, fin.after) * fin.hpScale) / (fin.timeScale ?? 1));
+    // 최종 방화벽 제한 시간: 아이기스 3분, 케르베로스 5분
+    expect(gateTimeLimit(f, {}, fin.after, true)).toBe(180);
+    expect(gateTimeLimit(f, {}, f.gate.finals![1]!.after, true)).toBe(300);
+    expect(gateTimeLimit(f, {}, fin.after)).toBe(f.gate.timeLimit);
     expect(bossCore(f, 1)).toBe(0);
     // 깊은 보스가 훨씬 값짐 (얕은 보스만 도는 것은 이득이 없음)
     expect(bossCore(f, 100) / bossCore(f, 55)).toBeGreaterThan(40);

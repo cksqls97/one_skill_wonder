@@ -300,7 +300,7 @@ export class Expedition {
     // 첫 단계 대표기 (보스마다 단계마다 다른 큰 공격, data/enemies.json opener)
     const opener = world.phaseOpener(enemy, 0);
     if (opener) world.forceAttack(enemy, opener, true);
-    const timeLimit = gateTimeLimit(this.file, this.tree);
+    const timeLimit = gateTimeLimit(this.file, this.tree, depth, !!fin);
     this.gate = { depth, deadline: this.state.time + timeLimit, start: this.state.time, bossId: enemy.id, phase: 0, baseSize: enemy.sizeScale ?? 1, ...(fin ? { final: true } : {}), ...(affixSpeed !== 1 ? { affixSpeed } : {}), ...(affixRate !== 1 ? { affixRate } : {}) };
     // 결투 형태로 바뀜. 소탕 기세: 소탕 구간에서 들고 들어간 연속 처치만큼 이 관문 동안 피해 배수
     const surge = comboGateMult(this.file, 'b', this.combo);

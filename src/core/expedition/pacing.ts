@@ -216,11 +216,12 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
   let finalPaid = 0;
   const gateFight = (depth: number) => {
     const dps = scenarioDps(evGate, 'single') * eff.singleEfficiency * surgeOf(combo);
-    return gateFightSeconds(file, depth, dps, evGate.ultimate?.damage ?? 0, finalPending);
+    return gateFightSeconds(file, depth, dps, evGate.ultimate?.damage ?? 0, finalPending, finalPending ? data.raw.ultimates.cooldown : 0);
   };
   /** 검혼 트리: 처치·관문 기 배율, 관문 제한 시간 */
   const kiTree = treeKiMult(file, tree);
-  const gateLimit = gateTimeLimit(file, tree);
+  /** 제한 시간: 최종 방화벽은 자기 배율 (지금 싸우는 것이 최종 방화벽인지에 따라) */
+  const limitNow = () => gateTimeLimit(file, tree, state.depth, finalPending);
   /** 소탕 기세 (연속 처치 보너스와 같은 실측 비율로) */
   const surgeOf = (n: number) => 1 + (comboGateMult(file, 'b', n) - 1) * eff.comboEfficiency;
 
@@ -253,13 +254,13 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
       o.observe?.('gate', state, tree, prog.soulEarned);
       // 관문: 결투 형태의 단일 DPS로 제한 시간 안에 잡는지 (들고 들어간 연속 처치만큼 소탕 기세)
       const fight = gateFight(state.depth);
-      if (marching(state.depth) && fight <= gateLimit * file.march.gateMargin) {
+      if (marching(state.depth) && fight <= limitNow() * file.march.gateMargin) {
         // 질주: 싸우지 않고 지나감 (보상 기, 전리품 없음)
         state = { ...state, ki: state.ki + gateKi(file, state.depth, false) * kiTree, depth: state.depth + 1, kills: 0, maxDepth: Math.max(state.maxDepth, state.depth + 1), bossSoul: (state.bossSoul ?? 0) + bossCore(file, state.depth) };
         depthAt[state.depth] ??= state.time;
         continue;
       }
-      if (fight <= gateLimit) {
+      if (fight <= limitNow()) {
         const trophy = earnsTrophy(file, 'a', fight, tree);
         split.gate += fight;
         const core = bossCore(file, state.depth, finalPending) * (finalPending ? 1 - finalPaid : 1);
@@ -281,18 +282,18 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
         continue;
       }
       // 못 잡음: 제한 시간을 쓰고 앞 깊이에서 기를 모음
-      split.gate += gateLimit;
-      state = { ...state, time: state.time + gateLimit };
+      split.gate += limitNow();
+      state = { ...state, time: state.time + limitNow() };
       // 최종 방화벽은 실패해도 깎은 체력 비율만큼 보스 코어
       if (finalPending) {
-        const done = Math.min(1, gateLimit / fight);
+        const done = Math.min(1, limitNow() / fight);
         if (done > finalPaid) {
           state = { ...state, bossSoul: (state.bossSoul ?? 0) + bossCore(file, state.depth, true) * (done - finalPaid) };
           finalPaid = done;
         }
       }
       farmingGate = state.depth - 1;
-      stuck += gateLimit;
+      stuck += limitNow();
       continue;
     }
     // 잡몹 한 걸음
@@ -317,7 +318,7 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
       stuck += o.step;
       // 다시 도전할 만큼 세졌으면 관문으로
       const fight = gateFight(state.depth);
-      if (fight <= gateLimit) {
+      if (fight <= limitNow()) {
         farmingGate = null;
         continue;
       }

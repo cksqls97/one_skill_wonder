@@ -259,8 +259,9 @@ export function treeKiMult(file: ExpeditionFile, tree: TreeLevels): number {
 }
 
 /** 관문 제한 시간 (검혼 트리의 관문 집중: + Σ gateSeconds × 레벨) */
-export function gateTimeLimit(file: ExpeditionFile, tree: TreeLevels): number {
-  return file.gate.timeLimit + file.tree.reduce((a, n) => a + (n.gateSeconds ?? 0) * nodeLevel(tree, n.id), 0);
+export function gateTimeLimit(file: ExpeditionFile, tree: TreeLevels, depth = 0, final = false): number {
+  const scale = (final ? finalGate(file, depth)?.timeScale : undefined) ?? 1;
+  return file.gate.timeLimit * scale + file.tree.reduce((a, n) => a + (n.gateSeconds ?? 0) * nodeLevel(tree, n.id), 0);
 }
 
 /** 무결성 최대치 (검혼 트리의 양자택일 노드가 늘리거나 줄임, 최소 1) */
@@ -391,12 +392,22 @@ export function gateAttackRate(file: ExpeditionFile, depth: number): number {
  * 관문에 걸리는 시간 (이론): 단계 재구성 동안은 무적이고, 단계 경계에서 체력이 잠겨 넘친 피해가 버려짐.
  * 궁극기 한 방(burst)은 관문 시작 때 쓰므로 첫 단계 경계까지만 깎음
  */
-export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: number, burst = 0, final = false): number {
+export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: number, burst = 0, final = false, burstEvery = 0): number {
   const hp = gateBossHp(file, depth, final);
   const phases = gatePhases(file, depth, final);
   const firstCap = phases.length ? (1 - phases[0]!.at) * hp : hp;
   const locks = phases.length * file.gate.phaseLock.seconds;
-  return locks + Math.max(0, hp - Math.min(burst, firstCap)) / dps;
+  const left = Math.max(0, hp - Math.min(burst, firstCap));
+  // 긴 싸움(최종 방화벽): 궁극기가 쿨타임마다 다시 돌아옴 (한 방은 단계 하나 몫까지만 깎는다고 봄)
+  if (burst > 0 && burstEvery > 0) {
+    const again = Math.min(burst, firstCap);
+    // n번 더 쓴 뒤 끝나는 시각 = max(n번째 시각, 남은 체력 ÷ dps): 다음 궁극기 전에 끝나는 가장 작은 n
+    for (let n = 0; n < 1000; n++) {
+      const t = Math.max(n * burstEvery, (left - n * again) / dps);
+      if (t <= (n + 1) * burstEvery) return locks + Math.max(0, t);
+    }
+  }
+  return locks + left / dps;
 }
 
 /** 그 관문 보스의 체력 단계 (최종 방화벽은 자기 단계가 있으면 그것) */
@@ -476,11 +487,12 @@ export function soulForDive(file: ExpeditionFile, maxDepth: number, integrityLos
   return (maxDepth > bestDepth ? full : Math.floor(full * repeatFactor(file, seconds))) + bossSoulFor(file, bossSoul, integrityLost);
 }
 
-/** 관문 보스 하나의 보스 코어: 그 깊이의 검혼 가치 × soul.bossCore (최종 방화벽은 그 체력 배율만큼 더). 걸린 시간과 무관 */
+/** 관문 보스 하나의 보스 코어: 그 깊이의 검혼 가치 × soul.bossCore (최종 방화벽은 난이도 = 체력 배율 ÷ 제한 시간 배율만큼 더). 걸린 시간과 무관 */
 export function bossCore(file: ExpeditionFile, depth: number, final = false): number {
   const s = file.soul;
   if (depth < s.minDepth) return 0;
-  return s.base * Math.pow(s.growth, depth - s.minDepth) * s.bossCore * ((final ? finalGate(file, depth)?.hpScale : undefined) ?? 1);
+  const fin = final ? finalGate(file, depth) : undefined;
+  return s.base * Math.pow(s.growth, depth - s.minDepth) * s.bossCore * (fin ? fin.hpScale / (fin.timeScale ?? 1) : 1);
 }
 
 /** 귀환할 때 받는 보스 코어 몫: 반복 출정 감소는 받지 않고 무결성 벌점은 받음 */
