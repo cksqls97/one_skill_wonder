@@ -5,6 +5,7 @@ import { validateExpedition } from './core/expedition/data';
 import { expeditionFile, laddersFile } from './core/expedition/raw';
 import { mountDebugPanel, TOGGLE_PANEL_EVENT } from './debug/panel';
 import { MetaStore } from './game/metaStore';
+import { currentMusic, musicConfig } from './game/music';
 import { ExpeditionScene } from './game/scenes/ExpeditionScene';
 import { ReturnScene } from './game/scenes/ReturnScene';
 import { manifest, validateVisuals, visualsConfig } from './game/scenes/visuals';
@@ -79,6 +80,8 @@ try {
     backgroundColor: '#0b0d14',
     scene: [scene, returnScene],
   });
+  // 화면 점검 도구(tools/smoke, 개발 서버에서만): 헤드리스 브라우저가 화면 값과 전투 값을 대조할 수 있게 내부 상태를 내놓음
+  if (import.meta.env.DEV) (window as unknown as { __osw: unknown }).__osw = { game, meta, scene, returnScene, currentMusic, musicConfig };
   // 저장 시간(타임 플럭스): 매 프레임 지금 시각을 알려 줌 (꺼 두거나 탭을 떠나 프레임이 멈춘 시간이 쌓임)
   game.events.on(Phaser.Core.Events.STEP, () => meta.tickFlux(Date.now()));
   const fit = (): void => {

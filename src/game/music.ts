@@ -147,6 +147,11 @@ export function setMusic(id: string | null): void {
   start();
 }
 
+/** 지금 나와야 할 곡 (화면 점검 도구가 봄) */
+export function currentMusic(): string | null {
+  return current;
+}
+
 /** 디버그 패널: 곡을 골라 들어 봄 (null이면 원래 곡으로) */
 export function previewMusic(id: string | null): void {
   preview = id;
