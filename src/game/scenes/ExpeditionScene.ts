@@ -1,6 +1,6 @@
 import { logPlay, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
-import { castSfx, playSfx, preloadAudio } from '../audio';
+import { castSfx, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
 import { menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getFxOpacity } from '../settings';
 import { diveTrack, musicConfig, setMusic } from '../music';
@@ -282,6 +282,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private hudG!: Phaser.GameObjects.Graphics;
   /** 구르기·기상기 쿨타임 (스킬바 위 가운데) */
   private moveCdText!: Phaser.GameObjects.Text;
+  /** 체력바 안 숫자 (HP 지금 / 최대) */
+  private playerHpText!: Phaser.GameObjects.Text;
   /** 스킬 슬롯 바탕·테두리 (아이콘 아래 층) */
   private slotFrameG!: Phaser.GameObjects.Graphics;
   /** 이펙트 스프라이트 묶음 (매 프레임 다시 배치) */
@@ -812,6 +814,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 출정을 끝냄: 이번 출정 최고 깊이로 검혼을 받고 영구 진행에 기록 (화면 전환은 부르는 쪽이) */
   private finishDive(): void {
+    setSfxSuppressed(false);
     const meta = this.meta!;
     const ex = meta.expedition;
     if (ex) {
@@ -1323,6 +1326,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.buildingHud = true;
     this.hudG = this.add.graphics().setDepth(DEPTH.hud + 1);
     this.slotFrameG = this.add.graphics().setDepth(DEPTH.hud - 0.5);
+    this.playerHpText = this.add.text(0, 0, '', { ...this.textStyle(V.hud.fontSize - 1), stroke: '#05060c', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(DEPTH.hud + 2).setVisible(false);
     this.moveCdText = this.add.text(0, 0, '', { ...this.textStyle(V.hud.fontSize), stroke: '#05060c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(DEPTH.hud + 2).setVisible(false);
     this.info = this.add.text(4, 3, '', this.textStyle(h.fontSize)).setDepth(DEPTH.hud);
     // 궁극기 이름 배너 (평소에는 숨김)
@@ -1389,6 +1393,8 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 배경 음악: 오버클럭 중이면 전용 곡만, 방화벽이면 그 보스 곡, 아니면 지금 축척의 곡 (훈련장은 첫 축척 곡) */
   private updateMusic(): void {
     const ex = this.expedition;
+    // 오버클럭 중에는 효과음을 모두 막음 (전용 곡만 들림)
+    setSfxSuppressed(!!ex && this.fluxOn);
     const file = ex?.file ?? this.meta?.file;
     if (!file) return;
     setMusic(
@@ -3330,7 +3336,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     // 보호막 (단계 보호막): 바 위에 회색 겹침
     if (boss.shield && boss.shield > 0 && boss.shieldMax) g.fillStyle(hex(V.run.gimmick.shieldColor), 0.7).fillRect(x, y, bb.width * Math.min(1, boss.shield / boss.shieldMax), 2);
-    this.bossLines.setText(`×${lines}   ${((hp / boss.maxHp) * 100).toFixed(1)}%`).setColor(lines > 0 ? bb.colors[(lines - 1) % bb.colors.length]! : '#ffffff');
+    this.bossLines.setText(`HP ${fmt(Math.max(0, hp))} / ${fmt(boss.maxHp)} · ${((hp / boss.maxHp) * 100).toFixed(1)}%   ×${lines}`).setColor(lines > 0 ? bb.colors[(lines - 1) % bb.colors.length]! : '#ffffff');
     // 전체 체력 막대 + 단계 전환 지점
     let ny = V.hud.bossBarTop + manifest.ui_bar_frame!.frameHeight - BOSS_BAR_INSET.y + 1;
     g.fillStyle(0x05060c, 0.75).fillRect(x, ny, bb.width, bb.totalHeight);
@@ -3441,6 +3447,7 @@ export class ExpeditionScene extends Phaser.Scene {
     // 체력바 (적 공격이 켜져 있을 때): 스킬 슬롯 위 가운데
     const p = world.player;
     this.moveCdText.setVisible(false);
+    this.playerHpText.setVisible(false);
     if (world.threats || p.dead) {
       const tv = V.threat;
       const slotTop = V.view.height - V.hud.bottomMargin - manifest.ui_slot_ready!.frameHeight;
@@ -3448,6 +3455,8 @@ export class ExpeditionScene extends Phaser.Scene {
       const by = slotTop - tv.hpBarGap - tv.hpBarHeight;
       g.fillStyle(hex(tv.hpBackColor), 1).fillRect(bx, by, tv.hpBarWidth, tv.hpBarHeight);
       g.fillStyle(hex(tv.hpColor), 1).fillRect(bx, by, tv.hpBarWidth * (p.hp / p.maxHp), tv.hpBarHeight);
+      g.lineStyle(1, 0x05060c, 0.9).strokeRect(bx - 0.5, by - 0.5, tv.hpBarWidth + 1, tv.hpBarHeight + 1);
+      this.playerHpText.setText(`HP ${Math.max(0, Math.ceil(p.hp))} / ${Math.round(p.maxHp)}`).setPosition(V.view.width / 2, by + tv.hpBarHeight / 2).setVisible(true);
       // 구르기 준비: 체력바 아래 가는 선 (차오르면 준비)
       const ready = Math.min(1, 1 - Math.max(0, p.dodgeReadyAt - world.time) / sandboxConfig.threat.dodge.cooldown);
       g.fillStyle(0xffffff, ready >= 1 ? 0.8 : 0.35).fillRect(bx, by + tv.hpBarHeight + 1, tv.hpBarWidth * ready, 1);

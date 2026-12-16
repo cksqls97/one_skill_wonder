@@ -59,6 +59,12 @@ const AUDIO_DIR = 'assets/audio';
 const MUTE_STORAGE = 'projectone.muted';
 
 let muted: boolean | null = null;
+/** 효과음 잠시 막기 (오버클럭 중: 전용 곡만 들리게) */
+let suppressed = false;
+
+export function setSfxSuppressed(v: boolean): void {
+  suppressed = v;
+}
 const lastPlayed = new Map<string, number>();
 
 export function isMuted(): boolean {
@@ -94,7 +100,7 @@ export function preloadAudio(scene: Phaser.Scene): void {
  */
 export function playSfx(scene: Phaser.Scene, id: SfxEvent | string, scale = 1): void {
   const def = audioConfig.sounds[id];
-  if (!def || isMuted() || getSfxVolume() <= 0) return;
+  if (!def || suppressed || isMuted() || getSfxVolume() <= 0) return;
   const key = KEY_PREFIX + id;
   if (!scene.cache.audio.exists(key)) return;
   const now = scene.game.loop.time;
