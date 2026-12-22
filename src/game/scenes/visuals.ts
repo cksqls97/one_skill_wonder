@@ -290,8 +290,8 @@ export interface VisualsConfig {
     fillAlpha: number;
     outlineAlpha: number;
     /** 추적 예고: 따라오는 동안 테두리 진하기, 고정된 뒤 테두리 두께(px), 고정 순간 밝은 채움 시간(초)·진하기 */
-    /** 도는 공격(rotateDeg) 표시: 갈래마다 도는 쪽으로 화살표 호 (seconds초 동안 돌 각도, radiusRatio = 갈래 길이의 어디(긴 빔은 maxRadius px까지, 싸우는 거리에서 보이게), head = 화살촉 px, period = 화살표가 한 번 흐르는 시간) */
-    rotateCue: { color: string; alpha: number; width: number; radiusRatio: number; maxRadius: number; seconds: number; sweepAlpha: number; head: number; period: number };
+    /** 도는 공격(rotateDeg) 표시: 갈래마다 도는 쪽으로 화살표 호 (seconds초 동안 돌 각도, radiusRatio = 갈래 길이의 어디(긴 빔은 maxRadius px까지, 싸우는 거리에서 보이게), head = 화살촉 px). 색은 예고·위험 지대 색 그대로 */
+    rotateCue: { alpha: number; width: number; radiusRatio: number; maxRadius: number; seconds: number; head: number };
     /** 보스가 빨리 옮길 때(급습 이동·돌진·재배치) 남기는 잔상 */
     bossTrail: { interval: number; life: number; alpha: number; color: string };
     trackLock: { trackingAlpha: number; lockedWidth: number; lockFlash: number; lockFlashAlpha: number };
@@ -736,7 +736,7 @@ export function validateVisuals(
   const tl = tv.trackLock;
   if (!(tl && tl.trackingAlpha >= 0 && tl.trackingAlpha <= 1 && tl.lockedWidth > 0 && tl.lockFlash >= 0 && tl.lockFlashAlpha >= 0 && tl.lockFlashAlpha <= 1)) errors.push('threat.trackLock: trackingAlpha·lockFlashAlpha 0~1, lockedWidth > 0, lockFlash >= 0');
   const rc = tv.rotateCue;
-  if (!(rc && /^#[0-9a-fA-F]{6}$/.test(rc.color) && rc.alpha > 0 && rc.width > 0 && rc.radiusRatio > 0 && rc.radiusRatio <= 1 && rc.maxRadius > 0 && rc.seconds > 0 && rc.sweepAlpha >= 0 && rc.head > 0 && rc.period > 0)) errors.push('threat.rotateCue: color #rrggbb, radiusRatio 0~1, 나머지 0보다 큼');
+  if (!(rc && rc.alpha > 0 && rc.width > 0 && rc.radiusRatio > 0 && rc.radiusRatio <= 1 && rc.maxRadius > 0 && rc.seconds > 0 && rc.head > 0)) errors.push('threat.rotateCue: radiusRatio 0~1, 나머지 0보다 큼');
   const bt = tv.bossTrail;
   if (!(bt && /^#[0-9a-fA-F]{6}$/.test(bt.color) && bt.interval > 0 && bt.life > 0 && bt.alpha > 0)) errors.push('threat.bossTrail: color #rrggbb, 나머지 0보다 큼');
   const im = tv.impact;

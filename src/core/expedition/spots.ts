@@ -3,7 +3,7 @@ import type { GameData } from '../data/gameData';
 import { kernelOverrides } from '../meta/kernel';
 import { buyKernel, effectiveFile, finishExpedition, legacyOf, newMeta, reboot, skillProgress, type MetaState } from '../meta/meta';
 import type { ExpeditionFile, LaddersFile } from './data';
-import { runLegacy, simulateRun, spendSoul } from './pacing';
+import { gateSeconds, runLegacy, simulateRun, spendSoul } from './pacing';
 import { finalGate, gateBoss, gatePhases, gateTimeLimit, isGateDepth, newExpedition, scaleAt, type ExpeditionState } from './state';
 
 /**
@@ -38,6 +38,7 @@ export interface SpotBuild {
 interface SpotsFile {
   sweepSeconds: number;
   maxRuns: number;
+  wallFight: number;
   kernelPriority: string[];
   gateGroups: { name: string; from: number; to: number }[];
   spots: (Omit<SpotDef, 'name'> & { name?: string })[];
@@ -94,6 +95,8 @@ export function buildSpot(data: GameData, base: ExpeditionFile, ladders: Ladders
     const p = skillProgress(meta, skillId);
     return { def, skillId, meta, file, state: newExpedition(file, skillId, p.tree, p.bestDepth, legacyOf(file, meta, skillId)), run: 1 };
   }
+  // 앞 다이브가 막혔던 방화벽: 그 다이브의 마지막 도전
+  let wall: { meta: MetaState; state: ExpeditionState; run: number } | null = null;
   for (let run = 1; run <= spotsFile.maxRuns; run++) {
     // 그 방화벽에 도전한 마지막 순간 (넘지 못하면 다음 도전이 덮어씀). 넘었는지는 그 뒤에 더 간 것으로 앎
     let last: ExpeditionState | null = null;
@@ -109,10 +112,30 @@ export function buildSpot(data: GameData, base: ExpeditionFile, ladders: Ladders
       },
     }, run);
     const found = last && (passed || state.maxDepth > def.depth) ? (last as ExpeditionState) : null;
+    // 벽이던 방화벽은 다음 다이브에 훨씬 세져서 몇 초에 끝남 → 처음 막혔던 그 다이브에서 간신히 넘을 만큼만 피해 강화를 더한 상태로
+    if (found && wall && def.kind === 'gate' && !def.final) return { def, skillId, meta: wall.meta, file, state: barelyPassing(data, file, ladders, wall.meta, wall.state), run: wall.run };
     if (found) return { def, skillId, meta, file, state: found, run };
+    if (last) wall = { meta, state: last, run };
     meta = spendSoul(file, finishExpedition(file, meta, state).meta, skillId);
   }
   throw new Error(`장면 ${def.name}: ${spotsFile.maxRuns}번 다이브 안에 넘지 못함`);
+}
+
+/** 그 방화벽을 잡는 이론 시간이 제한 시간 × wallFight 언저리가 될 때까지 피해 강화만 더한 상태 */
+function barelyPassing(data: GameData, file: ExpeditionFile, ladders: LaddersFile, meta: MetaState, start: ExpeditionState): ExpeditionState {
+  const p = skillProgress(meta, start.skillId);
+  const goal = gateTimeLimit(file, p.tree, start.depth) * spotsFile.wallFight;
+  const seconds = (s: ExpeditionState) => gateSeconds(data, file, ladders, s, p.tree, p.soulEarned);
+  let state = start;
+  for (let i = 0; i < 500; i++) {
+    const now = seconds(state);
+    if (now <= goal) break;
+    const next = { ...state, counts: { ...state.counts, blade: (state.counts.blade ?? 0) + 1 } };
+    // 마일스톤(×2)을 넘으며 목표를 훌쩍 지나치면 그 앞에서 멈춤 (비율로 더 가까운 쪽)
+    if (seconds(next) < goal && now / goal < goal / seconds(next)) break;
+    state = next;
+  }
+  return state;
 }
 
 /** 봇·화면이 보여 주는 최종 방화벽인지와 제한 시간 */

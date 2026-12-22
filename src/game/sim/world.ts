@@ -58,6 +58,8 @@ export interface SimEnemy {
   travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; around?: Vec };
   /** 공격 한 번의 피해 상한 (플레이어 최대 체력 비율, 방화벽 보스) */
   hitCap?: number;
+  /** 자기가 남긴 위험 지대가 모두 사라진 뒤에만 다음 공격을 시작 */
+  onePatternAtATime?: boolean;
   /** 재배치 (방화벽 보스): 규칙, 옮기는 중인 자리(leap), 다음 재배치 시각, 벽에 몰려 있던 시간, 지난 방향 */
   reposition?: { every: number; seconds: number; angleDeg: number; cornerMargin: number; cornerSeconds: number };
   leap?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number };
@@ -682,6 +684,11 @@ export class World {
     if (e) e.busyUntil = 0;
   }
 
+  /** 적 하나가 남긴 위험 지대를 모두 지움 */
+  clearHazards(enemyId: number): void {
+    this.hazards = this.hazards.filter((h) => h.enemyId !== enemyId);
+  }
+
   /** 적 종류의 그 단계 대표기 (없으면 undefined) */
   phaseOpener(e: SimEnemy, phase: number): EnemyAttackDef | undefined {
     return (this.config.threat.attacks[e.type] ?? []).find((a) => a.opener === phase);
@@ -1045,6 +1052,7 @@ export class World {
       const list = e.extraAttacks ? [...(th.attacks[e.type] ?? []), ...e.extraAttacks] : th.attacks[e.type];
       if (!e.alive || !list?.length || (e.busyUntil ?? 0) > this.time || (e.stunnedUntil ?? 0) > this.time) continue;
       if (this.telegraphs.some((t) => t.enemyId === e.id)) continue;
+      if (e.onePatternAtATime && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time)) continue;
       const usable = list.filter((a) => attackInPhase(a, e.phase ?? 0) && !a.followOnly && a.opener === undefined);
       if (usable.length === 0) continue;
       const a = usable[(e.attackIndex ?? 0) % usable.length]!;

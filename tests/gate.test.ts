@@ -566,6 +566,35 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
     expect(Math.ceil(1 / f.gate.hitCap)).toBeGreaterThanOrEqual(4);
   });
 
+  it('케르베로스는 앞 패턴의 위험 지대가 모두 사라진 뒤에 다음 패턴을 시작 (2026-12-23 플레이 피드백)', () => {
+    expect(f.gate.finals!.find((x) => x.unlock)!.onePatternAtATime).toBe(true);
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: 'kernel_cerberus' }, 400, 150);
+    e.onePatternAtATime = true;
+    e.attackRate = 3;
+    let started = 0;
+    let seen = 0;
+    for (let phase = 0; phase < 4; phase++) {
+      e.phase = phase;
+      for (let t = 0; t < 40; t += DT) {
+        world.player.invulnUntil = Infinity;
+        const before = new Set(world.telegraphs.map((x) => x.id));
+        const busy = world.hazards.some((h) => h.enemyId === e.id && h.until > world.time + DT);
+        const chain = before.size > 0;
+        world.update(DT, { moveX: 0, moveY: 0 });
+        seen = Math.max(seen, world.hazards.length);
+        if (!chain && world.telegraphs.some((x) => !before.has(x.id))) {
+          started++;
+          expect(busy).toBe(false);
+        }
+      }
+    }
+    expect(started).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(0);
+  });
+
   it('also: 예고하는 순간 곁들이는 공격도 함께 예고됨', () => {
     const world = boss('kernel_cerberus', 'kern_tri1');
     const ids = new Set(world.telegraphs.map((t) => t.attack.id));

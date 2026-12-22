@@ -266,6 +266,7 @@ export class Expedition {
     enemy.attackRate = gateAttackRate(this.file, depth);
     enemy.speedScale = this.file.gate.speedScale ?? 1;
     enemy.hitCap = this.file.gate.hitCap;
+    enemy.onePatternAtATime = fin?.onePatternAtATime ?? false;
     if (this.file.gate.reposition) enemy.reposition = this.file.gate.reposition;
     // 네트워크 변조 (리부트 뒤): 보통 방화벽 보스가 정예 특성을 달고, 정예 호위와 함께 나옴 (전용 최종 보스는 그대로)
     const shifts = fin ? [] : activeShifts(this.file, this.state.shift ?? 0);
@@ -471,6 +472,8 @@ export class Expedition {
         const lock = this.file.gate.phaseLock;
         boss.invulnUntil = world.time + lock.seconds;
         boss.hpFloor = this.gate.phase < phases.length ? phases[this.gate.phase]!.at * boss.maxHp : undefined;
+        // 앞 단계가 남긴 위험 지대는 걷어 냄 (대표기와 겹치지 않게)
+        world.clearHazards(boss.id);
         // 그 단계의 대표기 (보스마다 단계마다 다름), 없으면 공통 폭주 일격
         const burst = world.phaseOpener(boss, this.gate.phase) ?? world.config.threat.specialAttacks[lock.attack];
         if (burst) world.forceAttack(boss, burst, true);

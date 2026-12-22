@@ -263,6 +263,8 @@ export interface FinalGateDef {
   timeScale?: number;
   /** 체력 단계가 넘어갈 때마다 플레이어가 잃은 체력 × phaseHeal을 회복 (없으면 0). 싸움이 긴 최종 보스에서 실수 몇 번을 허용 */
   phaseHeal?: number;
+  /** 앞 패턴이 남긴 위험 지대가 모두 사라진 뒤에만 다음 패턴을 시작 (한 패턴 안의 겹침 also는 그대로) */
+  onePatternAtATime?: boolean;
   /** 보스 공격 피해(gate.bossDamage)에 곱함 */
   damage: number;
   /** 잡아야(최고 깊이 > after) 업로드할 수 있음 */

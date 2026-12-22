@@ -31,6 +31,14 @@ describe('장면 바로가기', () => {
     expect(spot('start_kernel').meta.kernel.reboots).toBe(1);
   }, 180000);
 
+  it('방화벽 장면은 모두 보스를 볼 수 있을 만큼 싸움이 이어짐: 벽이던 방화벽(40·60·80)도 몇 초에 끝나지 않음', () => {
+    for (const id of ['gate_40', 'gate_60', 'gate_80']) {
+      const r = playSpot(gameData, ladders, spot(id), expert!, 1);
+      expect(r.time, id).toBeGreaterThan(20);
+      expect(r.phase, id).toBeGreaterThanOrEqual(1);
+    }
+  }, 60000);
+
   it('최종 보스는 단계마다 시작할 수 있고, 그 단계 체력부터 셈', () => {
     const b = spot('aegis');
     expect(spotPhases(file, b.def)).toBe(4);

@@ -2197,33 +2197,26 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
-  /** 도는 공격 표시: 갈래마다 도는 쪽으로 화살표 호와 곧 쓸고 갈 자리 (예고와 남은 위험 지대 모두) */
-  private drawRotateCue(a: EnemyAttackDef, x: number, y: number, angle: number, scale: number): void {
+  /** 도는 공격 표시: 갈래마다 도는 쪽으로 화살표 호 (예고와 남은 위험 지대 모두, 그 공격과 같은 색) */
+  private drawRotateCue(c: number, a: EnemyAttackDef, x: number, y: number, angle: number, scale: number): void {
     if (!a.rotateDeg) return;
     const g = this.rotateG;
     const rc = V.threat.rotateCue;
-    const c = hex(rc.color);
     const dir = Math.sign(a.rotateDeg);
     const sweep = (Math.abs(a.rotateDeg) * Math.PI * rc.seconds) / 180;
     const reach = (a.shape === 'line' ? (a.length ?? 0) / (a.centered ? 2 : 1) : (a.radius ?? 0)) * scale;
     const r = Math.min(reach * rc.radiusRatio, rc.maxRadius);
     // 부채꼴은 도는 쪽 가장자리에서, 직선은 가운데 줄에서 시작
     const edge = a.shape === 'cone' ? ((a.angleDeg ?? 0) * Math.PI) / 360 : 0;
-    const flow = (this.world.time % rc.period) / rc.period;
     for (const arm of a.centered ? [angle, angle + Math.PI] : [angle]) {
       const from = arm + dir * edge;
       const to = from + dir * sweep;
-      g.fillStyle(c, rc.sweepAlpha).slice(x, y, reach, Math.min(from, to), Math.max(from, to)).fillPath();
       g.lineStyle(rc.width, c, rc.alpha).beginPath().arc(x, y, r, from, to, dir < 0).strokePath();
-      // 화살촉: 끝에 하나, 호를 따라 흘러가는 것 하나
-      for (const [at, alpha] of [[1, rc.alpha], [flow, rc.alpha * (1 - flow)]] as const) {
-        const t = from + (to - from) * at;
-        const px = x + Math.cos(t) * r;
-        const py = y + Math.sin(t) * r;
-        const h = t + (dir * Math.PI) / 2;
-        const p = (turn: number, len: number) => [px + Math.cos(h + turn) * len, py + Math.sin(h + turn) * len] as const;
-        g.fillStyle(c, alpha).fillTriangle(...p(0, rc.head), ...p(2.4, rc.head), ...p(-2.4, rc.head));
-      }
+      const px = x + Math.cos(to) * r;
+      const py = y + Math.sin(to) * r;
+      const h = to + (dir * Math.PI) / 2;
+      const p = (turn: number) => [px + Math.cos(h + turn) * rc.head, py + Math.sin(h + turn) * rc.head] as const;
+      g.fillStyle(c, rc.alpha).fillTriangle(...p(0), ...p(2.4), ...p(-2.4));
     }
   }
 
@@ -2278,7 +2271,7 @@ export class ExpeditionScene extends Phaser.Scene {
         g.strokePoints(quad(len), true);
         g.fillStyle(c, tv.fillAlpha).fillPoints(quad(len * k), true);
       }
-      this.drawRotateCue(a, t.x, t.y, t.angle, t.scale);
+      this.drawRotateCue(c, a, t.x, t.y, t.angle, t.scale);
       // 적 공격 동작: 예고 시간에 맞춰 한 번
       if (!this.attackAnimFor.has(t.id)) {
         this.attackAnimFor.set(t.id, t.enemyId);
@@ -2294,7 +2287,7 @@ export class ExpeditionScene extends Phaser.Scene {
         }
       }
     }
-    for (const h of this.world.hazards) this.drawRotateCue(h.attack, h.x, h.y, h.angle, h.scale);
+    for (const h of this.world.hazards) this.drawRotateCue(hex(tv.hazardColor), h.attack, h.x, h.y, h.angle, h.scale);
     for (const id of [...this.attackAnimFor.keys()]) if (!live.has(id)) this.attackAnimFor.delete(id);
   }
 

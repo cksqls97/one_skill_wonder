@@ -119,6 +119,12 @@ function scenarioDps(ev: Evaluation, id: string): number {
   return ev.scenarios.find((s) => s.scenario.id === id)!.rotation.dps;
 }
 
+/** 그 상태로 그 깊이 관문 보스를 잡는 데 걸리는 이론 시간(초, 소탕 기세 빼고) */
+export function gateSeconds(data: GameData, file: ExpeditionFile, ladders: LaddersFile, state: ExpeditionState, tree: TreeLevels, soulEarned: number): number {
+  const ev = evaluateExpedition(data, file, ladders, { ...state, dir: 'a' }, tree, soulEarned);
+  return gateFightSeconds(file, state.depth, scenarioDps(ev, 'single') * file.pacing.singleEfficiency, ev.ultimate?.damage ?? 0);
+}
+
 /**
  * 잡몹 구간의 소탕 DPS (pacing.sweepScenario). 처치 초기화 스킬(발도·천공 소탕 형태)은 한 방에 못 쓰러뜨리면 쿨타임을 기다림:
  * 대상 하나가 n = ceil(잡몹 체력 ÷ 한 방 피해)번 맞아야 쓰러지면 n번 중 n-1번은 쿨타임을 다 기다리고(그동안 평타) 한 번만 바로 이어 씀
