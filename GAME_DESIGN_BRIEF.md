@@ -2,7 +2,7 @@
 
 > 2026-12-07 설계 전면 개편(v2): 인크리멘탈 층 구조 + 축척 상승 + 계승. 장비 파밍형 v1 기획은 [docs/archive/GAME_DESIGN_BRIEF_v1.md](docs/archive/GAME_DESIGN_BRIEF_v1.md), v1 코드는 브랜치 `v1-final`에 보관합니다.
 > 근거와 비교: [설계·재미 점검](https://claude.ai/artifact/9N5ocPrAuGRJmMrPPaiUxG) → [새 기획안 초안 B](https://claude.ai/artifact/KpLPywJ96Gsthe3u5Pm3Yy) → [기획안 v2](https://claude.ai/artifact/3yXQ9MGK1CJDb8GuP6zHma).
-> 이 문서의 수치는 출발점입니다. 페이싱 시뮬레이션과 자동 플레이 측정으로 맞추고, 맞춘 값은 데이터 파일과 CLAUDE.md 결정 기록에 남깁니다. 구현 진행은 [docs/V2_PLAN.md](docs/V2_PLAN.md).
+> 이 문서의 수치는 출발점입니다. 페이싱 시뮬레이션과 자동 플레이 측정으로 맞추고, 맞춘 값은 데이터 파일과 docs/DECISIONS.md에 남깁니다. 구현 진행은 [docs/V2_PLAN.md](docs/V2_PLAN.md).
 
 ## 0. 화면 용어 (2026-12-08, 넷러너 결)
 검혼·기 같은 무협 말이 사이버펑크 세계관과 어울리지 않아(플레이테스트) 화면에 보이는 말만 바꿈. 이 문서와 코드·데이터 ID는 예전 이름을 그대로 씁니다.
