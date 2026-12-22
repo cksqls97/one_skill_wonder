@@ -168,6 +168,7 @@ describe('출정 관문 보스', () => {
     const phases = f.gate.phases;
     // 공격 피해·빈도: 보스 배율, 관문 번호마다 빨라짐 (최대 max)
     expect(boss.damageScale).toBe(f.gate.bossDamage);
+    expect(boss.hitCap).toBe(f.gate.hitCap);
     expect(gateAttackRate(f, f.gate.every)).toBe(f.gate.attackRate ?? 1);
     expect(gateAttackRate(f, f.gate.every * 3)).toBeCloseTo((f.gate.attackRate ?? 1) * (1 + 2 * f.gate.escalation.perGate));
     expect(gateAttackRate(f, f.gate.every * 1000)).toBeCloseTo((f.gate.attackRate ?? 1) * f.gate.escalation.max);
@@ -543,6 +544,26 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
     const most = (type: string) => Math.max(...enemyTypes[type]!.attacks.map((a) => 1 + (a.also?.length ?? 0)));
     expect(most('root_aegis')).toBe(2);
     expect(most('kernel_cerberus')).toBe(3);
+  });
+
+  it('안전지대가 시간차로 바뀌는 격자 공격은 없음 (2026-12-23 플레이 피드백): checker는 거의 한꺼번에 깔리는 지뢰 배치에만', () => {
+    for (const [type, t] of Object.entries(enemyTypes)) for (const a of t.attacks) if (a.volley?.pattern === 'checker') expect(a.hazardOnce && a.volley.interval <= 0.1, `${type}.${a.id}`).toBe(true);
+  });
+
+  it('한 대의 세기 (2026-12-23 플레이 피드백): 보스 공격 한 번은 최대 체력의 hitCap까지, 가득 찬 체력이면 적어도 네 번 맞아야 쓰러짐', () => {
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    world.enemyDamageScale = Math.max(...f.scales.map((x) => x.damageScale));
+    for (const fg of f.gate.finals ?? []) {
+      const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: fg.boss.sprite }, 400, 150, { damageScale: f.gate.bossDamage * (fg.damage ?? 1) });
+      e.hitCap = f.gate.hitCap;
+      for (const a of enemyTypes[fg.boss.sprite]!.attacks) {
+        world.forceAttack(e, a);
+        for (const t of world.telegraphs) expect(t.damage, a.id).toBeLessThanOrEqual(world.player.maxHp * f.gate.hitCap + 1e-9);
+      }
+    }
+    expect(Math.ceil(1 / f.gate.hitCap)).toBeGreaterThanOrEqual(4);
   });
 
   it('also: 예고하는 순간 곁들이는 공격도 함께 예고됨', () => {

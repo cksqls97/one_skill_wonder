@@ -388,6 +388,8 @@ export interface ExpeditionFile {
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
     groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
+    /** 보스 공격 한 번이 줄 수 있는 피해 상한 (플레이어 최대 체력 비율) */
+    hitCap: number;
     /** 보스 재배치: every초마다 seconds초 만에 플레이어 둘레를 angleDeg만큼 돌아 옮기고, 벽(cornerMargin 안)에 cornerSeconds초 몰리면 가운데 쪽으로 빠져나감 */
     reposition?: { every: number; seconds: number; angleDeg: number; cornerMargin: number; cornerSeconds: number };
     /** 모든 방화벽 보스의 공격 빈도·이동 속도 기본 배율 (없으면 1) */
@@ -690,6 +692,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   if (!(gl.groggy && gl.groggy.seconds >= 0 && gl.groggy.damageTaken >= 1)) errors.push('gate.groggy: seconds는 0 이상, damageTaken은 1 이상');
   if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
   else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
+  if (!(gl.hitCap > 0 && gl.hitCap <= 1)) errors.push('gate.hitCap은 0보다 크고 1 이하');
   if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');
   if (!((gl.attackRate ?? 1) > 0 && (gl.speedScale ?? 1) > 0)) errors.push('gate.attackRate·speedScale은 0보다 커야 함');
   if (gl.clearHeal !== undefined && !(gl.clearHeal >= 0 && gl.clearHeal <= 1)) errors.push('gate.clearHeal은 0~1');

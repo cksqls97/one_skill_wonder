@@ -73,6 +73,21 @@ describe('공격 부품', () => {
     expect(new Set(world.telegraphs.map((t) => Math.round((t.at - world.time) * 10))).size).toBe(2);
   });
 
+  it('둘레 고리(ring): 기준점에서 같은 거리에 count개, 한가운데는 안전하고 한 방향으로 차례로', () => {
+    const { world } = withAttack({ radius: 30, volley: { count: 8, pattern: 'ring', spread: 95, interval: 0.1 } });
+    world.update(DT, idle);
+    const p = world.player;
+    expect(world.telegraphs).toHaveLength(8);
+    for (const t of world.telegraphs) {
+      expect(Math.hypot(t.x - p.x, t.y - p.y)).toBeCloseTo(95, 0);
+      expect(world.telegraphCovers(t, p.x, p.y)).toBe(false);
+    }
+    const [a, b] = world.telegraphs;
+    const turn = Math.atan2(b!.y - p.y, b!.x - p.x) - Math.atan2(a!.y - p.y, a!.x - p.x);
+    expect(Math.sin(turn)).toBeGreaterThan(0);
+    expect(b!.at - a!.at).toBeCloseTo(0.1);
+  });
+
   it('여러 방향(spokes)·가운데 직선(centered): 십자는 4방향, 가운데 X는 2줄', () => {
     const cross = withAttack({ shape: 'line', anchor: 'self', length: 300, width: 30, spokes: 4 });
     cross.world.update(DT, idle);
@@ -155,10 +170,21 @@ describe('공격 부품', () => {
     expect(world.player.hp).toBe(world.player.maxHp);
   });
 
-  it('순간이동(blink)·끌어당김(pull)·자폭(selfDestruct)·이어지는 공격(followUp)', () => {
+  it('급습 이동(blink)·끌어당김(pull)·자폭(selfDestruct)·이어지는 공격(followUp)', () => {
     const blink = withAttack({ blink: 'behind', blinkDistance: 60 }, 200);
     blink.world.player.facing = 0;
     blink.world.update(DT, idle);
+    // 순간이동하지 않음: 예고는 도착할 자리에 바로 뜨고, 몸은 blinkSeconds초 동안 한 프레임에 조금씩 옮겨 감 (그만큼 예고가 길어짐)
+    const goal = { ...blink.world.telegraphs[0]! };
+    const seconds = sandboxConfig.threat.blinkSeconds;
+    expect(goal.at - goal.start).toBeCloseTo(goal.attack.windup + seconds);
+    let far = 0;
+    for (let t = 0; t < seconds + DT; t += DT) {
+      const { x, y } = blink.e;
+      blink.world.update(DT, idle);
+      far = Math.max(far, Math.hypot(blink.e.x - x, blink.e.y - y));
+    }
+    expect(far).toBeLessThan(40);
     expect(Math.hypot(blink.e.x - blink.world.player.x, blink.e.y - blink.world.player.y)).toBeCloseTo(60, 0);
 
     const pull = withAttack({ shape: 'circle', anchor: 'self', radius: 300, pull: 80, windup: 0.6 }, 200);

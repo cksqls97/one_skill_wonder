@@ -87,7 +87,7 @@ export interface EnemyAttackDef {
   repeat?: number;
   lunge?: boolean;
   /** 아래는 공격 부품 (data/enemies.json _comment) */
-  volley?: { count: number; pattern: 'random' | 'line' | 'checker'; spread?: number; spacing?: number; size?: number; interval: number };
+  volley?: { count: number; pattern: 'random' | 'line' | 'checker' | 'ring'; spread?: number; spacing?: number; size?: number; interval: number };
   spokes?: number;
   spokeOffsetDeg?: number;
   /** 여러 방향(spokes)이 이 간격(초)으로 차례로 터짐 (없으면 동시에) */
@@ -156,6 +156,9 @@ export const bossKinds = Object.keys(enemyTypes).filter((k) => enemyTypes[k]!.bo
 export interface ThreatConfig {
   playerHp: number;
   hitInvuln: number;
+  /** 급습 이동(blink)으로 옮겨 가는 시간(초, 그만큼 예고가 길어짐)과 돌진(lunge)이 직선 끝까지 가는 시간(초) */
+  blinkSeconds: number;
+  lungeSeconds: number;
   /** 생존 모듈로 받는 피해를 줄여도 이 배율 아래로는 안 줄어듦 (0~1) */
   minDamageTaken: number;
   /** 흡혈(생존 모듈) 초당 상한: 기준(전투력으로 때릴 때의 초당 회복)의 이 배수까지 (여러 마리를 동시에 벨 때 회복이 폭증하지 않게) */
@@ -357,6 +360,8 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
   const t = c.threat;
   positive('threat.playerHp', t?.playerHp);
   positive('threat.hitInvuln', t?.hitInvuln);
+  positive('threat.blinkSeconds', t?.blinkSeconds);
+  positive('threat.lungeSeconds', t?.lungeSeconds);
   positive('threat.lifestealCap', t?.lifestealCap);
   positive('threat.lifestealBank', t?.lifestealBank);
   positive('effects.gatherFxMinDistance', c.effects?.gatherFxMinDistance);

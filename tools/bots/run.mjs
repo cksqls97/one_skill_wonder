@@ -105,7 +105,7 @@ function report(results, skills, defs) {
     return Object.values(sum).filter((a) => a.hits).sort((a, b) => b.damage - a.damage);
   };
   const flags = [];
-  out.push(`# 봇 난이도 측정`, '', `장면마다 ${RUNS}번 · ${levels.map((l) => `${l.name}(반응 ${l.reaction}초, 놓침 ${pct(l.missChance)})`).join(' · ')}`, '', '넘김 = 보스를 잡음(잡몹 구간은 끝까지 버팀). 봇의 반응·실수는 아직 실제 플레이 기록에 맞추지 않은 출발값이라 절대값보다 장면끼리의 차이를 볼 것', '');
+  out.push(`# 봇 난이도 측정`, '', `장면마다 ${RUNS}번 · ${levels.map((l) => `${l.name}(반응 ${l.reaction}초, 놓침 ${pct(l.missChance)})`).join(' · ')}`, '', '넘김 = 보스를 잡음(잡몹 구간은 끝까지 버팀). "사용자"만 실제 플레이 기록에 맞춘 값이고, 최종 보스는 봇이 사람보다 훨씬 약하니 절대값보다 고치기 전후의 차이를 볼 것', '');
   for (const skillId of skills) {
     out.push(`## ${skillName(skillId)}`, '', `| 장면 | ${levels.map((l) => `${l.name} 넘김`).join(' | ')} | 쓰러짐/시간 초과 (보통) | 걸린 시간 (보통) | 받은 피해/분 (보통) | 가장 아픈 공격 (보통) |`, `|---|${levels.map(() => '---').join('|')}|---|---|---|---|`);
     for (const d of defs) {

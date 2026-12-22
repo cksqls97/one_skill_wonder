@@ -762,6 +762,51 @@ const groups = {
     await ev(`__osw.scene.exitToReturn()`);
   },
 
+  async '보스 예고'() {
+    await fresh();
+    const shot = async (name) => {
+      if (!SHOTS) return;
+      mkdirSync(SHOTS, { recursive: true });
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+    };
+    // [장면, 단계, 공격, 찍을 때(예고 시작 뒤 ms)]
+    for (const [spot, phase, attack, times] of [
+      ['gate_30', 0, 'titan_flamer', [600, 1600]],
+      ['gate_30', 2, 'titan_flame_rev', [600]],
+      ['gate_35', 1, 'queen_shift', [900]],
+      ['gate_35', 0, 'queen_ring', [800, 1900]],
+      ['gate_55', 1, 'shadow_feint', [250, 500]],
+      ['cerberus', 0, 'kern_orbit0', [2000]],
+    ]) {
+      await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
+      check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 200), `${spot} 시작`);
+      await sleep(5200); // 시작 배너가 사라진 뒤
+      const ok = await ev(`(() => {
+        const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === __t.ex().gate?.bossId);
+        const a = b && w.config.threat.attacks[b.type].find((x) => x.id === '${attack}');
+        if (!a) return false;
+        w.player.invulnUntil = 1e9; b.hp = b.maxHp * 0.99; b.invulnUntil = 1e9; b.stunnedUntil = 0; w.clearThreats();
+        // 프레임마다 보스가 옮긴 거리 (게임 시간 1/60초 기준)
+        window.__jump = 0; let x = b.x, y = b.y, t = w.time;
+        const tick = () => { if (!b.alive || w !== __osw.scene.world) return; if (w.time > t) { window.__jump = Math.max(window.__jump, Math.hypot(b.x - x, b.y - y) / Math.max(1, (w.time - t) * 60)); x = b.x; y = b.y; t = w.time; } requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        w.forceAttack(b, a); return true; })()`);
+      check(ok, `${attack} 예고`);
+      let at = 0;
+      for (const ms of times) {
+        await sleep(ms - at);
+        at = ms;
+        await shot(`boss_${attack}_${ms}`);
+      }
+      await sleep(1200);
+      const jump = await ev('window.__jump');
+      check(jump < 60, `${attack}: 보스가 한 프레임에 건너뛰지 않음`, `${Math.round(jump)}px`);
+      await ev('__osw.scene.leaveSpot()');
+      await sleep(400);
+    }
+  },
+
   async '장면 바로가기'() {
     await fresh();
     await ev(`(() => { const m = __osw.meta; const id = m.state.current; m.set({ ...m.state, skills: { ...m.state.skills, [id]: { ...m.file && { soul: 0, soulEarned: 0, bestDepth: 0, runs: 0, tree: {} }, ...m.state.skills[id], soul: 77, soulEarned: 77, bestDepth: 9 } } }); })()`);

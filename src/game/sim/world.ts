@@ -54,6 +54,10 @@ export interface SimEnemy {
   busyUntil?: number;
   /** 보스 체력 단계 (0부터, 단계마다 쓸 수 있는 공격이 늘어남) */
   phase?: number;
+  /** 눈에 보이게 옮기는 중 (급습 이동 blink · 돌진 lunge): 시작 자리 → 도착 자리, around면 그 점 둘레를 돌아서 */
+  travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; around?: Vec };
+  /** 공격 한 번의 피해 상한 (플레이어 최대 체력 비율, 방화벽 보스) */
+  hitCap?: number;
   /** 재배치 (방화벽 보스): 규칙, 옮기는 중인 자리(leap), 다음 재배치 시각, 벽에 몰려 있던 시간, 지난 방향 */
   reposition?: { every: number; seconds: number; angleDeg: number; cornerMargin: number; cornerSeconds: number };
   leap?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number };
@@ -704,23 +708,23 @@ export class World {
     return out;
   }
 
-  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number, side = false): void {
+  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number, side = false, wait = 0): void {
     const p = this.player;
     const arena = this.config.arena;
-    // 순간이동: 예고 전에 자리를 옮김 (반복 공격은 처음 한 번만)
+    // 급습 이동(blink): 플레이어 둘레를 돌아 달려가고, 그 시간만큼 예고가 길어짐 (반복 공격은 처음 한 번만). 예고는 도착할 자리에 바로 보임
     if (!side && a.blink && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
       const d = a.blinkDistance ?? 80;
       const away = Math.atan2(e.y - p.y, e.x - p.x);
       const angle = a.blink === 'behind' ? p.facing + Math.PI : away;
-      this.pendingEnemyFx.push({ key: 'enemy_blink', x: e.x, y: e.y, radius: e.radius * 2 });
-      e.x = clamp(p.x + Math.cos(angle) * d, e.radius, arena.width - e.radius);
-      e.y = clamp(p.y + Math.sin(angle) * d, e.radius, arena.height - e.radius);
-      this.pendingEnemyFx.push({ key: 'enemy_blink', x: e.x, y: e.y, radius: e.radius * 2 });
+      wait = this.config.threat.blinkSeconds;
+      this.startTravel(e, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, wait, { x: p.x, y: p.y });
     }
+    // 옮기는 중이면 도착할 자리에서 공격함
+    const from = e.travel ? { x: e.travel.toX, y: e.travel.toY } : { x: e.x, y: e.y };
     const scale = e.sizeScale ?? 1;
-    const anchor = a.anchor === 'player' ? { x: p.x, y: p.y } : { x: e.x, y: e.y };
-    const toward = a.fixedAngleDeg !== undefined ? (a.fixedAngleDeg * Math.PI) / 180 : Math.atan2(p.y - e.y, p.x - e.x);
-    const damage = a.damage * (e.damageScale ?? 1) * this.enemyDamageScale;
+    const anchor = a.anchor === 'player' ? { x: p.x, y: p.y } : from;
+    const toward = a.fixedAngleDeg !== undefined ? (a.fixedAngleDeg * Math.PI) / 180 : Math.atan2(p.y - from.y, p.x - from.x);
+    const damage = this.attackDamage(e, a.damage);
     // 예고 자리들: 일제 포격(여러 원), 여러 방향(spokes), 그 밖에는 하나
     const spots: { x: number; y: number; angle: number; delay: number }[] = [];
     const v = a.volley;
@@ -728,6 +732,12 @@ export class World {
       const n = v.size ?? 1;
       const sp = v.spacing ?? 60;
       for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) spots.push({ x: anchor.x + i * sp, y: anchor.y + j * sp, angle: toward, delay: (((i + j) % 2) + 2) % 2 === 0 ? 0 : v.interval });
+    } else if (v?.pattern === 'ring') {
+      // 둘레 고리: 플레이어 반대쪽부터 시계 방향으로 차례로
+      for (let i = 0; i < v.count; i++) {
+        const ang = toward + Math.PI + (i / v.count) * Math.PI * 2;
+        spots.push({ x: anchor.x + Math.cos(ang) * (v.spread ?? 100), y: anchor.y + Math.sin(ang) * (v.spread ?? 100), angle: toward, delay: i * v.interval });
+      }
     } else if (v) {
       for (let i = 0; i < v.count; i++) {
         if (v.pattern === 'line') {
@@ -758,11 +768,11 @@ export class World {
     // 적 곁에는 깔지 않음 (minFromSelf)
     if (a.minFromSelf) {
       for (const sp of spots) {
-        const d = Math.hypot(sp.x - e.x, sp.y - e.y);
+        const d = Math.hypot(sp.x - from.x, sp.y - from.y);
         if (d >= a.minFromSelf) continue;
-        const ang = d > 0.001 ? Math.atan2(sp.y - e.y, sp.x - e.x) : this.rand() * Math.PI * 2;
-        sp.x = e.x + Math.cos(ang) * a.minFromSelf;
-        sp.y = e.y + Math.sin(ang) * a.minFromSelf;
+        const ang = d > 0.001 ? Math.atan2(sp.y - from.y, sp.x - from.x) : this.rand() * Math.PI * 2;
+        sp.x = from.x + Math.cos(ang) * a.minFromSelf;
+        sp.y = from.y + Math.sin(ang) * a.minFromSelf;
       }
     }
     const last = spots.reduce((m, sp) => Math.max(m, sp.delay), 0);
@@ -779,7 +789,7 @@ export class World {
         angle: sp.angle,
         scale,
         start: this.time,
-        at: this.time + a.windup + sp.delay,
+        at: this.time + wait + a.windup + sp.delay,
         damage,
         repeatsLeft,
         primary,
@@ -788,15 +798,51 @@ export class World {
       });
     }
     if (side) return;
-    e.busyUntil = this.time + a.windup + last;
+    e.busyUntil = this.time + wait + a.windup + last;
     // 겹치는 패턴: 처음 예고할 때 곁들이는 공격들도 함께 (그 공격들은 판정만)
     if (a.also && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
       const list = [...(this.config.threat.attacks[e.type] ?? []), ...(e.extraAttacks ?? [])];
       for (const id of a.also) {
         const b = list.find((x) => x.id === id);
-        if (b) this.startTelegraph(e, b, 0, undefined, true);
+        if (b) this.startTelegraph(e, b, 0, undefined, true, wait);
       }
     }
+  }
+
+  /** 적 공격 한 번의 피해: 배율을 곱하고, 보스는 한 번에 최대 체력의 hitCap까지만 */
+  private attackDamage(e: SimEnemy, base: number): number {
+    const d = base * (e.damageScale ?? 1) * this.enemyDamageScale;
+    return e.hitCap === undefined ? d : Math.min(d, e.hitCap * this.player.maxHp);
+  }
+
+  /** 적을 seconds초 동안 눈에 보이게 옮김 (경기장 안). around가 있으면 그 점 둘레를 돌아서, 없으면 곧게 */
+  private startTravel(e: SimEnemy, x: number, y: number, seconds: number, around?: Vec): void {
+    const { width, height } = this.config.arena;
+    delete e.leap;
+    delete e.pull;
+    e.travel = { fromX: e.x, fromY: e.y, toX: clamp(x, e.radius, width - e.radius), toY: clamp(y, e.radius, height - e.radius), start: this.time, until: this.time + seconds, ...(around ? { around } : {}) };
+  }
+
+  /** 옮기는 중인 적의 이번 자리 */
+  private travelStep(e: SimEnemy): void {
+    const L = e.travel!;
+    const k = Math.min(1, (this.time - L.start) / (L.until - L.start));
+    const ease = k * k * (3 - 2 * k);
+    if (k >= 1) delete e.travel;
+    if (!L.around || k >= 1) {
+      e.x = L.fromX + (L.toX - L.fromX) * ease;
+      e.y = L.fromY + (L.toY - L.fromY) * ease;
+      return;
+    }
+    const c = L.around;
+    const r0 = Math.hypot(L.fromX - c.x, L.fromY - c.y);
+    const r1 = Math.hypot(L.toX - c.x, L.toY - c.y);
+    const a0 = Math.atan2(L.fromY - c.y, L.fromX - c.x);
+    const turn = Math.atan2(L.toY - c.y, L.toX - c.x) - a0;
+    const angle = a0 + Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
+    const r = r0 + (r1 - r0) * ease;
+    e.x = c.x + Math.cos(angle) * r;
+    e.y = c.y + Math.sin(angle) * r;
   }
 
   /** 판정 (맞았으면 끌어당김), 위험 지대, 그리고 한 공격의 마지막 예고면 반복·이어지는 공격·소환·자폭·돌진 */
@@ -836,18 +882,17 @@ export class World {
         until: this.time + a.persist,
         radius: (a.radius ?? 0) * t.scale,
         inner: (a.inner ?? 0) * t.scale,
-        damage: (a.hazardDamage ?? 0) * (e.damageScale ?? 1) * this.enemyDamageScale,
+        damage: this.attackDamage(e, a.hazardDamage ?? 0),
         nextHitAt: this.time + (a.hazardInterval ?? 1) * 0.5,
       });
     }
     if (!t.primary) return;
     if (a.lunge) {
-      // 돌진: 판정 순간 직선 끝까지 짧게 돌진
+      // 돌진: 판정 순간 직선 끝까지 짧게 돌진 (이어지는 공격은 도착할 자리에서)
       const len = (a.length ?? 0) * t.scale;
-      const dur = 0.15;
-      e.pull = { vx: (Math.cos(t.angle) * len) / dur, vy: (Math.sin(t.angle) * len) / dur, until: this.time + dur };
+      this.startTravel(e, e.x + Math.cos(t.angle) * len, e.y + Math.sin(t.angle) * len, this.config.threat.lungeSeconds);
     }
-    if (a.selfStun) e.stunnedUntil = this.time + (a.lunge ? 0.15 : 0) + a.selfStun;
+    if (a.selfStun) e.stunnedUntil = this.time + (a.lunge ? this.config.threat.lungeSeconds : 0) + a.selfStun;
     if (a.summon) {
       const sm = a.summon;
       const mine = this.enemies.filter((x) => x.alive && x.summonerId === e.id).length;
@@ -930,6 +975,10 @@ export class World {
         if (e.busyUntil !== undefined) e.busyUntil += dt;
         if (e.nextAuraAt !== undefined) e.nextAuraAt += dt;
         if (e.buffUntil !== undefined) e.buffUntil += dt;
+        if (e.travel) {
+          e.travel.start += dt;
+          e.travel.until += dt;
+        }
       }
       return;
     }
@@ -953,6 +1002,10 @@ export class World {
       for (const e of this.enemies) {
         if (e.nextAttackAt !== undefined) e.nextAttackAt += lag;
         if (e.busyUntil !== undefined) e.busyUntil += lag;
+        if (e.travel) {
+          e.travel.start += lag;
+          e.travel.until += lag;
+        }
       }
     }
     const th = this.config.threat;
@@ -1269,7 +1322,8 @@ export class World {
     const bossBefore = new Map(this.enemies.filter((x) => x.kind === 'boss').map((x) => [x.id, { x: x.x, y: x.y }]));
     // 몰이로 끌려오는 중인 적 (적 이동을 꺼 둔 훈련장에서도)
     for (const enemy of this.enemies) {
-      if (enemy.alive && enemy.pull && this.time < enemy.pull.until) {
+      if (enemy.alive && enemy.travel) this.travelStep(enemy);
+      else if (enemy.alive && enemy.pull && this.time < enemy.pull.until) {
         enemy.x += enemy.pull.vx * dt;
         enemy.y += enemy.pull.vy * dt;
       }
@@ -1277,7 +1331,7 @@ export class World {
     if (!this.enemyMovement) return;
     const e = this.config.enemy;
     for (const enemy of this.enemies) {
-      if (!enemy.alive || enemy.anchor || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) {
+      if (!enemy.alive || enemy.anchor || enemy.travel || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) {
         // 예고·기절이 시작되면 옮기던 재배치는 그 자리에서 끝남 (예고 자리와 몸이 어긋나지 않게)
         delete enemy.leap;
         continue;
@@ -1319,7 +1373,7 @@ export class World {
         const a = this.enemies[i]!;
         const b = this.enemies[j]!;
         // 다른 적 둘레를 도는 적(강화 드론)은 밀지도 밀리지도 않음 (궤도 유지)
-        if (!a.alive || !b.alive || a.anchor || b.anchor) continue;
+        if (!a.alive || !b.alive || a.anchor || b.anchor || a.travel || b.travel) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.hypot(dx, dy) || 0.001;
@@ -1336,7 +1390,8 @@ export class World {
     // 적은 플레이어 몸과 겹칠 수 없음 (돌진 중에는 통과). 캐릭터가 보스에게 걸어 들어가면 캐릭터가 밀려나고, 그 외에는 적이 접촉 지점에서 멈춤
     if (this.dash) return;
     for (const enemy of this.enemies) {
-      if (!enemy.alive) continue;
+      // 급습 이동·돌진 중인 적은 몸을 지나감
+      if (!enemy.alive || enemy.travel) continue;
       const dx = enemy.x - this.player.x;
       const dy = enemy.y - this.player.y;
       const dist = Math.hypot(dx, dy) || 0.001;
@@ -1435,6 +1490,7 @@ export class World {
       if (travel <= 0 || duration <= 0) continue;
       this.telegraphs = this.telegraphs.filter((t) => t.enemyId !== e.id);
       e.busyUntil = 0;
+      delete e.travel;
       e.pull = { vx: (dx / dist) * (travel / duration), vy: (dy / dist) * (travel / duration), until: this.time + duration };
       pulled.push(e);
     }

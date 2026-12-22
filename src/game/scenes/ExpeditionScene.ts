@@ -277,6 +277,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private recentHits = new Map<number, number>();
   /** 다음 잔상을 남길 월드 시각 */
   private ghostNext = 0;
+  private bossTrailNext = 0;
   /** 궁극기 버프 연격 수 표시와 마지막으로 표시한 수 */
   private buffText!: Phaser.GameObjects.Text;
   private buffShown = -1;
@@ -363,6 +364,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private fusionLab: { partners: string[]; index: number; version: number; on: boolean; dps: { on?: number; off?: number }; fused: number; total: number } | null = null;
   /** 적 공격 예고 (바닥) */
   private telegraphG!: Phaser.GameObjects.Graphics;
+  /** 도는 공격의 화살표 (빔·불길 그림에 가리지 않게 이펙트 위) */
+  private rotateG!: Phaser.GameObjects.Graphics;
   /** 적 공격 판정 이펙트 (예고 자리에 떨어지는 실제 공격): 번쩍임 그래픽, 스프라이트, 진행 중인 판정 */
   private impactG!: Phaser.GameObjects.Graphics;
   /** 달리기 재생 속도용: 지난 프레임의 플레이어 자리·시각, 부드럽게 한 이동 속도(px/초) */
@@ -613,6 +616,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.shadowG = this.add.graphics().setDepth(DEPTH.shadow);
     this.telegraphG = this.add.graphics().setDepth(DEPTH.groundFx);
+    this.rotateG = this.add.graphics().setDepth(DEPTH.fx + 2);
     this.impactG = this.add.graphics().setDepth(DEPTH.groundFx).setBlendMode(Phaser.BlendModes.ADD);
     this.gimmickG = this.add.graphics().setDepth(DEPTH.fx - 2);
     // 손 조작 신호(띠·고리·약점 축): 바닥 이펙트와 같은 높이, 빛처럼 더해 그림
@@ -1835,6 +1839,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.drawAimAssist(assist);
     this.drawEffects();
     this.drawGhosts();
+    this.drawBossTrail();
     this.drawBuffCounter();
     this.showDamageNumbers();
     this.updateTotals();
@@ -2192,10 +2197,41 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
+  /** 도는 공격 표시: 갈래마다 도는 쪽으로 화살표 호와 곧 쓸고 갈 자리 (예고와 남은 위험 지대 모두) */
+  private drawRotateCue(a: EnemyAttackDef, x: number, y: number, angle: number, scale: number): void {
+    if (!a.rotateDeg) return;
+    const g = this.rotateG;
+    const rc = V.threat.rotateCue;
+    const c = hex(rc.color);
+    const dir = Math.sign(a.rotateDeg);
+    const sweep = (Math.abs(a.rotateDeg) * Math.PI * rc.seconds) / 180;
+    const reach = (a.shape === 'line' ? (a.length ?? 0) / (a.centered ? 2 : 1) : (a.radius ?? 0)) * scale;
+    const r = Math.min(reach * rc.radiusRatio, rc.maxRadius);
+    // 부채꼴은 도는 쪽 가장자리에서, 직선은 가운데 줄에서 시작
+    const edge = a.shape === 'cone' ? ((a.angleDeg ?? 0) * Math.PI) / 360 : 0;
+    const flow = (this.world.time % rc.period) / rc.period;
+    for (const arm of a.centered ? [angle, angle + Math.PI] : [angle]) {
+      const from = arm + dir * edge;
+      const to = from + dir * sweep;
+      g.fillStyle(c, rc.sweepAlpha).slice(x, y, reach, Math.min(from, to), Math.max(from, to)).fillPath();
+      g.lineStyle(rc.width, c, rc.alpha).beginPath().arc(x, y, r, from, to, dir < 0).strokePath();
+      // 화살촉: 끝에 하나, 호를 따라 흘러가는 것 하나
+      for (const [at, alpha] of [[1, rc.alpha], [flow, rc.alpha * (1 - flow)]] as const) {
+        const t = from + (to - from) * at;
+        const px = x + Math.cos(t) * r;
+        const py = y + Math.sin(t) * r;
+        const h = t + (dir * Math.PI) / 2;
+        const p = (turn: number, len: number) => [px + Math.cos(h + turn) * len, py + Math.sin(h + turn) * len] as const;
+        g.fillStyle(c, alpha).fillTriangle(...p(0, rc.head), ...p(2.4, rc.head), ...p(-2.4, rc.head));
+      }
+    }
+  }
+
   /** 적 공격 예고: 범위 테두리 + 판정까지 차오르는 채움. 적은 예고 동안 공격 동작을 한 번 재생 (판정 순간에 끝남) */
   private drawTelegraphs(): void {
     const g = this.telegraphG;
     g.clear();
+    this.rotateG.clear();
     const tv = V.threat;
     const c = hex(tv.telegraphColor);
     const now = this.world.time;
@@ -2242,6 +2278,7 @@ export class ExpeditionScene extends Phaser.Scene {
         g.strokePoints(quad(len), true);
         g.fillStyle(c, tv.fillAlpha).fillPoints(quad(len * k), true);
       }
+      this.drawRotateCue(a, t.x, t.y, t.angle, t.scale);
       // 적 공격 동작: 예고 시간에 맞춰 한 번
       if (!this.attackAnimFor.has(t.id)) {
         this.attackAnimFor.set(t.id, t.enemyId);
@@ -2257,6 +2294,7 @@ export class ExpeditionScene extends Phaser.Scene {
         }
       }
     }
+    for (const h of this.world.hazards) this.drawRotateCue(h.attack, h.x, h.y, h.angle, h.scale);
     for (const id of [...this.attackAnimFor.keys()]) if (!live.has(id)) this.attackAnimFor.delete(id);
   }
 
@@ -2794,18 +2832,36 @@ export class ExpeditionScene extends Phaser.Scene {
     if (now < this.ghostNext) return;
     const cfg = V.ultimate.ghost;
     this.ghostNext = now + cfg.interval;
-    const p = this.player;
+    this.leaveGhost(this.player, cfg.tints[g.ultId] ?? '#ffffff', cfg.alpha, cfg.life);
+  }
+
+  /** 지금 그림을 한 색으로 남기고 life초 동안 사라지게 함 */
+  private leaveGhost(p: Phaser.GameObjects.Sprite, color: string, alpha: number, life: number): void {
     const img = this.add
       .image(p.x, p.y, p.texture.key, p.frame.name)
       .setOrigin(p.originX, p.originY)
       .setScale(p.scaleX, p.scaleY)
       .setFlipX(p.flipX)
       .setDepth(p.depth - 1)
-      .setTint(hex(cfg.tints[g.ultId] ?? '#ffffff'))
+      .setTint(hex(color))
       .setTintMode(Phaser.TintModes.FILL)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(cfg.alpha);
-    this.tweens.add({ targets: img, alpha: 0, duration: cfg.life * 1000, onComplete: () => img.destroy() });
+      .setAlpha(alpha);
+    this.tweens.add({ targets: img, alpha: 0, duration: life * 1000, onComplete: () => img.destroy() });
+  }
+
+  /** 보스가 급습 이동·돌진·재배치로 빨리 옮기는 동안 지나온 자리에 잔상 (순간이동으로 보이지 않게) */
+  private drawBossTrail(): void {
+    const now = this.world.time;
+    const cfg = V.threat.bossTrail;
+    if (this.bossTrailNext > now + cfg.interval) this.bossTrailNext = 0; // 새 판
+    if (now < this.bossTrailNext) return;
+    for (const e of this.world.enemies) {
+      const view = e.alive && e.kind === 'boss' && (e.travel || e.leap) ? this.enemies.get(e.id) : undefined;
+      if (!view) continue;
+      this.bossTrailNext = now + cfg.interval;
+      this.leaveGhost(view.sprite, cfg.color, cfg.alpha, cfg.life);
+    }
   }
 
   /** 궁극기 버프 동안 캐릭터 머리 위 연격 수와 남은 시간 (쌓일 때마다 튐) */

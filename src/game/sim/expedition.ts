@@ -265,6 +265,7 @@ export class Expedition {
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
     enemy.attackRate = gateAttackRate(this.file, depth);
     enemy.speedScale = this.file.gate.speedScale ?? 1;
+    enemy.hitCap = this.file.gate.hitCap;
     if (this.file.gate.reposition) enemy.reposition = this.file.gate.reposition;
     // 네트워크 변조 (리부트 뒤): 보통 방화벽 보스가 정예 특성을 달고, 정예 호위와 함께 나옴 (전용 최종 보스는 그대로)
     const shifts = fin ? [] : activeShifts(this.file, this.state.shift ?? 0);

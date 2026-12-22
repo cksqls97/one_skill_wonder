@@ -1,10 +1,11 @@
 {
-  "_comment": "사람 흉내 봇 (2026-12-23, npm run bots): 예고를 완벽하게 피하는 자동 회피에 사람의 한계를 입힘. reaction: 예고가 뜬 뒤 알아채기까지(초), reactionSpread: 그 흩어짐(로그 정규의 표준편차), missChance: 예고 하나를 끝까지 못 알아챌 확률, attention: 한꺼번에 의식할 수 있는 예고·위험 지대 수(곧 떨어지는 것부터), aimError: 피하는 방향의 흔들림(도, 표준편차), rollLapse: 굴러야 할 때 손이 늦을 확률(늦으면 rollLapseSeconds 동안 못 구름), ultDelay: 궁극기가 준비된 뒤 누르기까지(초). 값은 일반적인 시각 반응 시간(약 0.25~0.45초)에서 잡은 출발값이고 실제 플레이 기록에 아직 맞추지 않음: 플레이 로그의 hit 기록(공격마다 맞은 수)이 쌓이면 '보통'을 거기에 맞춤",
+  "_comment": "사람 흉내 봇 (2026-12-23, npm run bots): 예고를 완벽하게 피하는 자동 회피에 사람의 한계를 입힘. reaction: 예고가 뜬 뒤 알아채기까지(초), reactionSpread: 그 흩어짐(로그 정규의 표준편차), missChance: 예고 하나를 끝까지 못 알아챌 확률, attention: 한꺼번에 의식할 수 있는 예고·위험 지대 수(곧 떨어지는 것부터), aimError: 피하는 방향의 흔들림(도, 표준편차), rollLapse: 굴러야 할 때 손이 늦을 확률(늦으면 rollLapseSeconds 동안 못 구름), ultDelay: 궁극기가 준비된 뒤 누르기까지(초). 초보·보통·숙련은 일반적인 시각 반응 시간(약 0.25~0.45초)에서 잡은 값. 사용자(tester)는 2026-12-23 플레이 로그(검기, 깊이 25·30·40·80 보스를 한 번에 넘김)에 맞춘 값. 최종 보스에서는 봇이 사람보다 훨씬 약함: 사용자는 아이기스를 109초에 넘겼는데 사용자 봇은 한 번도 못 넘김(겹친 패턴에서 길을 미리 계획하지 못함) → 최종 보스의 봇 결과는 절대값이 아니라 고치기 전후 비교로만 볼 것",
   "rollLapseSeconds": 0.3,
   "aimHoldSeconds": 0.25,
   "levels": [
     { "id": "novice", "name": "초보", "reaction": 0.45, "reactionSpread": 0.3, "missChance": 0.15, "attention": 1, "aimError": 35, "rollLapse": 0.4, "ultDelay": 4 },
     { "id": "average", "name": "보통", "reaction": 0.33, "reactionSpread": 0.25, "missChance": 0.07, "attention": 2, "aimError": 20, "rollLapse": 0.2, "ultDelay": 1.5 },
-    { "id": "expert", "name": "숙련", "reaction": 0.24, "reactionSpread": 0.2, "missChance": 0.02, "attention": 4, "aimError": 10, "rollLapse": 0.05, "ultDelay": 0.5 }
+    { "id": "expert", "name": "숙련", "reaction": 0.24, "reactionSpread": 0.2, "missChance": 0.02, "attention": 4, "aimError": 10, "rollLapse": 0.05, "ultDelay": 0.5 },
+    { "id": "tester", "name": "사용자", "reaction": 0.22, "reactionSpread": 0.15, "missChance": 0, "attention": 6, "aimError": 4, "rollLapse": 0, "ultDelay": 0.5 }
   ]
 }
