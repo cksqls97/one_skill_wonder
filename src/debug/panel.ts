@@ -298,6 +298,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const action = t.dataset.action;
+    if (t.dataset.rush) return spots.startRush(t.dataset.rush === 'resume');
     if (t.dataset.spot) return spots.start(t.dataset.spot);
     if (action === 'sfx') return playSfx(scene, t.dataset.id!);
     if (action === 'sfx-mute') {

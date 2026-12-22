@@ -868,6 +868,35 @@ const groups = {
     await shot('spot_sweep');
     await ev('__osw.scene.leaveSpot()');
     await sleep(300);
+    // 보스 일괄 테스트: 보스가 차례로 이어지고, 끝낸 자리에서 다시 이어짐
+    const rushAt = (depth) => until(`__osw.meta.trial && !document.querySelector('#spot-review') && !!__t.ex()?.gate && __t.ex().state.depth === ${depth}`, 60000, 200);
+    const lose = async () => {
+      await sleep(500);
+      await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
+      return until(`!!document.querySelector('#spot-review [data-go=next]')`, 8000);
+    };
+    await ev(`document.querySelector('[data-rush=start]').click()`);
+    check(await rushAt(5), '보스 일괄: 깊이 5부터');
+    check(await lose(), '보스 일괄: 평가 창');
+    await ev(`document.querySelector('#spot-review [data-go=next]').click()`);
+    check(await rushAt(10), "보스 일괄: '다음 보스'로 깊이 10");
+    await lose();
+    await shot('spot_rush_review');
+    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+    check(await until(`!__osw.meta.trial && !__t.ex() && __osw.game.scene.isActive('ReturnScene')`, 3000), '보스 일괄: 끝내기로 로그아웃 화면');
+    check((await ev(`localStorage.getItem('projectone.v2')`)) === before, '보스 일괄: 실제 진행이 그대로');
+    await shot('spot_rush_panel');
+    await ev(`document.querySelector('[data-rush=resume]').click()`);
+    check(await rushAt(10), '보스 일괄: 끝낸 보스부터 이어서');
+    for (let i = 2; i <= 18; i++) {
+      await lose();
+      await ev(`document.querySelector('#spot-review [data-go=next]').click()`);
+      if (i < 18 && !(await until(`__osw.meta.trial && !document.querySelector('#spot-review') && !!__t.ex()?.gate`, 60000, 200))) break;
+    }
+    check(await until(`document.querySelectorAll('#spot-review tr').length === 19`, 5000), '보스 일괄: 마지막 뒤 보스 18의 결과 표', await ev(`document.querySelector('#spot-review')?.textContent.slice(0, 200)`));
+    await shot('spot_rush_summary');
+    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+    check(await until(`!__osw.meta.trial && !__t.ex()`, 3000), '보스 일괄: 결과 창을 닫으면 로그아웃 화면');
     // 장면 뒤 보통 다이브
     await dive();
     check((await ev('__osw.meta.trial')) === false && (await ev('__t.ex().state.depth')) === 1, '장면 뒤 보통 다이브는 깊이 1부터');

@@ -671,7 +671,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.closeSpot();
     closeMenu();
     meta.beginTrial(build.meta);
-    setLogContext({ spot: build.def.id, spotPhase: phase });
+    setLogContext({ spot: build.def.id, spotPhase: phase, ...(build.eased ? { eased: build.eased } : {}) });
     this.spot = { build, title, onEnd, startedAt: 0, end: { result: 'quit', time: 0, taken: 0, bossLeft: null, attacks: {} }, endAt: null, countUntil: Infinity, done: false, seen: new Set() };
     this.scene.wake();
     this.scene.sleep('ReturnScene');

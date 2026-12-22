@@ -33,12 +33,15 @@ export interface SpotBuild {
   state: ExpeditionState;
   /** 시뮬레이션에서 몇 번째 다이브인지 (그 단계에서) */
   run: number;
+  /** 보스 일괄 테스트에서 싸움이 너무 짧지 않게 덜어 낸 피해 강화 개수 (조우 스펙 그대로면 없음) */
+  eased?: number;
 }
 
 interface SpotsFile {
   sweepSeconds: number;
   maxRuns: number;
   wallFight: number;
+  rushFight: number;
   kernelPriority: string[];
   gateGroups: { name: string; from: number; to: number }[];
   spots: (Omit<SpotDef, 'name'> & { name?: string })[];
@@ -136,6 +139,27 @@ function barelyPassing(data: GameData, file: ExpeditionFile, ladders: LaddersFil
     state = next;
   }
   return state;
+}
+
+/** 보스 일괄 테스트에 나오는 장면: 모든 방화벽 보스와 최종 보스 (깊이 순) */
+export function bossRushList(file: ExpeditionFile): SpotDef[] {
+  return spotList(file).filter((d) => d.kind === 'gate').sort((a, b) => a.depth - b.depth);
+}
+
+/** 보스 일괄 테스트의 장면: 조우 스펙 그대로, 몇 초에 끝날 보스만 피해 강화를 덜어 이론 시간을 제한 시간 × rushFight 언저리로 */
+export function buildRushSpot(data: GameData, base: ExpeditionFile, ladders: LaddersFile, def: SpotDef, skillId: string): SpotBuild {
+  const build = buildSpot(data, base, ladders, def, skillId);
+  if (def.final) return build;
+  const { file, meta } = build;
+  const p = skillProgress(meta, skillId);
+  const limit = gateTimeLimit(file, p.tree, def.depth);
+  const blade = build.state.counts.blade ?? 0;
+  const at = (n: number): ExpeditionState => ({ ...build.state, counts: { ...build.state.counts, blade: n } });
+  const seconds = (n: number) => gateSeconds(data, file, ladders, at(n), p.tree, p.soulEarned);
+  let n = blade;
+  // 마일스톤(×2)을 잃으며 이론 시간이 제한 시간을 넘게 되면 그 앞에서 멈춤
+  while (n > 0 && seconds(n) < limit * spotsFile.rushFight && seconds(n - 1) <= limit) n--;
+  return n === blade ? build : { ...build, state: at(n), eased: blade - n };
 }
 
 /** 봇·화면이 보여 주는 최종 방화벽인지와 제한 시간 */
