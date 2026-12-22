@@ -49,6 +49,8 @@ export class MetaStore {
   /** 저장 시간 (타임 플럭스) */
   flux: FluxState = newFlux();
   private fluxSavedAt = 0;
+  /** 장면 바로가기 중이면 실제 진행 (끝나면 되돌림). 그동안 state는 장면의 진행이고 저장하지 않음 */
+  private real: MetaState | null = null;
   private fileCache: { key: string; file: ExpeditionFile } | null = null;
 
   constructor(
@@ -123,7 +125,32 @@ export class MetaStore {
     this.listeners.push(fn);
   }
 
+  /** 장면 바로가기 중인지: 이 동안의 변경은 저장도 기록도 하지 않음 */
+  get trial(): boolean {
+    return this.real !== null;
+  }
+
+  /** 장면 바로가기 시작: 실제 진행을 따로 두고 장면의 진행으로 바꿈 */
+  beginTrial(state: MetaState): void {
+    this.real ??= this.state;
+    this.state = state;
+    this.touch();
+  }
+
+  /** 장면 바로가기 끝: 실제 진행으로 되돌림 */
+  endTrial(): void {
+    if (!this.real) return;
+    this.state = this.real;
+    this.real = null;
+    this.touch();
+  }
+
   set(next: MetaState): void {
+    if (this.real) {
+      this.state = next;
+      this.touch();
+      return;
+    }
     const diff = metaDiff(this.state, next);
     if (diff) logPlay('meta', diff);
     this.state = next;

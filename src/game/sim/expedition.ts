@@ -103,6 +103,8 @@ export class Expedition {
   eliteKills = 0;
   /** 기록 구간 질주 (자동화 fast_march가 켜져 있으면 화면이 켬): 출정을 시작할 때의 최고 기록보다 얕은 깊이를 빨리 지나감 */
   march = false;
+  /** 잡몹 구간 장면(startSpot): 처치 수를 채워도 그 깊이에 머묾 */
+  hold = false;
   /** 출정을 시작할 때의 최고 기록 */
   readonly recordDepth: number;
   /** 질주하는 구간의 끝: 최고 기록과 역대 기록 구간(커널 트리) 중 깊은 쪽 */
@@ -523,6 +525,7 @@ export class Expedition {
       this.state = { ...this.state, ki: this.state.ki + ki, kills: this.gateReady === null ? this.state.kills + weight : this.state.kills };
       events.push({ type: 'kill', enemyId: k.enemyId, ki, x: k.x, y: k.y, combo: this.combo, elite: !!k.elite, weight });
     }
+    if (this.hold && this.state.kills >= this.killsNeeded(depth)) this.state = { ...this.state, kills: 0 };
     if (this.gateReady === null && this.state.kills >= this.killsNeeded(depth)) {
       events.push(...this.enterDepth(world, depth + 1));
       if (this.gate) return events;
@@ -618,6 +621,51 @@ export class Expedition {
   refresh(): void {
     this.evaluation = this.evaluate();
     this.lastScale = this.scale().id;
+  }
+
+  /**
+   * 장면 바로가기 (core/expedition/spots.ts): 정해진 출정 상태로 바로 시작. start를 부른 뒤에 부름.
+   * final이면 그 깊이의 최종 방화벽부터, phase(0부터)면 보스의 그 체력 단계부터 (그만큼 제한 시간도 지난 것으로)
+   */
+  startSpot(world: World, state: ExpeditionState, final = false, phase = 0): ExpeditionEvent[] {
+    for (const e of world.enemies) e.alive = false;
+    world.drainKills();
+    world.clearThreats();
+    const { gateSurge: _, ...rest } = state;
+    this.state = { ...rest, dir: 'b', kills: 0 };
+    this.gate = null;
+    this.gateReady = null;
+    this.nextPackAt = null;
+    this.finalPending = final ? state.depth : null;
+    // 관문에는 앞 구간에서 쌓은 연속 처치를 들고 들어감 (소탕 기세 최대)
+    const combo = this.file.directions.b.combo;
+    this.combo = combo && isGateDepth(this.file, state.depth) ? Math.ceil(combo.gateMax / combo.gatePerKill) : 0;
+    this.comboUntil = this.state.time + (combo?.window ?? 0);
+    this.refresh();
+    const scale = this.scale();
+    world.enemyDamageScale = scale.damageScale;
+    world.mobAttackerCap = scale.pack.attackers;
+    const events: ExpeditionEvent[] = [{ type: 'depth', depth: state.depth, record: false }, { type: 'scale', scale }];
+    this.hold = !isGateDepth(this.file, state.depth);
+    if (this.hold) {
+      this.spawnPack(world);
+      return events;
+    }
+    events.push(...this.startGate(world));
+    const phases = gatePhases(this.file, state.depth, final);
+    const gate = this.gate as Expedition['gate'];
+    const boss = world.enemies.find((e) => e.alive && e.id === gate?.bossId);
+    if (phase > 0 && phase <= phases.length && gate && boss) {
+      // 앞 단계 경계에 막 닿은 상태로: 다음 update가 단계 전환(무적·대표기·배율)을 그대로 처리
+      const at = phases[phase - 1]!.at;
+      const spent = (gate.deadline - gate.start) * (1 - at);
+      world.clearThreats();
+      boss.hp = at * boss.maxHp;
+      gate.phase = phase - 1;
+      gate.start -= spent;
+      gate.deadline -= spent;
+    }
+    return events;
   }
 
   /** 디버그: 그 깊이로 바로 감 (적을 새로 배치, 관문 깊이면 보스) */

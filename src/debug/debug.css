@@ -150,3 +150,40 @@ button.danger {
   border-color: #ff5b6e;
   color: #ff8a96;
 }
+/* 장면 바로가기 뒤의 평가 창 */
+#spot-review {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 6, 12, 0.6);
+  z-index: 40;
+}
+#spot-review form {
+  min-width: 440px;
+  padding: 16px 20px;
+  background: #11141b;
+  border: 1px solid #4ff0ff;
+  color: #dfe6f2;
+}
+#spot-review .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+#spot-review .row > span {
+  width: 52px;
+}
+#spot-review button {
+  padding: 6px 12px;
+}
+#spot-review button.on {
+  background: #4ff0ff;
+  color: #05060c;
+}
+#spot-review input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+}

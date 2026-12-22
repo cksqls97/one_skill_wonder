@@ -47,10 +47,17 @@ function load(): PlayLogEntry[] {
   return entries;
 }
 
+/** 모든 기록에 붙이는 값 (장면 바로가기 중이면 spot: 장면 ID → 분석에서 실제 다이브와 구분) */
+let context: Record<string, unknown> = {};
+
+export function setLogContext(next: Record<string, unknown>): void {
+  context = next;
+}
+
 /** 기록 하나 추가 (data는 JSON으로 저장할 수 있는 값만) */
 export function logPlay(type: string, data: Record<string, unknown> = {}): void {
   const list = load();
-  list.push({ t: Date.now(), s: session, type, ...data });
+  list.push({ t: Date.now(), s: session, type, ...context, ...data });
   if (list.length > MAX_ENTRIES) list.splice(0, list.length - MAX_ENTRIES);
   dirty = true;
   savePlayLog(false);

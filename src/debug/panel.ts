@@ -14,6 +14,7 @@ import { audioConfig, isMuted, playSfx, toggleMute } from '../game/audio';
 import { isMusicOff, musicConfig, previewMusic, refreshMusic, toggleMusic } from '../game/music';
 import type { MetaStore } from '../game/metaStore';
 import type { ExpeditionScene } from '../game/scenes/ExpeditionScene';
+import { SpotPanel } from './spotPanel';
 
 /** 이 게임이 브라우저 저장소에 쓰는 키의 접두사 (진행도 완전 초기화에서 모두 지움) */
 const STORAGE_PREFIX = 'projectone.';
@@ -254,10 +255,13 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
   let pacingHtml = '<p class="muted">전투 없이 이론 DPS로 다이브·로그아웃·코어 트리를 되풀이합니다 (data/expedition.json pacing의 효율로).</p>';
   const train: TrainingSel = { skillId: meta.file.mainSkills[0]!, dir: 'a', step: 0, engrave: false, rapid: false };
 
+  const spots: SpotPanel = new SpotPanel(data, meta, scene, () => render());
+
   const render = () => {
     const ev = scene.currentEvaluation() ?? evaluate(data, []);
     root.innerHTML = [
       '<h2 class="panel-title">디버그 패널 <button data-action="collapse-panel" class="collapse" title="접기 (P)">접기 ▶</button></h2>',
+      spots.render(),
       renderExpedition(data, meta),
       renderMeta(data, meta),
       renderTraining(data, train),
@@ -283,6 +287,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
 
   root.addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
+    if (el.dataset.spotSet) return spots.change(el as HTMLSelectElement);
     const key = el.dataset.train as keyof TrainingSel | undefined;
     if (!key) return;
     if (key === 'engrave' || key === 'rapid') train[key] = (el as HTMLInputElement).checked;
@@ -293,6 +298,7 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const action = t.dataset.action;
+    if (t.dataset.spot) return spots.start(t.dataset.spot);
     if (action === 'sfx') return playSfx(scene, t.dataset.id!);
     if (action === 'sfx-mute') {
       toggleMute();
@@ -405,6 +411,8 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
     } else if (action === 'auto-all') {
       meta.set(unlockAutomation(meta.state, meta.file.automation.map((a) => a.id), meta.file));
     } else if (action === 'meta-reset') {
+      // 장면 중에는 장면의 진행만 있으므로 막음
+      if (meta.trial) return alert('장면을 끝낸 뒤에 초기화할 수 있습니다.');
       if (confirm('영구 진행(코어·트리·기록·자동화)을 모두 지웁니다. 개발용입니다.')) meta.reset();
     } else if (action === 'wipe-all') {
       // 이 게임이 브라우저에 저장한 값(projectone.*: 진행, 숫자 단위, 이펙트 투명도, 패널 숨김, 외형)을 모두 지우고 새로 불러옴 → 처음 켠 상태

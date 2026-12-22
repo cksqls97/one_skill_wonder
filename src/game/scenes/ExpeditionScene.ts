@@ -1,7 +1,7 @@
-import { logPlay, short } from '../playLog';
+import { logPlay, setLogContext, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
 import { castSfx, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
-import { menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
+import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getFxOpacity } from '../settings';
 import { diveTrack, musicConfig, setMusic } from '../music';
 import { evolutionSheet } from '../evolutionTint';
@@ -13,6 +13,7 @@ import type { GameData } from '../../core/data/gameData';
 import type { ModifierDef } from '../../core/data/types';
 import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, scaleAt, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, repeatFactor, soulForDive, type Dir } from '../../core/expedition/state';
 import { MARCH_AUTOMATION } from '../../core/expedition/data';
+import { spotsFile, type SpotBuild } from '../../core/expedition/spots';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
@@ -78,6 +79,35 @@ const FUSION_LAB_BANNER_MS = 2600;
 const SEEN_BANNERS_KEY = 'projectone.seenBanners';
 /** 플레이 로그 스냅숏 간격 (실제 시간, ms) */
 const LOG_SNAPSHOT_MS = 5000;
+/** 장면 바로가기: 결과가 난 뒤 평가 창까지 (ms, 보스 사망 연출을 볼 만큼) */
+const SPOT_END_MS = 2500;
+
+/** 장면 바로가기의 결과 (평가 창과 플레이 로그) */
+export interface SpotEnd {
+  result: 'clear' | 'down' | 'timeout' | 'time' | 'quit';
+  time: number;
+  taken: number;
+  /** 보스 남은 체력 비율 (보스 장면이 아니거나 잡았으면 null) */
+  bossLeft: number | null;
+  attacks: Record<string, { name: string; hits: number; damage: number }>;
+}
+
+/** 진행 중인 장면 */
+interface SpotPlay {
+  build: SpotBuild;
+  title: string;
+  onEnd: (end: SpotEnd) => void;
+  startedAt: number;
+  end: SpotEnd;
+  /** 결과가 나서 평가 창을 띄울 시각 (ms, 아직이면 null) */
+  endAt: number | null;
+  /** 이 월드 시각까지 맞은 것만 셈 (쓰러뜨린 공격까지, 그 뒤 다음 무리의 것은 빼고) */
+  countUntil: number;
+  /** 평가 창이 떠 있음 (전투 멈춤) */
+  done: boolean;
+  /** 이 장면에서 띄운 처음 한 번 배너 (실제 플레이의 '본 배너'와 따로) */
+  seen: Set<string>;
+}
 /** 쓰러졌을 때 캐릭터를 눕히는 각도(도) */
 const DOWN_ANGLE = 80;
 /** 시전 중에도 시작 방향을 유지하는 동작 (돌진은 정해진 방향으로 달림) */
@@ -213,6 +243,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private get fluxLite(): boolean {
     return (this.fluxOn || this.autoMove) && !!this.expedition;
   }
+  /** 장면 바로가기 (디버그 패널): 진행 중인 장면 */
+  private spot: SpotPlay | null = null;
   private aimAngle = 0;
   /** 실제로 움직인 방향 (시전 중 걷기에서 뒷걸음 판정) */
   private moveAngle = 0;
@@ -394,12 +426,13 @@ export class ExpeditionScene extends Phaser.Scene {
     if (ex && meta) {
       const st = ex.state;
       const challenge = activeChallenge(meta.baseFile, meta.state);
+      const leave: MenuAction = { label: '장면 끝내기', key: 'L', hint: '평가하고 나가기 · 실제 진행은 그대로', run: () => this.endSpot('quit') };
       const logout: MenuAction = { label: '로그아웃', key: 'L', hint: '코어를 받고 다이브를 끝냄', danger: true, confirm: () => this.logoutConfirm(), run: () => this.exitToReturn() };
       openMenu({
         tag: 'DIVE // PAUSED',
         title: '일시 정지',
         subtitle: `${this.skillName(st.skillId)} · 깊이 ${st.depth} · ${scaleAt(ex.file, st.depth).name}${challenge ? ` · 도전: ${challenge.name}` : ''}`,
-        actions: [logout],
+        actions: [this.spot ? leave : logout],
         controls: this.controlsHelp(),
         optionsKey,
       });
@@ -627,6 +660,79 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
+  /** 디버그 패널 '장면 바로가기': 실제 진행을 옆에 두고 그 장면의 상태로 다이브. phase는 보스의 그 체력 단계부터(0부터) */
+  playSpot(build: SpotBuild, phase: number, title: string, onEnd: (end: SpotEnd) => void): void {
+    const meta = this.meta!;
+    if (meta.expedition && !this.spot) throw new Error('진행 중인 다이브가 있음');
+    this.closeSpot();
+    closeMenu();
+    meta.beginTrial(build.meta);
+    setLogContext({ spot: build.def.id, spotPhase: phase });
+    this.spot = { build, title, onEnd, startedAt: 0, end: { result: 'quit', time: 0, taken: 0, bossLeft: null, attacks: {} }, endAt: null, countUntil: Infinity, done: false, seen: new Set() };
+    this.scene.wake();
+    this.scene.sleep('ReturnScene');
+    this.startExpedition();
+    const ex = this.expedition!;
+    const { def } = build;
+    if (def.kind !== 'start') {
+      ex.march = false;
+      this.hud?.reset();
+      this.clearEnemies();
+      // 축척 안내는 띄우지 않음 (넘어온 것이 아니라 여기서 시작)
+      this.spot.seen.add(`scale:${scaleAt(ex.file, def.depth).id}`);
+      this.handleExpeditionEvents(ex.startSpot(this.world, build.state, !!def.final, phase));
+      this.applyEvaluation(ex.evaluation);
+      this.cameraScale = this.cameraScaleTarget = ex.scale().camera;
+      this.applyZoom();
+    }
+    this.spot.startedAt = ex.state.time;
+  }
+
+  /** 장면의 결과가 남 (잠깐 뒤 평가 창, 도중에 끝내면 바로) */
+  private endSpot(result: SpotEnd['result']): void {
+    const s = this.spot;
+    const ex = this.expedition;
+    if (!s || !ex || s.endAt !== null) return;
+    const boss = ex.gate ? this.world.enemies.find((e) => e.id === ex.gate!.bossId) : undefined;
+    s.end = { ...s.end, result, time: ex.state.time - s.startedAt, bossLeft: result !== 'clear' && boss ? Math.max(0, boss.hp / boss.maxHp) : s.end.bossLeft };
+    s.endAt = result === 'quit' ? this.time.now : this.time.now + SPOT_END_MS;
+    s.countUntil = this.world.time;
+  }
+
+  /** 장면 정리: 출정을 버리고 실제 진행으로 되돌림 */
+  private closeSpot(): void {
+    if (!this.spot) return;
+    this.spot = null;
+    this.breachAt = null;
+    this.pilotFails = 0;
+    setSfxSuppressed(false);
+    const meta = this.meta!;
+    meta.expedition = null;
+    meta.challenge = null;
+    meta.endTrial();
+    setLogContext({});
+  }
+
+  /** 장면을 끝내고 로그아웃 화면으로 */
+  leaveSpot(): void {
+    if (!this.spot) return;
+    this.closeSpot();
+    this.hud?.setVisible(false);
+    this.scene.wake('ReturnScene');
+    this.scene.sleep();
+  }
+
+  /** 장면 이벤트: 방화벽은 결과가 나면, 잡몹 구간은 쓰러지면 끝 (새 바퀴 첫 다이브는 무결성 붕괴나 메뉴로) */
+  private checkSpotEnd(events: ExpeditionEvent[]): void {
+    const kind = this.spot?.build.def.kind;
+    if (!kind) return;
+    for (const ev of events) {
+      if (ev.type === 'breach' || (ev.type === 'down' && kind !== 'start')) this.endSpot('down');
+      else if (kind === 'gate' && ev.type === 'gateClear') this.endSpot('clear');
+      else if (kind === 'gate' && ev.type === 'gateFail') this.endSpot('timeout');
+    }
+  }
+
   /** 귀환 화면에서 출정 시작: 지금 주력 스킬로 깊이 1(또는 지름길)부터 */
   startExpedition(): void {
     this.fusionLab = null;
@@ -641,7 +747,7 @@ export class ExpeditionScene extends Phaser.Scene {
     meta.challenge = challenge?.id ?? null;
     meta.expedition = ex;
     logPlay('diveStart', { skill: skillId, challenge: challenge?.id ?? null, best: p.bestDepth, soulEarned: short(p.soulEarned), startDepth: ex.state.depth, ki: short(ex.state.ki), tree: p.tree, essences: ex.state.essences ?? [], accountMult: ex.state.accountMult ?? 1, fusion: ex.state.fusion ?? null, march: ex.march });
-    this.logState = { at: 0, kills: 0, elites: 0, hp: this.world.player.hp, hits: 0, taken: 0, flux: '' };
+    this.logState = { at: 0, kills: 0, elites: 0, hp: this.world.player.hp, hits: 0, taken: 0, flux: '', used: {} };
     this.challengeAnnounced = false;
     this.fluxOn = false;
     this.autoMove = false;
@@ -830,7 +936,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   /** 플레이 로그: 지난 기록 뒤로 쌓인 값 (처치·맞은 횟수·받은 피해), 마지막 스냅숏 시각, 배속·자동 조종 상태 */
-  private logState = { at: 0, kills: 0, elites: 0, hp: 0, hits: 0, taken: 0, flux: '' };
+  private logState = { at: 0, kills: 0, elites: 0, hp: 0, hits: 0, taken: 0, flux: '', used: {} as Record<string, number> };
 
   /** 플레이 로그: 출정 이벤트 하나 (처치는 스냅숏에 모아서). 객체 값은 이름만 */
   private logEvent(ex: Expedition, ev: ExpeditionEvent): void {
@@ -866,6 +972,8 @@ export class ExpeditionScene extends Phaser.Scene {
       elites: L.elites,
       hits: L.hits,
       taken: short(L.taken),
+      // 그동안 떨어진 적 공격 수 (맞은 것은 hit 기록)
+      used: L.used,
       enemies: this.world.enemies.length,
       flux: this.fluxOn ? this.meta!.baseFile.flux.speeds[this.fluxIndex] : 0,
       pilot: this.autoMove,
@@ -875,6 +983,7 @@ export class ExpeditionScene extends Phaser.Scene {
     L.elites = 0;
     L.hits = 0;
     L.taken = 0;
+    L.used = {};
     L.at = Date.now();
   }
 
@@ -1041,6 +1150,7 @@ export class ExpeditionScene extends Phaser.Scene {
     else if (ex.evaluation !== this.controller.evaluation) this.applyEvaluation(ex.evaluation, false);
     if (modeChanged) this.controller.capCooldowns(this.world.time);
     if (touched) meta.touch();
+    this.checkSpotEnd(events);
   }
 
   /**
@@ -1170,6 +1280,12 @@ export class ExpeditionScene extends Phaser.Scene {
    * 본 키는 브라우저에 저장(projectone.seenBanners, 진행도 완전 초기화가 지움). 쓰러짐·관문 실패·새 기록·자동화 해금은 늘 띄움
    */
   private once(key: string, show: () => void): void {
+    // 장면 바로가기: 장면마다 한 번, 실제 플레이의 '본 배너'에는 남기지 않음
+    if (this.spot) {
+      if (this.spot.seen.has(key)) return;
+      this.spot.seen.add(key);
+      return show();
+    }
     if (!this.seenBanners) {
       try {
         this.seenBanners = new Set(JSON.parse(localStorage.getItem(SEEN_BANNERS_KEY) ?? '[]') as string[]);
@@ -1436,8 +1552,23 @@ export class ExpeditionScene extends Phaser.Scene {
       this.openPause();
       return;
     }
+    // 장면 바로가기: 결과가 나고 잠깐 뒤 평가 창 (떠 있는 동안 멈춤)
+    if (ex && this.spot) {
+      const s = this.spot;
+      if (s.build.def.kind === 'depth' && s.endAt === null && ex.state.time - s.startedAt >= spotsFile.sweepSeconds) this.endSpot('time');
+      if (s.endAt !== null && !s.done && this.time.now >= s.endAt) {
+        s.done = true;
+        logPlay('spotEnd', { skill: ex.state.skillId, result: s.end.result, time: short(s.end.time), taken: short(s.end.taken), bossLeft: s.end.bossLeft === null ? null : short(s.end.bossLeft) });
+        s.onEnd(s.end);
+      }
+      if (s.done) {
+        for (const k of Object.values(keys)) Phaser.Input.Keyboard.JustDown(k);
+        this.updateHud();
+        return;
+      }
+    }
     // 무결성 붕괴: 안내를 잠깐 보여 준 뒤 로그아웃
-    if (ex && this.breachAt !== null) {
+    if (ex && !this.spot && this.breachAt !== null) {
       if (this.time.now >= this.breachAt) {
         this.breachAt = null;
         if (!this.autoCycle()) this.exitToReturn();
@@ -1506,12 +1637,12 @@ export class ExpeditionScene extends Phaser.Scene {
       }
     }
     // 자동 조종·배속은 기록 구간(지난 출정까지의 최고 기록보다 얕은 깊이)에서만: 새 깊이를 뚫는 것은 늘 손으로
-    const fluxOk = !ex || fluxAllowed(ex.state.depth, fluxDepth(this.meta!.file, this.meta!.state, ex.state.skillId), !!this.meta!.challenge);
+    const fluxOk = !ex || (!this.spot && fluxAllowed(ex.state.depth, fluxDepth(this.meta!.file, this.meta!.state, ex.state.skillId), !!this.meta!.challenge));
     if (ex) {
       const meta = this.meta!;
       const fx = meta.file.flux;
       const best = fluxDepth(meta.file, meta.state, ex.state.skillId);
-      const why = meta.challenge ? '도전 다이브는 직접 조작만' : best > 0 ? `기록 구간(깊이 ${best} 전)에서만` : '최고 기록이 생긴 뒤 그보다 얕은 깊이에서만';
+      const why = this.spot ? '장면 바로가기는 직접 조작만' : meta.challenge ? '도전 다이브는 직접 조작만' : best > 0 ? `기록 구간(깊이 ${best} 전)에서만` : '최고 기록이 생긴 뒤 그보다 얕은 깊이에서만';
       const clicks = this.fluxClicks.splice(0);
       if (justDown(cfg.controls.autoMove) || clicks.some((k) => k.kind === 'auto')) {
         if (fluxOk) this.autoMove = !this.autoMove;
@@ -1713,7 +1844,17 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 맞은 피해: 캐릭터 머리 위 빨간 숫자, 작은 흔들림 */
   private showPlayerHits(): void {
+    const ex = this.expedition;
     for (const h of this.world.drainPlayerHits()) {
+      // 플레이 로그: 무엇에 맞았는지 (배속 중에는 남기지 않음, 봇의 반응·실수를 맞추는 근거)
+      if (ex && !this.fluxOn) logPlay('hit', { gt: short(ex.state.time), d: ex.state.depth, a: h.attackId, dmg: short(h.amount), gate: !!ex.gate, pilot: this.autoMove });
+      if (this.spot && this.world.time <= this.spot.countUntil) {
+        const name = (sandboxConfig.threat.specialAttacks[h.attackId] ?? Object.values(sandboxConfig.threat.attacks).flat().find((x) => x.id === h.attackId))?.name ?? h.attackId;
+        const a = (this.spot.end.attacks[h.attackId] ??= { name, hits: 0, damage: 0 });
+        a.hits++;
+        a.damage += h.amount;
+        this.spot.end.taken += h.amount;
+      }
       playSfx(this, 'player_hurt');
       if (!this.fluxLite) this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
       this.addingDamageText = true;
@@ -1794,6 +1935,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private collectAttackImpacts(): void {
     const im = V.threat.impact;
     for (const impact of this.world.drainAttackImpacts()) {
+      this.logState.used[impact.attack.id] = (this.logState.used[impact.attack.id] ?? 0) + 1;
       if (this.fluxLite) continue;
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
       if (impact.boss) {
@@ -3391,7 +3533,7 @@ export class ExpeditionScene extends Phaser.Scene {
         autoBuy: !meta.state.automation.includes('auto_buy') ? 'locked' : automationActive(meta.state, 'auto_buy') ? 'on' : 'off',
         autoBuyDepth: auto?.depth ?? 0,
         flux: {
-          allowed: fluxAllowed(ex.state.depth, fluxDepth(meta.file, meta.state, ex.state.skillId), !!meta.challenge),
+          allowed: !this.spot && fluxAllowed(ex.state.depth, fluxDepth(meta.file, meta.state, ex.state.skillId), !!meta.challenge),
           on: this.fluxOn,
           auto: this.autoMove,
           speeds: meta.file.flux.speeds,

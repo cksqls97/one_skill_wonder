@@ -762,6 +762,76 @@ const groups = {
     await ev(`__osw.scene.exitToReturn()`);
   },
 
+  async '장면 바로가기'() {
+    await fresh();
+    await ev(`(() => { const m = __osw.meta; const id = m.state.current; m.set({ ...m.state, skills: { ...m.state.skills, [id]: { ...m.file && { soul: 0, soulEarned: 0, bestDepth: 0, runs: 0, tree: {} }, ...m.state.skills[id], soul: 77, soulEarned: 77, bestDepth: 9 } } }); })()`);
+    const before = await ev(`localStorage.getItem('projectone.v2')`);
+    const seen = await ev(`localStorage.getItem('projectone.seenBanners')`);
+    const start = async (id, phase = 0) => {
+      await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${id}"]').click(); })()`);
+      return until(`__osw.meta.trial && !!__t.ex() && !document.querySelector('#spot-review')`, 60000, 200);
+    };
+    const shot = async (name) => {
+      if (!SHOTS) return;
+      mkdirSync(SHOTS, { recursive: true });
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+    };
+    check(await start('gate_25'), '깊이 25 보스 장면 시작');
+    await sleep(700);
+    const g = await ev(`(() => { const ex = __t.ex(); return { depth: ex.state.depth, gate: !!ex.gate, dir: ex.state.dir, same: __osw.scene.controller.evaluation === ex.evaluation }; })()`);
+    check(g.depth === 25 && g.gate && g.dir === 'a' && g.same, '방화벽부터 결투 형태로, 전투가 장면의 강화 상태를 씀', JSON.stringify(g));
+    check((await ev(`localStorage.getItem('projectone.v2')`)) === before, '장면 중 실제 진행이 저장소에 그대로');
+    await press('v');
+    check(!(await ev('__osw.scene.autoMove')), '장면에서는 자동 조종 불가');
+    await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
+    check(await until(`!!document.querySelector('#spot-review')`, 8000), '쓰러지면 평가 창');
+    await shot('spot_review');
+    const t0 = await ev('__osw.scene.world.time');
+    await sleep(400);
+    check((await ev('__osw.scene.world.time')) === t0, '평가 창이 떠 있는 동안 멈춤');
+    await ev(`(() => { for (const [k, v] of [['difficulty', 4], ['readability', 3], ['fun', 5]]) document.querySelector('[data-scale=' + k + '][data-score="' + v + '"]').click(); document.querySelector('#spot-review [name=memo]').focus(); })()`);
+    await press('1');
+    check((await ev(`document.querySelector('#spot-review [name=memo]').value`)).length <= 1, '메모 칸이 키를 받음');
+    await ev(`document.querySelector('#spot-review [data-go=again]').click()`);
+    check(await until(`__osw.meta.trial && !!__t.ex()?.gate && !document.querySelector('#spot-review')`, 20000), "'다시'로 같은 장면");
+    const log = await ev(`JSON.parse(localStorage.getItem('projectone-playlog')).filter((e) => e.spot === 'gate_25').map((e) => [e.type, e.difficulty, e.fun, e.a])`);
+    check(log.some((e) => e[0] === 'spotRating' && e[1] === 4 && e[2] === 5), '점수가 플레이 로그에 남음', JSON.stringify(log).slice(0, 300));
+    check(log.some((e) => e[0] === 'hit' && e[3] === 'test_hit') && log.some((e) => e[0] === 'spotEnd'), '맞은 공격과 결과가 플레이 로그에 남음');
+    // 메뉴로 끝내기
+    await press('Escape');
+    await press('l');
+    check(await until(`!!document.querySelector('#spot-review')`, 3000), '메뉴의 장면 끝내기 → 평가 창');
+    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+    check(await until(`!__osw.meta.trial && !__t.ex() && __osw.game.scene.isActive('ReturnScene')`, 3000), '끝내기로 로그아웃 화면');
+    check((await ev(`JSON.stringify(__osw.meta.state)`)) === before && (await ev(`localStorage.getItem('projectone.v2')`)) === before, '실제 진행이 그대로');
+    check((await ev(`localStorage.getItem('projectone.seenBanners')`)) === seen, "'본 배너'가 그대로");
+    // 최종 보스 3단계부터
+    check(await start('aegis', 2), '아이기스 3단계 장면 시작');
+    await ev(`__osw.scene.world.player.invulnUntil = 1e9`);
+    await sleep(900);
+    const a = await ev(`(() => { const ex = __t.ex(); const b = __osw.scene.world.enemies.find((e) => e.id === ex.gate?.bossId); return { final: !!ex.gate?.final, phase: ex.gate?.phase, hp: b ? b.hp / b.maxHp : 0 }; })()`);
+    check(a.final && a.phase === 2 && a.hp <= 0.5 + 1e-6 && a.hp > 0.3, '3단계부터 시작', JSON.stringify(a));
+    await sleep(1500);
+    await shot('spot_aegis_phase3');
+    await ev('__osw.scene.leaveSpot()');
+    // 잡몹 구간 (깊이가 넘어가지 않음)
+    check(await start('sweep_street'), '거리 잡몹 장면 시작');
+    await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; const ex = __t.ex(); ex.state = { ...ex.state, kills: ex.killsNeeded() + 5 }; })()`);
+    await sleep(800);
+    check((await ev('__t.ex().state.depth')) === 32, '처치 수를 채워도 그 깊이에 머묾');
+    await shot('spot_sweep');
+    await ev('__osw.scene.leaveSpot()');
+    await sleep(300);
+    // 장면 뒤 보통 다이브
+    await dive();
+    check((await ev('__osw.meta.trial')) === false && (await ev('__t.ex().state.depth')) === 1, '장면 뒤 보통 다이브는 깊이 1부터');
+    check(await ev(`(() => { try { document.querySelector('[data-spot=gate_5]').click(); return true; } catch { return false; } })()`), '다이브 중 장면 버튼 누름');
+    await sleep(400);
+    check(!(await ev('__osw.meta.trial')), '다이브 중에는 장면이 시작되지 않음');
+    await invariants('장면 뒤 다이브');
+  },
+
   // --shots <폴더>를 줬을 때만: 주요 화면을 그림 파일로 남김 (사람·Claude가 눈으로 배치·겹침을 봄)
   async '화면 갈무리'() {
     if (!SHOTS) return;
