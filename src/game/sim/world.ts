@@ -58,6 +58,10 @@ export interface SimEnemy {
   travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; around?: Vec };
   /** 공격 한 번의 피해 상한 (플레이어 최대 체력 비율, 방화벽 보스) */
   hitCap?: number;
+  /** 공격 순서를 무작위로 (방금 쓴 것들은 빼고), 뽑아 둔 다음 공격과 최근에 쓴 공격 ID */
+  shuffle?: boolean;
+  nextPick?: string;
+  recentPicks?: string[];
   /** 자기가 남긴 위험 지대가 모두 사라진 뒤에만 다음 공격을 시작 */
   onePatternAtATime?: boolean;
   /** 재배치 (방화벽 보스): 규칙, 옮기는 중인 자리(leap), 다음 재배치 시각, 벽에 몰려 있던 시간, 지난 방향 */
@@ -295,6 +299,9 @@ export interface PlayerInput {
   moveX: number;
   moveY: number;
 }
+
+/** 무작위 순서에서 연달아 나오지 않게 빼는 최근 공격 수 */
+const RECENT_PICKS = 2;
 
 export class World {
   time = 0;
@@ -649,7 +656,8 @@ export class World {
     if (this.time + lookahead >= h.until) return false;
     const grow = (h.attack.expand ?? 0) * lookahead;
     const turn = (((h.attack.rotateDeg ?? 0) * Math.PI) / 180) * lookahead;
-    return this.telegraphCovers({ ...h, angle: h.angle + turn }, x, y, h.radius + grow, h.inner + grow);
+    const flow = (h.attack.drift ?? 0) * lookahead;
+    return this.telegraphCovers({ ...h, x: h.x + Math.cos(h.angle) * flow, y: h.y + Math.sin(h.angle) * flow, angle: h.angle + turn }, x, y, h.radius + grow, h.inner + grow);
   }
 
   /** 화면이 가져갈 적 이펙트 (가져가면 비워짐) */
@@ -657,6 +665,25 @@ export class World {
     const out = this.pendingEnemyFx;
     this.pendingEnemyFx = [];
     return out;
+  }
+
+  /** 무작위 씨앗을 바꿈 (화면은 켤 때마다, 봇은 판마다 다르게. 테스트는 기본 씨앗 그대로) */
+  reseed(n: number): void {
+    // 가까운 n끼리도 첫 뽑기부터 흩어지게 (선형으로 곱하면 비슷한 값이 이어짐)
+    const h = Math.sin(n + 1) * 43758.5453;
+    this.seed = Math.floor((h - Math.floor(h)) * 2147483648);
+  }
+
+  /** 다음 공격: 순번대로, shuffle이면 최근에 쓴 것(최대 RECENT_PICKS개)을 뺀 무작위 (쓸 때까지 그대로) */
+  private pickAttack(e: SimEnemy, usable: EnemyAttackDef[]): EnemyAttackDef {
+    if (!e.shuffle) return usable[(e.attackIndex ?? 0) % usable.length]!;
+    const kept = usable.find((a) => a.id === e.nextPick);
+    if (kept) return kept;
+    const recent = (e.recentPicks ?? []).slice(-Math.min(RECENT_PICKS, usable.length - 1));
+    const fresh = usable.filter((a) => usable.length === 1 || !recent.includes(a.id));
+    const a = fresh[Math.floor(this.rand() * fresh.length)]!;
+    e.nextPick = a.id;
+    return a;
   }
 
   private rand(): number {
@@ -715,7 +742,9 @@ export class World {
     return out;
   }
 
-  private startTelegraph(e: SimEnemy, a: EnemyAttackDef, repeatsLeft: number, cooldown?: number, side = false, wait = 0): void {
+  private startTelegraph(e: SimEnemy, def: EnemyAttackDef, repeatsLeft: number, cooldown?: number, side = false, wait = 0): void {
+    // 도는 방향이 정해지지 않은 공격은 지금 정함
+    const a = def.eitherWay && def.rotateDeg && this.rand() < 0.5 ? { ...def, rotateDeg: -def.rotateDeg } : def;
     const p = this.player;
     const arena = this.config.arena;
     // 급습 이동(blink): 플레이어 둘레를 돌아 달려가고, 그 시간만큼 예고가 길어짐 (반복 공격은 처음 한 번만). 예고는 도착할 자리에 바로 보임
@@ -743,7 +772,19 @@ export class World {
       // 둘레 고리: 플레이어 반대쪽부터 시계 방향으로 차례로
       for (let i = 0; i < v.count; i++) {
         const ang = toward + Math.PI + (i / v.count) * Math.PI * 2;
-        spots.push({ x: anchor.x + Math.cos(ang) * (v.spread ?? 100), y: anchor.y + Math.sin(ang) * (v.spread ?? 100), angle: toward, delay: i * v.interval });
+        spots.push({ x: anchor.x + Math.cos(ang) * (v.spread ?? 100), y: anchor.y + Math.sin(ang) * (v.spread ?? 100), angle: a.drift ? ang : toward, delay: i * v.interval });
+      }
+    } else if (v?.pattern === 'wall') {
+      // 벽: 공격 방향에 가로로 늘어선 줄, 가운데 근처에 틈(hole). 경기장 밖은 뺌
+      const hole = v.hole ?? 0;
+      const from = Math.round((v.count - hole) / 2) + Math.floor(this.rand() * 3) - 1;
+      for (let i = 0; i < v.count; i++) {
+        if (hole > 0 && i >= from && i < from + hole) continue;
+        const off = (i - (v.count - 1) / 2) * (v.spacing ?? 50);
+        const x = anchor.x - Math.sin(toward) * off;
+        const y = anchor.y + Math.cos(toward) * off;
+        if (x < 0 || y < 0 || x > arena.width || y > arena.height) continue;
+        spots.push({ x, y, angle: toward, delay: i * v.interval });
       }
     } else if (v) {
       for (let i = 0; i < v.count; i++) {
@@ -807,9 +848,11 @@ export class World {
     if (side) return;
     e.busyUntil = this.time + wait + a.windup + last;
     // 겹치는 패턴: 처음 예고할 때 곁들이는 공격들도 함께 (그 공격들은 판정만)
-    if (a.also && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
+    if ((a.also || a.alsoAny) && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
+      const pool = [...(a.alsoAny?.from ?? [])];
+      const picked = Array.from({ length: a.alsoAny?.count ?? 0 }, () => pool.splice(Math.floor(this.rand() * pool.length), 1)[0]!);
       const list = [...(this.config.threat.attacks[e.type] ?? []), ...(e.extraAttacks ?? [])];
-      for (const id of a.also) {
+      for (const id of [...(a.also ?? []), ...picked]) {
         const b = list.find((x) => x.id === id);
         if (b) this.startTelegraph(e, b, 0, undefined, true, wait);
       }
@@ -918,7 +961,8 @@ export class World {
       e.respawnAt = this.time + this.config.respawnDelay;
       return;
     }
-    const follow = a.followUp ? [...(this.config.threat.attacks[e.type] ?? []), ...(e.extraAttacks ?? [])].find((b) => b.id === a.followUp) : undefined;
+    const followId = t.repeatsLeft > 0 ? undefined : a.followAny ? a.followAny[Math.floor(this.rand() * a.followAny.length)] : a.followUp;
+    const follow = followId ? [...(this.config.threat.attacks[e.type] ?? []), ...(e.extraAttacks ?? [])].find((b) => b.id === followId) : undefined;
     if (t.repeatsLeft > 0) this.startTelegraph(e, a, t.repeatsLeft - 1, t.cooldown);
     else if (follow) this.startTelegraph(e, follow, Math.max(0, (follow.repeat ?? 1) - 1), t.cooldown ?? a.cooldown);
     else e.nextAttackAt = this.time + (t.cooldown ?? a.cooldown) / this.attackRateOf(e);
@@ -931,6 +975,8 @@ export class World {
     for (const h of this.hazards) {
       h.angle += (((h.attack.rotateDeg ?? 0) * Math.PI) / 180) * dt;
       h.radius += (h.attack.expand ?? 0) * dt;
+      h.x += Math.cos(h.angle) * (h.attack.drift ?? 0) * dt;
+      h.y += Math.sin(h.angle) * (h.attack.drift ?? 0) * dt;
       h.inner += (h.attack.expand ?? 0) * dt;
       // 돌진·구르기로 실제로 이동하는 순간에는 바닥 위험 지대(장판·빔·충격파·지뢰)에 닿아도 피해 없음 (섬광 돌진이 장판을 뚫고 지나감, 2026-12-04 A안).
       // 예고 공격은 그대로 맞음
@@ -1055,7 +1101,7 @@ export class World {
       if (e.onePatternAtATime && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time)) continue;
       const usable = list.filter((a) => attackInPhase(a, e.phase ?? 0) && !a.followOnly && a.opener === undefined);
       if (usable.length === 0) continue;
-      const a = usable[(e.attackIndex ?? 0) % usable.length]!;
+      const a = this.pickAttack(e, usable);
       // 처음 공격 시각은 적마다 조금씩 어긋나게 (동시에 몰아치지 않게)
       e.nextAttackAt ??= this.time + a.cooldown * (0.3 + 0.7 * ((e.id * 0.618) % 1));
       if (this.time < e.nextAttackAt) continue;
@@ -1063,6 +1109,10 @@ export class World {
       if (capped(e) && mobAttackers >= (this.mobAttackerCap ?? th.maxMobAttackers)) continue;
       if (capped(e)) mobAttackers++;
       e.attackIndex = (e.attackIndex ?? 0) + 1;
+      if (e.shuffle) {
+        delete e.nextPick;
+        e.recentPicks = [...(e.recentPicks ?? []), a.id].slice(-RECENT_PICKS);
+      }
       this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
     }
   }

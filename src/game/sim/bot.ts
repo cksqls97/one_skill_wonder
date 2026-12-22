@@ -130,6 +130,7 @@ export function playSpot(data: GameData, ladders: LaddersFile, build: SpotBuild,
   const rng = seededRng(seed);
   const p = skillProgress(meta, skillId);
   const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+  world.reseed(seed);
   const ex = new Expedition(data, file, ladders, skillId, p.tree, p.soulEarned, p.bestDepth, rng, legacyOf(file, meta, skillId));
   ex.start(world);
   ex.startSpot(world, build.state, !!def.final, phase);

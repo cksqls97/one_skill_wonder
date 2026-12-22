@@ -44,14 +44,17 @@ describe('배경 음악 데이터', () => {
 
   it('로그아웃 화면·오버클럭·모든 축척·모든 방화벽 보스(최종 보스 포함)에 곡이 있고 파일이 있음', () => {
     const have = new Set(Object.keys(musicFiles).map((p) => p.split('/').pop()));
-    const need = [m.logout, m.overclock, ...f.scales.map((s) => m.scales[s.id]), ...[...f.gate.bosses, ...(f.gate.finals ?? []).map((x) => x.boss)].map((b) => m.bosses[b.sprite])];
+    const need = [m.logout, m.overclock, ...f.scales.map((s) => m.scales[s.id]), ...[...f.gate.bosses, ...f.gate.rematch!, ...(f.gate.finals ?? []).map((x) => x.boss)].map((b) => m.bosses[b.sprite])];
     for (const id of need) {
       expect(id, '곡이 정해지지 않음').toBeDefined();
       expect(m.tracks[id!], id).toBeDefined();
       expect(have.has(`${id}.mp3`), `${id}.mp3 없음`).toBe(true);
     }
-    // 보스마다 다른 곡, 쓰지 않는 곡 없음
-    expect(new Set(Object.values(m.bosses)).size).toBe(Object.keys(m.bosses).length);
+    // 보스마다 다른 곡 (두 번째 바퀴는 같은 보스의 곡), 쓰지 않는 곡 없음
+    const again = new Set(f.gate.rematch!.map((b) => b.sprite));
+    const first = Object.keys(m.bosses).filter((k) => !again.has(k));
+    expect(new Set(first.map((k) => m.bosses[k])).size).toBe(first.length);
+    f.gate.rematch!.forEach((b, i) => expect(m.bosses[b.sprite]).toBe(m.bosses[f.gate.bosses[i]!.sprite]));
     expect(new Set(need).size).toBe(Object.keys(m.tracks).length);
   });
 

@@ -415,12 +415,13 @@ export function gatePhases(file: ExpeditionFile, depth: number, final = false): 
   return (final ? finalGate(file, depth)?.phases : undefined) ?? file.gate.phases ?? [];
 }
 
-/** 관문 보스 (관문마다 차례로) */
+/** 관문 보스 (관문마다 차례로, 한 바퀴 뒤에 다시 만나면 gate.rematch의 다른 모습) */
 export function gateBoss(file: ExpeditionFile, depth: number, final = false): GateBossDef {
   const fin = final ? finalGate(file, depth) : undefined;
   if (fin) return { ...fin.boss, name: fin.name };
   const i = Math.max(0, Math.floor(depth / file.gate.every) - 1);
-  return file.gate.bosses[i % file.gate.bosses.length]!;
+  const n = file.gate.bosses.length;
+  return (i >= n ? file.gate.rematch : undefined)?.[i % n] ?? file.gate.bosses[i % n]!;
 }
 
 /** 결투 전리품을 받는지 (결투형이고 관문을 제한 시간 × within 안에 잡음) */

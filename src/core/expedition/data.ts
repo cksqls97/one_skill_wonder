@@ -101,6 +101,10 @@ export interface GateBossDef {
   stopDistance: number;
   sprite: string;
   movement?: { orbitSpeed: number; reverseEvery: number; distances: number[]; distanceEvery: number };
+  /** 공격 순서를 무작위로 (없으면 순번대로: 처음 만나는 보스는 익힐 수 있게) */
+  shuffle?: boolean;
+  /** 처음 만났을 때 안내 배너에 쓰는 한 줄 (다시 만나는 보스: 무엇이 달라졌는지) */
+  note?: string;
 }
 
 /**
@@ -265,6 +269,8 @@ export interface FinalGateDef {
   phaseHeal?: number;
   /** 앞 패턴이 남긴 위험 지대가 모두 사라진 뒤에만 다음 패턴을 시작 (한 패턴 안의 겹침 also는 그대로) */
   onePatternAtATime?: boolean;
+  /** 모든 단계의 공격 빈도에 곱함 (없으면 1) */
+  attackRate?: number;
   /** 보스 공격 피해(gate.bossDamage)에 곱함 */
   damage: number;
   /** 잡아야(최고 깊이 > after) 업로드할 수 있음 */
@@ -385,6 +391,8 @@ export interface ExpeditionFile {
     timeLimit: number;
     kiKills: number;
     bosses: GateBossDef[];
+    /** 두 번째 바퀴부터의 보스 (bosses와 같은 차례, 같은 계열이지만 공격이 다름) */
+    rematch?: GateBossDef[];
     phases: GatePhaseDef[];
     phaseLock: { seconds: number; attack: string };
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
@@ -551,6 +559,10 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   });
   file.gate.bosses.forEach((b, i) => {
     if (!enemyKinds.includes(b.sprite)) errors.push(`gate.bosses[${i}]: 알 수 없는 적 종류 ${b.sprite}`);
+  });
+  if (file.gate.rematch && file.gate.rematch.length !== file.gate.bosses.length) errors.push('gate.rematch는 gate.bosses와 개수가 같아야 함');
+  (file.gate.rematch ?? []).forEach((b, i) => {
+    if (!enemyKinds.includes(b.sprite)) errors.push(`gate.rematch[${i}]: 알 수 없는 적 종류 ${b.sprite}`);
   });
   (file.gate.phases ?? []).forEach((ph, i) => {
     const prev = i > 0 ? file.gate.phases[i - 1]!.at : 1;

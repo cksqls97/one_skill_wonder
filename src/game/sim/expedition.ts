@@ -263,7 +263,8 @@ export class Expedition {
     );
     // 방화벽 위협: 공격 피해·빈도(관문 번호마다), 첫 단계 경계에서 체력이 잠김
     enemy.damageScale = this.file.gate.bossDamage * (fin?.damage ?? 1);
-    enemy.attackRate = gateAttackRate(this.file, depth);
+    enemy.attackRate = gateAttackRate(this.file, depth) * (fin?.attackRate ?? 1);
+    if (boss.shuffle) enemy.shuffle = true;
     enemy.speedScale = this.file.gate.speedScale ?? 1;
     enemy.hitCap = this.file.gate.hitCap;
     enemy.onePatternAtATime = fin?.onePatternAtATime ?? false;
@@ -465,7 +466,7 @@ export class Expedition {
         const ph = phases[this.gate.phase]!;
         boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1) * (this.gate.affixSpeed ?? 1);
         boss.sizeScale = this.gate.baseSize * ph.sizeScale;
-        boss.attackRate = gateAttackRate(this.file, this.gate.depth) * ph.attackRate * (this.gate.affixRate ?? 1);
+        boss.attackRate = gateAttackRate(this.file, this.gate.depth) * ((this.gate.final ? finalGate(this.file, this.gate.depth)?.attackRate : undefined) ?? 1) * ph.attackRate * (this.gate.affixRate ?? 1);
         this.gate.phase++;
         boss.phase = this.gate.phase;
         // 단계 잠금: 잠깐 무적으로 재구성하며 큰 공격을 예고, 다음 단계 경계에서 다시 잠김

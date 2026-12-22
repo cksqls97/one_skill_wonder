@@ -15,10 +15,10 @@ const spot = (id: string) => buildSpot(gameData, file, ladders, list.find((d) =>
 const [novice, , expert] = botsFile.levels;
 
 describe('장면 바로가기', () => {
-  it('장면 ID가 겹치지 않고 일반 보스 여덟이 모두 있음', () => {
+  it('장면 ID가 겹치지 않고 일반 보스 여덟이 처음과 두 번째 바퀴 모습으로 모두 있음', () => {
     expect(new Set(list.map((d) => d.id)).size).toBe(list.length);
     const bosses = new Set(list.filter((d) => d.kind === 'gate' && !d.final).map((d) => gateBoss(file, d.depth).sprite));
-    expect(bosses.size).toBe(file.gate.bosses.length);
+    expect(bosses.size).toBe(file.gate.bosses.length + file.gate.rematch!.length);
   });
 
   it('모든 장면이 만들어지고, 상태가 그 깊이이며 뒤 장면일수록 강함', () => {

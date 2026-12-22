@@ -778,10 +778,27 @@ const groups = {
       ['gate_35', 0, 'queen_ring', [800, 1900]],
       ['gate_55', 1, 'shadow_feint', [250, 500]],
       ['cerberus', 0, 'kern_orbit0', [2000]],
+      // 두 번째 바퀴 보스 (색·이름·흘러가는 위험 지대)와 케르베로스의 새 공격
+      ['gate_45', 0, 're_swarm_wall', [700, 1900]],
+      ['gate_50', 1, 're_crusher_pair', [1700]],
+      ['gate_55', 0, 're_shadow_clock', [800]],
+      ['gate_60', 0, 're_sniper_rails', [900]],
+      ['gate_65', 0, 're_priest_orbs', [1900]],
+      ['gate_70', 0, 're_titan_flip', [800]],
+      ['gate_75', 1, 're_queen_spiral', [1900]],
+      ['gate_80', 0, 're_shogun_grid', [700]],
+      ['cerberus', 2, 'kern_tri1', [900]],
     ]) {
       await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
       check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 200), `${spot} 시작`);
+      // 기다리는 동안 자동 공격에 쓰러지거나 단계가 넘어가지 않게
+      await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 1e9; const b = w.enemies.find((e) => e.id === __t.ex().gate?.bossId); if (b) b.invulnUntil = 1e9; })()`);
+      if (Number(spot.slice(5)) > 40) {
+        await sleep(900);
+        await shot(`boss_${spot}_banner`);
+      }
       await sleep(5200); // 시작 배너가 사라진 뒤
+      if (Number(spot.slice(5)) > 40) check(await ev(`__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)?.type.endsWith('_re')`), `${spot}: 두 번째 바퀴 보스`);
       const ok = await ev(`(() => {
         const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === __t.ex().gate?.bossId);
         const a = b && w.config.threat.attacks[b.type].find((x) => x.id === '${attack}');
@@ -793,6 +810,8 @@ const groups = {
         requestAnimationFrame(tick);
         w.forceAttack(b, a); return true; })()`);
       check(ok, `${attack} 예고`);
+      const lap = await ev(`(() => { const n = __osw.scene.bossName.getBounds(), l = __osw.scene.bossLines.getBounds(); return [Math.round(n.right - l.left), __osw.scene.bossName.scale]; })()`);
+      check(lap[0] <= 0 && lap[1] >= 0.75, `${spot}: 보스 이름이 체력 숫자와 겹치지 않고 읽을 만한 크기`, lap.join(' / '));
       let at = 0;
       for (const ms of times) {
         await sleep(ms - at);

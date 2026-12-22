@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { gateAttackRate } from '../src/core/expedition/state';
+import { gateAttackRate, gateBoss } from '../src/core/expedition/state';
 import { attackInPhase, enemyTypes, sandboxConfig } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
 import { Expedition, type ExpeditionEvent } from '../src/game/sim/expedition';
@@ -101,7 +101,8 @@ describe('출정 관문 보스', () => {
   it('보스마다 세 단계가 모두 다름: 단계마다 대표기가 있고 단계 순번 공격은 겹치지 않음 (2026-12-08 플레이 피드백: 단계 전환이 다 같아 식상함)', () => {
     const stages = f.gate.phases.length + 1;
     const openerNames = new Set<string>();
-    for (const b of f.gate.bosses) {
+    const all = [...f.gate.bosses, ...f.gate.rematch!];
+    for (const b of all) {
       const attacks = enemyTypes[b.sprite]!.attacks;
       const sets: string[][] = [];
       for (let p = 0; p < stages; p++) {
@@ -115,7 +116,7 @@ describe('출정 관문 보스', () => {
       for (let p = 1; p < stages; p++) for (const id of sets[p]!) for (let q = 0; q < p; q++) expect(sets[q], `${b.name}: ${id}가 ${q}·${p}단계에 겹침`).not.toContain(id);
     }
     // 대표기 이름도 보스·단계마다 다름
-    expect(openerNames.size).toBe(f.gate.bosses.length * stages);
+    expect(openerNames.size).toBe(all.length * stages);
   });
 
   it('최종 방화벽은 전용 보스 (2026-12-13 재설계): 관문 보스들과 다른 적 종류, 자기 단계마다 대표기 하나 + 겹치지 않는 순번 공격 3개 이상, 노드 전개', () => {
@@ -134,7 +135,7 @@ describe('출정 관문 보스', () => {
       }
       // 이어지는 공격(followUp)은 모두 있는 공격이고, 소환하는 적 종류도 있음
       for (const a of attacks) {
-        if (a.followUp) expect(attacks.some((b) => b.id === a.followUp), a.id).toBe(true);
+        for (const id of [a.followUp, ...(a.followAny ?? [])]) if (id) expect(attacks.some((b) => b.id === id), a.id).toBe(true);
         if (a.summon) expect(enemyTypes[a.summon.type], a.id).toBeDefined();
       }
       // 기믹: 아이기스는 감시 노드 전개, 커널 게이트는 모든 단계에 오래 남는 궤도(다음 패턴과 겹침)
@@ -252,7 +253,12 @@ describe('적 공격: 이동만으로 피할 수 있음', () => {
           const sizes = finalSizes.get(type) ?? phaseSizes;
           const all = sizes.map((_, i) => i);
           let phases = a.phases ?? (a.opener !== undefined ? [a.opener] : undefined);
-          if (!phases && a.followOnly) phases = t.attacks.filter((b) => b.followUp === a.id || b.also?.includes(a.id)).flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : all));
+          // 이어지거나 곁들이는 공격은 그것을 부르는 공격들의 단계 (연쇄를 거슬러 올라감)
+          const callers = (id: string, seen: string[] = []): number[] =>
+            t.attacks
+              .filter((b) => !seen.includes(b.id) && (b.followUp === id || b.followAny?.includes(id) || b.also?.includes(id) || b.alsoAny?.from.includes(id)))
+              .flatMap((b) => b.phases ?? (b.opener !== undefined ? [b.opener] : b.followOnly ? callers(b.id, [...seen, id]) : all));
+          if (!phases && a.followOnly) phases = callers(a.id);
           s = (t.size ?? 1) * Math.max(...(phases ?? all).map((p) => sizes[p] ?? 1));
         } else s = (t.size ?? 1) * eliteSize;
         const need = escape(a, s, (t.boss ? 30 : 14) * s) / speed + (a.track ? 0.2 : 0.25);
@@ -530,18 +536,19 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
     const finals = new Set((f.gate.finals ?? []).map((x) => x.boss.sprite));
     for (const [type, t] of Object.entries(enemyTypes)) {
       for (const a of t.attacks) {
-        if (!a.also) continue;
+        const with_ = [...(a.also ?? []), ...(a.alsoAny?.from ?? [])];
+        if (!with_.length) continue;
         expect(finals.has(type), `${type}.${a.id}`).toBe(true);
-        for (const id of a.also) {
+        for (const id of with_) {
           const b = t.attacks.find((x) => x.id === id);
           expect(b, `${a.id} → ${id}`).toBeDefined();
           // 곁들이는 공격은 판정만: 순간이동·소환·돌진·반복·이어지는 공격 없음
-          expect(b!.blink ?? b!.summon ?? b!.lunge ?? b!.repeat ?? b!.followUp, id).toBeUndefined();
+          expect(b!.blink ?? b!.summon ?? b!.lunge ?? b!.repeat ?? b!.followUp ?? b!.followAny, id).toBeUndefined();
         }
       }
     }
     // 케르베로스는 셋이 겹치는 패턴이 있고 아이기스는 둘까지
-    const most = (type: string) => Math.max(...enemyTypes[type]!.attacks.map((a) => 1 + (a.also?.length ?? 0)));
+    const most = (type: string) => Math.max(...enemyTypes[type]!.attacks.map((a) => 1 + (a.also?.length ?? 0) + (a.alsoAny?.count ?? 0)));
     expect(most('root_aegis')).toBe(2);
     expect(most('kernel_cerberus')).toBe(3);
   });
@@ -598,7 +605,34 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
   it('also: 예고하는 순간 곁들이는 공격도 함께 예고됨', () => {
     const world = boss('kernel_cerberus', 'kern_tri1');
     const ids = new Set(world.telegraphs.map((t) => t.attack.id));
-    expect(ids).toEqual(new Set(['kern_tri1', 'kern_s_quake', 'kern_s_rail']));
+    const { count, from } = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_tri1')!.alsoAny!;
+    ids.delete('kern_tri1');
+    expect(ids.size).toBe(count);
+    for (const id of ids) expect(from).toContain(id);
+  });
+
+  it('곁들이는 공격과 이어지는 공격은 매번 다르게 뽑힘 (2026-12-23 플레이 피드백: 예상되는 패턴만 반복)', () => {
+    const also = new Set<string>();
+    const next = new Set<string>();
+    const base = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_squad')!;
+    for (let s = 1; s <= 30; s++) {
+      const world = new World(sandboxConfig, 'single');
+      world.reseed(s * 11);
+      world.threats = true;
+      for (const e of world.enemies) e.alive = false;
+      const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: 'kernel_cerberus' }, 400, 150);
+      e.nextAttackAt = Infinity;
+      world.forceAttack(e, base);
+      for (const t of world.telegraphs) if (t.attack.id !== base.id) also.add(t.attack.id);
+      for (let t = 0; t < 6; t += DT) {
+        world.player.invulnUntil = Infinity;
+        e.nextAttackAt = Infinity;
+        world.update(DT, { moveX: 0, moveY: 0 });
+        for (const x of world.telegraphs) if (base.followAny!.includes(x.attack.id)) next.add(x.attack.id);
+      }
+    }
+    expect([...also].sort()).toEqual([...base.alsoAny!.from].sort());
+    expect([...next].sort()).toEqual([...base.followAny!].sort());
   });
 
   it('spokeDelay: 삼두 포효는 세 방향이 차례로 터짐', () => {
@@ -607,5 +641,79 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
     expect(at).toHaveLength(3);
     expect(at[1]! - at[0]!).toBeCloseTo(0.35);
     expect(at[2]! - at[1]!).toBeCloseTo(0.35);
+  });
+});
+
+describe('두 번째 바퀴 보스 (2026-12-23 플레이 피드백: 똑같은 보스를 체력만 늘려 다시 깨는 느낌)', () => {
+  const n = f.gate.bosses.length;
+  const lone = (type: string, seed = 1) => {
+    const world = new World(sandboxConfig, 'single');
+    world.reseed(seed);
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: type }, 400, 150);
+    e.nextAttackAt = Infinity;
+    return { world, e };
+  };
+
+  it('첫 바퀴는 그대로, 둘째 바퀴부터 같은 차례의 달라진 보스: 대표기가 모두 새 공격이고 공격의 절반 이상이 새것', () => {
+    expect(f.gate.rematch).toHaveLength(n);
+    for (let i = 0; i < n; i++) {
+      const first = gateBoss(f, f.gate.every * (i + 1));
+      const again = gateBoss(f, f.gate.every * (n + i + 1));
+      expect(first.sprite).toBe(f.gate.bosses[i]!.sprite);
+      expect(again.sprite).toBe(`${first.sprite}_re`);
+      expect(again.shuffle).toBe(true);
+      expect(again.note).toBeTruthy();
+      const old = new Set(enemyTypes[first.sprite]!.attacks.map((a) => a.id));
+      const now = enemyTypes[again.sprite]!.attacks;
+      expect(now.filter((a) => a.opener !== undefined && old.has(a.id))).toEqual([]);
+      expect(now.filter((a) => !old.has(a.id)).length / now.length, again.name).toBeGreaterThanOrEqual(0.5);
+      expect(enemyTypes[again.sprite]!.tint).toBeDefined();
+    }
+  });
+
+  it('무작위 순서: 같은 공격이 잇달아 나오지 않고, 판마다 순서가 다름', () => {
+    const order = (seed: number) => {
+      const { world, e } = lone('kernel_cerberus', seed);
+      e.nextAttackAt = 0;
+      e.shuffle = true;
+      e.onePatternAtATime = true;
+      const base = enemyTypes.kernel_cerberus!.attacks.filter((a) => a.phases?.includes(0) && !a.followOnly).map((a) => a.id);
+      const out: string[] = [];
+      let live = new Set<number>();
+      for (let t = 0; t < 60; t += DT) {
+        world.player.invulnUntil = Infinity;
+        world.update(DT, { moveX: 0, moveY: 0 });
+        const fresh = world.telegraphs.filter((x) => !live.has(x.id) && base.includes(x.attack.id) && x.repeatsLeft === (x.attack.repeat ?? 1) - 1);
+        if (fresh[0]) out.push(fresh[0].attack.id);
+        live = new Set(world.telegraphs.map((x) => x.id));
+      }
+      return out;
+    };
+    const a = order(1);
+    expect(a.length).toBeGreaterThan(8);
+    for (let i = 1; i < a.length; i++) expect(a[i]).not.toBe(a[i - 1]);
+    expect(new Set(a).size).toBeGreaterThanOrEqual(4);
+    expect(order(2)).not.toEqual(a);
+  });
+
+  it('밀려오는 벽: 줄에 틈이 있고, 판정 뒤 공격 방향으로 흘러가 줄에 선 플레이어를 지나감', () => {
+    const { world, e } = lone('swarm_operator_re');
+    const a = enemyTypes.swarm_operator_re!.attacks.find((x) => x.id === 're_swarm_wall')!;
+    world.player.x = 400;
+    world.player.y = 450;
+    world.forceAttack(e, a);
+    const v = a.volley!;
+    const xs = world.telegraphs.map((t) => t.x).sort((p, q) => p - q);
+    const gaps = xs.slice(1).map((x, i) => x - xs[i]!);
+    expect(Math.max(...gaps)).toBeCloseTo((v.spacing ?? 0) * (v.hole! + 1));
+    // 틈은 걸어서 지나갈 만큼 넓음 (양쪽 원을 뺀 폭 > 플레이어 지름)
+    expect((v.spacing ?? 0) * (v.hole! + 1) - 2 * a.radius!).toBeGreaterThan(2 * world.player.radius);
+    world.player.invulnUntil = Infinity;
+    while (!world.hazards.length) world.update(DT, { moveX: 0, moveY: 0 });
+    const y0 = world.hazards[0]!.y;
+    for (let t = 0; t < 1; t += DT) world.update(DT, { moveX: 0, moveY: 0 });
+    expect(world.hazards[0]!.y - y0).toBeGreaterThan(a.drift! * 0.9);
   });
 });

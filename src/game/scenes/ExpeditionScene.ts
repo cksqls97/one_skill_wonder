@@ -590,6 +590,7 @@ export class ExpeditionScene extends Phaser.Scene {
   create(): void {
     const cfg = sandboxConfig;
     this.world = new World(cfg, cfg.modes[0]!.id);
+    this.world.reseed(Math.random() * 1e6);
     if (this.controller.evaluation) {
       this.world.setPlayerUtility(this.controller.evaluation.character.utility);
       this.world.setLifestealReference(this.controller.evaluation.combatPower);
@@ -1069,6 +1070,7 @@ export class ExpeditionScene extends Phaser.Scene {
         const stage = ev.unlock ? (finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock) : '';
         if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
         else if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
+        else if (ev.boss.note) this.once(`rematch:${ev.boss.sprite}`, () => hud?.banner('gate', ev.boss.name, ev.boss.note!));
         else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
         // 네트워크 변조: 보스가 단 정예 특성·호위 (특성마다 처음 한 번)
         if (ev.affix) this.once(`shiftAffix:${ev.affix.id}`, () => hud?.banner('elite', `변조 · ${ev.affix!.name} ${ev.boss.name}`, `${ev.affix!.desc}${ev.escorts ? ` · 정예 호위 ${ev.escorts}마리` : ''}`));
@@ -2220,6 +2222,16 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
+  /** 흘러가는 위험 지대가 갈 방향: 앞쪽에 화살촉 하나 (도는 공격의 화살표와 같은 굵기·색) */
+  private drawDriftCue(c: number, a: EnemyAttackDef, x: number, y: number, angle: number, scale: number): void {
+    if (!a.drift) return;
+    const rc = V.threat.rotateCue;
+    const h = a.drift < 0 ? angle + Math.PI : angle;
+    const reach = (a.radius ?? 0) * scale * rc.radiusRatio;
+    const p = (turn: number) => [x + Math.cos(h) * reach + Math.cos(h + turn) * rc.head, y + Math.sin(h) * reach + Math.sin(h + turn) * rc.head] as const;
+    this.rotateG.fillStyle(c, rc.alpha).fillTriangle(...p(0), ...p(2.4), ...p(-2.4));
+  }
+
   /** 적 공격 예고: 범위 테두리 + 판정까지 차오르는 채움. 적은 예고 동안 공격 동작을 한 번 재생 (판정 순간에 끝남) */
   private drawTelegraphs(): void {
     const g = this.telegraphG;
@@ -2272,6 +2284,7 @@ export class ExpeditionScene extends Phaser.Scene {
         g.fillStyle(c, tv.fillAlpha).fillPoints(quad(len * k), true);
       }
       this.drawRotateCue(c, a, t.x, t.y, t.angle, t.scale);
+      this.drawDriftCue(c, a, t.x, t.y, t.angle, t.scale);
       // 적 공격 동작: 예고 시간에 맞춰 한 번
       if (!this.attackAnimFor.has(t.id)) {
         this.attackAnimFor.set(t.id, t.enemyId);
@@ -2287,7 +2300,10 @@ export class ExpeditionScene extends Phaser.Scene {
         }
       }
     }
-    for (const h of this.world.hazards) this.drawRotateCue(hex(tv.hazardColor), h.attack, h.x, h.y, h.angle, h.scale);
+    for (const h of this.world.hazards) {
+      this.drawRotateCue(hex(tv.hazardColor), h.attack, h.x, h.y, h.angle, h.scale);
+      this.drawDriftCue(hex(tv.hazardColor), h.attack, h.x, h.y, h.angle, h.scale);
+    }
     for (const id of [...this.attackAnimFor.keys()]) if (!live.has(id)) this.attackAnimFor.delete(id);
   }
 
@@ -2546,7 +2562,7 @@ export class ExpeditionScene extends Phaser.Scene {
                 ? gm.droneTint
                 : e.elite
                   ? V.run.eliteTint
-                  : null;
+                  : (enemyTypes[e.type]?.tint ?? null);
       // 맞은 직후 잠깐 하얗게
       v.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
       if (tint) v.sprite.setTint(hex(tint));
@@ -3527,7 +3543,13 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     // 보호막 (단계 보호막): 바 위에 회색 겹침
     if (boss.shield && boss.shield > 0 && boss.shieldMax) g.fillStyle(hex(V.run.gimmick.shieldColor), 0.7).fillRect(x, y, bb.width * Math.min(1, boss.shield / boss.shieldMax), 2);
-    this.bossLines.setText(`HP ${fmt(Math.max(0, hp))} / ${fmt(boss.maxHp)} · ${((hp / boss.maxHp) * 100).toFixed(1)}%   ×${lines}`).setColor(lines > 0 ? bb.colors[(lines - 1) % bb.colors.length]! : '#ffffff');
+    const percent = `${((hp / boss.maxHp) * 100).toFixed(1)}%   ×${lines}`;
+    this.bossLines.setText(`HP ${fmt(Math.max(0, hp))} / ${fmt(boss.maxHp)} · ${percent}`).setColor(lines > 0 ? bb.colors[(lines - 1) % bb.colors.length]! : '#ffffff');
+    // 이름이 길면 최대 체력을 빼고, 그래도 겹치면 이름을 줄임
+    const nameRoom = () => this.bossLines.getBounds().left - this.bossName.x - 6;
+    this.bossName.setScale(1);
+    if (this.bossName.width > nameRoom()) this.bossLines.setText(`HP ${fmt(Math.max(0, hp))} · ${percent}`);
+    this.bossName.setScale(Math.min(1, nameRoom() / Math.max(1, this.bossName.width)));
     // 전체 체력 막대 + 단계 전환 지점
     let ny = V.hud.bossBarTop + manifest.ui_bar_frame!.frameHeight - BOSS_BAR_INSET.y + 1;
     g.fillStyle(0x05060c, 0.75).fillRect(x, ny, bb.width, bb.totalHeight);
