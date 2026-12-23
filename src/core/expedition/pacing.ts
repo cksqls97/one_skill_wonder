@@ -2,7 +2,7 @@ import type { Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
 import { kernelOverrides } from '../meta/kernel';
 import { automationActive, buyKernel, buyNode, effectiveFile, finishExpedition, graduate, graduateBlock, legacyOf, newMeta, nodeBlock, reboot, skillProgress, type MetaState } from '../meta/meta';
-import { MARCH_AUTOMATION } from './data';
+import { applyOverrides, MARCH_AUTOMATION } from './data';
 import type { ExpeditionFile, LaddersFile, LineDef } from './data';
 import {
   buy,
@@ -20,7 +20,10 @@ import {
   gateFightSeconds,
   isGateDepth,
   bossCore,
+  finalGate,
   finalGateDue,
+  finalRewardSoul,
+  treeOverrides,
   withFinalCleared,
   kiPerKill,
   eliteKiFactor,
@@ -187,11 +190,13 @@ function lineLabel(line: LineDef, n: number): string {
 }
 
 /** 출정 한 번 */
-export function simulateRun(data: GameData, file: ExpeditionFile, ladders: LaddersFile, meta: MetaState, opts: PacingOptions = {}, run = 1): { state: ExpeditionState; trace: RunTrace } {
+export function simulateRun(data: GameData, rules: ExpeditionFile, ladders: LaddersFile, meta: MetaState, opts: PacingOptions = {}, run = 1): { state: ExpeditionState; trace: RunTrace } {
   const o = { ...DEFAULTS, ...opts };
   const skillId = o.skillId ?? meta.current;
   const prog = skillProgress(meta, skillId);
   const tree = prog.tree;
+  // 켜 둔 특별 보스 보상 프로토콜
+  const file = applyOverrides(rules, treeOverrides(rules, tree));
   const eff = file.pacing;
   const legacy = legacyOf(file, meta, skillId);
   let state = newExpedition(file, skillId, tree, prog.bestDepth, legacy);
@@ -272,8 +277,9 @@ export function simulateRun(data: GameData, file: ExpeditionFile, ladders: Ladde
         const core = bossCore(file, state.depth, finalPending) * (finalPending ? 1 - finalPaid : 1);
         if (finalPending) finalPaid = 0;
         if (finalPending) state = withFinalCleared(file, state, state.depth);
-        state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (state.bossSoul ?? 0) + core };
-        moments.push({ t: state.time, kind: 'gate', label: `${finalPending ? '최종 방화벽' : `방화벽 ${state.depth}`}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
+        const reward = finalPending ? finalRewardSoul(file, state.depth) : 0;
+        state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (state.bossSoul ?? 0) + core + reward };
+        moments.push({ t: state.time, kind: 'gate', label: `${finalPending ? finalGate(file, state.depth)!.label : `방화벽 ${state.depth}`}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
         // 최종 방화벽: 아직 넘은 적 없으면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
         if (!finalPending && finalGateDue(file, state.depth, bestAtStart, state)) {
           finalPending = true;

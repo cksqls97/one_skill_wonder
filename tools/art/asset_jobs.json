@@ -7363,6 +7363,308 @@
         "555"
       ],
       "remake": "2026-12-06 원본 스타일로 새로 그림(Codex, 12프레임 2줄). 예전에는 pixelfx 전용"
+    },
+    {
+      "id": "1421",
+      "name": "enemy_volt_weaver_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, cables swaying) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1422",
+      "name": "enemy_volt_weaver_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. idle (2 frames, cables swaying) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1421",
+        "001"
+      ]
+    },
+    {
+      "id": "1423",
+      "name": "enemy_volt_weaver_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames, cables swaying) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1421",
+        "001"
+      ]
+    },
+    {
+      "id": "1424",
+      "name": "enemy_volt_weaver_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "thrusting both coil gauntlets forward to shoot out cables: wind-up, thrust, hold, recover (4 frames). Draw only the body and gauntlets, no lightning, no beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1421",
+        "001"
+      ]
+    },
+    {
+      "id": "1425",
+      "name": "enemy_volt_weaver_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. thrusting both coil gauntlets forward to shoot out cables: wind-up, thrust, hold, recover (4 frames). Draw only the body and gauntlets, no lightning, no beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1421",
+        "001"
+      ]
+    },
+    {
+      "id": "1426",
+      "name": "enemy_volt_weaver_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. thrusting both coil gauntlets forward to shoot out cables: wind-up, thrust, hold, recover (4 frames). Draw only the body and gauntlets, no lightning, no beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1421",
+        "001"
+      ]
+    },
+    {
+      "id": "1427",
+      "name": "enemy_volt_weaver_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, cables swaying) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1423",
+        "001"
+      ]
+    },
+    {
+      "id": "1428",
+      "name": "enemy_volt_weaver_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a tall slim cable-weaver android boss called VOLT WEAVER: a gaunt dark steel body (#1a1f2e, #2b3350) with a hooded insulator-disc collar, two long thin arms ending in big spool-like coil gauntlets wound with bright yellow (#ffe14d) glowing cable, two short tesla rods on the back, one horizontal electric-yellow visor slit, a ragged dark cape made of hanging black wires. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, cables swaying) then walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1423",
+        "001"
+      ]
+    },
+    {
+      "id": "1441",
+      "name": "enemy_bass_dropper_idle_walk_down",
+      "template": "enemy",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, speaker cones pulsing to a beat) then heavy walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1442",
+      "name": "enemy_bass_dropper_idle_walk_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see ONLY THE BACK of the enemy. The big chest speaker cone and the visor are on the other side and must NOT be drawn; the back is a plain dark purple armored backplate with a small cyan vent grille and cables. The shoulder speaker cabinets show their plain back panels. idle (2 frames, speaker cones pulsing to a beat) then heavy walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1441",
+        "001"
+      ]
+    },
+    {
+      "id": "1443",
+      "name": "enemy_bass_dropper_idle_walk_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. idle (2 frames, speaker cones pulsing to a beat) then heavy walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1441",
+        "001"
+      ]
+    },
+    {
+      "id": "1444",
+      "name": "enemy_bass_dropper_attack_down",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "slamming both fists together and thrusting the chest speaker forward as the cone pops out: wind-up, thrust, hold, recover (4 frames). Draw only the body, no sound waves, no light beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1441",
+        "001"
+      ]
+    },
+    {
+      "id": "1445",
+      "name": "enemy_bass_dropper_attack_up",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "BACK VIEW: we see the enemy from behind; the face is NOT visible. slamming both fists together and thrusting the chest speaker forward as the cone pops out: wind-up, thrust, hold, recover (4 frames). Draw only the body, no sound waves, no light beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1441",
+        "001"
+      ]
+    },
+    {
+      "id": "1446",
+      "name": "enemy_bass_dropper_attack_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "right",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "PURE SIDE VIEW (profile) facing right, NOT a front or three-quarter view. slamming both fists together and thrusting the chest speaker forward as the cone pops out: wind-up, thrust, hold, recover (4 frames). Draw only the body, no sound waves, no light beams, no motion trails",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1441",
+        "001"
+      ]
+    },
+    {
+      "id": "1447",
+      "name": "enemy_bass_dropper_idle_walk_down_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "down_right",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, speaker cones pulsing to a beat) then heavy walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1443",
+        "001"
+      ]
+    },
+    {
+      "id": "1448",
+      "name": "enemy_bass_dropper_idle_walk_up_right",
+      "template": "enemy_ref",
+      "group": "boss",
+      "direction": "up_right",
+      "vars": {
+        "enemy": "a huge bulky nightclub DJ mech boss called BASS DROPPER: a wide heavy dark purple armored body (#1d1433, #3a2466) whose chest is ONE giant round subwoofer speaker cone with a glowing hot-orange (#ff8a1f) rim, two more big speaker cabinets mounted on the shoulders, short thick legs, large fists shaped like turntable discs, a small head with oversized headphones and a glowing violet (#b14dff) equalizer-bar visor. Larger than the player (about twice the size), intimidating but readable silhouette.",
+        "strip": "idle (2 frames, speaker cones pulsing to a beat) then heavy walk (4 frames), 6 frames total",
+        "size": "128",
+        "block": "2"
+      },
+      "refs": [
+        "1443",
+        "001"
+      ]
+    },
+    {
+      "id": "1314",
+      "name": "fx_enemy_wire",
+      "template": "effect",
+      "vars": {
+        "desc": "EXACTLY 10 pieces in total in one row, ONE SHORT horizontal piece of live electric cable per frame, each piece clearly separated from the next by a wide empty green gap (the cable must NOT continue across frames). In every frame the piece is the same length, straight, centered in its cell, with sparks both above AND below the cable: a thin dark cable core wrapped in a buzzing yellow electric glow with small lightning sparks hugging it. Only the sparks change from frame to frame (looping hum), thickness stays constant",
+        "color": "#ffe14d (electric yellow) with white core",
+        "frames": "10",
+        "rows": "1",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
+    },
+    {
+      "id": "1315",
+      "name": "fx_enemy_sonic",
+      "template": "effect",
+      "vars": {
+        "desc": "a fan-shaped sonic blast bursting to the RIGHT from the left edge: four concentric curved sound-wave arcs widening from left to right inside a wedge shape, like a speaker icon made of energy, then fading out",
+        "color": "#ff8a1f (hot orange) with #b14dff (violet)",
+        "frames": "10",
+        "rows": "1",
+        "size": "64",
+        "block": "4"
+      },
+      "refs": [
+        "001"
+      ]
     }
   ]
 }

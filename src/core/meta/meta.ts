@@ -238,12 +238,18 @@ export function activeChoice(file: ExpeditionFile, meta: MetaState, skillId: str
   return exclusiveGroup(file, node).find((n) => (tree[n.id] ?? 0) > 0);
 }
 
-/** 노드를 살 수 없는 이유: max 최대 레벨(양자택일은 지금 켜진 노드), soul 검혼 부족 (살 수 있으면 null. 열린 양자택일 묶음의 다른 노드는 무료 전환이라 null) */
-export function nodeBlock(file: ExpeditionFile, meta: MetaState, skillId: string, nodeId: string): 'max' | 'soul' | null {
+/** 특별 보스 보상 노드가 아직 잠겨 있는지 (그 스킬로 그 보스를 넘지 못함) */
+export function rewardLocked(meta: MetaState, skillId: string, node: TreeNodeDef): boolean {
+  return node.rewardOf !== undefined && skillProgress(meta, skillId).bestDepth <= node.rewardOf;
+}
+
+/** 노드를 살 수 없는 이유: reward 특별 보스를 아직 넘지 못함, max 최대 레벨(양자택일은 지금 켜진 노드), soul 검혼 부족 (살 수 있으면 null. 열린 양자택일 묶음의 다른 노드는 무료 전환이라 null) */
+export function nodeBlock(file: ExpeditionFile, meta: MetaState, skillId: string, nodeId: string): 'reward' | 'max' | 'soul' | null {
   const node = file.tree.find((n) => n.id === nodeId);
   if (!node) throw new Error(`알 수 없는 노드: ${nodeId}`);
   const p = skillProgress(meta, skillId);
   const lv = p.tree[nodeId] ?? 0;
+  if (rewardLocked(meta, skillId, node)) return 'reward';
   if (lv >= node.maxLevel) return 'max';
   if (activeChoice(file, meta, skillId, node)) return null;
   if (p.soul < nodeCost(node, lv)) return 'soul';

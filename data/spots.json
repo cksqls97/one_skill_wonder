@@ -9,10 +9,11 @@
   "_kernelPriorityComment": "kernel 단계를 만들 때 첫 리부트로 받은 커널 포인트를 쓰는 순서 (살 수 있는 것을 앞에서부터)",
   "kernelPriority": ["k_zone", "k_preheat", "k_cache", "k_power", "k_soul"],
   "gateGroups": [
-    { "name": "보스 첫 만남", "from": 5, "to": 40 },
-    { "name": "보스 두 번째 만남", "from": 45, "to": 80 }
+    { "name": "보스 첫 만남", "from": 5, "to": 50 },
+    { "name": "보스 두 번째 만남", "from": 55, "to": 100 }
   ],
   "spots": [
+    { "id": "aegis_outer", "group": "최종 보스", "kind": "gate", "depth": 50, "final": true, "stage": "first" },
     { "id": "aegis", "group": "최종 보스", "kind": "gate", "depth": 100, "final": true, "stage": "first" },
     { "id": "cerberus", "group": "최종 보스", "kind": "gate", "depth": 125, "final": true, "stage": "legacy" },
     { "id": "sweep_alley", "group": "잡몹 구간", "kind": "depth", "depth": 12, "stage": "first" },

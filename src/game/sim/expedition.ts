@@ -23,6 +23,7 @@ import {
   bossCore,
   finalGate,
   finalGateDue,
+  finalRewardSoul,
   withFinalCleared,
   gateFightSeconds,
   isGateDepth,
@@ -66,7 +67,7 @@ export type ExpeditionEvent =
   /** 관문 보스 등장 */
   | { type: 'gateStart'; depth: number; boss: GateBossDef; timeLimit: number; final?: boolean; unlock?: string; affix?: EliteAffixDef; escorts?: number }
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
-  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean; unlock?: string }
+  | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean; unlock?: string; restored?: number }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
   | { type: 'gatePhase'; depth: number; index: number; name: string; lock: number }
   /** 관문 실패 (앞 깊이에서 기를 모아 다시 도전) */
@@ -267,7 +268,7 @@ export class Expedition {
     if (boss.shuffle) enemy.shuffle = true;
     enemy.speedScale = this.file.gate.speedScale ?? 1;
     enemy.hitCap = this.file.gate.hitCap;
-    enemy.onePatternAtATime = fin?.onePatternAtATime ?? false;
+    enemy.onePatternAtATime = fin?.onePatternAtATime ?? boss.onePatternAtATime ?? false;
     if (this.file.gate.reposition) enemy.reposition = this.file.gate.reposition;
     // 네트워크 변조 (리부트 뒤): 보통 방화벽 보스가 정예 특성을 달고, 정예 호위와 함께 나옴 (전용 최종 보스는 그대로)
     const shifts = fin ? [] : activeShifts(this.file, this.state.shift ?? 0);
@@ -432,8 +433,15 @@ export class Expedition {
         world.healMissing(this.file.gate.clearHeal ?? 0);
         this.state = { ...this.state, ki: this.state.ki + ki, trophies: (this.state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (this.state.bossSoul ?? 0) + core };
         const unlock = wasFinal ? finalGate(this.file, this.gate.depth)?.unlock : undefined;
-        if (wasFinal) this.state = withFinalCleared(this.file, this.state, this.gate.depth);
-        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}), ...(unlock ? { unlock } : {}) });
+        let restored = 0;
+        if (wasFinal) {
+          this.state = withFinalCleared(this.file, this.state, this.gate.depth);
+          // 특별 보스 보상: 보스 코어 묶음, 이번 다이브의 무결성 회복
+          this.state = { ...this.state, bossSoul: (this.state.bossSoul ?? 0) + finalRewardSoul(this.file, this.gate.depth) };
+          restored = Math.min(finalGate(this.file, this.gate.depth)?.reward?.integrity ?? 0, this.integrityMax - this.integrity);
+          this.integrity += restored;
+        }
+        events.push({ type: 'gateClear', depth: this.gate.depth, time, ki, trophy, trophies: this.state.trophies ?? 0, ...(wasFinal ? { final: true } : {}), ...(unlock ? { unlock } : {}), ...(restored > 0 ? { restored } : {}) });
         events.push(...this.endGateMode());
         // 최종 방화벽: 아직 넘은 적 없는 스킬이면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
         const gateDepth = this.gate.depth;

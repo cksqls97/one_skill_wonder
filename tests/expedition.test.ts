@@ -239,7 +239,9 @@ describe('영구 진행 (검혼·트리·자동화)', () => {
       const cost = nodeCost(first, 0);
       let meta = newMeta(f);
       expect(buyNode(f, meta, MAIN, first.id)).toBeNull();
-      meta = { ...meta, skills: { [MAIN]: { ...skillProgress(meta, MAIN), soul: cost } } };
+      // 특별 보스 보상 묶음은 그 보스를 넘은 스킬에만 열림 (코어 없이)
+      const bestDepth = first.rewardOf !== undefined ? first.rewardOf + 1 : 0;
+      meta = { ...meta, skills: { [MAIN]: { ...skillProgress(meta, MAIN), soul: cost, bestDepth } } };
       meta = buyNode(f, meta, MAIN, first.id)!;
       expect(skillProgress(meta, MAIN).soul).toBe(0);
       expect(activeChoice(f, meta, MAIN, second)?.id).toBe(first.id);

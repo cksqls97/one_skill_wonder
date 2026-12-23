@@ -1,5 +1,6 @@
-import { finalGateDue, newExpedition } from '../src/core/expedition/state';
-import { finishExpedition, legacyOf, newMeta, sanitizeMeta } from '../src/core/meta/meta';
+import { applyOverrides } from '../src/core/expedition/data';
+import { finalGateDue, newExpedition, soulFor, treeOverrides } from '../src/core/expedition/state';
+import { buyNode, finishExpedition, legacyOf, newMeta, nodeBlock, sanitizeMeta, skillProgress } from '../src/core/meta/meta';
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
@@ -518,6 +519,88 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
     expect(finalGateDue(f, fg.after, 0, newExpedition(f, f.mainSkills[1]!, {}, 0, legacyOf(f, meta1)))).toBeUndefined();
     expect(sanitizeMeta(JSON.parse(JSON.stringify(meta1)), f, f.mainSkills).unlocks).toEqual([fg.unlock]);
     expect(sanitizeMeta({ ...meta1, unlocks: ['nope'] }, f, f.mainSkills).unlocks).toEqual([]);
+  });
+});
+
+describe('보스 배치와 두 아이기스 (2026-12-24 사용자 요청)', () => {
+  const outer = f.gate.finals!.find((x) => !x.upload && !x.unlock)!;
+  const root = f.gate.finals!.find((x) => x.upload)!;
+
+  it('깊이 5~50에 첫 만남 열 종, 55~100에 강화 열 종이 빠짐없이 한 번씩', () => {
+    const at = (from: number, to: number) => Array.from({ length: (to - from) / f.gate.every + 1 }, (_, i) => gateBoss(f, from + i * f.gate.every).sprite);
+    expect(at(5, 50)).toEqual(f.gate.bosses.map((b) => b.sprite));
+    expect(at(55, 100)).toEqual(f.gate.rematch!.map((b) => b.sprite));
+    expect(new Set([...at(5, 50), ...at(55, 100)]).size).toBe(20);
+  });
+
+  it('아이기스는 깊이 50과 100 뒤에 나오고, 100이 더 세고 더 많이 겹침', () => {
+    expect([outer.after, root.after]).toEqual([50, 100]);
+    const o = enemyTypes[outer.boss.sprite]!;
+    const r = enemyTypes[root.boss.sprite]!;
+    expect(o.sprite).toBe(r.sprite);
+    expect(r.tint).toBeDefined();
+    const overlaps = (t: typeof o) => t.attacks.filter((a) => a.also?.length).length;
+    expect(overlaps(r)).toBeGreaterThan(overlaps(o) * 2);
+    expect(root.damage).toBeGreaterThan(outer.damage);
+    expect(root.timeScale!).toBeGreaterThan(outer.timeScale!);
+    root.phases!.forEach((ph, i) => expect(ph.attackRate).toBeGreaterThan(outer.phases![i]!.attackRate));
+  });
+
+  const beat = (record: number, lose: number) => {
+    const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+    const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, record, () => 0.5);
+    ex.start(world);
+    ex.jumpTo(world, outer.after);
+    world.threats = false;
+    ex.integrity -= lose;
+    const clears: Extract<ExpeditionEvent, { type: 'gateClear' }>[] = [];
+    for (let i = 0; i < 60 && ex.gate; i++) {
+      const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+      boss.invulnUntil = 0;
+      world.dealDamage(boss, boss.maxHp, 'test');
+      clears.push(...ex.update(world, DT).filter((e): e is (typeof clears)[0] => e.type === 'gateClear'));
+      world.update(DT, { moveX: 0, moveY: 0 });
+    }
+    return { ex, clears };
+  };
+
+  it('깊이 50 보상: 처음 넘으면 무결성 회복과 코어 묶음, 이미 넘은 스킬에는 다시 나오지 않음', () => {
+    const { ex, clears } = beat(outer.after, 2);
+    expect(clears).toHaveLength(2);
+    expect(clears[1]).toMatchObject({ final: true, restored: 2 });
+    expect(ex.integrity).toBe(ex.integrityMax);
+    expect(ex.state.depth).toBe(outer.after + 1);
+    expect(ex.state.bossSoul!).toBeGreaterThanOrEqual(soulFor(f, outer.after) * outer.reward!.soul!);
+    expect(beat(outer.after + 1, 0).clears).toHaveLength(1);
+  });
+
+  it('아이기스 프로토콜: 넘은 스킬에만 코어 없이 열리고, 켠 것만 출정 규칙을 바꾸며, 피해 배수는 주지 않음', () => {
+    const id = f.mainSkills[0]!;
+    const nodes = f.tree.filter((n) => n.rewardOf === outer.after);
+    expect(nodes.length).toBeGreaterThanOrEqual(2);
+    const at = (bestDepth: number) => ({ ...newMeta(f), skills: { [id]: { ...skillProgress(newMeta(f), id), bestDepth } } });
+    for (const n of nodes) {
+      expect(nodeBlock(f, at(outer.after), id, n.id)).toBe('reward');
+      const on = buyNode(f, at(outer.after + 1), id, n.id)!;
+      expect(treeOverrides(f, on.skills[id]!.tree)).toEqual(n.overrides);
+      expect(n.modifiers ?? n.dirModifiers).toBeUndefined();
+    }
+    expect(treeOverrides(f, {})).toEqual([]);
+    const shield = applyOverrides(f, treeOverrides(f, { aegis_shield: 1 }));
+    expect(shield.gate.hitCap).toBeLessThan(f.gate.hitCap);
+    expect(applyOverrides(f, treeOverrides(f, { aegis_trace: 1 })).gate.groggy.seconds).toBeGreaterThan(f.gate.groggy.seconds);
+    expect(applyOverrides(f, treeOverrides(f, { aegis_seize: 1 })).elites.kiMult).toBeGreaterThan(f.elites.kiMult);
+  });
+
+  it('신규 보스의 남는 전선·잔향은 다음 공격이 시작되기 전에 사라짐', () => {
+    for (const b of [...f.gate.bosses, ...f.gate.rematch!].filter((x) => /^(volt|bass)_/.test(x.sprite))) {
+      expect(b.onePatternAtATime, b.sprite).toBe(true);
+      const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
+      const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, 0, () => 0.5);
+      ex.start(world);
+      ex.jumpTo(world, f.gate.every * ([...f.gate.bosses, ...f.gate.rematch!].indexOf(b) + 1));
+      expect(world.enemies.find((e) => e.id === ex.gate!.bossId)!.onePatternAtATime).toBe(true);
+    }
   });
 });
 

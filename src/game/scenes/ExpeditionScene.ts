@@ -1069,7 +1069,7 @@ export class ExpeditionScene extends Phaser.Scene {
         // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
         const stage = ev.unlock ? (finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock) : '';
         if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
-        else if (ev.final) hud?.banner('gate', `최종 방화벽 · ${ev.boss.name}`, `깊이 ${ev.depth}의 마지막 관문 · 보통 방화벽보다 훨씬 단단하고 아픕니다 · ${ev.timeLimit}초 안에 쓰러뜨리면 업로드 가능`);
+        else if (ev.final) hud?.banner('gate', ev.boss.name, `${ev.timeLimit}초 · ${finalGate(meta.file, ev.depth)?.intro ?? ''}`);
         else if (ev.boss.note) this.once(`rematch:${ev.boss.sprite}`, () => hud?.banner('gate', ev.boss.name, ev.boss.note!));
         else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
         // 네트워크 변조: 보스가 단 정예 특성·호위 (특성마다 처음 한 번)
@@ -1089,7 +1089,7 @@ export class ExpeditionScene extends Phaser.Scene {
         // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) this.startBossDeath();
         if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 로그아웃 화면 커널 판 [K]에서 리부트 · 데이터 +${this.num(ev.ki)}`);
-        else if (ev.final) hud?.banner('gateClear', '최종 방화벽 돌파!', `${ev.time.toFixed(1)}초 · 로그아웃하면 이 스킬을 업로드할 수 있습니다 · 데이터 +${this.num(ev.ki)}`);
+        else if (ev.final) hud?.banner('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? '최종 방화벽'} 돌파!${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`, `${ev.time.toFixed(1)}초 · ${finalGate(meta.file, ev.depth)?.clear ?? ''} · 데이터 +${this.num(ev.ki)}`);
         else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
         else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
         else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
@@ -3174,7 +3174,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const flip = Math.cos(angle) < 0 && fit.shape !== 'circle';
       const pl = fitPlacement(box, meta.frameWidth, meta.frameHeight, shapeBox(fit));
       const across = flip ? -pl.across : pl.across;
-      s.setPosition(v.x + Math.cos(angle) * pl.along - Math.sin(angle) * across, v.y + Math.sin(angle) * pl.along + Math.cos(angle) * across).setScale(pl.scaleX, pl.scaleY);
+      s.setPosition(v.x + Math.cos(angle) * pl.along - Math.sin(angle) * across, v.y + Math.sin(angle) * pl.along + Math.cos(angle) * across).setScale(pl.scaleX, pl.scaleY * (fit.shape === 'cone' ? (fx.coneAcross ?? 1) : 1));
     } else if (v.shape === 'circle') {
       s.setPosition(v.x, v.y).setScale((v.radius * 2 * fx.scale) / meta.frameWidth);
       angle = v.angle ?? 0;

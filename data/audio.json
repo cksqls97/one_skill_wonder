@@ -27,6 +27,11 @@
       "titan_walker_re": "titan",
       "glitch_queen_re": "glitch_queen",
       "neon_shogun_re": "neon_shogun",
+      "volt_weaver": "railgun",
+      "volt_weaver_re": "railgun",
+      "bass_dropper": "swarm",
+      "bass_dropper_re": "swarm",
+      "aegis_outer": "aegis",
       "root_aegis": "aegis",
       "kernel_cerberus": "cerberus"
     },

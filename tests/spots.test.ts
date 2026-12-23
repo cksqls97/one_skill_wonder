@@ -15,7 +15,7 @@ const spot = (id: string) => buildSpot(gameData, file, ladders, list.find((d) =>
 const [novice, , expert] = botsFile.levels;
 
 describe('장면 바로가기', () => {
-  it('장면 ID가 겹치지 않고 일반 보스 여덟이 처음과 두 번째 바퀴 모습으로 모두 있음', () => {
+  it('장면 ID가 겹치지 않고 일반 보스 열이 처음과 두 번째 바퀴 모습으로 모두 있음', () => {
     expect(new Set(list.map((d) => d.id)).size).toBe(list.length);
     const bosses = new Set(list.filter((d) => d.kind === 'gate' && !d.final).map((d) => gateBoss(file, d.depth).sprite));
     expect(bosses.size).toBe(file.gate.bosses.length + file.gate.rematch!.length);
@@ -31,7 +31,7 @@ describe('장면 바로가기', () => {
     expect(spot('start_kernel').meta.kernel.reboots).toBe(1);
   }, 180000);
 
-  it('방화벽 장면은 모두 보스를 볼 수 있을 만큼 싸움이 이어짐: 벽이던 방화벽(40·60·80)도 몇 초에 끝나지 않음', () => {
+  it('방화벽 장면은 모두 보스를 볼 수 있을 만큼 싸움이 이어짐: 벽이던 방화벽(40·60·80 등)도 몇 초에 끝나지 않음', () => {
     for (const id of ['gate_40', 'gate_60', 'gate_80']) {
       const r = playSpot(gameData, ladders, spot(id), expert!, 1);
       expect(r.time, id).toBeGreaterThan(20);

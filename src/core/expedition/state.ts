@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from '../combat/evaluate';
 import type { GameData } from '../data/gameData';
 import type { ModifierDef } from '../data/types';
 import type { ModifierSource, SourcedModifier } from '../modifiers/pipeline';
-import type { CurveDef, ExpeditionFile, FinalGateDef, FormStepDef, GateBossDef, GatePhaseDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
+import type { CurveDef, ExpeditionFile, FileOverride, FinalGateDef, FormStepDef, GateBossDef, GatePhaseDef, LadderDef, LaddersFile, LineDef, ScaleDef, TreeNodeDef } from './data';
 
 /**
  * 출정 한 번의 상태와 규칙 (v2 층 0, Phaser 없음). 함수는 상태를 바꾸지 않고 새 상태를 돌려줍니다.
@@ -358,6 +358,16 @@ export function finalGateDue(file: ExpeditionFile, depth: number, recordDepth: n
 export function withFinalCleared(file: ExpeditionFile, state: ExpeditionState, depth: number): ExpeditionState {
   const u = finalGate(file, depth)?.unlock;
   return u && !(state.unlocks ?? []).includes(u) ? { ...state, unlocks: [...(state.unlocks ?? []), u] } : state;
+}
+
+/** 특별 보스 보상 가운데 보스 코어에 더하는 검혼 (그 깊이 검혼 가치 × reward.soul) */
+export function finalRewardSoul(file: ExpeditionFile, depth: number): number {
+  return (finalGate(file, depth)?.reward?.soul ?? 0) * soulFor(file, depth);
+}
+
+/** 트리에서 켜진 노드가 거는 출정 규칙 바꿈 (특별 보스 보상 프로토콜) */
+export function treeOverrides(file: ExpeditionFile, tree: TreeLevels): FileOverride[] {
+  return file.tree.flatMap((n) => (n.overrides && nodeLevel(tree, n.id) > 0 ? n.overrides : []));
 }
 
 /** 업로드에 필요한 최고 깊이: 계승 깊이와 업로드를 막는 최종 방화벽 너머 중 깊은 쪽 */

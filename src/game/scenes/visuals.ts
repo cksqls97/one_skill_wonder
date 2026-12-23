@@ -40,6 +40,8 @@ export interface FxDef {
   blend?: 'add' | 'normal';
   /** 선(line) 모양일 때 길이 방향 대비 두께 배율 (0~1, 없으면 1 = 그림 비율 그대로). 작을수록 가늘고 날카로운 선 */
   thickness?: number;
+  /** 부채꼴 공격에 맞출 때 폭 비율 (0~1, 기본 1): 호의 끝이 안쪽에 있는 그림이 부채꼴 옆으로 넘쳐 안전한 칸을 덮지 않게 */
+  coneAcross?: number;
   /** 이 그림을 동시에 그리는 효과 수 상한 (없으면 제한 없음). 넘는 효과는 처음부터 그리지 않음: 아주 빠른 연사에서 같은 그림이 겹쳐 깜빡이는 것을 막음 (2026-12-13) */
   maxActive?: number;
 }
@@ -585,6 +587,7 @@ export function validateVisuals(
     if (fx.mode !== 'once' && fx.mode !== 'loop') errors.push(`fx.${key}.mode는 once 또는 loop`);
     if (!(fx.scale > 0)) errors.push(`fx.${key}.scale은 0보다 커야 함`);
     if (!(fx.alpha > 0 && fx.alpha <= 1)) errors.push(`fx.${key}.alpha는 0 초과 1 이하`);
+    if (fx.coneAcross !== undefined && !(fx.coneAcross > 0 && fx.coneAcross <= 1)) errors.push(`fx.${key}.coneAcross는 0 초과 1 이하`);
     if (fx.thickness !== undefined && !(fx.thickness > 0 && fx.thickness <= 1)) errors.push(`fx.${key}.thickness는 0 초과 1 이하`);
   }
   for (const [skillId, c] of Object.entries(v.castFx)) {

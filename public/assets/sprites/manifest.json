@@ -21,6 +21,162 @@
     "density": 2,
     "sourceScale": 0.1614
   },
+  "enemy_bass_dropper_attack_down": {
+    "file": "enemy_bass_dropper_attack_down.png",
+    "source": "1444",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2771
+  },
+  "enemy_bass_dropper_attack_right": {
+    "file": "enemy_bass_dropper_attack_right.png",
+    "source": "1446",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2486
+  },
+  "enemy_bass_dropper_attack_up": {
+    "file": "enemy_bass_dropper_attack_up.png",
+    "source": "1445",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2695
+  },
+  "enemy_bass_dropper_idle_walk_down": {
+    "file": "enemy_bass_dropper_idle_walk_down.png",
+    "source": "1441",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3954
+  },
+  "enemy_bass_dropper_idle_walk_down_right": {
+    "file": "enemy_bass_dropper_idle_walk_down_right.png",
+    "source": "1447",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3407
+  },
+  "enemy_bass_dropper_idle_walk_right": {
+    "file": "enemy_bass_dropper_idle_walk_right.png",
+    "source": "1443",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3651
+  },
+  "enemy_bass_dropper_idle_walk_up": {
+    "file": "enemy_bass_dropper_idle_walk_up.png",
+    "source": "1442",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3844
+  },
+  "enemy_bass_dropper_idle_walk_up_right": {
+    "file": "enemy_bass_dropper_idle_walk_up_right.png",
+    "source": "1448",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.3416
+  },
   "enemy_berserker_attack_down": {
     "file": "enemy_berserker_attack_down.png",
     "source": "1184",
@@ -4773,6 +4929,162 @@
     "density": 1.5,
     "sourceScale": 0.2248
   },
+  "enemy_volt_weaver_attack_down": {
+    "file": "enemy_volt_weaver_attack_down.png",
+    "source": "1424",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.214
+  },
+  "enemy_volt_weaver_attack_right": {
+    "file": "enemy_volt_weaver_attack_right.png",
+    "source": "1426",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.224
+  },
+  "enemy_volt_weaver_attack_up": {
+    "file": "enemy_volt_weaver_attack_up.png",
+    "source": "1425",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 4,
+    "anims": {
+      "attack": [
+        0,
+        3
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2229
+  },
+  "enemy_volt_weaver_idle_walk_down": {
+    "file": "enemy_volt_weaver_idle_walk_down.png",
+    "source": "1421",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2388
+  },
+  "enemy_volt_weaver_idle_walk_down_right": {
+    "file": "enemy_volt_weaver_idle_walk_down_right.png",
+    "source": "1427",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2421
+  },
+  "enemy_volt_weaver_idle_walk_right": {
+    "file": "enemy_volt_weaver_idle_walk_right.png",
+    "source": "1423",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2425
+  },
+  "enemy_volt_weaver_idle_walk_up": {
+    "file": "enemy_volt_weaver_idle_walk_up.png",
+    "source": "1422",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2383
+  },
+  "enemy_volt_weaver_idle_walk_up_right": {
+    "file": "enemy_volt_weaver_idle_walk_up_right.png",
+    "source": "1428",
+    "kind": "character",
+    "frameWidth": 240,
+    "frameHeight": 192,
+    "frames": 6,
+    "anims": {
+      "idle": [
+        0,
+        1
+      ],
+      "walk": [
+        2,
+        5
+      ]
+    },
+    "originY": 0.953125,
+    "density": 1.5,
+    "sourceScale": 0.2442
+  },
   "env_barrier": {
     "file": "env_barrier.png",
     "source": "315",
@@ -6010,6 +6322,16 @@
     "sourceScale": 0.564,
     "fps": 28
   },
+  "fx_enemy_sonic": {
+    "file": "fx_enemy_sonic.png",
+    "source": "1315",
+    "kind": "effect",
+    "frameWidth": 192,
+    "frameHeight": 192,
+    "frames": 10,
+    "density": 3,
+    "sourceScale": 0.6862
+  },
   "fx_enemy_spin": {
     "file": "fx_enemy_spin.png",
     "source": "433",
@@ -6053,6 +6375,16 @@
     "density": 3,
     "sourceScale": 0.5766,
     "fps": 28
+  },
+  "fx_enemy_wire": {
+    "file": "fx_enemy_wire.png",
+    "source": "1314",
+    "kind": "effect",
+    "frameWidth": 192,
+    "frameHeight": 192,
+    "frames": 10,
+    "density": 3,
+    "sourceScale": 0.9265
   },
   "fx_hit_ring": {
     "file": "fx_hit_ring.png",

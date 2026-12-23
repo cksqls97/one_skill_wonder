@@ -776,29 +776,29 @@ const groups = {
       ['gate_30', 2, 'titan_flame_rev', [600]],
       ['gate_35', 1, 'queen_shift', [900]],
       ['gate_35', 0, 'queen_ring', [800, 1900]],
-      ['gate_55', 1, 'shadow_feint', [250, 500]],
+      ['gate_15', 1, 'shadow_feint', [250, 500]],
       ['cerberus', 0, 'kern_orbit0', [2000]],
       // 두 번째 바퀴 보스 (색·이름·흘러가는 위험 지대)와 케르베로스의 새 공격
-      ['gate_45', 0, 're_swarm_wall', [700, 1900]],
-      ['gate_50', 1, 're_crusher_pair', [1700]],
-      ['gate_55', 0, 're_shadow_clock', [800]],
-      ['gate_60', 0, 're_sniper_rails', [900]],
-      ['gate_65', 0, 're_priest_orbs', [1900]],
-      ['gate_70', 0, 're_titan_flip', [800]],
-      ['gate_75', 1, 're_queen_spiral', [1900]],
-      ['gate_80', 0, 're_shogun_grid', [700]],
+      ['gate_55', 0, 're_swarm_wall', [700, 1900]],
+      ['gate_60', 1, 're_crusher_pair', [1700]],
+      ['gate_65', 0, 're_shadow_clock', [800]],
+      ['gate_70', 0, 're_sniper_rails', [900]],
+      ['gate_75', 0, 're_priest_orbs', [1900]],
+      ['gate_80', 0, 're_titan_flip', [800]],
+      ['gate_85', 1, 're_queen_spiral', [1900]],
+      ['gate_90', 0, 're_shogun_grid', [700]],
       ['cerberus', 2, 'kern_tri1', [900]],
     ]) {
       await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
       check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 200), `${spot} 시작`);
       // 기다리는 동안 자동 공격에 쓰러지거나 단계가 넘어가지 않게
       await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 1e9; const b = w.enemies.find((e) => e.id === __t.ex().gate?.bossId); if (b) b.invulnUntil = 1e9; })()`);
-      if (Number(spot.slice(5)) > 40) {
+      if (Number(spot.slice(5)) > 50) {
         await sleep(900);
         await shot(`boss_${spot}_banner`);
       }
       await sleep(5200); // 시작 배너가 사라진 뒤
-      if (Number(spot.slice(5)) > 40) check(await ev(`__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)?.type.endsWith('_re')`), `${spot}: 두 번째 바퀴 보스`);
+      if (Number(spot.slice(5)) > 50) check(await ev(`__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)?.type.endsWith('_re')`), `${spot}: 두 번째 바퀴 보스`);
       const ok = await ev(`(() => {
         const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === __t.ex().gate?.bossId);
         const a = b && w.config.threat.attacks[b.type].find((x) => x.id === '${attack}');
@@ -824,6 +824,76 @@ const groups = {
       await ev('__osw.scene.leaveSpot()');
       await sleep(400);
     }
+  },
+
+  // 2026-12-24: 신규 보스 2종, 깊이 50 아이기스와 그 보상(무결성·코어·아이기스 프로토콜)
+  async '신규 보스와 아이기스 보상'() {
+    await fresh();
+    const shot = async (name) => {
+      if (!SHOTS) return;
+      mkdirSync(SHOTS, { recursive: true });
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+    };
+    const start = async (id) => {
+      await ev(`document.querySelector('[data-spot="${id}"]').click()`);
+      return until(`__osw.meta.trial && !!__t.ex()?.gate && !document.querySelector('#spot-review')`, 60000, 200);
+    };
+    const force = (attack) => ev(`(() => { const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === __t.ex().gate.bossId); b.hp = b.maxHp; w.player.invulnUntil = 1e9; w.clearHazards(b.id); w.forceAttack(b, w.config.threat.attacks[b.type].find((a) => a.id === '${attack}')); })()`);
+    for (const [id, type, attacks] of [
+      ['gate_45', 'volt_weaver', ['volt_lattice', 'volt_fan']],
+      ['gate_50', 'bass_dropper', ['bass_beat', 'bass_four']],
+      ['gate_95', 'volt_weaver_re', ['re_volt_spin']],
+      ['gate_100', 'bass_dropper_re', ['re_bass_table']],
+      ['aegis_outer', 'aegis_outer', ['out_fence']],
+      ['aegis', 'root_aegis', ['root_beat']],
+    ]) {
+      check(await start(id), `${id} 장면 시작`);
+      await ev(`__osw.scene.world.player.invulnUntil = 1e9`);
+      await sleep(600);
+      check((await ev(`__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)?.type`)) === type, `${id}: ${type}가 나옴`);
+      await shot(`new_${id}_start`);
+      for (const at of attacks) {
+        await force(at);
+        await sleep(700);
+        await shot(`new_${at}_warn`);
+        await until(`__osw.scene.world.hazards.length > 0 || !__osw.scene.world.telegraphs.some((t) => t.attack.id === '${at}')`, 4000, 30);
+        await sleep(120);
+        await shot(`new_${at}_hit`);
+        await sleep(500);
+        await shot(`new_${at}_stay`);
+      }
+      await ev('__osw.scene.leaveSpot()');
+      await sleep(400);
+    }
+    // 프로토콜: 넘기 전에는 잠김, 넘은 스킬은 무료로 고르고 출정 규칙이 바뀜
+    const depth = (d) => ev(`(() => { const m = __osw.meta; const id = m.state.current; m.set({ ...m.state, skills: { ...m.state.skills, [id]: { soul: 0, soulEarned: 0, runs: 1, tree: {}, bestDepth: ${d} } } }); })()`);
+    await depth(50);
+    await sleep(300);
+    await press('g');
+    await sleep(300);
+    await shot('new_protocol_locked');
+    await depth(51);
+    await sleep(300);
+    await shot('new_protocol_open');
+    const card = await ev(`(() => { const s = __osw.game.scene.getScene('ReturnScene'); const t = s.children.list.find((o) => o.text === '방패'); return t ? { x: t.x, y: t.y } : null; })()`);
+    check(!!card, '방패 카드가 보임');
+    const cap = await ev('__osw.meta.file.gate.hitCap');
+    await ev(`(() => { const s = __osw.game.scene.getScene('ReturnScene'); const z = s.children.list.find((o) => o.type === 'Zone' && o.input && o.x <= ${card?.x ?? 0} && o.x + o.width >= ${card?.x ?? 0} && o.y <= ${card?.y ?? 0} && o.y + o.height >= ${card?.y ?? 0}); z.emit('pointerup'); })()`);
+    await sleep(300);
+    check((await ev('__osw.meta.file.gate.hitCap')) < cap, '방패를 고르면 보스 한 대 상한이 낮아짐');
+    await shot('new_protocol_on');
+    // 외곽 방화벽을 실제로 넘기: 무결성 회복·배너·깊이 51
+    await fresh();
+    await start('aegis_outer');
+    await ev(`(() => { const ex = __t.ex(); ex.integrity = 1; __osw.scene.world.threats = false; })()`);
+    for (let i = 0; i < 40 && (await ev('!!__t.ex()?.gate')); i++) {
+      await ev(`(() => { const ex = __t.ex(); const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === ex.gate?.bossId); if (!b) return; b.invulnUntil = 0; w.dealDamage(b, b.maxHp, 'test'); })()`);
+      await sleep(120);
+    }
+    const r = await ev(`(() => { const ex = __t.ex(); return ex ? { integrity: ex.integrity, max: ex.integrityMax, soul: ex.state.bossSoul } : null; })()`);
+    check(!!r && r.integrity === r.max && r.soul > 90, '외곽 방화벽 돌파: 무결성 회복과 코어 묶음', JSON.stringify(r));
+    await shot('new_outer_clear');
   },
 
   async '장면 바로가기'() {
@@ -907,12 +977,12 @@ const groups = {
     await shot('spot_rush_panel');
     await ev(`document.querySelector('[data-rush=resume]').click()`);
     check(await rushAt(10), '보스 일괄: 끝낸 보스부터 이어서');
-    for (let i = 2; i <= 18; i++) {
+    for (let i = 2; i <= 23; i++) {
       await lose();
       await ev(`document.querySelector('#spot-review [data-go=next]').click()`);
-      if (i < 18 && !(await until(`__osw.meta.trial && !document.querySelector('#spot-review') && !!__t.ex()?.gate`, 60000, 200))) break;
+      if (i < 23 && !(await until(`__osw.meta.trial && !document.querySelector('#spot-review') && !!__t.ex()?.gate`, 60000, 200))) break;
     }
-    check(await until(`document.querySelectorAll('#spot-review tr').length === 19`, 5000), '보스 일괄: 마지막 뒤 보스 18의 결과 표', await ev(`document.querySelector('#spot-review')?.textContent.slice(0, 200)`));
+    check(await until(`document.querySelectorAll('#spot-review tr').length === 24`, 5000), '보스 일괄: 마지막 뒤 보스 23의 결과 표', await ev(`document.querySelector('#spot-review')?.textContent.slice(0, 200)`));
     await shot('spot_rush_summary');
     await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
     check(await until(`!__osw.meta.trial && !__t.ex()`, 3000), '보스 일괄: 결과 창을 닫으면 로그아웃 화면');

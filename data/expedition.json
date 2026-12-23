@@ -30,9 +30,11 @@
   "gate": {
     "_kernelComment": "커널 게이트 (2026-12-14 사용자 결정: 펌웨어 7개를 다 모았을 때 다음 단계를 여는 보스, 다음 단계는 인크리멘탈의 소프트 리셋 층이 될 예정이고 내용은 미정). finals 항목에 requireGraduated(업로드한 펌웨어 수)와 unlock(계정 해금 ID)이 있으면: 펌웨어가 그만큼 있고 계정이 아직 그 해금을 얻지 못한 동안, 어느 스킬로든 after 깊이의 방화벽 보스를 잡을 때마다 이어 나옴(스킬 기록과 무관). 잡으면 그 다이브에 해금이 붙고 로그아웃할 때 계정에 기록(meta.unlocks), 그 뒤로는 나오지 않음. unlockName은 화면 이름",
     "_finalsComment": "최종 방화벽 (2026-12-13 사용자 결정: 깊이 100 보스를 깬 뒤 그 단계의 최종 보스, 난이도 평소의 2배 이상, 처음 만나면 거의 못 깸. 같은 날: 깊이 101이 아니라 깊이로 세지 않는 별도 스테이지로). after 깊이의 관문 보스를 잡으면 바로 이어 나오는 별도 스테이지이고, 잡아야 다음 깊이(after + 1)로 감. 그 스킬의 최고 기록이 after 이하일 때만 나옴(한 번 넘으면 다시 나오지 않음). boss는 gate.bosses의 sprite, hpScale은 그 깊이 관문 보스 체력에 곱함, damage는 보스 공격 피해(bossDamage)에 곱함. upload가 true면 이 보스를 잡아야(최고 깊이 > after) 업로드할 수 있음. 실패하면 앞 깊이에서 기를 모으고 다시 도전(관문 보스는 다시 싸우지 않음). 크기·공격 빈도는 올리지 않음(이동만으로 피할 수 있다는 규칙 유지) (같은 날 재설계: 체력만 다른 네온 쇼군이 아니라 전용 보스. boss는 gate.bosses 항목과 같은 형식의 전용 보스 정의(적 종류는 data/enemies.json), phases가 있으면 이 보스만의 체력 단계(gate.phases 대신, 단계 수가 달라도 됨): 아이기스는 4단계이고 단계마다 대표기 + 전용 공격, 2·4단계에 독립적으로 쏘는 감시 노드를 전개)",
+    "_aegisComment": "2026-12-24 (사용자 요청): 아이기스는 두 번 나옴. 깊이 50 보스 뒤(외곽 방화벽, 겹침이 적은 첫 만남)와 깊이 100 보스 뒤(루트 방화벽, 강화 버전, 업로드 조건). 둘 다 별도 스테이지이고 잡아야 다음 깊이로 감. reward: 잡았을 때 받는 것(스킬마다 처음 한 번, 다시 나오지 않으므로). integrity = 이번 다이브의 무결성 회복 수, soul = 그 깊이 코어 가치 × soul을 보스 코어에 더함. 영구 보상은 tree의 rewardOf 노드(아이기스 프로토콜). label·intro·clear는 화면 문구",
     "finals": [
-      {"after": 100, "name": "루트 방화벽 · 아이기스", "boss": {"radius": 34, "stopDistance": 120, "sprite": "root_aegis", "movement": {"orbitSpeed": 60, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 6, "timeScale": 3, "damage": 1.1, "upload": true, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.15, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.4}, {"at": 0.25, "name": "4단계 · 루트 권한", "speedScale": 1.45, "sizeScale": 1, "attackRate": 1.6}]},
-      {"after": 125, "name": "커널 게이트 · 케르베로스", "boss": {"radius": 34, "stopDistance": 110, "sprite": "kernel_cerberus", "movement": {"orbitSpeed": 75, "reverseEvery": 3, "distances": [110, 160, 90, 170], "distanceEvery": 2.5}, "shuffle": true}, "hpScale": 25, "timeScale": 5, "phaseHeal": 0.5, "onePatternAtATime": true, "damage": 1.15, "requireGraduated": 7, "unlock": "stage2", "unlockName": "2단계", "phases": [{"at": 0.75, "name": "2단계 · 흡수", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.08}, {"at": 0.5, "name": "3단계 · 분기", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.15}, {"at": 0.25, "name": "4단계 · 커널 패닉", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.2}], "attackRate": 1.15}
+      {"after": 50, "name": "외곽 방화벽 · 아이기스", "label": "외곽 방화벽", "intro": "다섯 구역의 바깥 문을 지키는 특별 보스 · 쓰러뜨리면 더 깊은 구역과 아이기스 프로토콜이 열립니다", "clear": "아이기스 프로토콜 개방 · 로그아웃 화면의 프로토콜에서 하나를 고르세요", "boss": {"radius": 34, "stopDistance": 120, "sprite": "aegis_outer", "movement": {"orbitSpeed": 50, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 4, "timeScale": 2, "damage": 1, "reward": {"integrity": 3, "soul": 1}, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.1}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.25, "name": "4단계 · 외곽 봉쇄", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.3}]},
+      {"after": 100, "name": "루트 방화벽 · 아이기스 [강화]", "label": "최종 방화벽", "intro": "외곽에서 만난 아이기스의 강화 버전 · 두 패턴이 겹칩니다 · 쓰러뜨리면 업로드 가능", "clear": "로그아웃하면 이 스킬을 업로드할 수 있습니다", "boss": {"radius": 34, "stopDistance": 120, "sprite": "root_aegis", "movement": {"orbitSpeed": 60, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 6, "timeScale": 3, "damage": 1.1, "upload": true, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.15, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.4}, {"at": 0.25, "name": "4단계 · 루트 권한", "speedScale": 1.45, "sizeScale": 1, "attackRate": 1.6}]},
+      {"after": 125, "name": "커널 게이트 · 케르베로스", "label": "커널 게이트", "boss": {"radius": 34, "stopDistance": 110, "sprite": "kernel_cerberus", "movement": {"orbitSpeed": 75, "reverseEvery": 3, "distances": [110, 160, 90, 170], "distanceEvery": 2.5}, "shuffle": true}, "hpScale": 25, "timeScale": 5, "phaseHeal": 0.5, "onePatternAtATime": true, "damage": 1.15, "requireGraduated": 7, "unlock": "stage2", "unlockName": "2단계", "phases": [{"at": 0.75, "name": "2단계 · 흡수", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.08}, {"at": 0.5, "name": "3단계 · 분기", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.15}, {"at": 0.25, "name": "4단계 · 커널 패닉", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.2}], "attackRate": 1.15}
     ],
     "every": 5,
     "hpScale": 120,
@@ -59,7 +61,7 @@
     "bossDamage": 1.1,
     "hitCap": 0.3,
     "escalation": { "perGate": 0.03, "max": 1.5 },
-    "_rematchComment": "두 번째 바퀴(깊이 45)부터 다시 만나는 보스 (2026-12-23 플레이 피드백: 똑같은 보스를 체력만 늘려 다시 깨는 느낌). bosses와 같은 차례·같은 계열·같은 그림(색만 tint)이지만 전용 공격(enemies.json *_re)이고 공격 순서가 무작위(shuffle). note는 처음 만났을 때 배너 한 줄",
+    "_rematchComment": "두 번째 바퀴(깊이 55, 2026-12-24 보스를 10종으로 늘리기 전에는 45)부터 다시 만나는 보스 (2026-12-23 플레이 피드백: 똑같은 보스를 체력만 늘려 다시 깨는 느낌). bosses와 같은 차례·같은 계열·같은 그림(색만 tint)이지만 전용 공격(enemies.json *_re)이고 공격 순서가 무작위(shuffle). note는 처음 만났을 때 배너 한 줄",
     "rematch": [
       {
         "name": "스웜 오퍼레이터 · 군체",
@@ -212,7 +214,9 @@
         },
         "shuffle": true,
         "note": "참격이 시차를 두고 차례로 떨어집니다 · 떨어진 줄로 옮겨 서세요"
-      }
+      },
+      { "name": "볼트 위버 · 회전 회로", "radius": 28, "stopDistance": 130, "sprite": "volt_weaver_re", "movement": { "orbitSpeed": 55, "reverseEvery": 3.5, "distances": [130, 170, 110, 180], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true, "note": "전선이 깔린 채로 돕니다 · 화살표 방향으로 함께 걸으세요" },
+      { "name": "베이스 드로퍼 · 리믹스", "radius": 34, "stopDistance": 80, "sprite": "bass_dropper_re", "movement": { "orbitSpeed": 65, "reverseEvery": 4, "distances": [80, 130, 70, 140], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true, "note": "음파의 잔향이 남습니다 · 방금 떠난 칸으로 돌아가지 마세요" }
     ],
     "_bossesComment": "관문마다 차례로 (v1 결투 단계 보스, 공격 무늬는 data/enemies.json)",
     "bosses": [
@@ -351,7 +355,9 @@
           ],
           "distanceEvery": 2.5
         }
-      }
+      },
+      { "name": "볼트 위버", "radius": 28, "stopDistance": 130, "sprite": "volt_weaver", "movement": { "orbitSpeed": 55, "reverseEvery": 3.5, "distances": [130, 170, 110, 180], "distanceEvery": 2.5 }, "onePatternAtATime": true },
+      { "name": "베이스 드로퍼", "radius": 34, "stopDistance": 80, "sprite": "bass_dropper", "movement": { "orbitSpeed": 65, "reverseEvery": 4, "distances": [80, 130, 70, 140], "distanceEvery": 2.5 }, "onePatternAtATime": true }
     ]
   },
   "scales": [
@@ -1014,12 +1020,16 @@
       },
       "exclusive": "protocol_gate",
       "trophyWithin": 0.1
-    }
+    },
+    { "_comment": "아이기스 프로토콜 (2026-12-24 사용자 요청: 깊이 50 아이기스 보상). rewardOf = 그 깊이 뒤의 특별 보스를 잡으면(그 스킬 최고 기록이 그 깊이를 넘으면) 열리는 묶음, 코어 없이 고르고 무료 전환. overrides = 켜져 있는 동안 출정 규칙의 숫자를 바꿈. 피해 배수를 주지 않음(보상이 힘이면 필수, 슈라이버): 버티기·읽기·수입 셋 중 하나", "id": "aegis_shield", "name": "방패", "branch": "choice", "desc": "보스 한 대 상한 30% → 20%", "maxLevel": 1, "cost": { "base": 0, "growth": 1 }, "exclusive": "protocol_aegis", "rewardOf": 50, "overrides": [{ "path": "gate.hitCap", "op": "set", "value": 0.2 }] },
+    { "id": "aegis_trace", "name": "역추적", "branch": "choice", "desc": "그로기 4초 → 6초", "maxLevel": 1, "cost": { "base": 0, "growth": 1 }, "exclusive": "protocol_aegis", "rewardOf": 50, "overrides": [{ "path": "gate.groggy.seconds", "op": "add", "value": 2 }] },
+    { "id": "aegis_seize", "name": "징발", "branch": "choice", "desc": "정예 데이터 ×1.5", "maxLevel": 1, "cost": { "base": 0, "growth": 1 }, "exclusive": "protocol_aegis", "rewardOf": 50, "overrides": [{ "path": "elites.kiMult", "op": "mul", "value": 1.5 }] }
   ],
   "protocols": {
     "protocol_risk": { "name": "위험 프로토콜", "desc": "화력을 위해 무결성을 걸지, 무결성을 늘려 안전하게 갈지" },
     "protocol_gain": { "name": "수집 프로토콜", "desc": "데이터를 더 모아 두 진화를 고르게 올릴지, 방화벽 돌파에 걸지" },
-    "protocol_gate": { "name": "방화벽 프로토콜", "desc": "제한 시간을 늘려 버틸지, 전리품 기준을 넓혀 데이터를 벌지" }
+    "protocol_gate": { "name": "방화벽 프로토콜", "desc": "제한 시간을 늘려 버틸지, 전리품 기준을 넓혀 데이터를 벌지" },
+    "protocol_aegis": { "name": "아이기스 프로토콜", "desc": "맞아도 버틸지, 대표기를 피해 기회를 늘릴지, 정예에게서 데이터를 더 얻을지" }
   },
   "automation": [
     {

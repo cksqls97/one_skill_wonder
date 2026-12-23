@@ -29,7 +29,7 @@ const L = {
   depth: { y: 1, trackY: 25, trackW: 180, trackH: 6, trackGap: 3, subY: 34 },
   gate: { timerY: 42, barW: 240, barH: 3 },
   shop: { w: 180, cardH: 37, gap: 3, headerH: 20, footerH: 12, right: 634, bottom: 355 },
-  banner: { y: 94, w: 310, h: 38, popMs: 140, fadeMs: 320 },
+  banner: { y: 94, w: 310, h: 38, padX: 12, popMs: 140, fadeMs: 320 },
   perk: { y: 74, barW: 150, barH: 2 },
   /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
   flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
@@ -553,7 +553,7 @@ export class ExpeditionHud {
       const trophyLeft = trophy ? trophyAt - (total - left) : 0;
       const surge = (ex.state.gateSurge ?? 1) - 1;
       const extra = trophy ? (trophyLeft > 0 ? `   · 전리품까지 ${trophyLeft.toFixed(1)}초` : '   · 전리품 놓침') : surge > 0 ? `   · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
-      this.gateLabel.set(`${ex.gate.final ? (finalGate(ex.file, ex.gate.depth)?.unlock ? '커널 게이트' : '최종 방화벽') : `방화벽 ${ex.gate.depth}`} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
+      this.gateLabel.set(`${ex.gate.final ? (finalGate(ex.file, ex.gate.depth)?.label ?? '최종 방화벽') : `방화벽 ${ex.gate.depth}`} · 결투   남은 시간 ${left.toFixed(1)}초${extra}`, urgent ? c.bad : trophy && trophyLeft > 0 ? c.duel : c.text).at(cx, gy);
       const bw = L.gate.barW;
       this.g.fillStyle(0x05060c, 0.75).fillRect(cx - bw / 2, gy + 13, bw, L.gate.barH);
       this.g.fillStyle(hex(urgent ? c.bad : c.gate), 0.95).fillRect(cx - bw / 2, gy + 13, bw * Math.max(0, left / total), L.gate.barH);
@@ -805,16 +805,19 @@ export class ExpeditionHud {
     const alpha = age > dur - b.fadeMs ? Math.max(0, (dur - age) / b.fadeMs) : 1;
     const color = this.bannerColor(head.kind);
     const cx = V.view.width / 2;
-    const w = b.w * pop;
+    this.bannerTitle.set(head.title, color);
+    this.bannerSub.set(head.sub, this.c.text);
+    // 부제가 길면 상자를 글자 길이에 맞춰 넓힘
+    const w = Math.max(b.w, (head.sub ? this.bannerSub.width : 0) + b.padX * 2) * pop;
     const h = (head.sub ? b.h : b.h - 12) * pop;
     const x = cx - w / 2;
     const y = b.y - (h - b.h) / 2;
     this.g.fillStyle(hex(this.c.panel), 0.86 * alpha).fillRoundedRect(x, y, w, h, L.radius);
     this.g.lineStyle(1, hex(color), 0.9 * alpha).strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, L.radius);
     this.g.fillStyle(hex(color), 0.9 * alpha).fillRect(x + 8, y, w - 16, 1.5);
-    this.bannerTitle.set(head.title, color).at(cx, y + 4 * pop);
+    this.bannerTitle.at(cx, y + 4 * pop);
     this.bannerTitle.text.setAlpha(alpha).setScale(pop);
-    this.bannerSub.set(head.sub, this.c.text).at(cx, y + 22 * pop);
+    this.bannerSub.at(cx, y + 22 * pop);
     this.bannerSub.text.setAlpha(alpha);
     this.rectList.push(new Phaser.Geom.Rectangle(x, y, w, h));
   }

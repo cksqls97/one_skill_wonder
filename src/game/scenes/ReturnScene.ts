@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { musicConfig, setMusic } from '../music';
 import type { GameData } from '../../core/data/gameData';
 import type { KernelNodeDef, TreeNodeDef } from '../../core/expedition/data';
-import { fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
+import { finalGate, fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
 import {
   automationActive,
   activeChoice,
@@ -19,6 +19,7 @@ import {
   legacyOf,
   nodeBlock,
   nodeCost,
+  rewardLocked,
   setFusionDouble,
   setFusionSlot,
   skillProgress,
@@ -85,7 +86,7 @@ const CHALLENGE = { x: 70, y: 70, w: 500, h: 220, card: { h: 150, gap: 8 } };
 const KERNEL_KEY = 'K';
 const KERNEL = { x: 16, y: 22, w: 608, h: 320, left: 200, node: { w: 73, h: 42, gap: 4 }, row: 58 };
 const KERNEL_BRANCH: Record<KernelNodeDef['branch'], string> = { power: '가속', auto: '자동화 · 보존', program: '프로그램 (다이브에서 손으로 씀, 하나 장착)', form: '변종 · 계약' };
-const CHOICE = { h: 46, rowGap: 8, mid: 16 };
+const CHOICE = { h: 46, rowGap: 8, mid: 16, title: 12, tight: { rowGap: 3, mid: 8 } };
 const hex = (color: string) => parseInt(color.slice(1), 16);
 
 function formatTime(seconds: number): string {
@@ -466,7 +467,8 @@ export class ReturnScene extends Phaser.Scene {
   /** 방금 산 것 안내 (판 아래 설명 줄 오른쪽 위) */
   private treeMessage(): void {
     const { x, w } = COL.mid;
-    if (this.message) this.text(x + w - PAD, COL.top + COL.height - 62 - 13, this.message, this.c.good, V.hub.fontSize, true).setOrigin(1, 0);
+    // 프로토콜 보기는 줄이 설명 바로 위까지 차므로 안내를 설명 아래에
+    if (this.message) this.text(x + w - PAD, COL.top + COL.height - (this.treeTab === 'choice' ? 18 : 62 + 13), this.message, this.c.good, V.hub.fontSize, true).setOrigin(1, 0);
   }
 
   /**
@@ -481,17 +483,24 @@ export class ReturnScene extends Phaser.Scene {
     const y = COL.top;
     const groups = [...new Set(file.tree.flatMap((n) => (n.exclusive ? [n.exclusive] : [])))];
     const g = this.gfx();
-    this.text(x + PAD, y + 22, '둘 중 하나만 켜집니다 · 처음 열 때만 코어, 그 뒤로는 무료 전환', c.dim, V.hub.fontSize - 1);
+    this.text(x + PAD, y + 22, '묶음마다 하나만 켜집니다 · 처음 열 때만 코어, 그 뒤로는 무료 전환', c.dim, V.hub.fontSize - 1);
+    // 묶음이 늘면 아래 설명 줄 위에 들어가게 카드를 낮춤
+    const step = Math.min(CHOICE.title + CHOICE.h + CHOICE.rowGap, Math.floor((COL.height - 62 - 38) / groups.length));
+    const gap = step < CHOICE.title + CHOICE.h + CHOICE.rowGap ? CHOICE.tight.rowGap : CHOICE.rowGap;
+    const ch = step - CHOICE.title - gap;
     groups.forEach((gid, gi) => {
-      const gy = y + 38 + gi * (12 + CHOICE.h + CHOICE.rowGap);
+      const gy = y + 38 + gi * step;
       const nodes = file.tree.filter((n) => n.exclusive === gid);
       const p = file.protocols[gid];
-      this.text(x + PAD, gy, p?.name ?? gid, c.gold, V.hub.fontSize, true);
-      const cw = Math.floor((w - PAD * 2 - (nodes.length - 1) * CHOICE.mid) / nodes.length);
+      // 특별 보스 보상 묶음: 이 스킬로 그 보스를 넘기 전에는 여는 법을 알려 줌
+      const locked = nodes.some((n) => rewardLocked(meta.state, meta.state.current, n)) ? finalGate(file, nodes[0]!.rewardOf!) : undefined;
+      this.text(x + PAD, gy, `${p?.name ?? gid}${locked ? ` · 깊이 ${locked.after} ${locked.label}을 넘으면 열림` : ''}`, locked ? c.dim : c.gold, V.hub.fontSize, true);
+      const mid = nodes.length > 2 ? CHOICE.tight.mid : CHOICE.mid;
+      const cw = Math.floor((w - PAD * 2 - (nodes.length - 1) * mid) / nodes.length);
       nodes.forEach((node, ni) => {
-        const nx = x + PAD + ni * (cw + CHOICE.mid);
-        if (ni > 0) this.text(nx - CHOICE.mid / 2, gy + 12 + CHOICE.h / 2, '↔', c.dim, V.hub.fontSize + 1, true).setOrigin(0.5);
-        this.renderChoice(node, nx, gy + 12, cw, num);
+        const nx = x + PAD + ni * (cw + mid);
+        if (ni > 0 && nodes.length === 2) this.text(nx - mid / 2, gy + CHOICE.title + ch / 2, '↔', c.dim, V.hub.fontSize + 1, true).setOrigin(0.5);
+        this.renderChoice(node, nx, gy + CHOICE.title, cw, ch, num);
       });
     });
     const dy = y + COL.height - 62;
@@ -501,7 +510,7 @@ export class ReturnScene extends Phaser.Scene {
     this.treeMessage();
   }
 
-  private renderChoice(node: TreeNodeDef, x: number, y: number, nw: number, num: (n: number) => string): void {
+  private renderChoice(node: TreeNodeDef, x: number, y: number, nw: number, nh: number, num: (n: number) => string): void {
     const c = this.c;
     const meta = this.meta;
     const file = meta.file;
@@ -513,15 +522,17 @@ export class ReturnScene extends Phaser.Scene {
     const g = this.gfx();
     const draw = (hover: boolean) => {
       g.clear();
-      const pts = this.cutRect(x, y, nw, CHOICE.h, 4);
+      const pts = this.cutRect(x, y, nw, nh, 4);
       g.fillStyle(hex(on ? c.good : can ? tone : c.panel), on ? 0.16 : can ? (hover ? 0.22 : 0.08) : 0.9).fillPoints(pts, true);
       g.lineStyle(on || hover ? 1.5 : 1, hex(tone), on || can ? 0.95 : 0.7).strokePoints(pts, true, true);
     };
     draw(false);
-    this.text(x + 6, y + 5, node.name, on ? c.good : c.text, V.hub.fontSize + 0.5, true);
-    this.text(x + nw - 6, y + 5, on ? '사용 중' : opened ? '전환 (무료)' : `◆ ${num(nodeCost(node, 0))}`, on ? c.good : can ? tone : c.dim, V.hub.fontSize, true).setOrigin(1, 0);
-    this.text(x + 6, y + 20, node.desc, on ? c.text : c.dim, V.hub.fontSize - 1).setWordWrapWidth(nw - 12, true).setMaxLines(2);
-    const z = this.add.zone(x, y, nw, CHOICE.h).setOrigin(0).setInteractive({ useHandCursor: can });
+    const top = nh < CHOICE.h ? 3 : 5;
+    this.text(x + 6, y + top, node.name, on ? c.good : c.text, V.hub.fontSize + 0.5, true);
+    const free = node.rewardOf !== undefined;
+    this.text(x + nw - 6, y + top, on ? (free ? '사용' : '사용 중') : free ? (can ? '무료' : '잠김') : opened ? '전환 (무료)' : `◆ ${num(nodeCost(node, 0))}`, on ? c.good : can ? tone : c.dim, V.hub.fontSize, true).setOrigin(1, 0);
+    this.text(x + 6, y + (nh < CHOICE.h ? 16 : 20), node.desc, on ? c.text : c.dim, V.hub.fontSize - 1).setWordWrapWidth(nw - 12, true).setMaxLines(2);
+    const z = this.add.zone(x, y, nw, nh).setOrigin(0).setInteractive({ useHandCursor: can });
     this.objs.push(z);
     z.on('pointerover', () => {
       draw(true);

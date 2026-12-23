@@ -105,6 +105,8 @@ export interface GateBossDef {
   shuffle?: boolean;
   /** 처음 만났을 때 안내 배너에 쓰는 한 줄 (다시 만나는 보스: 무엇이 달라졌는지) */
   note?: string;
+  /** 앞 패턴이 남긴 위험 지대가 모두 사라진 뒤에만 다음 패턴을 시작 (남는 전선이 다음 공격과 겹치지 않게) */
+  onePatternAtATime?: boolean;
 }
 
 /**
@@ -165,6 +167,13 @@ export interface TreeNodeDef {
   integrity?: number;
   /** 결투 전리품 기준(제한 시간 × directions.a.trophy.within)에 더하는 비율 */
   trophyWithin?: number;
+  /**
+   * 특별 보스 보상 (2026-12-24): 이 깊이 뒤의 특별 보스(gate.finals after)를 잡아야 열리는 노드. 그 보스를 잡아야 다음 깊이로 가므로
+   * 그 스킬의 최고 기록이 이 깊이를 넘었는지로 판단함 (따로 저장하지 않음)
+   */
+  rewardOf?: number;
+  /** 켜져 있는 동안 출정 규칙의 숫자를 바꿈 */
+  overrides?: FileOverride[];
 }
 
 /** 정수 (화면: 펌웨어): 졸업한 스킬이 남기는 것. 2026-12-08부터 효과는 융합 혼종(fusion.hybrids)이고 여기는 이름만 */
@@ -257,6 +266,12 @@ export interface FinalGateDef {
   /** 이 깊이의 관문 보스를 잡으면 이어서 나옴 (깊이로 세지 않는 별도 스테이지) */
   after: number;
   name: string;
+  /** 화면 문구: 관문 이름표(남은 시간 줄·배너), 시작 안내, 돌파 안내 */
+  label: string;
+  intro?: string;
+  clear?: string;
+  /** 잡았을 때 받는 것: integrity = 이번 다이브의 무결성 회복 수(최대치까지), soul = 그 깊이 검혼 가치 × soul을 보스 코어에 더함 */
+  reward?: { integrity?: number; soul?: number };
   /** 전용 보스 (gate.bosses 항목과 같은 형식, 이름은 name) */
   boss: Omit<GateBossDef, 'name'>;
   /** 이 보스만의 체력 단계 (없으면 gate.phases) */
@@ -554,6 +569,9 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
       if (!(ph.at > 0 && ph.at < prev && ph.speedScale > 0 && ph.sizeScale > 0 && ph.attackRate > 0)) errors.push(`gate.finals[${i}].phases[${k}]: at은 앞 단계보다 작고 배율은 0보다 커야 함`);
     });
     if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
+    if (!fg.label) errors.push(`gate.finals[${i}]: label 필요`);
+    if (!fg.unlock && (!fg.intro || !fg.clear)) errors.push(`gate.finals[${i}]: intro·clear 필요`);
+    if (fg.reward && ((fg.reward.integrity ?? 0) < 0 || (fg.reward.soul ?? 0) < 0)) errors.push(`gate.finals[${i}]: reward는 0 이상`);
     if (fg.timeScale !== undefined && !(fg.timeScale >= 1)) errors.push(`gate.finals[${i}]: timeScale은 1 이상`);
     if (fg.phaseHeal !== undefined && !(fg.phaseHeal >= 0 && fg.phaseHeal <= 1)) errors.push(`gate.finals[${i}]: phaseHeal은 0~1`);
   });
@@ -627,7 +645,13 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     if (nodeIds.has(n.id)) errors.push(`tree: ${n.id} 중복`);
     nodeIds.add(n.id);
     if (!(Number.isInteger(n.maxLevel) && n.maxLevel >= 1)) errors.push(`tree.${n.id}: maxLevel은 1 이상 정수`);
-    checkCurve(errors, `tree.${n.id}.cost`, n.cost);
+    // 특별 보스 보상 노드는 코어 없이 고름
+    if (n.rewardOf === undefined) checkCurve(errors, `tree.${n.id}.cost`, n.cost);
+    else {
+      if (n.cost.base !== 0) errors.push(`tree.${n.id}: 보상 노드(rewardOf)의 비용은 0`);
+      if (!(file.gate.finals ?? []).some((x) => x.after === n.rewardOf)) errors.push(`tree.${n.id}.rewardOf: 깊이 ${n.rewardOf}에 특별 보스가 없음`);
+    }
+    for (const o of n.overrides ?? []) if (!['set', 'mul', 'add'].includes(o.op) || !Number.isFinite(o.value) || typeof overrideTarget(file, o.path) !== 'number') errors.push(`tree.${n.id}: ${o.path}의 바꿈이 잘못됨`);
     if (n.modifiers) checkModifiers(errors, `tree.${n.id}.modifiers`, data, n.modifiers, true);
     for (const [dir, mods] of Object.entries(n.dirModifiers ?? {})) checkModifiers(errors, `tree.${n.id}.dirModifiers.${dir}`, data, mods ?? [], true);
     if (n.startKi && n.startKi.length !== n.maxLevel) errors.push(`tree.${n.id}: startKi는 레벨마다 하나 (${n.maxLevel}개)`);
