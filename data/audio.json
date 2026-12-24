@@ -4,9 +4,10 @@
   "model": "eleven_text_to_sound_v3",
   "format": "mp3_44100_128",
   "music": {
-    "_comment": "배경 음악 (2026-12-16, Suno 제작, 가사 없음). 파일은 public/assets/music/<곡 id>.mp3. volume = 배경 음악 전체 음량(효과음 아래에 깔리게 작게), fadeMs = 곡이 바뀔 때 겹쳐 넘어가는 시간. logout = 로그아웃 화면, overclock = 오버클럭(배속) 중에는 이 곡만, scales = 축척 id → 소탕 구간 곡, bosses = 방화벽 보스 sprite → 보스 곡. tracks의 volume은 곡 사이 크기 차이 보정(측정한 통합 음량을 가장 작은 곡 -15.9 LUFS에 맞춤).",
+    "_comment": "배경 음악 (2026-12-16, Suno 제작, 가사 없음). 파일은 public/assets/music/<곡 id>.mp3. volume = 배경 음악 전체 음량(효과음 아래에 깔리게 작게), fadeMs = 곡이 바뀔 때 겹쳐 넘어가는 시간. bossFadeMs = 보스 곡으로 넘어갈 때(보스가 나오는 순간 바로 들리게), tracks의 start = 처음 재생할 때 건너뛰는 조용한 도입부(초, 2026-12-24 곡마다 소리 크기를 재서 정함). logout = 로그아웃 화면, overclock = 오버클럭(배속) 중에는 이 곡만, scales = 축척 id → 소탕 구간 곡, bosses = 방화벽 보스 sprite → 보스 곡. tracks의 volume은 곡 사이 크기 차이 보정(측정한 통합 음량을 가장 작은 곡 -15.9 LUFS에 맞춤).",
     "volume": 0.3,
     "fadeMs": 1000,
+    "bossFadeMs": 150,
     "logout": "logout",
     "overclock": "overclock",
     "scales": { "alley": "back_alley", "street": "neon_street", "district": "district", "city": "city_core" },
@@ -43,17 +44,17 @@
       "city_core": { "name": "도시", "volume": 0.79 },
       "overclock": { "name": "오버클럭", "volume": 0.88 },
       "swarm": { "name": "스웜 오퍼레이터", "volume": 0.85 },
-      "crusher": { "name": "헤비 크러셔", "volume": 0.86 },
+      "crusher": { "name": "헤비 크러셔", "volume": 0.86, "start": 0.5 },
       "twin_shadows": { "name": "그림자 쌍검", "volume": 1.00 },
       "railgun": { "name": "레일건 스나이퍼", "volume": 0.93 },
       "plasma_priest": { "name": "플라즈마 사제", "volume": 0.85 },
       "titan": { "name": "타이탄 워커", "volume": 0.79 },
       "glitch_queen": { "name": "글리치 퀸", "volume": 0.97 },
-      "neon_shogun": { "name": "네온 쇼군", "volume": 0.88 },
-      "volt_weaver": { "name": "볼트 위버", "volume": 0.91 },
-      "bass_dropper": { "name": "베이스 드로퍼", "volume": 1.00 },
-      "aegis": { "name": "아이기스", "volume": 0.81 },
-      "cerberus": { "name": "케르베로스", "volume": 0.94 }
+      "neon_shogun": { "name": "네온 쇼군", "volume": 0.88, "start": 0.25 },
+      "volt_weaver": { "name": "볼트 위버", "volume": 0.91, "start": 3 },
+      "bass_dropper": { "name": "베이스 드로퍼", "volume": 1.00, "start": 2 },
+      "aegis": { "name": "아이기스", "volume": 0.81, "start": 0.75 },
+      "cerberus": { "name": "케르베로스", "volume": 0.94, "start": 1 }
     }
   },
   "sounds": {
@@ -114,8 +115,8 @@
       "detune": 80
     },
     "ultimate": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Overdrive finisher: short rising synth charge-up, then a huge neon energy slash with deep sub bass drop and glitchy digital tail, retro synthwave",
-      "duration": 2.5,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Sword ultimate finisher: air is sucked in for a moment of near silence, then one enormous clean energy blade slash with a deep sub bass impact and a long airy tail",
+      "duration": 2.6,
       "influence": 0.6,
       "volume": 0.8,
       "minGapMs": 500,
@@ -210,10 +211,10 @@
       "detune": 0
     },
     "boss_phase": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. Hostile system overclocking: distorted rising synth growl with crackling electric surge, menacing, short",
-      "duration": 1.5,
-      "influence": 0.7,
-      "volume": 0.65,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Giant mech armor plates bursting open: heavy metal clank, hydraulic pressure release, steam blast, low rumble",
+      "duration": 2,
+      "influence": 0.6,
+      "volume": 0.9,
       "minGapMs": 500,
       "detune": 0
     },

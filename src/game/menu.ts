@@ -4,7 +4,7 @@
 import { isMuted, toggleMute } from './audio';
 import { isMusicOff, refreshMusic, toggleMusic } from './music';
 import { DAMAGE_FORMATS, formatDamage, visualsConfig as V, type DamageFormat } from './scenes/visuals';
-import { getFxOpacity, getMusicVolume, getNotation, getSfxVolume, setFxOpacity, setMusicVolume, setNotation, setSfxVolume } from './settings';
+import { getBattleView, getFxOpacity, getMusicVolume, getNotation, getSfxVolume, setBattleView, setFxOpacity, setMusicVolume, setNotation, setSfxVolume } from './settings';
 
 /** 확인 화면 한 줄의 색 */
 export type MenuTone = 'text' | 'dim' | 'gold' | 'soul' | 'warn';
@@ -132,6 +132,14 @@ function tabs(spec: MenuSpec): { title: string; rows: Row[] }[] {
       label: '숫자 표기',
       hint: '피해 · 데이터 · 코어 숫자',
       values: DAMAGE_FORMATS.map((f) => ({ label: NOTATION_LABEL[f], sample: formatDamage(NOTATION_SAMPLE, f), active: () => getNotation() === f, pick: () => setNotation(f) })),
+    },
+    {
+      label: '전투 화면',
+      hint: '3D가 느리면 예전 화면으로',
+      values: [
+        { label: '3D', active: () => getBattleView() === '3d', pick: () => setBattleView('3d') },
+        { label: '예전 화면', active: () => getBattleView() === '2d', pick: () => setBattleView('2d') },
+      ],
     },
     {
       label: '이펙트 투명도',

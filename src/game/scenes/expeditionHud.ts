@@ -29,7 +29,8 @@ const L = {
   depth: { y: 1, trackY: 25, trackW: 180, trackH: 6, trackGap: 3, subY: 34 },
   gate: { timerY: 42, barW: 240, barH: 3 },
   shop: { w: 180, cardH: 37, gap: 3, headerH: 20, footerH: 12, right: 634, bottom: 355 },
-  banner: { y: 94, w: 310, h: 38, padX: 12, popMs: 140, fadeMs: 320 },
+  /** 짧은 알림 한 줄: 보스 막대 아래, 전투를 가리지 않는 자리 */
+  banner: { y: 66, h: 17, padX: 10, fadeMs: 260 },
   perk: { y: 74, barW: 150, barH: 2 },
   /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
   flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
@@ -40,8 +41,10 @@ const CARD_FLASH_MS = 260;
 const GLOW_HZ = 1.4;
 /** 배너 줄이 길면 하나당 보여 주는 시간을 줄임 (최소 비율) */
 const BANNER_QUEUE_SPEEDUP = 0.55;
+/** 한꺼번에 기다리는 알림 수 (넘으면 오래 기다린 것부터 버림) */
+const BANNER_QUEUE_MAX = 3;
 
-export type BannerKind = 'start' | 'form' | 'milestone' | 'scale' | 'gate' | 'phase' | 'gateClear' | 'trophy' | 'combo' | 'gateFail' | 'down' | 'automation' | 'record' | 'elite';
+export type BannerKind = 'form' | 'scale' | 'gate' | 'gateClear' | 'gateFail' | 'down' | 'automation' | 'record';
 
 /** 타임 플럭스 판을 마우스로 누름: 배속 켜기/끄기, 자동 조종, 배속 단계 고르기 */
 export type FluxClick = { kind: 'toggle' } | { kind: 'auto' } | { kind: 'speed'; index: number };
@@ -184,11 +187,10 @@ export class ExpeditionHud {
   /** 타임 플럭스 판을 마우스로 눌렀을 때 (화면이 받아 키 입력과 같이 처리) */
   onFlux: ((click: FluxClick) => void) | null = null;
   private bannerTitle!: Label;
-  private bannerSub!: Label;
   private all: Phaser.GameObjects.GameObject[] = [];
   private visible = false;
 
-  private banners: { kind: BannerKind; title: string; sub: string }[] = [];
+  private banners: { kind: BannerKind; title: string }[] = [];
   private bannerStart = 0;
   private cardFlash: number[] = [];
   /** 구매 카드 '다음 한 개' 미리 보기 (구매·방향·축척·관문이 바뀔 때만 다시 계산) */
@@ -278,8 +280,7 @@ export class ExpeditionHud {
     zone(lay.toggle, { kind: 'toggle' });
     zone(lay.auto, { kind: 'auto' });
     lay.chips.forEach((r, index) => zone(r, { kind: 'speed', index }));
-    this.bannerTitle = this.label(13, c.text, true, 0.5, 0, true);
-    this.bannerSub = this.label(8.5, c.text, false, 0.5, 0);
+    this.bannerTitle = this.label(9.5, c.text, true, 0.5, 0.5, true);
   }
 
   setVisible(on: boolean): void {
@@ -294,11 +295,12 @@ export class ExpeditionHud {
     }
   }
 
-  /** 안내 배너 줄에 넣음 (같은 내용이 이미 기다리면 넣지 않음) */
-  banner(kind: BannerKind, title: string, sub = ''): void {
-    if (this.banners.some((b) => b.title === title && b.sub === sub)) return;
+  /** 짧은 알림을 줄에 넣음 (같은 내용이 이미 기다리면 넣지 않음). 2026-12-24: 한 줄만, 설명 없음. 다른 곳에 이미 보이는 일은 알리지 않음 */
+  banner(kind: BannerKind, title: string): void {
+    if (this.banners.some((b) => b.title === title)) return;
     if (this.banners.length === 0) this.bannerStart = -1;
-    this.banners.push({ kind, title, sub });
+    this.banners.push({ kind, title });
+    if (this.banners.length > BANNER_QUEUE_MAX) this.banners.splice(1, 1);
   }
 
   /** 구매 키를 누름: 그 카드가 번쩍 */
@@ -761,21 +763,14 @@ export class ExpeditionHud {
   private bannerColor(kind: BannerKind): string {
     const c = this.c;
     switch (kind) {
-      case 'milestone':
       case 'record':
-      case 'elite':
         return c.gold;
       case 'scale':
         return c.soul;
       case 'gate':
-      case 'phase':
         return c.gate;
       case 'gateClear':
         return c.good;
-      case 'trophy':
-        return c.duel;
-      case 'combo':
-        return c.sweep;
       case 'gateFail':
       case 'down':
         return c.bad;
@@ -789,7 +784,6 @@ export class ExpeditionHud {
     const head = this.banners[0];
     if (!head) {
       this.bannerTitle.hide();
-      this.bannerSub.hide();
       return;
     }
     if (this.bannerStart < 0) this.bannerStart = now;
@@ -801,24 +795,16 @@ export class ExpeditionHud {
       this.bannerStart = this.banners.length ? now : -1;
       return this.drawBanner(now);
     }
-    const pop = age < b.popMs ? 1 + 0.12 * (1 - age / b.popMs) : 1;
     const alpha = age > dur - b.fadeMs ? Math.max(0, (dur - age) / b.fadeMs) : 1;
     const color = this.bannerColor(head.kind);
     const cx = V.view.width / 2;
     this.bannerTitle.set(head.title, color);
-    this.bannerSub.set(head.sub, this.c.text);
-    // 부제가 길면 상자를 글자 길이에 맞춰 넓힘
-    const w = Math.max(b.w, (head.sub ? this.bannerSub.width : 0) + b.padX * 2) * pop;
-    const h = (head.sub ? b.h : b.h - 12) * pop;
+    const w = this.bannerTitle.width + b.padX * 2;
+    const { h, y } = b;
     const x = cx - w / 2;
-    const y = b.y - (h - b.h) / 2;
-    this.g.fillStyle(hex(this.c.panel), 0.86 * alpha).fillRoundedRect(x, y, w, h, L.radius);
-    this.g.lineStyle(1, hex(color), 0.9 * alpha).strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, L.radius);
-    this.g.fillStyle(hex(color), 0.9 * alpha).fillRect(x + 8, y, w - 16, 1.5);
-    this.bannerTitle.at(cx, y + 4 * pop);
-    this.bannerTitle.text.setAlpha(alpha).setScale(pop);
-    this.bannerSub.at(cx, y + 22 * pop);
-    this.bannerSub.text.setAlpha(alpha);
+    this.g.fillStyle(hex(this.c.panel), 0.72 * alpha).fillRoundedRect(x, y, w, h, L.radius);
+    this.bannerTitle.at(cx, y + h / 2);
+    this.bannerTitle.text.setAlpha(alpha);
     this.rectList.push(new Phaser.Geom.Rectangle(x, y, w, h));
   }
 }

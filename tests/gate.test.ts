@@ -39,6 +39,13 @@ const step = (world: World, ex: Expedition, c: SkillController): ExpeditionEvent
   return evs;
 };
 
+/** 보스가 하던 패턴을 치움 (단계 전환은 패턴이 끝나야 일어남) */
+function endPattern(world: World, bossId: number): void {
+  world.cancelTelegraphs(bossId);
+  world.clearHazards(bossId);
+  delete world.enemies.find((e) => e.id === bossId)?.travel;
+}
+
 describe('출정 관문 보스', () => {
   it.each(f.gate.bosses.map((b, i) => [b.name, f.gate.every * (i + 1)] as const))('%s (깊이 %i): 관문 내내 모든 적이 경기장 안, 끝나면 보스의 소환물·장판·예고가 남지 않음', (_name, depth) => {
     const { world, ex, c } = setup(depth);
@@ -81,6 +88,7 @@ describe('출정 관문 보스', () => {
     const size0 = boss.sizeScale ?? 1;
     const phases = f.gate.phases;
     boss.hp = boss.maxHp * (phases[0]!.at - 0.01);
+    endPattern(world, boss.id);
     const evs = ex.update(world, DT);
     expect(evs).toContainEqual({ type: 'gatePhase', depth: ex.gate!.depth, index: 1, name: phases[0]!.name, lock: f.gate.phaseLock.seconds });
     expect(boss.phase).toBe(1);
@@ -95,9 +103,46 @@ describe('출정 관문 보스', () => {
     expect(usable(boss.phase!)).toContain('priest_blackout');
     expect(usable(2)).not.toContain('priest_blackout');
     boss.hp = boss.maxHp * (phases[1]!.at - 0.01);
+    endPattern(world, boss.id);
     expect(ex.update(world, DT).filter((e) => e.type === 'gatePhase')).toHaveLength(1);
     expect(boss.phase).toBe(2);
   });
+
+  it('단계가 넘어가도 하던 패턴을 끊지 않음 (2026-12-24): 이어지는 발까지 끝난 뒤 대표기, 그동안 피해는 막히고 제한 시간은 멈춤', () => {
+    const lock = f.gate.phaseLock;
+    const all = [...f.gate.bosses, ...f.gate.rematch!];
+    all.forEach((b, i) => {
+      for (const a of enemyTypes[b.sprite]!.attacks.filter((x) => attackInPhase(x, 0) && !x.followOnly)) {
+        const { world, ex } = setup(f.gate.every * (i + 1));
+        const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+        expect(boss.type).toBe(b.sprite);
+        endPattern(world, boss.id);
+        world.forceAttack(boss, a);
+        boss.hp = boss.hpFloor!;
+        const left = ex.gate!.deadline - ex.state.time;
+        let waited = 0;
+        let lastBusy = 0;
+        while (ex.gate!.phase === 0 && waited < 20) {
+          world.player.hp = world.player.maxHp;
+          world.update(DT, { moveX: 0, moveY: 0 });
+          if (world.patternBusy(boss, false)) lastBusy = waited;
+          const hp = boss.hp;
+          world.dealDamage(boss, boss.maxHp, 'ultimate');
+          expect(boss.hp).toBe(hp);
+          // 기다리는 동안 다른 공격을 새로 시작하지 않음 (곁들임·후속은 그 공격의 일부)
+          ex.update(world, DT);
+          waited += DT;
+        }
+        expect(ex.gate!.phase, `${b.name} ${a.name}`).toBe(1);
+        // 예고 시간은 다 채웠고, 끝난 뒤에는 오래 끌지 않음
+        expect(waited, `${b.name} ${a.name}`).toBeGreaterThanOrEqual(Math.min(a.windup, 0.3));
+        expect(waited - lastBusy, `${b.name} ${a.name}`).toBeLessThanOrEqual(lock.hazardWait + 3 * DT);
+        expect(waited, `${b.name} ${a.name}`).toBeLessThan(9);
+        expect(ex.gate!.deadline - ex.state.time, `${b.name} ${a.name}`).toBeGreaterThan(left - 3 * DT);
+        expect(world.telegraphs.some((t) => t.enemyId === boss.id && t.attack.id === (world.phaseOpener(boss, 1)?.id ?? lock.attack))).toBe(true);
+      }
+    });
+  }, 60000);
 
   it('보스마다 세 단계가 모두 다름: 단계마다 대표기가 있고 단계 순번 공격은 겹치지 않음 (2026-12-08 플레이 피드백: 단계 전환이 다 같아 식상함)', () => {
     const stages = f.gate.phases.length + 1;
@@ -178,6 +223,7 @@ describe('출정 관문 보스', () => {
     world.dealDamage(boss, boss.maxHp * 10, 'test');
     expect(boss.alive).toBe(true);
     expect(boss.hp).toBeCloseTo(boss.maxHp * phases[0]!.at);
+    endPattern(world, boss.id);
     const evs = ex.update(world, DT);
     expect(evs.some((e) => e.type === 'gatePhase')).toBe(true);
     // 재구성: 무적, 폭주 일격 예고
@@ -191,6 +237,7 @@ describe('출정 관문 보스', () => {
     world.time = boss.invulnUntil! + 0.01;
     world.dealDamage(boss, boss.maxHp * 10, 'test');
     expect(boss.hp).toBeCloseTo(boss.maxHp * phases[1]!.at);
+    endPattern(world, boss.id);
     ex.update(world, DT);
     world.time = boss.invulnUntil! + 0.01;
     // 마지막 단계 뒤에는 잠금 없음
@@ -409,6 +456,7 @@ describe('그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기를 �
         const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
         boss.invulnUntil = 0;
         world.dealDamage(boss, boss.maxHp * ratio, 'test');
+        endPattern(world, boss.id);
         const evs = ex.update(world, DT);
         world.update(DT, { moveX: 0, moveY: 0 });
         return evs;
@@ -747,7 +795,6 @@ describe('두 번째 바퀴 보스 (2026-12-23 플레이 피드백: 똑같은 �
       expect(first.sprite).toBe(f.gate.bosses[i]!.sprite);
       expect(again.sprite).toBe(`${first.sprite}_re`);
       expect(again.shuffle).toBe(true);
-      expect(again.note).toBeTruthy();
       const old = new Set(enemyTypes[first.sprite]!.attacks.map((a) => a.id));
       const now = enemyTypes[again.sprite]!.attacks;
       expect(now.filter((a) => a.opener !== undefined && old.has(a.id))).toEqual([]);

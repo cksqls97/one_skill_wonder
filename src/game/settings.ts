@@ -30,6 +30,11 @@ let fxOpacity: number = (() => {
   return V.fxOpacity.levels.includes(saved) ? saved : V.fxOpacity.levels[0]!;
 })();
 
+/** 전투 화면: 3d = V3 무대(three.js), 2d = 예전 그림 */
+export type BattleView = '3d' | '2d';
+const BATTLE_VIEW_STORAGE = 'projectone.battleView';
+let battleView: BattleView = read(BATTLE_VIEW_STORAGE) === '2d' ? '2d' : '3d';
+
 const SFX_VOLUME_STORAGE = 'projectone.sfxVolume';
 const MUSIC_VOLUME_STORAGE = 'projectone.musicVolume';
 
@@ -74,6 +79,17 @@ export function setFxOpacity(v: number): void {
   if (v === fxOpacity || !V.fxOpacity.levels.includes(v)) return;
   fxOpacity = v;
   write(FX_OPACITY_STORAGE, String(v));
+  changed();
+}
+
+export function getBattleView(): BattleView {
+  return battleView;
+}
+
+export function setBattleView(v: BattleView): void {
+  if (v === battleView) return;
+  battleView = v;
+  write(BATTLE_VIEW_STORAGE, v);
   changed();
 }
 

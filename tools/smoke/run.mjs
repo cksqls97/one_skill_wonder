@@ -1,5 +1,5 @@
 // 화면 점검 (헤드리스 크롬으로 실제 게임을 돌려 화면 값과 전투 값을 대조). 새 패키지 없이 설치된 크롬과 Node만 씀.
-// 사용: 개발 서버(npm run dev)를 켠 채로  node tools/smoke/run.mjs  [--url http://localhost:5173/] [--only 이름] [--shots 폴더] [--keep]
+// 사용: 개발 서버(npm run dev)를 켠 채로  node tools/smoke/run.mjs  [--url http://localhost:5173/] [--only 이름,이름] [--shots 폴더] [--keep]
 // 규칙·전투 계산은 vitest가 검사하고, 이 도구는 그 둘을 화면에 잇는 부분(ExpeditionScene·ReturnScene·HUD·저장)을 검사합니다.
 // 브라우저 저장은 임시 프로필에만 남습니다(사용자의 진행과 무관). 내부 상태는 개발 서버에서만 window.__osw로 봅니다(src/main.ts).
 import { spawn } from 'node:child_process';
@@ -13,6 +13,8 @@ const PAGE_URL = opt('--url', 'http://localhost:5173/');
 const ONLY = opt('--only', null);
 const SHOTS = opt('--shots', null);
 const PORT = 9333 + Math.floor(Math.random() * 500);
+/** 점검용 크롬이 뜨기를 기다리는 최대 시간 (ms) */
+const CHROME_START_MS = 30000;
 const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) {
   console.error('크롬을 찾지 못함 (CHROME_PATH 환경 변수로 지정)');
@@ -169,6 +171,13 @@ async function sameAfterReload(json) {
   return [diff === '', '새로 고쳐도 진행이 그대로', diff];
 }
 const STATE = `import('/src/core/expedition/state.ts')`;
+
+/** 로그아웃 화면을 무작위로 누를 때의 시작 상태 */
+const RETURN_PRESETS = {
+  '처음': ``,
+  '코어 많음': `(() => { const s = __osw.meta.state; const sk = {}; for (const id of __osw.meta.file.mainSkills) sk[id] = { soul: 5000, soulEarned: 5000, tree: {}, bestDepth: 60, runs: 5 }; __osw.meta.set({ ...s, skills: sk, automation: ['auto_buy', 'fast_march'], automationOn: ['fast_march'] }); })()`,
+  '펌웨어 7·커널': `(() => { document.querySelector('[data-action="kernel-ready"]')?.click(); for (let i = 0; i < 4; i++) document.querySelector('[data-action="kernel-points"]')?.click(); })()`,
+};
 
 const groups = {
   async '시작 화면'() {
@@ -381,59 +390,51 @@ const groups = {
     }
   },
 
-  async '로그아웃 화면 전부 누르기'() {
-    // 상태 세 가지에서 누를 수 있는 것을 무작위로 눌러 예외·저장 불일치·이상한 값이 없는지
-    const presets = {
-      '처음': ``,
-      '코어 많음': `(() => { const s = __osw.meta.state; const sk = {}; for (const id of __osw.meta.file.mainSkills) sk[id] = { soul: 5000, soulEarned: 5000, tree: {}, bestDepth: 60, runs: 5 }; __osw.meta.set({ ...s, skills: sk, automation: ['auto_buy', 'fast_march'], automationOn: ['fast_march'] }); })()`,
-      '펌웨어 7·커널': `(() => { document.querySelector('[data-action="kernel-ready"]')?.click(); for (let i = 0; i < 4; i++) document.querySelector('[data-action="kernel-points"]')?.click(); })()`,
-    };
-    let seed = 12345;
+  // 상태 세 가지에서 누를 수 있는 것을 무작위로 눌러 예외·저장 불일치·이상한 값이 없는지 (따로 돌릴 수 있게 상태마다 한 묶음)
+  ...Object.fromEntries(Object.entries(RETURN_PRESETS).map(([name, setup], i) => [`로그아웃 화면 (${name})`, async () => {
+    let seed = 12345 + i;
     const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     const keys = ['u', 'k', 'h', 'g', 'b', 'Escape', 'Escape'];
-    for (const [name, setup] of Object.entries(presets)) {
-      current = `로그아웃 화면 (${name})`;
-      await fresh();
-      if (setup) await ev(setup);
-      await sleep(300);
-      let clicks = 0;
-      for (let step = 0; step < 220; step++) {
-        if (rnd() < 0.12) {
-          await press(keys[Math.floor(rnd() * keys.length)], 30);
-          if (await ev('!!document.querySelector("#osw-menu")')) {
-            await ev(`document.querySelector('[data-menu-action="옵션"]')?.click()`);
-            const nb = await ev('document.querySelectorAll("#osw-menu .vals button").length');
-            // 디버그 패널 줄은 건드리지 않음 (패널 버튼으로 상태를 만들기 때문)
-            await ev(`(() => { const b = [...document.querySelectorAll('#osw-menu .vals button')].filter((x) => !x.dataset.menuValue.startsWith('디버그'))[${Math.floor(rnd() * 100)} % ${Math.max(1, nb - 2)}]; b?.click(); })()`);
-            await ev('__osw.closeMenu()');
-          }
-        } else {
-          const n = await ev('__t.zones().length');
-          if (n > 0 && (await ev(`__t.click(${Math.floor(rnd() * n)})`))) clicks++;
-          await sleep(25);
+    await fresh();
+    if (setup) await ev(setup);
+    await sleep(300);
+    let clicks = 0;
+    for (let step = 0; step < 220; step++) {
+      if (rnd() < 0.12) {
+        await press(keys[Math.floor(rnd() * keys.length)], 30);
+        if (await ev('!!document.querySelector("#osw-menu")')) {
+          await ev(`document.querySelector('[data-menu-action="옵션"]')?.click()`);
+          const nb = await ev('document.querySelectorAll("#osw-menu .vals button").length');
+          // 디버그 패널 줄은 건드리지 않음 (패널 버튼으로 상태를 만들기 때문)
+          await ev(`(() => { const b = [...document.querySelectorAll('#osw-menu .vals button')].filter((x) => !x.dataset.menuValue.startsWith('디버그'))[${Math.floor(rnd() * 100)} % ${Math.max(1, nb - 2)}]; b?.click(); })()`);
+          await ev('__osw.closeMenu()');
         }
-        if (await ev('!!__t.ex() || !__osw.game.scene.isActive("ReturnScene")')) {
-          // 다이브·훈련장으로 들어갔으면 잠깐 돌리고 돌아옴
-          await sleep(400);
-          await ev(`__osw.scene.exitToReturn()`);
-          await until(`__osw.game.scene.isActive('ReturnScene')`, 3000);
-          await sleep(150);
-        }
-        if (step % 20 === 19) {
-          const bad = await ev('__t.inv()');
-          if (bad.length) {
-            check(false, `불변식 (${step + 1}번째 입력 뒤)`, bad.join(' / '));
-            break;
-          }
+      } else {
+        const n = await ev('__t.zones().length');
+        if (n > 0 && (await ev(`__t.click(${Math.floor(rnd() * n)})`))) clicks++;
+        await sleep(25);
+      }
+      if (await ev('!!__t.ex() || !__osw.game.scene.isActive("ReturnScene")')) {
+        // 다이브·훈련장으로 들어갔으면 잠깐 돌리고 돌아옴
+        await sleep(400);
+        await ev(`__osw.scene.exitToReturn()`);
+        await until(`__osw.game.scene.isActive('ReturnScene')`, 3000);
+        await sleep(150);
+      }
+      if (step % 20 === 19) {
+        const bad = await ev('__t.inv()');
+        if (bad.length) {
+          check(false, `불변식 (${step + 1}번째 입력 뒤)`, bad.join(' / '));
+          break;
         }
       }
-      check(clicks > 100, '누를 수 있는 것을 무작위로 누름', `${clicks}번`);
-      await invariants('무작위 입력 뒤');
-      const json = await ev('JSON.stringify(__osw.meta.state)');
-      await load();
-      check(...(await sameAfterReload(json)));
     }
-  },
+    check(clicks > 100, '누를 수 있는 것을 무작위로 누름', `${clicks}번`);
+    await invariants('무작위 입력 뒤');
+    const json = await ev('JSON.stringify(__osw.meta.state)');
+    await load();
+    check(...(await sameAfterReload(json)));
+  }])),
 
   async '커널'() {
     await fresh();
@@ -1099,9 +1100,14 @@ const groups = {
 
 let failed = false;
 try {
-  await sleep(2500);
-  const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  // 컴퓨터가 바쁘면 크롬이 늦게 떠서, 연결될 때까지 다시 시도
+  let tab = null;
+  for (const end = Date.now() + CHROME_START_MS; !tab && Date.now() < end; ) {
+    await sleep(500);
+    tab = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
+  }
+  if (!tab) throw new Error('점검용 크롬에 연결하지 못함');
+  ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -1118,7 +1124,7 @@ try {
   await send('Page.navigate', { url: PAGE_URL });
   await until('document.readyState === "complete"', 30000);
   for (const [name, fn] of Object.entries(groups)) {
-    if (ONLY && !name.includes(ONLY)) continue;
+    if (ONLY && !ONLY.split(',').some((o) => name.includes(o))) continue;
     current = name;
     console.log(`▶ ${name}`);
     const e0 = errors.length;

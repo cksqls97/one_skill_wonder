@@ -2,17 +2,18 @@ import { logPlay, setLogContext, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
 import { castSfx, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
 import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
-import { fmt, getFxOpacity } from '../settings';
-import { diveTrack, musicConfig, setMusic } from '../music';
-import { evolutionSheet } from '../evolutionTint';
-import { contentBox, fitPlacement, shapeBox, type ContentBox, type ThreatShape } from './fxFit';
+import { fmt, getBattleView, getFxOpacity, onSettingsChange } from '../settings';
+import type { PhantomFrame, Stage3D } from '../render3d/stage';
+import type { FxShape } from '../render3d/vfx';
+import { diveTrack, musicConfig, primeMusic, setMusic } from '../music';
+import { evolutionColor, evolutionSheet } from '../evolutionTint';
+import { isLateSheet, LateSheets } from '../lateSheets';
+import { attackShape, contentBox, fitPlacement, shapeBox, shapeRect, visualShape, type ContentBox, type ThreatShape } from './fxFit';
 import * as Phaser from 'phaser';
-import { BEHAVIORS } from '../../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../../core/combat/evaluate';
 import type { GameData } from '../../core/data/gameData';
-import type { ModifierDef } from '../../core/data/types';
-import { evaluateExpedition, fusionShare, fusionShares, gateBoss, gatePhases, scaleAt, ladderOf, setupState, setupTree, skillLine, stepDef, trophySeconds, finalGate, repeatFactor, soulForDive, type Dir } from '../../core/expedition/state';
-import { MARCH_AUTOMATION } from '../../core/expedition/data';
+import { evaluateExpedition, fusionShare, gateBoss, gatePhases, scaleAt, setupState, setupTree, finalGate, repeatFactor, soulForDive, type Dir } from '../../core/expedition/state';
+import { MARCH_AUTOMATION, type ExpeditionFile } from '../../core/expedition/data';
 import { spotsFile, type SpotBuild } from '../../core/expedition/spots';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
@@ -25,6 +26,7 @@ import { spendSoul } from '../../core/expedition/pacing';
 import { pickTargets } from '../sim/cast';
 import { SkillController, type AimAssistTarget } from '../sim/controller';
 import { combatMovementInput, dodgeThreatInput } from '../sim/movement';
+import { ultimateFxKeys } from '../sim/ultimate';
 import { World, type AttackImpact, type EnemyFxEvent, type SimEnemy, type Visual } from '../sim/world';
 import { ExpeditionHud, type FluxClick } from './expeditionHud';
 import { densityOf, directionOf, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type FxDef } from './visuals';
@@ -38,6 +40,11 @@ import { densityOf, directionOf, enemySheet, fxFor, manifest, playerSheet, skill
 const MAX_DAMAGE_TEXTS = 40;
 /** 한 번 재생하는 연출이 사라지기 시작하는 진행도 */
 const FADE_FROM = 0.7;
+/** 3D 이펙트: 판정 순간 범위를 밝히는 이펙트 이름, 한 효과의 여러 그림이 서로 다르게 보이게 하는 간격, 나이를 모르는 이펙트의 길이(초) */
+const IMPACT_FILL = 'impact_fill';
+const SEED_STEP = 0.37;
+const FX_AGE = 0.4;
+const BASIC_SKILL = 'skill_basic_attack';
 /** 달리기 재생 속도: 이동 속도를 부드럽게 따라가는 빠르기(초당), 가장 느린 재생 배율 (막 출발할 때 멈춘 듯 보이지 않게) */
 const RUN_SPEED_SMOOTH = 12;
 const RUN_MIN_TIMESCALE = 0.35;
@@ -108,6 +115,14 @@ interface SpotPlay {
   /** 이 장면에서 띄운 처음 한 번 배너 (실제 플레이의 '본 배너'와 따로) */
   seen: Set<string>;
 }
+/** 예전(2D) 화면의 월드 카메라 바탕색 */
+const FLAT_BACKGROUND = '#0b0d14';
+/** 3D 화면: 시전하고 이만큼(초) 안에 본 시전만 베기 동작으로 시작 */
+const CUT_START_WINDOW = 0.3;
+/** 진짜 그림이 붙어 있는지 (늦게 받는 그림이 없으면 Phaser가 초록 빈 상자를 붙임) */
+const hasTexture = (o: Phaser.GameObjects.Sprite): boolean => o.texture.key !== '__MISSING';
+/** 3D 화면: 적 머리와 체력바 사이 (px) */
+const STAGE_BAR_GAP = 7;
 /** 쓰러졌을 때 캐릭터를 눕히는 각도(도) */
 const DOWN_ANGLE = 80;
 /** 시전 중에도 시작 방향을 유지하는 동작 (돌진은 정해진 방향으로 달림) */
@@ -296,6 +311,20 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 카메라가 따라가는 지점 (캐릭터, 보스를 조준하면 캐릭터와 보스 사이)과 조준한 보스 */
   private readonly camAnchor = { x: 0, y: 0 };
   private camFocus: SimEnemy | undefined;
+
+  /** 3D 전투 화면 (V3): 캐릭터·적·거리·위험 표시를 three.js 캔버스(이 캔버스 아래)에 그림. 불러오기 전이거나 옵션이 예전 화면이면 null */
+  private stage: Stage3D | null = null;
+  /** 불러온 무대 (옵션을 바꿔도 다시 만들지 않음) */
+  private loadedStage: Stage3D | null = null;
+  private stageLoading = false;
+  /** 3D 화면에서는 숨기는 예전 바닥·건물·소품 */
+  private readonly flatScenery: Phaser.GameObjects.GameObject[] = [];
+  /** 3D 화면 동안 떼어 둔 월드 카메라 필터 (번짐·비네트는 무대가 직접 함) */
+  private heldFilters: { list: Phaser.Filters.Controller[]; saved: Phaser.Filters.Controller[] }[] = [];
+  private phantomFrames: PhantomFrame[] = [];
+  private stageTime = 0;
+  /** 캐릭터가 바라보는 방향 (drawPlayer가 정함) */
+  private heroAngle = 0;
   /** 동시 키 입력: 시전 중에 새로 누른 스킬(입력 버퍼, 그 시각)과 누르고 있는 스킬 키의 누른 순서 (나중에 누른 것이 뒤) */
   private bufferedSkill: { skillId: string; at: number } | null = null;
   private heldOrder: string[] = [];
@@ -558,9 +587,27 @@ export class ExpeditionScene extends Phaser.Scene {
 
   preload(): void {
     for (const [key, s] of Object.entries(manifest)) {
+      if (isLateSheet(key)) continue;
       this.load.spritesheet(key, `assets/sprites/${s.file}`, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
     }
     preloadAudio(this);
+  }
+
+  /** 늦게 받는 큰 그림 (이펙트·적) */
+  private lateSheets!: LateSheets;
+
+  /** 이 스킬들로 싸울 때 쓰는 큰 그림을 뒤에서 받아 둠 (빠진 것은 그릴 때 받음). 적 그림은 예전 화면에서만 씀 */
+  private warmSheets(skillIds: string[]): void {
+    // 3D 화면은 이펙트와 적을 그림 없이 그림. 예전 화면으로 바꾸면 그릴 때 받음
+    if (getBattleView() === '3d') return;
+    const ults = this.gameData.raw.ultimates.ultimates;
+    const keysOf = (list: typeof ults) => list.flatMap((u) => [u.fx, u.finishFx, ...Object.values(ultimateFxKeys(u))]);
+    const mine = new Set(keysOf(ults.filter((u) => skillIds.includes(u.skillId))));
+    const others = new Set(keysOf(ults.filter((u) => !skillIds.includes(u.skillId))));
+    const variants = skillIds.flatMap((id) => Object.values(V.variants[id] ?? {}).flatMap((m) => Object.values(m ?? {}).flatMap((d) => (d?.sheet ? [d.sheet] : []))));
+    const shared = Object.entries(V.fx).flatMap(([key, d]) => (mine.has(key) || !others.has(key) ? [d.sheet] : []));
+    const enemies = Object.keys(manifest).filter((k) => k.startsWith('enemy_'));
+    this.lateSheets.warm([...enemies.filter((k) => !k.includes('_attack_')), ...variants, ...shared, ...enemies.filter((k) => k.includes('_attack_'))]);
   }
 
   /**
@@ -569,6 +616,99 @@ export class ExpeditionScene extends Phaser.Scene {
    */
   private get pixelZoom(): number {
     return this.scale.height / V.view.height;
+  }
+
+  /** 옵션에 맞춰 3D 화면을 불러오거나 켜고 끔. 못 불러오면 예전 화면 그대로 */
+  private async syncBattleView(): Promise<void> {
+    const want = getBattleView() === '3d';
+    if (want && !this.loadedStage) {
+      if (this.stageLoading) return;
+      this.stageLoading = true;
+      try {
+        const { Stage3D } = await import('../render3d/stage');
+        const { width, height } = sandboxConfig.arena;
+        const stage = new Stage3D(V.stage3d, { width, height, margin: V.arena.cameraMargin });
+        stage.canvas.id = 'stage3d';
+        this.game.canvas.parentElement!.prepend(stage.canvas);
+        this.loadedStage = stage;
+      } catch (e) {
+        console.error('3D 전투 화면을 불러오지 못해 예전 화면으로 그립니다.', e);
+      }
+      this.stageLoading = false;
+      return this.syncBattleView();
+    }
+    const next = want ? this.loadedStage : null;
+    if (next === this.stage) return;
+    this.stage = next;
+    this.applyBattleView();
+  }
+
+  private applyBattleView(): void {
+    const on = !!this.stage;
+    const cam = this.cameras.main;
+    this.loadedStage?.clear();
+    this.loadedStage?.setVisible(on && this.scene.isActive());
+    for (const o of this.flatScenery) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(!on);
+    for (const o of [this.player, this.shadowG, this.telegraphG]) o.setVisible(!on);
+    if (on) {
+      cam.setBackgroundColor('rgba(0,0,0,0)');
+      this.heldFilters = [cam.filters.external.list, cam.filters.internal.list].map((list) => ({ list, saved: list.splice(0) }));
+    } else {
+      cam.setBackgroundColor(FLAT_BACKGROUND);
+      for (const h of this.heldFilters) h.list.push(...h.saved);
+      this.heldFilters = [];
+    }
+    // 빛처럼 더하는 그림: 투명한 캔버스에서는 알파를 건드리지 않고 색만 더해야 아래 3D 화면에 더해져 보임
+    const renderer = this.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    if (renderer.gl) {
+      const { ONE, ZERO, DST_ALPHA } = renderer.gl;
+      renderer.blendModes[Phaser.BlendModes.ADD]!.func = on ? [ONE, ONE, ZERO, ONE] : [ONE, DST_ALPHA, ONE, DST_ALPHA];
+    }
+    this.applyZoom();
+  }
+
+  /** 3D 무대에 이번 프레임의 전투 상태를 넘김 */
+  private syncStage(): void {
+    const { stage, world } = this;
+    if (!stage) return;
+    const p = world.player;
+    const now = world.time;
+    const last = this.controller.lastCast;
+    const down = world.isDown() || p.dead;
+    const { wakeFallTime, wakeRiseTime } = V.player;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const roll = now < p.dodgeUntil ? clamp(1 - (p.dodgeUntil - now) / world.config.threat.dodge.duration) : null;
+    stage.sync({
+      time: now,
+      dt: Math.max(0, now - this.stageTime),
+      hero: {
+        x: p.x,
+        y: p.y,
+        angle: roll === null ? this.heroAngle : p.facing,
+        cast: last && now - last.at < CUT_START_WINDOW ? { no: last.castNo, seconds: last.castTime } : null,
+        roll,
+        floored: down ? clamp((now - p.downAt) / wakeFallTime) : p.downAt > -Infinity && p.downUntil >= p.downAt ? clamp(1 - (now - p.downUntil) / wakeRiseTime) : 0,
+        hurt: now < p.hurtUntil,
+        alpha: now < p.phaseUntil ? sandboxConfig.effects.blinkPlayerAlpha : 1,
+      },
+      enemies: world.enemies,
+      telegraphs: world.telegraphs,
+      hazards: world.hazards,
+      phantoms: this.phantomFrames,
+      lite: this.fluxLite,
+    });
+    this.stageTime = now;
+  }
+
+  /** Phaser 월드 카메라와 같은 자리를 3D로 그림 (흔들림까지 같게) */
+  private renderStage(): void {
+    const { stage } = this;
+    if (!stage) return;
+    const cam = this.cameras.main;
+    const { width, height } = this.scale;
+    const at = cam.matrixCombined.applyInverse(width / 2, height / 2);
+    stage.setView(at.x, at.y, width / 2 / cam.zoomX, height / 2 / cam.zoomY);
+    stage.render();
   }
 
   /** 글자를 확대 배율만큼 높은 해상도로 그려 캔버스 픽셀과 1:1로 맞춤 */
@@ -581,9 +721,11 @@ export class ExpeditionScene extends Phaser.Scene {
     const z = this.pixelZoom;
     const { width, height } = this.scale;
     // 월드·피해 숫자 카메라는 축척 단계만큼 물러남 (HUD는 그대로)
-    this.cameras.main.setSize(width, height).setZoom(z * this.cameraScale);
+    const world = z * this.cameraScale;
+    this.cameras.main.setSize(width, height).setZoom(world);
     this.uiCam.setSize(width, height).setZoom(z).centerOn(V.view.width / 2, V.view.height / 2);
-    this.textCam.setSize(width, height).setZoom(z * this.cameraScale);
+    this.textCam.setSize(width, height).setZoom(world);
+    this.stage?.resize(width, height, `${width * this.scale.zoom}px`, `${height * this.scale.zoom}px`);
     for (const obj of this.children.list) if (obj instanceof Phaser.GameObjects.Text) obj.setResolution(z);
   }
 
@@ -612,8 +754,12 @@ export class ExpeditionScene extends Phaser.Scene {
     // 외형(캐릭터·염색): 플레이어 시트 앞부분을 정하고 염색 사본을 만든 뒤 애니메이션을 만듦
     applyAppearance(this, loadAppearance());
     this.createAnims();
+    this.lateSheets = new LateSheets(this.textures, (key) => this.createSheetAnims(key));
+    const before = new Set(this.children.list);
     this.createFloor();
     this.createEnvironment();
+    this.flatScenery.push(...this.children.list.filter((o) => !before.has(o)));
+    this.cameras.main.setBackgroundColor(FLAT_BACKGROUND);
 
     this.shadowG = this.add.graphics().setDepth(DEPTH.shadow);
     this.telegraphG = this.add.graphics().setDepth(DEPTH.groundFx);
@@ -652,6 +798,13 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.createHud();
 
+    // 3D 전투 화면: 불러오는 동안은 예전 화면으로 그림
+    this.events.on(Phaser.Scenes.Events.RENDER, () => this.renderStage());
+    this.events.on(Phaser.Scenes.Events.SLEEP, () => this.loadedStage?.setVisible(false));
+    this.events.on(Phaser.Scenes.Events.WAKE, () => this.loadedStage?.setVisible(!!this.stage));
+    onSettingsChange(() => void this.syncBattleView());
+    void this.syncBattleView();
+
     const ctl = cfg.controls;
     const keyNames = new Set([...Object.values(ctl.move), ...ctl.slotKeys, ctl.autoMove, ctl.options, ctl.exitToHub, ctl.retryRun, ctl.dodge, ...ctl.modeKeys, ...ctl.buyKeys, ctl.buyMaxModifier, ctl.toggleAutoBuy, ctl.fusionNext, ctl.fusionVersion, ctl.fusionToggle, ctl.fluxToggle, ctl.fluxSpeed, ctl.program]);
     // 키를 붙잡아(capture) 화살표로 페이지가 스크롤되지 않게 함
@@ -662,6 +815,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.meta) {
       this.scene.launch('ReturnScene');
       this.scene.sleep();
+      this.warmSheets([this.meta.state.current]);
     }
   }
 
@@ -751,6 +905,7 @@ export class ExpeditionScene extends Phaser.Scene {
     ex.march = automationActive(meta.state, MARCH_AUTOMATION);
     meta.challenge = challenge?.id ?? null;
     meta.expedition = ex;
+    this.warmSheets([skillId, ...(ex.state.fusion?.slots ?? []).map((f) => f.partner)]);
     logPlay('diveStart', { skill: skillId, challenge: challenge?.id ?? null, best: p.bestDepth, soulEarned: short(p.soulEarned), startDepth: ex.state.depth, ki: short(ex.state.ki), tree: p.tree, essences: ex.state.essences ?? [], accountMult: ex.state.accountMult ?? 1, fusion: ex.state.fusion ?? null, march: ex.march });
     this.logState = { at: 0, kills: 0, elites: 0, hp: this.world.player.hp, hits: 0, taken: 0, flux: '', used: {} };
     this.challengeAnnounced = false;
@@ -767,22 +922,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.applyEvaluation(ex.evaluation);
     this.cameraScale = this.cameraScaleTarget = ex.scale().camera;
     this.applyZoom();
-    const name = this.gameData.skills.get(skillId)?.name ?? skillId;
-    const ctl = sandboxConfig.controls;
-    if (challenge) this.hud?.banner('record', `도전 다이브 · ${challenge.name}`, `${challenge.desc}  ·  목표 깊이 ${challenge.goalDepth}  ·  보상: ${challenge.rewardDesc}`);
-    this.hud?.banner('start', `다이브 · ${name}`, `깊이 ${ex.state.depth}부터  ·  [${ctl.buyKeys.map((k) => this.keyLabel(k)).join('][')}] 구매  ·  [${this.keyLabel(ctl.dodge)}] 구르기  ·  [${this.keyLabel(ctl.exitToHub)}] 메뉴`);
-    // 융합 (업로드 판의 혼종 칸): 이번 다이브에 섞이는 혼종
-    const sh = fusionShares(meta.file, skillId, ex.state.fusion);
-    if (sh.slots.length) {
-      const hyb = (id: string) => meta.file.fusion.hybrids[id]!.name;
-      const list = sh.slots.map(({ pick }) => `${hyb(pick.partner)} v${pick.version}`).join(' · ');
-      const dbl = sh.double ? `  ·  ${meta.file.fusion.double.name}: ${hyb(sh.double.pick.partner)}` : '';
-      this.hud?.banner('start', `융합 · ${list}`, `혼종 몫 ${Math.round(sh.total * 100)}%${dbl}`);
-    }
-    // 변종 형태 (커널): 이번 다이브에 켜진 변종
-    const ladder = meta.ladders.ladders.find((l) => l.skillId === skillId);
-    const vs = (ex.state.variants ?? []).flatMap((d) => (ladder?.variants?.[d] ? [`${d === 'b' ? '소탕' : '결투'} ${ladder.variants[d]!.name}`] : []));
-    if (vs.length) this.hud?.banner('start', `변종 형태 · ${vs.join(' · ')}`, (ex.state.variants ?? []).map((d) => ladder?.variants?.[d]?.desc ?? '').filter((t) => t).join('  /  '));
+    if (challenge) this.hud?.banner('record', `도전 다이브 · ${challenge.name}`);
     this.handleExpeditionEvents(ex.start(this.world));
     meta.touch();
   }
@@ -872,6 +1012,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.autoMove = false;
     this.breachAt = null;
     this.clearEnemies();
+    this.stage?.clear();
     // 귀환 화면에 있는 동안 눌린 키가 입장하자마자 쓰이지 않게
     this.input.keyboard?.resetKeys();
   }
@@ -919,7 +1060,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.autoMove = keep.auto;
     this.fluxOn = keep.flux && meta.flux.bank > 0;
     const name = this.gameData.skills.get(skillId)?.name ?? skillId;
-    this.hud?.banner('automation', uploaded ? `자동 업로드 · ${name}` : '자동 로그아웃 · 다시 다이브', uploaded ? `다음 스킬 ${this.gameData.skills.get(s.current)?.name ?? s.current}(으)로 다이브` : '코어를 코어 트리에 쓰고 다시 내려갑니다 · 방향키를 누르면 손이 우선');
+    this.hud?.banner('automation', uploaded ? `자동 업로드 · ${name}` : '자동 로그아웃');
     return true;
   }
 
@@ -1035,101 +1176,69 @@ export class ExpeditionScene extends Phaser.Scene {
         const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
         if (best > 0 && ev.depth > best && !this.recordAnnounced) {
           this.recordAnnounced = true;
-          hud?.banner('record', `새 기록! 깊이 ${ev.depth}`, `지난 최고 ${best} · 여기서부터는 처음 가는 곳`);
+          hud?.banner('record', `새 기록 · 깊이 ${ev.depth}`);
         }
         // 도전 출정: 목표 깊이에 닿는 순간 (달성 기록은 로그아웃할 때)
         const ch = meta.challenge ? meta.file.challenges.list.find((c2) => c2.id === meta.challenge) : undefined;
         if (ch && ev.depth >= ch.goalDepth && !this.challengeAnnounced) {
           this.challengeAnnounced = true;
-          hud?.banner('record', `도전 달성! ${ch.name}`, `깊이 ${ch.goalDepth} 도달 · 로그아웃하면 보상: ${ch.rewardDesc}`);
+          hud?.banner('record', `도전 달성 · ${ch.name}`);
         }
         const autos = newAutomation(meta.file, meta.state, ev.depth);
         if (autos.length) {
           meta.set(unlockAutomation(meta.state, autos.map((a) => a.id), meta.file));
-          for (const a of autos)
-            hud?.banner('automation', `자동화 해금 · ${a.name}`, a.defaultOn ? `처음 깊이 ${a.depth} 도달 · ${a.desc}` : `처음 깊이 ${a.depth} 도달 · [${this.keyLabel(ctl.toggleAutoBuy)}]로 켜면 데이터가 모일 때마다 가장 가까운 ×2·진화부터 삼`);
+          for (const a of autos) hud?.banner('automation', `${a.name} 해금${a.defaultOn ? '' : ` · [${this.keyLabel(ctl.toggleAutoBuy)}]`}`);
         }
       } else if (ev.type === 'scale') {
         this.cameraScaleTarget = ev.scale.camera;
         reevaluate = true;
         this.softFlash(V.expedition.scaleFlashMs, 255, 255, 255, true);
         playSfx(this, 'scale');
-        this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`, ev.scale.camera < this.cameraScale ? `세계가 한 단계 커집니다 · 카메라가 물러나고 스킬 범위 ×${ev.scale.range}` : `세계가 한 단계 커집니다 · 더 큰 무리와 새 적이 몰려옵니다`));
+        this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`));
       } else if (ev.type === 'gateStart') {
-        const surge = (ex.state.gateSurge ?? 1) - 1;
-        const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
-        const perk = trophy ? ` · ${Math.round(trophySeconds(meta.file, ex.tree))}초 안이면 결투 전리품` : surge > 0 ? ` · 소탕 기세 피해 +${Math.round(surge * 100)}%` : '';
         playSfx(this, 'gate_start');
         this.gateBossId = ex.gate?.bossId ?? null;
         // 타이밍형 손 조작(차징·결정타)은 결투 형태에서 주력 스킬 키로 (처음 한 번 안내)
         const handType = this.gameData.skills.get(ex.state.skillId)?.mechanics?.a?.type;
         const handKey = this.keyLabel(sandboxConfig.controls.skillKeys[ex.state.skillId] ?? '');
-        if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `손 조작 · 차징 [${handKey}]`, `방화벽(결투 형태)에서 [${handKey}]를 누르고 있으면 기를 모아 더 세게 벱니다 · 가득 찼을 때 떼면 최대`));
-        if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `손 조작 · 결정타 [${handKey}]`, `방화벽(결투 형태)에서 연격의 마지막 타격 순간에 [${handKey}]를 누르면 추가 피해 · 고리가 판정선에 닿을 때`));
-        // 관문 안내는 처음 한 번만 (보스 이름·남은 시간은 관문 HUD가 늘 보여 줌)
-        const stage = ev.unlock ? (finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock) : '';
-        if (ev.unlock) hud?.banner('gate', ev.boss.name, `모든 펌웨어를 모은 자만 만나는 문 · ${ev.timeLimit}초 안에 쓰러뜨리면 ${stage} 해금 · 궤도 절단선이 도는 동안 다른 패턴이 겹칩니다`);
-        else if (ev.final) hud?.banner('gate', ev.boss.name, `${ev.timeLimit}초 · ${finalGate(meta.file, ev.depth)?.intro ?? ''}`);
-        else if (ev.boss.note) this.once(`rematch:${ev.boss.sprite}`, () => hud?.banner('gate', ev.boss.name, ev.boss.note!));
-        else this.once('gateStart', () => hud?.banner('gate', `방화벽 ${ev.depth} · 결투`, `${ev.boss.name} · ${ev.timeLimit}초 안에 쓰러뜨리면 다음 구간${perk}`));
-        // 네트워크 변조: 보스가 단 정예 특성·호위 (특성마다 처음 한 번)
-        if (ev.affix) this.once(`shiftAffix:${ev.affix.id}`, () => hud?.banner('elite', `변조 · ${ev.affix!.name} ${ev.boss.name}`, `${ev.affix!.desc}${ev.escorts ? ` · 정예 호위 ${ev.escorts}마리` : ''}`));
-        else if (ev.escorts) this.once('shiftEscort', () => hud?.banner('elite', `변조 · 호위대`, `방화벽 보스가 정예 호위 ${ev.escorts}마리와 함께 나옵니다`));
+        if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `[${handKey}] 꾹 눌러 차징`));
+        if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `마지막 타격에 [${handKey}] 결정타`));
+        // 보스 이름·남은 시간은 관문 HUD가 늘 보여 주므로, 특별 보스만 이름을 띄움
+        if (ev.final) hud?.banner('gate', ev.boss.name);
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
-        this.once(`phase:${ev.index}`, () => hud?.banner('phase', `${gateBoss(meta.file, ev.depth, !!ex.gate?.final).name} · ${ev.name}`, `${ev.lock}초 동안 재구성(무적)하며 폭주 일격 · 예고 원 밖으로 피하세요 · 빨라지고 커지며 새 공격`));
         this.cameras.main.shake(V.threat.impact.bossShakeMs * 2, V.threat.impact.bossShake * 1.5);
         playSfx(this, 'boss_phase');
       } else if (ev.type === 'groggy') {
         playSfx(this, 'groggy');
-        this.once('groggy', () => hud?.banner('phase', `대표 기술 회피 · ${V.bossBar.groggyLabel}!`, `보스의 큰 기술을 맞지 않고 넘기면 ${ev.seconds}초 동안 기절하고 받는 피해 +${Math.round((ev.damageTaken - 1) * 100)}%`));
       } else if (ev.type === 'gateClear') {
         if (!ev.auto) this.pilotFails = 0;
-        const trophy = ex.state.dir ? meta.file.directions[ex.state.dir].trophy : undefined;
-        // 처음 한 번씩만: 질주로 지나간 관문, 결투 전리품, 관문 돌파 (질주로 지나간 관문은 소리 없음)
+        // 일반 관문은 보스가 쓰러지는 연출로 충분함 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) this.startBossDeath();
-        if (ev.unlock) hud?.banner('gateClear', `커널 게이트 돌파! · ${finalGate(meta.file, ev.depth)?.unlockName ?? ev.unlock} 해금`, `${ev.time.toFixed(1)}초 · 로그아웃하면 계정에 기록됩니다 · 로그아웃 화면 커널 판 [K]에서 리부트 · 데이터 +${this.num(ev.ki)}`);
-        else if (ev.final) hud?.banner('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? '최종 방화벽'} 돌파!${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`, `${ev.time.toFixed(1)}초 · ${finalGate(meta.file, ev.depth)?.clear ?? ''} · 데이터 +${this.num(ev.ki)}`);
-        else if (ev.auto) this.once('gatePass', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 통과 · 기록 구간 질주`, `확실히 이기는 방화벽은 싸우지 않고 지나갑니다 · 데이터 +${this.num(ev.ki)}`));
-        else if (ev.trophy) this.once('trophy', () => hud?.banner('trophy', `방화벽 ${ev.depth} 돌파! · 결투 전리품`, `${ev.time.toFixed(1)}초 · 보상 데이터 ×${trophy?.kiMult ?? 1} = +${this.num(ev.ki)} (전리품 ${ev.trophies}개)`));
-        else this.once('gateClear', () => hud?.banner('gateClear', `방화벽 ${ev.depth} 돌파!`, `${ev.time.toFixed(1)}초 · 데이터 +${this.num(ev.ki)}${trophy ? ` · 전리품은 ${Math.round(trophySeconds(meta.file, ex.tree))}초 안에` : ''}`));
+        if (ev.final) hud?.banner('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? ev.depth} 돌파${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`);
       } else if (ev.type === 'gateFail') {
         if (this.autoMove || this.fluxOn) this.pilotFails++;
         playSfx(this, 'gate_fail');
-        hud?.banner('gateFail', `방화벽 ${ev.depth} 실패`, `앞 깊이에서 데이터를 모아 강해진 뒤 [${this.keyLabel(ctl.retryRun)}] 재도전 · 막히면 [${this.keyLabel(ctl.exitToHub)}] 메뉴에서 로그아웃`);
-      } else if (ev.type === 'elitePack') {
-        const el = meta.file.elites;
-        this.once(`elite:${ev.affix.id}`, () => hud?.banner('elite', `정예 무리 · ${ev.affix.name}`, `${ev.mob} 정예 ${ev.count} · ${ev.affix.desc} · 하나가 ${el.killWeight}마리 몫, 데이터 ×${el.kiMult}`));
-      } else if (ev.type === 'comboMax') {
-        const combo = ex.state.dir ? meta.file.directions[ex.state.dir].combo : undefined;
-        this.once('combo', () => hud?.banner('combo', `연속 처치 ${ev.combo} · 최대!`, `데이터 ×${ev.mult.toFixed(2)}${combo ? ` · 방화벽에 들고 가면 피해 +${Math.round(Math.min(combo.gateMax, ev.combo * combo.gatePerKill) * 100)}%` : ''} · 끊기지 않게 이어서 처치`));
+        hud?.banner('gateFail', `방화벽 실패 · [${this.keyLabel(ctl.retryRun)}] 재도전`);
       } else if (ev.type === 'down') {
         this.clearEnemies();
         playSfx(this, 'down');
         // 무결성을 잃으면 배속은 즉시 꺼짐 (빠르게 돌다 연달아 쓰러지지 않게, 다시 켜는 것은 손으로)
         if (this.fluxOn) {
           this.fluxOn = false;
-          hud?.banner('automation', '오버클럭 중단', '무결성을 잃어 배속이 꺼졌습니다');
         }
-        const lost = ev.kiLost > 0 ? ` · 데이터 ${this.num(ev.kiLost)} 유출` : '';
-        hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`, ev.integrity > 0 ? `깊이 ${ev.depth}부터 다시${lost} · 로그아웃 코어 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}% · 0이 되면 다이브 강제 종료` : `무결성 0${lost}`);
+        hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`);
       } else if (ev.type === 'breach') {
         // 무결성 0: 다이브 강제 종료 (코어는 이번 최고 깊이로 그대로)
-        hud?.banner('down', '무결성 붕괴 · 강제 로그아웃', `이번 다이브 최고 깊이 ${ex.state.maxDepth}로 코어를 받습니다 (무결성 손실 -${Math.round(meta.file.integrity.soulLoss * ex.integrityLost * 100)}%)`);
+        hud?.banner('down', '무결성 0 · 강제 로그아웃');
         this.breachAt = this.time.now + BREACH_EXIT_MS;
       } else if (ev.type === 'milestone') {
-        const line = skillLine(meta.ladders, ex.state.skillId, meta.file.lines.find((l) => l.id === ev.lineId)!);
-        this.once(`ms:${ex.state.skillId}:${ev.lineId}:${ev.count}`, () => hud?.banner('milestone', `${line.name} ${ev.count}개째 · 도약!`, this.leapText(line.milestones?.modifiers ?? [])));
         this.softFlash(V.expedition.momentFlashMs, 255, 230, 160);
         playSfx(this, 'milestone');
         reevaluate = true;
       } else if (ev.type === 'form') {
-        const mult = stepDef(meta.file, ev.step).mult;
-        const where = ev.dir === 'a' ? '방화벽에서' : '잡몹 구간에서';
         // 그 스킬·형태에서 처음 닿은 단계만 (앞 출정에서 본 단계는 화면 번쩍임과 출정 카드로만)
-        this.once(`form:${ex.state.skillId}:${ev.dir}:${ev.step}`, () =>
-          hud?.banner('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 ${ev.step}단계 · ${ev.name}`, `${this.formLabel(ex, ev.step, ev.dir)} (${where})${mult ? ` · 주력 피해 ×${mult}` : ''}`),
-        );
+        this.once(`form:${ex.state.skillId}:${ev.dir}:${ev.step}`, () => hud?.banner('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 · ${ev.name}`));
         this.softFlash(V.expedition.momentFlashMs, 160, 230, 255);
         playSfx(this, 'form');
         reevaluate = true;
@@ -1168,7 +1277,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const kf = V.expedition.killFeel;
     const v = this.enemies.get(ev.enemyId);
     const e = this.world.enemies.find((x) => x.id === ev.enemyId);
-    if (v && e && e.kind !== 'boss' && kf.maxCorpses > 0) {
+    if (this.stage) {
+      if (e && e.kind !== 'boss') this.stage.kill(e.id);
+    } else if (v && e && e.kind !== 'boss' && kf.maxCorpses > 0 && hasTexture(v.sprite)) {
       const s = v.sprite;
       const copy = (o: Phaser.GameObjects.Sprite) => o.setOrigin(s.originX, s.originY).setFlipX(s.flipX).setScale(s.scaleX, s.scaleY).setDepth(s.depth);
       const sprite = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name));
@@ -1198,7 +1309,8 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 보스 사망 연출 시작: 방금 잡은 방화벽 보스의 그림을 그 자리에 남김 (그림만) */
   private startBossDeath(): void {
-    const v = this.gateBossId !== null ? this.enemies.get(this.gateBossId) : undefined;
+    const bossId = this.gateBossId;
+    const v = bossId !== null ? this.enemies.get(bossId) : undefined;
     this.gateBossId = null;
     // 배속 중에만 건너뜀 (자동 조종만 켠 때는 보여 줌: 드문 큰 순간)
     if (this.fluxOn) return;
@@ -1212,10 +1324,16 @@ export class ExpeditionScene extends Phaser.Scene {
     const sprite = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name));
     const flash = copy(this.add.sprite(s.x, s.y, s.texture.key, s.frame.name)).setTintMode(Phaser.TintModes.FILL).setTint(0xffffff).setAlpha(0);
     this.bossDeath = { sprite, flash, x: s.x, y: s.y, w: s.displayWidth, h: s.displayHeight, sx: s.scaleX, sy: s.scaleY, start: this.time.now, bursts: 0, final: false };
+    if (this.stage) {
+      this.stage.holdBoss(bossId!);
+      sprite.setVisible(false);
+      flash.setVisible(false);
+    }
     this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + bk.hitstopMs);
   }
 
   private endBossDeath(): void {
+    this.stage?.bossHeat(null);
     this.bossDeath?.sprite.destroy();
     this.bossDeath?.flash.destroy();
     this.bossDeath = null;
@@ -1241,11 +1359,13 @@ export class ExpeditionScene extends Phaser.Scene {
     if (k >= bk.finalAt && !d.final) {
       d.final = true;
       this.hitFx.push({ x: d.x, y: mid, angle: 0, scale: bk.finalScale, start: this.world.time });
+      this.stage?.bossHeat(null);
       this.cameras.main.shake(bk.shakeMs, bk.shake);
       this.softFlash(V.expedition.modeFlashMs, 255, 255, 255);
     }
     if (k < bk.finalAt) {
       const heat = k / bk.finalAt;
+      this.stage?.bossHeat(heat);
       const jx = Math.sin(this.time.now * 0.09) * bk.jitterPx * heat;
       d.sprite.setPosition(d.x + jx, d.y);
       d.flash.setPosition(d.x + jx, d.y).setAlpha(bk.flashAlpha * heat * heat);
@@ -1309,43 +1429,19 @@ export class ExpeditionScene extends Phaser.Scene {
     show();
   }
 
-  /** 마일스톤 배수 (예: "모든 피해 ×2", "쿨타임 회복 ×1.25") */
-  private leapText(mods: ModifierDef[]): string {
-    return mods
-      .map((m) => (m.kind !== 'stat' ? '' : m.stat === 'damage' ? `${m.scope === 'global' ? '모든 ' : '주력 '}피해 ×${m.value}` : m.stat === 'cooldown' ? `쿨타임 회복 ×${m.value}` : m.stat === 'castTime' ? `공격 속도 ×${m.value}` : ''))
-      .filter(Boolean)
-      .join(', ');
-  }
-
-  /** 형태 단계의 형태 변화 이름 (예: "유도 분열", "연발 검기") */
-  private formLabel(ex: Expedition, step: number, dir: Dir): string {
-    const ladder = ladderOf(this.meta!.ladders, ex.state.skillId);
-    // 극의: 그 형태의 궁극기
-    if (stepDef(this.meta!.file, step).ultimate) {
-      const ult = this.gameData.raw.ultimates.ultimates.find((u) => u.skillId === ex.state.skillId && u.dir === dir);
-      return `궁극기 ${ult?.name ?? ''} [${this.keyLabel(sandboxConfig.controls.ultimateKey)}]`;
-    }
-    // 변이 단계: 그 형태의 변이 형태 변화 (예: 유도 분열 검기 갈래 수 +1)
-    if (stepDef(this.meta!.file, step).mutation) {
-      return (ladder.mutation?.[dir] ?? [])
-        .flatMap((m) => (m.kind === 'behaviorParam' ? [`${BEHAVIORS[m.behavior].name} ${(BEHAVIORS[m.behavior].params[m.param] ?? m.param).split(' (')[0]} +${m.value}`] : []))
-        .join(', ');
-    }
-    const mods = step === 1 ? ladder.forms['1'][dir] : step === 2 ? ladder.forms['2'][dir] : step === 3 ? ladder.forms['3'] : [];
-    const names = mods.flatMap((m) => (m.kind === 'behavior' ? [BEHAVIORS[m.behavior].name] : m.kind === 'behaviorParam' ? [`${BEHAVIORS[m.behavior].name} 강화`] : []));
-    return names.join(', ');
-  }
-
   private createAnims(): void {
-    for (const [key, s] of Object.entries(manifest)) {
-      if (s.kind !== 'character') continue;
-      for (const [name, [start, end]] of Object.entries(s.anims ?? {})) {
-        if (this.anims.exists(`${key}:${name}`)) continue;
-        const isEnemy = key.startsWith('enemy_');
-        const fps = isEnemy ? (name === 'idle' ? V.enemies.idleFps : V.enemies.walkFps) : name === 'idle' ? V.player.idleFps : V.player.runFps;
-        const loop = name === 'idle' || name === 'run' || name === 'walk';
-        this.anims.create({ key: `${key}:${name}`, frames: this.anims.generateFrameNumbers(key, { start, end }), frameRate: fps, repeat: loop ? -1 : 0 });
-      }
+    for (const key of Object.keys(manifest)) if (!isLateSheet(key)) this.createSheetAnims(key);
+  }
+
+  private createSheetAnims(key: string): void {
+    const s = manifest[key]!;
+    if (s.kind !== 'character') return;
+    for (const [name, [start, end]] of Object.entries(s.anims ?? {})) {
+      if (this.anims.exists(`${key}:${name}`)) continue;
+      const isEnemy = key.startsWith('enemy_');
+      const fps = isEnemy ? (name === 'idle' ? V.enemies.idleFps : V.enemies.walkFps) : name === 'idle' ? V.player.idleFps : V.player.runFps;
+      const loop = name === 'idle' || name === 'run' || name === 'walk';
+      this.anims.create({ key: `${key}:${name}`, frames: this.anims.generateFrameNumbers(key, { start, end }), frameRate: fps, repeat: loop ? -1 : 0 });
     }
   }
 
@@ -1512,9 +1608,19 @@ export class ExpeditionScene extends Phaser.Scene {
     this.buildingHud = false;
   }
 
+  private primedDepth = 0;
+  /** 이번과 다음 방화벽의 보스 곡을 미리 받아 둠 (보스가 나오는 순간 바로 들리게) */
+  private primeBossMusic(file: ExpeditionFile, depth: number): void {
+    if (depth === this.primedDepth) return;
+    this.primedDepth = depth;
+    const next = Math.ceil(depth / file.gate.every) * file.gate.every;
+    primeMusic([next, next + file.gate.every].flatMap((d) => [false, true].map((final) => musicConfig.bosses[gateBoss(file, d, final).sprite]!)));
+  }
+
   /** 배경 음악: 오버클럭 중이면 전용 곡만, 방화벽이면 그 보스 곡, 아니면 지금 축척의 곡 (훈련장은 첫 축척 곡) */
   private updateMusic(): void {
     const ex = this.expedition;
+    if (ex) this.primeBossMusic(ex.file, ex.state.depth);
     // 오버클럭 중에는 효과음을 모두 막음 (전용 곡만 들림)
     setSfxSuppressed(!!ex && this.fluxOn);
     const file = ex?.file ?? this.meta?.file;
@@ -1648,11 +1754,11 @@ export class ExpeditionScene extends Phaser.Scene {
       const meta = this.meta!;
       const fx = meta.file.flux;
       const best = fluxDepth(meta.file, meta.state, ex.state.skillId);
-      const why = this.spot ? '장면 바로가기는 직접 조작만' : meta.challenge ? '도전 다이브는 직접 조작만' : best > 0 ? `기록 구간(깊이 ${best} 전)에서만` : '최고 기록이 생긴 뒤 그보다 얕은 깊이에서만';
+      const why = this.spot || meta.challenge ? '직접 조작만' : best > 0 ? `깊이 ${best} 전에서만` : '기록이 생긴 뒤부터';
       const clicks = this.fluxClicks.splice(0);
       if (justDown(cfg.controls.autoMove) || clicks.some((k) => k.kind === 'auto')) {
         if (fluxOk) this.autoMove = !this.autoMove;
-        else this.hud?.banner('automation', '자동 조종 불가', why);
+        else this.hud?.banner('automation', `자동 조종 · ${why}`);
       }
       if (justDown(cfg.controls.fluxSpeed)) this.fluxIndex = (this.fluxIndex + 1) % fx.speeds.length;
       // 단계 칸을 누르면 그 단계를 고르고, 꺼져 있으면 켬
@@ -1663,19 +1769,19 @@ export class ExpeditionScene extends Phaser.Scene {
         pickOn = !this.fluxOn;
       }
       if (justDown(cfg.controls.fluxToggle) || clicks.some((k) => k.kind === 'toggle') || pickOn) {
-        if (!fluxOk) this.hud?.banner('automation', '오버클럭 불가', why);
-        else if (meta.flux.bank <= 0) this.hud?.banner('automation', '비축 사이클 없음', '게임을 꺼 두거나 화면을 떠나 있는 동안 쌓입니다');
+        if (!fluxOk) this.hud?.banner('automation', `오버클럭 · ${why}`);
+        else if (meta.flux.bank <= 0) this.hud?.banner('automation', '비축 사이클 없음');
         else this.fluxOn = !this.fluxOn;
       }
       // 기록 깊이에 닿음: 배속·자동 조종을 끄고 손을 기다림
       if (!fluxOk && (this.fluxOn || this.autoMove)) {
         this.fluxOn = false;
         this.autoMove = false;
-        this.hud?.banner('record', '기록 구간 끝', `깊이 ${ex.state.depth}부터는 직접 · 자동 조종과 오버클럭이 꺼졌습니다`);
+        this.hud?.banner('record', '기록 구간 끝 · 직접 조종');
       }
       if (this.fluxOn && meta.flux.bank <= 0) {
         this.fluxOn = false;
-        this.hud?.banner('automation', '비축 사이클을 다 씀', '오버클럭이 꺼졌습니다');
+        this.hud?.banner('automation', '비축 사이클 소진');
       }
       // 자동 조종 중 막힌 관문: 기를 모으다 일정 시간마다 다시 도전
       if (ex.gateReady === null || ex.gate || !(this.autoMove || this.fluxOn)) this.autoRetryAt = null;
@@ -1789,7 +1895,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const cast = this.controller.lastCast;
       // 방향키로 잡은 돌진을 처음 쓴 순간 한 번 안내
       if (cast && cast.castNo !== before && (steer.x || steer.y) && this.controller.steers(cast.skillId))
-        this.once('steerDash', () => this.hud?.banner('form', '조향 돌진', '소탕 형태의 섬광 돌진은 누르고 있는 방향키 쪽으로 끝까지 달리며 경로의 적부터 벱니다 · 손을 떼면 자동 조준'));
+        this.once('steerDash', () => this.hud?.banner('form', '방향키 쪽으로 돌진'));
     } else {
       this.castFromKeys(fresh, down);
     }
@@ -1842,6 +1948,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.drawEffects();
     this.drawGhosts();
     this.drawBossTrail();
+    this.syncStage();
     this.drawBuffCounter();
     this.showDamageNumbers();
     this.updateTotals();
@@ -1866,11 +1973,11 @@ export class ExpeditionScene extends Phaser.Scene {
       if (!this.fluxLite) this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
       this.addingDamageText = true;
       const text = this.add
-        .text(h.x, h.y - V.player.bodyHeight, `-${Math.round(h.amount)}`, { ...this.textStyle(V.drops.fontSize + 2, V.threat.hpColor), stroke: '#05060c', strokeThickness: 3 })
+        .text(h.x, h.y - this.playerHeight, `-${Math.round(h.amount)}`, { ...this.textStyle(V.drops.fontSize + 2, V.threat.hpColor), stroke: '#05060c', strokeThickness: 3 })
         .setOrigin(0.5, 1)
         .setDepth(DEPTH.text + 3);
       this.addingDamageText = false;
-      this.hurtTexts.push({ text, x: h.x, y: h.y - V.player.bodyHeight, start: this.time.now });
+      this.hurtTexts.push({ text, x: h.x, y: h.y - this.playerHeight, start: this.time.now });
     }
   }
 
@@ -1885,16 +1992,16 @@ export class ExpeditionScene extends Phaser.Scene {
     const p = this.world.player;
     this.addingDamageText = true;
     const text = this.add
-      .text(p.x, p.y - V.player.bodyHeight, `+${amount}`, { ...this.textStyle(V.drops.fontSize + 1, tv.healColor), stroke: '#05060c', strokeThickness: 3 })
+      .text(p.x, p.y - this.playerHeight, `+${amount}`, { ...this.textStyle(V.drops.fontSize + 1, tv.healColor), stroke: '#05060c', strokeThickness: 3 })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.text + 3);
     this.addingDamageText = false;
-    this.hurtTexts.push({ text, x: p.x, y: p.y - V.player.bodyHeight, start: this.time.now });
+    this.hurtTexts.push({ text, x: p.x, y: p.y - this.playerHeight, start: this.time.now });
   }
 
   /** 피격 흰빛: 적 그림과 같은 프레임을 흰색으로 채워 alpha만큼 위에 겹침 (0이면 숨김) */
   private drawHitFlash(v: EnemyView, alpha: number): void {
-    if (alpha <= 0) {
+    if (alpha <= 0 || this.stage) {
       v.flash?.setVisible(false);
       return;
     }
@@ -1929,6 +2036,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const ec = V.eyeComfort;
     const flashing = [...this.enemies.values()].filter((o) => o.flashAt !== undefined && now - o.flashAt < hf.flashMs).length;
     if (flashing < ec.flashMax && (v.flashAt ?? -Infinity) + hf.flashEveryMs <= now && (!heavy || (ref > 0 && amount >= ref * hf.heavyRatio))) v.flashAt = now;
+    this.stage?.hit(enemyId, v.hitAngle, heavy ? hf.heavyKnockback : hf.knockback, v.flashAt === now);
     if ((v.hitFxAt ?? -Infinity) + hf.fxEveryMs > now) return;
     // 눈 피로: 타격 불꽃·충격파는 동시에 hitFxMax개, hitFxWindowMs마다 hitFxPerWindow개까지
     const recent = this.hitFx.filter((h) => (this.world.time - h.start) * 1000 < ec.hitFxWindowMs).length;
@@ -1981,6 +2089,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const g = this.impactG;
     g.clear();
     this.attackImpacts = this.attackImpacts.filter((a) => now - a.start < im.duration);
+    this.stage?.beginFx();
     let used = 0;
     for (const { impact: t, start, spots } of this.attackImpacts) {
       const a = t.attack;
@@ -1996,7 +2105,8 @@ export class ExpeditionScene extends Phaser.Scene {
         const alpha = im.flashAlpha * (1 - age / im.flashSeconds) * (t.boss ? 1 : im.mobFlashScale) * areaK;
         const c = hex(im.flashColor);
         g.fillStyle(c, alpha);
-        if (a.shape === 'circle') g.fillCircle(t.x, t.y, r);
+        if (this.stage && a.shape !== 'safe') this.fx3d({ key: IMPACT_FILL, t: age / im.flashSeconds, age, color: im.flashColor, alpha: 1, shape: 'circle', x: t.x, y: t.y, radius: r, angle: t.angle }, start, { alpha: alpha / im.flashAlpha, clip: attackShape(a, t.x, t.y, t.angle, t.scale, r, (a.inner ?? 0) * t.scale) });
+        else if (a.shape === 'circle') g.fillCircle(t.x, t.y, r);
         else if (a.shape === 'ring') g.lineStyle(r - (a.inner ?? 0) * t.scale, c, alpha).strokeCircle(t.x, t.y, ((a.inner ?? 0) * t.scale + r) / 2);
         else if (a.shape === 'cone') {
           const half = ((a.angleDeg ?? 0) * Math.PI) / 360;
@@ -2016,7 +2126,11 @@ export class ExpeditionScene extends Phaser.Scene {
       if (a.shape === 'safe') {
         const sfx = V.fx[im.safeFx];
         if (!sfx) continue;
-        for (const sp of spots ?? []) {
+        for (const [i, sp] of (spots ?? []).entries()) {
+          if (this.stage) {
+            this.fx3d({ key: im.safeFx, t: age / im.duration, age, color: '#ffffff', alpha: 1, shape: 'circle', x: sp.x, y: sp.y, radius: im.safeFxRadius }, start + i * 0.37);
+            continue;
+          }
           while (this.impactPool.length <= used) this.impactPool.push(this.add.sprite(0, 0, sfx.sheet));
           const s = this.impactPool[used++]!;
           this.placeFx(s, { key: im.safeFx, t: age / im.duration, color: '#ffffff', alpha: 1, shape: 'circle', x: sp.x, y: sp.y, radius: im.safeFxRadius, angle: 0 }, sfx);
@@ -2028,6 +2142,10 @@ export class ExpeditionScene extends Phaser.Scene {
       const key: string | undefined = im.byAttack[a.id] ?? (im.fx as Record<string, string>)[a.shape];
       const fx = key ? V.fx[key] : undefined;
       if (!fx) continue;
+      if (this.stage) {
+        this.fx3d({ key: key!, t: age / im.duration, age, color: '#ffffff', alpha: 1, shape: 'circle', x: t.x, y: t.y, radius: r, angle: t.angle }, start + t.angle, { clip: attackShape(a, t.x, t.y, t.angle, t.scale, r, (a.inner ?? 0) * t.scale) });
+        continue;
+      }
       while (this.impactPool.length <= used) this.impactPool.push(this.add.sprite(0, 0, fx.sheet));
       const s = this.impactPool[used++]!;
       const base = { key, t: age / im.duration, color: '#ffffff', alpha: 1 };
@@ -2048,13 +2166,19 @@ export class ExpeditionScene extends Phaser.Scene {
       const from = a.centered ? -len / 2 : 0;
       const half = ((a.angleDeg ?? 0) * Math.PI) / 360;
       g.fillStyle(hc, alpha).lineStyle(1.5, hc, Math.min(1, alpha * 3));
-      if (a.shape === 'circle') g.fillCircle(h.x, h.y, h.radius).strokeCircle(h.x, h.y, h.radius);
+      if (this.stage) {
+        // 3D 화면은 무대가 땅에 그림
+      } else if (a.shape === 'circle') g.fillCircle(h.x, h.y, h.radius).strokeCircle(h.x, h.y, h.radius);
       else if (a.shape === 'ring') g.lineStyle(Math.max(2, h.radius - h.inner), hc, alpha * 2).strokeCircle(h.x, h.y, (h.radius + h.inner) / 2);
       else if (a.shape === 'cone') g.slice(h.x, h.y, h.radius, h.angle - half, h.angle + half).fillPath();
       else if (a.shape === 'line') g.lineStyle((a.width ?? 0) * h.scale, hc, alpha * 2).lineBetween(h.x + Math.cos(h.angle) * from, h.y + Math.sin(h.angle) * from, h.x + Math.cos(h.angle) * (from + len), h.y + Math.sin(h.angle) * (from + len));
       const fxKey = tv.hazardFx[a.id];
       const fx = fxKey ? V.fx[fxKey] : undefined;
       if (!fx) continue;
+      if (this.stage) {
+        this.fx3d({ key: fxKey!, age, color: '#ffffff', alpha: 1, shape: 'circle', x: h.x, y: h.y, radius: h.radius, angle: h.angle }, h.start, { alpha: life, hold: true, clip: attackShape(a, h.x, h.y, h.angle, h.scale, h.radius || (a.radius ?? 0) * h.scale, h.inner) });
+        continue;
+      }
       // 한 번 재생하는 그림(빔·충격파)은 가운데 프레임을 되풀이해 남은 동안 계속 보이게
       const t = HAZARD_LOOP.from + ((age / HAZARD_LOOP.period) % 1) * (HAZARD_LOOP.to - HAZARD_LOOP.from);
       const base = { key: fxKey!, age, t, color: '#ffffff', alpha: 1 };
@@ -2085,6 +2209,10 @@ export class ExpeditionScene extends Phaser.Scene {
       ] as const) {
         const fx = V.fx[key];
         if (!fx) continue;
+        if (this.stage) {
+          this.fx3d(v, h.start + h.x);
+          continue;
+        }
         while (this.impactPool.length <= used) this.impactPool.push(this.add.sprite(0, 0, fx.sheet));
         const s = this.impactPool[used++]!;
         this.placeFx(s, v, fx);
@@ -2097,6 +2225,10 @@ export class ExpeditionScene extends Phaser.Scene {
       const key = tv.enemyFx[f.key] ?? f.key;
       const fx = V.fx[key];
       if (!fx) continue;
+      if (this.stage) {
+        this.fx3d({ key, t: (now - f.start) / (im.duration * 1.6), age: now - f.start, color: '#ffffff', alpha: 1, shape: 'circle', x: f.x, y: f.y, radius: f.radius }, f.start + f.x);
+        continue;
+      }
       while (this.impactPool.length <= used) this.impactPool.push(this.add.sprite(0, 0, fx.sheet));
       const s = this.impactPool[used++]!;
       const t = (now - f.start) / (im.duration * 1.6);
@@ -2126,12 +2258,13 @@ export class ExpeditionScene extends Phaser.Scene {
   private drawInvuln(g: Phaser.GameObjects.Graphics, enemies: SimEnemy[]): void {
     const iv = V.expedition.invuln;
     const now = this.world.time;
-    const e = enemies.find((x) => x.invulnUntil !== undefined && now < x.invulnUntil);
+    const e = enemies.find((x) => x.phaseWait || (x.invulnUntil !== undefined && now < x.invulnUntil));
     if (!e) {
       this.invulnLabel?.setVisible(false);
       return;
     }
-    const left = e.invulnUntil! - now;
+    // 단계 전환을 기다리는 동안은 남은 시간이 정해지지 않음
+    const left = e.phaseWait ? Infinity : e.invulnUntil! - now;
     const body = this.bodyHeight(e);
     const cx = e.x;
     const cy = e.y - body / 2;
@@ -2149,7 +2282,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.invulnLabel = this.add.text(0, 0, '', { ...this.textStyle(iv.labelSize, iv.color), stroke: '#05060c', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(DEPTH.text + 2);
       this.addingDamageText = false;
     }
-    this.invulnLabel.setText(`${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
+    this.invulnLabel.setText(e.phaseWait ? iv.label : `${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
   }
 
   private groggyLabel: Phaser.GameObjects.Text | null = null;
@@ -2291,10 +2424,11 @@ export class ExpeditionScene extends Phaser.Scene {
         const e = this.world.enemies.find((x) => x.id === t.enemyId);
         const view = e && this.enemies.get(e.id);
         const base = e && V.enemies.attackSheets[e.type];
-        if (e && view && base) {
+        if (e && view && base && !this.stage) {
           const p = this.world.player;
           const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[`${base}_${d}`]);
           const key = `${base}_${dir}`;
+          if (!this.lateSheets.ready(key)) continue;
           view.attackUntil = now + (t.at - t.start);
           view.sprite.setFlipX(flip).play({ key: `${key}:attack`, frameRate: manifest[key]!.frames / Math.max(0.05, t.at - t.start), repeat: 0 });
         }
@@ -2317,6 +2451,7 @@ export class ExpeditionScene extends Phaser.Scene {
     // 회전 베기처럼 방향이 판정과 무관한 스킬: 지금 맞고 있는 적 중 가장 가까운 적, 없으면 이동 방향 (궁극기는 제외)
     const faceMove = casting && !last.ultimateId && (V.player.faceMoveSkills ?? []).includes(last.skillId);
     const angle = faceMove ? this.nearestHitAngle() ?? p.facing : casting ? this.castAim(last) : this.faceAim ? this.aimAngle : p.facing;
+    this.heroAngle = angle;
     const motionNow = casting ? (V.player.skillMotions[last.skillId] ?? 'slash') : p.moving ? 'run' : 'idle';
     const { dir, flip } = directionOf(angle, (d) => !!manifest[playerSheet(V, motionNow, d)]);
     this.player.setPosition(p.x, p.y).setFlipX(flip).setDepth(DEPTH.actor + p.y);
@@ -2425,8 +2560,14 @@ export class ExpeditionScene extends Phaser.Scene {
     if (assist?.type === 'cluster') for (const e of assist.members) this.drawBrackets(e, V.lockOn.clusterColor);
   }
 
+  /** 플레이어 몸 높이 (머리 위 글자·게이지 자리) */
+  private get playerHeight(): number {
+    return this.stage?.heroHeight ?? V.player.bodyHeight;
+  }
+
   /** 적 몸통 높이 (발에서 머리까지, 시트 프레임 중 실제 몸이 차지하는 부분) */
   private bodyHeight(e: SimEnemy): number {
+    if (this.stage) return this.stage.bodyHeight(e.type, e.sizeScale);
     const key = enemySheet(V, e.type, 'down');
     const meta = manifest[key]!;
     return (meta.frameHeight / densityOf(key)) * (meta.originY ?? 1) * LOCK_ON_BODY_RATIO;
@@ -2435,7 +2576,7 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 적 몸에 붙는 연출을 그 적의 몸통 중심(조준 괄호 상자의 중심)만큼 올림 */
   private liftToBody(v: Visual): Visual {
     if (v.playerBody) {
-      const dy = (V.player.bodyHeight / 2) * v.playerBody;
+      const dy = (this.playerHeight / 2) * v.playerBody;
       return v.shape === 'line' ? { ...v, y1: v.y1 - dy, y2: v.y2 - dy } : { ...v, y: v.y - dy };
     }
     if (!v.body) return v;
@@ -2529,9 +2670,9 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     for (const e of this.world.enemies) {
       const v = this.enemyView(e);
-      v.sprite.setVisible(e.alive);
+      v.sprite.setVisible(e.alive && !this.stage);
       if (!e.alive) v.flash?.setVisible(false);
-      v.outline?.setVisible(e.alive);
+      v.outline?.setVisible(e.alive && !this.stage);
       v.label?.setVisible(e.alive);
       v.barFrame.setVisible(false);
       if (!e.alive) continue;
@@ -2567,11 +2708,16 @@ export class ExpeditionScene extends Phaser.Scene {
       v.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
       if (tint) v.sprite.setTint(hex(tint));
       else v.sprite.clearTint();
+      // 3D 화면이면 2D 그림은 그리지 않음. 이 방향 그림을 아직 받는 중이면 받아 둔 다른 방향 그림을 그대로 씀
+      const ready = !this.stage && this.lateSheets.ready(key);
+      const drawn = ready || (!this.stage && hasTexture(v.sprite));
+      v.sprite.setVisible(drawn);
+      v.outline?.setVisible(drawn);
       // 맞은 직후 잠깐 흰빛 (원래 색에 반쯤 섞음: 흰 덮개 그림을 같은 자리에 더해 그림)
-      this.drawHitFlash(v, sinceFlash < hf.flashMs ? hf.flashAlpha * (1 - sinceFlash / hf.flashMs) : 0);
+      this.drawHitFlash(v, drawn && sinceFlash < hf.flashMs ? hf.flashAlpha * (1 - sinceFlash / hf.flashMs) : 0);
       const cloak = enemyTypes[e.type]?.traits?.cloak;
       v.sprite.setAlpha(cloak && Math.hypot(p.x - e.x, p.y - e.y) > cloak.distance ? V.threat.cloakAlpha : 1);
-      if ((v.attackUntil ?? 0) <= this.world.time) v.sprite.play(`${key}:${moving ? 'walk' : 'idle'}`, true);
+      if (ready && (v.attackUntil ?? 0) <= this.world.time) v.sprite.play(`${key}:${moving ? 'walk' : 'idle'}`, true);
       // 순간 정지: 맞은 적만 동작을 잠깐 멈춤
       if (sinceFlash < hf.hitstopMs) v.sprite.anims.pause();
       else if (v.sprite.anims.isPaused) v.sprite.anims.resume();
@@ -2587,7 +2733,7 @@ export class ExpeditionScene extends Phaser.Scene {
       // 일반 적 체력바: 머리 위
       const frame = manifest.ui_enemy_bar_frame!;
       // 크게 그린 적(정예, 구역·도시 축척)은 그만큼 위로
-      const top = e.y - ((manifest[key]!.frameHeight / densityOf(key)) * (manifest[key]!.originY ?? 1)) * 0.78 * (e.sizeScale ?? 1);
+      const top = e.y - (this.stage ? this.bodyHeight(e) + STAGE_BAR_GAP : ((manifest[key]!.frameHeight / densityOf(key)) * (manifest[key]!.originY ?? 1)) * 0.78 * (e.sizeScale ?? 1));
       // 틀 그림 대신 선명한 도형 (바탕 + 채움 + 테두리)
       v.barFrame.setVisible(false);
       const inner = frame.frameWidth - ENEMY_BAR_INSET.x * 2;
@@ -2651,7 +2797,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const s = V.stanceGauge;
     const p = this.world.player;
     const x = p.x - s.width / 2;
-    const y = p.y - V.player.bodyHeight - s.offsetY;
+    const y = p.y - this.playerHeight - s.offsetY;
     const blink = g.full ? 0.65 + 0.35 * Math.sin(this.world.time * s.blinkSpeed) : 1;
     this.barG.fillStyle(hex(s.backColor), 0.85).fillRect(x - 1, y - 1, s.width + 2, s.height + 2);
     this.barG.fillStyle(hex(g.full ? s.fullColor : s.color), blink).fillRect(x, y, s.width * g.progress, s.height);
@@ -2711,7 +2857,7 @@ export class ExpeditionScene extends Phaser.Scene {
         // 대상 중심을 가운데로 앞뒤에 늘어선 꺾쇠, 눌러야 할 방향으로 흘러감
         const off = (i - (cfg.reversalArrows - 1) / 2 + flow) * cfg.reversalSpacing;
         const x = p.x + ux * (cfg.reversalSpacing * cfg.reversalArrows + off);
-        const y = p.y - V.player.bodyHeight / 2 + uy * (cfg.reversalSpacing * cfg.reversalArrows + off);
+        const y = p.y - this.playerHeight / 2 + uy * (cfg.reversalSpacing * cfg.reversalArrows + off);
         const fade = 1 - Math.abs(off) / (cfg.reversalSpacing * cfg.reversalArrows);
         // 어두운 테두리 위에 색 꺾쇠 (이펙트 위에서도 읽히게)
         for (const [w, col, al] of [[10, 0x05060c, 0.75], [5, c, 1]] as const) {
@@ -2780,7 +2926,6 @@ export class ExpeditionScene extends Phaser.Scene {
       this.softFlash(PROGRAM_FLASH_MS, 94, 240, 208);
     } else if (pe.type === 'slow') this.softFlash(PROGRAM_FLASH_MS, 198, 156, 255);
     else if (pe.type === 'recall') this.softFlash(PROGRAM_FLASH_MS, 61, 255, 181);
-    this.once(`program:${d.id}`, () => this.hud?.banner('automation', `커널 프로그램 · ${d.name}`, d.desc));
   }
 
   /** 커널 프로그램 표시 (예고와 같은 바닥 층): 펄스 고리, 좌표 귀환이 남긴 자리 */
@@ -2824,6 +2969,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private updateTimeStop(): void {
     const frozen = this.world.time < this.world.freezeUntil;
     if (this.timeStopFilter) this.timeStopFilter.active = frozen;
+    this.stage?.setGray(frozen ? V.ultimate.timeStop.grayscale : 0);
     for (const view of this.enemies.values()) {
       if (frozen) view.sprite.anims.pause();
       else if (view.sprite.anims.isPaused) view.sprite.anims.resume();
@@ -2841,11 +2987,12 @@ export class ExpeditionScene extends Phaser.Scene {
     if (now < this.ghostNext) return;
     const cfg = V.ultimate.ghost;
     this.ghostNext = now + cfg.interval;
-    this.leaveGhost(this.player, cfg.tints[g.ultId] ?? '#ffffff', cfg.alpha, cfg.life);
+    this.leaveGhost(this.player, null, cfg.tints[g.ultId] ?? '#ffffff', cfg.alpha, cfg.life);
   }
 
-  /** 지금 그림을 한 색으로 남기고 life초 동안 사라지게 함 */
-  private leaveGhost(p: Phaser.GameObjects.Sprite, color: string, alpha: number, life: number): void {
+  /** 지금 그림을 한 색으로 남기고 life초 동안 사라지게 함 (enemyId: 적, null이면 플레이어) */
+  private leaveGhost(p: Phaser.GameObjects.Sprite, enemyId: number | null, color: string, alpha: number, life: number): void {
+    if (this.stage) return this.stage.leaveGhost(enemyId, color, alpha, life);
     const img = this.add
       .image(p.x, p.y, p.texture.key, p.frame.name)
       .setOrigin(p.originX, p.originY)
@@ -2869,7 +3016,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const view = e.alive && e.kind === 'boss' && (e.travel || e.leap) ? this.enemies.get(e.id) : undefined;
       if (!view) continue;
       this.bossTrailNext = now + cfg.interval;
-      this.leaveGhost(view.sprite, cfg.color, cfg.alpha, cfg.life);
+      this.leaveGhost(view.sprite, e.id, cfg.color, cfg.alpha, cfg.life);
     }
   }
 
@@ -2887,7 +3034,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.buffText
       .setVisible(true)
       .setText(`${bc.labels[b.ultId] ?? ''} ×${b.stacks}\n${left.toFixed(1)}초`)
-      .setPosition(p.x, p.y - V.player.bodyHeight - bc.offsetY);
+      .setPosition(p.x, p.y - this.playerHeight - bc.offsetY);
     if (b.stacks !== this.buffShown) {
       if (this.buffShown >= 0) {
         this.tweens.killTweensOf(this.buffText);
@@ -2996,6 +3143,11 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 궁극기 분신: 캐릭터 그림을 궁극기 색으로 그 자리에 (동작 진행도 t, 방향 angle) */
   private drawPhantom(i: number, v: Visual): void {
+    if (this.stage) {
+      const at = v.shape === 'line' ? { x: v.x1, y: v.y1 } : { x: v.x, y: v.y };
+      this.phantomFrames.push({ ...at, angle: v.shape === 'circle' ? (v.angle ?? 0) : 0, t: v.t ?? 0, color: V.ultimate.ghost.tints[v.ghost!.ultId] ?? '#ffffff', alpha: v.alpha });
+      return;
+    }
     while (this.phantomPool.length <= i) this.phantomPool.push(this.add.sprite(0, 0, playerSheet(V, 'idle', 'right')));
     const s = this.phantomPool[i]!;
     const g = v.ghost!;
@@ -3021,6 +3173,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private drawEffects(): void {
     this.airG.clear();
+    this.phantomFrames = [];
     let used = 0;
     let phantoms = 0;
     const buff = this.world.ultimateBuff;
@@ -3028,6 +3181,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const fxCount = new Map<string, number>();
     for (const effect of this.fluxLite ? [] : this.world.effects) {
       const seen = new Set<string>();
+      let nth = 0;
       for (const raw of effect.visuals(this.world)) {
         if (raw.ghost) {
           this.drawPhantom(phantoms++, raw);
@@ -3053,7 +3207,8 @@ export class ExpeditionScene extends Phaser.Scene {
             fxCount.set(v.key, (fxCount.get(v.key) ?? 0) + 1);
           }
         }
-        if (fx) this.placeFx(this.fxSprite(used++), v, fx);
+        if (fx && this.stage) this.fx3d(buffKey ? { ...v, key: buffKey } : v, this.fxSeed(effect) + nth++ * SEED_STEP);
+        else if (fx) this.placeFx(this.fxSprite(used++), v, fx);
         else this.drawShape(this.airG, v);
       }
     }
@@ -3068,14 +3223,15 @@ export class ExpeditionScene extends Phaser.Scene {
       // 캐릭터를 따라다니는 시전 연출은 시전 동안 지금 조준 쪽을 향함 (캐릭터 시선과 같이, 2026-12-05)
       else if (c.def.follow) c.angle = this.aimAngle;
       const p = c.def.follow ? this.world.player : c;
-      const y = p.y - (V.player.bodyHeight / 2) * c.def.lift;
+      const y = p.y - (this.playerHeight / 2) * c.def.lift;
       const t = (now - c.start) / Math.max(1e-6, c.until - c.start);
       const base = { key: c.def.fx, t, age: now - c.start, color: '#ffffff', alpha: 1 };
       const v: Visual =
         c.def.shape === 'cone'
           ? { ...base, shape: 'cone', x: p.x, y, radius: c.def.radius, angle: c.angle, spread: Math.PI / 2 }
           : { ...base, shape: 'circle', x: p.x, y, radius: c.def.radius, angle: c.def.rotate ? c.angle : 0 };
-      this.placeFx(this.fxSprite(used++), v, this.skillFx(c.def.fx)!);
+      if (this.stage) this.fx3d(v, c.start);
+      else this.placeFx(this.fxSprite(used++), v, this.skillFx(c.def.fx)!);
     }
     for (let i = used; i < this.fxPool.length; i++) this.fxPool[i]!.setVisible(false);
     // 눈 피로: 동시에 보이는 이펙트가 많으면 개수에 맞춰 옅게 (빛처럼 더해 그려 겹칠수록 하얗게 타는 것을 막음)
@@ -3090,19 +3246,48 @@ export class ExpeditionScene extends Phaser.Scene {
     const kCover = cover > ec.fxCoverCap ? Math.sqrt(ec.fxCoverCap / cover) : 1;
     const k = Math.max(ec.fxMinScale, Math.min(kCount, kCover));
     if (k < 1) for (let i = 0; i < used; i++) this.fxPool[i]!.setAlpha(this.fxPool[i]!.alpha * k);
-    for (let i = phantoms; i < this.phantomPool.length; i++) this.phantomPool[i]!.setVisible(false);
+    for (let i = this.stage ? 0 : phantoms; i < this.phantomPool.length; i++) this.phantomPool[i]!.setVisible(false);
   }
 
   /**
    * 이펙트가 보스 몸 상자를 가리는 비율(겹친 넓이 ÷ 보스 몸 넓이)만큼 투명도 배율을 낮춤: 다 가리면 bossClarity.coverAlpha.
    * 작은 타격 표시는 조금, 보스를 덮는 큰 이펙트는 많이 투명해짐
    */
-  private bossCoverFade(r: Phaser.Geom.Rectangle): number {
+  private bossCoverFade(r: { x: number; y: number; right: number; bottom: number }): number {
     const b = this.bossBody!;
     const w = Math.max(0, Math.min(r.right, b.right) - Math.max(r.x, b.x));
     const h = Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.y, b.y));
     const cover = Math.min(1, (w * h) / Math.max(1, b.width * b.height));
     return 1 - (1 - V.bossClarity.coverAlpha) * cover;
+  }
+
+  /** 이펙트마다 정해 두는 무작위 값 (3D 이펙트의 모양이 프레임마다 바뀌지 않게) */
+  private fxSeeds = new WeakMap<object, number>();
+  private fxSeed(effect: object): number {
+    let v = this.fxSeeds.get(effect);
+    if (v === undefined) this.fxSeeds.set(effect, (v = Math.random()));
+    return v;
+  }
+
+  /**
+   * 3D 화면의 이펙트 하나 (render3d/vfx.ts). clip: 적 공격이 실제로 맞히는 모양 (그 밖으로 넘치지 않음), hold: 땅에 남아 있는 동안.
+   * seed가 같으면 같은 이펙트로 봄 (처음 나타날 때 한 번 입자를 튀김)
+   */
+  private fx3d(v: Visual, seed: number, o: { alpha?: number; clip?: FxShape; hold?: boolean } = {}): void {
+    const { stage } = this;
+    const key = v.key!;
+    if (!stage || v.alpha <= 0) return;
+    const once = !o.hold && v.t !== undefined && V.fx[key]?.mode !== 'loop';
+    let alpha = (o.alpha ?? 1) * (once && v.t! > FADE_FROM ? 1 - (v.t! - FADE_FROM) / (1 - FADE_FROM) : 1);
+    const shape = o.clip ?? visualShape(v);
+    // 적 공격은 늘 또렷하게, 내 이펙트는 투명도 옵션을 따르고 보스 몸을 가리는 만큼 옅게
+    if (!o.clip) {
+      alpha *= getFxOpacity();
+      if (this.bossBody) alpha *= this.bossCoverFade(shapeRect(shape));
+    }
+    const ev = this.controller.evaluation;
+    const evo = ev?.formStep ? evolutionColor(ev.formStep) : null;
+    stage.fx(key, { shape, t: v.t ?? 0, age: v.age ?? (v.t ?? 0) * FX_AGE, seed, alpha, clip: !!o.clip, hold: !!o.hold }, { skillId: this.mainSkillId() ?? BASIC_SKILL, evolution: evo ? [evo.color.primary, evo.color.secondary] : null });
   }
 
   /** 그림 동시 상한(FxDef.maxActive)에 걸려 그릴지 말지: 효과 → 키 → 결정 */
@@ -3155,6 +3340,11 @@ export class ExpeditionScene extends Phaser.Scene {
    * 원은 (v.x, v.y) 가운데, 직선은 시작점(가운데 정렬이면 가운데), 부채꼴은 꼭짓점 기준
    */
   private placeFx(s: Phaser.GameObjects.Sprite, v: Visual, fx: FxDef, fit?: ThreatShape): void {
+    // 아직 받는 중인 그림은 받을 때까지 그리지 않음
+    if (!this.lateSheets.ready(fx.sheet)) {
+      s.setVisible(false);
+      return;
+    }
     const meta = manifest[fx.sheet]!;
     const frames = meta.frames;
     const frame =

@@ -32,9 +32,9 @@
     "_finalsComment": "최종 방화벽 (2026-12-13 사용자 결정: 깊이 100 보스를 깬 뒤 그 단계의 최종 보스, 난이도 평소의 2배 이상, 처음 만나면 거의 못 깸. 같은 날: 깊이 101이 아니라 깊이로 세지 않는 별도 스테이지로). after 깊이의 관문 보스를 잡으면 바로 이어 나오는 별도 스테이지이고, 잡아야 다음 깊이(after + 1)로 감. 그 스킬의 최고 기록이 after 이하일 때만 나옴(한 번 넘으면 다시 나오지 않음). boss는 gate.bosses의 sprite, hpScale은 그 깊이 관문 보스 체력에 곱함, damage는 보스 공격 피해(bossDamage)에 곱함. upload가 true면 이 보스를 잡아야(최고 깊이 > after) 업로드할 수 있음. 실패하면 앞 깊이에서 기를 모으고 다시 도전(관문 보스는 다시 싸우지 않음). 크기·공격 빈도는 올리지 않음(이동만으로 피할 수 있다는 규칙 유지) (같은 날 재설계: 체력만 다른 네온 쇼군이 아니라 전용 보스. boss는 gate.bosses 항목과 같은 형식의 전용 보스 정의(적 종류는 data/enemies.json), phases가 있으면 이 보스만의 체력 단계(gate.phases 대신, 단계 수가 달라도 됨): 아이기스는 4단계이고 단계마다 대표기 + 전용 공격, 2·4단계에 독립적으로 쏘는 감시 노드를 전개)",
     "_aegisComment": "2026-12-24 (사용자 요청): 아이기스는 두 번 나옴. 깊이 50 보스 뒤(외곽 방화벽, 겹침이 적은 첫 만남)와 깊이 100 보스 뒤(루트 방화벽, 강화 버전, 업로드 조건). 둘 다 별도 스테이지이고 잡아야 다음 깊이로 감. reward: 잡았을 때 받는 것(스킬마다 처음 한 번, 다시 나오지 않으므로). integrity = 이번 다이브의 무결성 회복 수, soul = 그 깊이 코어 가치 × soul을 보스 코어에 더함. 영구 보상은 tree의 rewardOf 노드(아이기스 프로토콜). label·intro·clear는 화면 문구",
     "finals": [
-      {"after": 50, "name": "외곽 방화벽 · 아이기스", "label": "외곽 방화벽", "intro": "다섯 구역의 바깥 문을 지키는 특별 보스 · 쓰러뜨리면 더 깊은 구역과 아이기스 프로토콜이 열립니다", "clear": "아이기스 프로토콜 개방 · 로그아웃 화면의 프로토콜에서 하나를 고르세요", "boss": {"radius": 34, "stopDistance": 120, "sprite": "aegis_outer", "movement": {"orbitSpeed": 50, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 4, "timeScale": 2, "damage": 1, "reward": {"integrity": 3, "soul": 1}, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.1}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.25, "name": "4단계 · 외곽 봉쇄", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.3}]},
-      {"after": 100, "name": "루트 방화벽 · 아이기스 [강화]", "label": "최종 방화벽", "intro": "외곽에서 만난 아이기스의 강화 버전 · 두 패턴이 겹칩니다 · 쓰러뜨리면 업로드 가능", "clear": "로그아웃하면 이 스킬을 업로드할 수 있습니다", "boss": {"radius": 34, "stopDistance": 120, "sprite": "root_aegis", "movement": {"orbitSpeed": 60, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 6, "timeScale": 3, "damage": 1.1, "upload": true, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.15, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.4}, {"at": 0.25, "name": "4단계 · 루트 권한", "speedScale": 1.45, "sizeScale": 1, "attackRate": 1.6}]},
-      {"after": 125, "name": "커널 게이트 · 케르베로스", "label": "커널 게이트", "boss": {"radius": 34, "stopDistance": 110, "sprite": "kernel_cerberus", "movement": {"orbitSpeed": 75, "reverseEvery": 3, "distances": [110, 160, 90, 170], "distanceEvery": 2.5}, "shuffle": true}, "hpScale": 25, "timeScale": 5, "phaseHeal": 0.5, "onePatternAtATime": true, "damage": 1.15, "requireGraduated": 7, "unlock": "stage2", "unlockName": "2단계", "phases": [{"at": 0.75, "name": "2단계 · 흡수", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.08}, {"at": 0.5, "name": "3단계 · 분기", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.15}, {"at": 0.25, "name": "4단계 · 커널 패닉", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.2}], "attackRate": 1.15}
+      {"after": 50, "name": "외곽 방화벽 · 아이기스", "label": "외곽 방화벽", "boss": {"radius": 34, "stopDistance": 120, "sprite": "aegis_outer", "movement": {"orbitSpeed": 50, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 4, "timeScale": 2, "damage": 1, "reward": {"integrity": 3, "soul": 1}, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.1}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.25, "name": "4단계 · 외곽 봉쇄", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.3}]},
+      {"after": 100, "name": "루트 방화벽 · 아이기스 [강화]", "label": "최종 방화벽", "boss": {"radius": 34, "stopDistance": 120, "sprite": "root_aegis", "movement": {"orbitSpeed": 60, "reverseEvery": 3.5, "distances": [120, 170, 100, 180], "distanceEvery": 2.5}}, "hpScale": 6, "timeScale": 3, "damage": 1.1, "upload": true, "phases": [{"at": 0.75, "name": "2단계 · 격리", "speedScale": 1.15, "sizeScale": 1, "attackRate": 1.2}, {"at": 0.5, "name": "3단계 · 역추적", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.4}, {"at": 0.25, "name": "4단계 · 루트 권한", "speedScale": 1.45, "sizeScale": 1, "attackRate": 1.6}]},
+      {"after": 125, "name": "커널 게이트 · 케르베로스", "label": "커널 게이트", "boss": {"radius": 34, "stopDistance": 110, "sprite": "kernel_cerberus", "movement": {"orbitSpeed": 75, "reverseEvery": 3, "distances": [110, 160, 90, 170], "distanceEvery": 2.5}, "shuffle": true}, "hpScale": 25, "timeScale": 5, "phaseHeal": 0.5, "onePatternAtATime": true, "damage": 1.15, "requireGraduated": 7, "unlock": "stage2", "phases": [{"at": 0.75, "name": "2단계 · 흡수", "speedScale": 1.1, "sizeScale": 1, "attackRate": 1.08}, {"at": 0.5, "name": "3단계 · 분기", "speedScale": 1.2, "sizeScale": 1, "attackRate": 1.15}, {"at": 0.25, "name": "4단계 · 커널 패닉", "speedScale": 1.3, "sizeScale": 1, "attackRate": 1.2}], "attackRate": 1.15}
     ],
     "every": 5,
     "hpScale": 120,
@@ -48,7 +48,8 @@
     "_threatComment": "방화벽 위협 (2026-12-08 플레이 피드백 '보스가 너무 빨리 죽고 공격이 안 무섭고 져도 손해가 없음'). phaseLock: 단계 경계(phases.at)에서 체력이 잠겨 넘친 피해는 버려지고(궁극기 한 방에 끝나지 않게), seconds초 동안 무적으로 재구성하며 attack(sandbox.json threat.specialAttacks)을 예고. bossDamage: 보스 공격 피해 배율(축척 배율에 곱함). escalation: 방화벽 번호(깊이 ÷ every)마다 공격 빈도 +perGate, 최대 max배(단계 배율에 곱함)",
     "_groggyComment": "그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(방화벽 시작·단계 잠금 때의 큰 공격, 반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken. 맞으면 없음",
     "groggy": { "seconds": 4, "damageTaken": 1.5 },
-    "phaseLock": { "seconds": 1.8, "attack": "boss_overload" },
+    "_phaseLockComment": "2026-12-24 사용자 요청: 단계가 넘어가도 하던 패턴을 끊지 않고, 끝난 뒤에 이어서 대표기. hazardWait = 패턴이 남긴 위험 지대를 기다리는 최대 초(더 오래 남는 것은 걷어 냄). 기다리는 동안 보스는 막힘 상태이고 제한 시간도 멈춤",
+    "phaseLock": { "seconds": 1.8, "attack": "boss_overload", "hazardWait": 1.5 },
     "_clearHealComment": "보스 처치 회복 (2026-12-13 사용자 결정): 방화벽 보스를 싸워서 잡으면(질주 통과 제외, 최종 방화벽 포함) 잃은 체력 × clearHeal을 회복",
     "clearHeal": 0.5,
     "_presenceComment": "보스다움 (2026-12-14 플레이 피드백 '보스가 보스답지 않고 생동감이 없다, 전반적으로 너무 쉽다'): attackRate = 모든 방화벽 보스의 공격 빈도 기본 배율(단계·방화벽 번호 배율에 곱함: 공격 사이에 서 있는 시간이 줄어듦), speedScale = 이동 속도 기본 배율(단계 배율에 곱함). bossDamage 1.4 → 1.7",
@@ -79,8 +80,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "폭격 편대가 벽이 되어 밀려옵니다 · 비어 있는 틈으로 빠져나가세요"
+        "shuffle": true
       },
       {
         "name": "헤비 크러셔 · 진앙",
@@ -98,8 +98,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "충격파가 바위 파편이 되어 퍼집니다 · 파편 사이로 비켜서세요"
+        "shuffle": true
       },
       {
         "name": "그림자 쌍검 · 겹그림자",
@@ -117,8 +116,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "참격이 시계 방향으로 차례차례 돕니다 · 이미 베인 자리로 들어가면 안전합니다"
+        "shuffle": true
       },
       {
         "name": "레일건 스나이퍼 · 사선 격자",
@@ -136,8 +134,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "탄도가 나란한 줄로 깔립니다 · 줄과 줄 사이에 서세요"
+        "shuffle": true
       },
       {
         "name": "플라즈마 사제 · 흐르는 성역",
@@ -155,8 +152,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "장판이 흘러옵니다 · 화살촉이 가리키는 쪽에서 비켜서세요"
+        "shuffle": true
       },
       {
         "name": "타이탄 워커 · 과열",
@@ -174,8 +170,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "화염이 도는 방향이 매번 바뀌고 돌진한 길에 불이 남습니다 · 화살표를 먼저 보세요"
+        "shuffle": true
       },
       {
         "name": "글리치 퀸 · 역류",
@@ -193,8 +188,7 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "조각이 나선으로 퍼지고 되돌아 모여듭니다 · 조각 사이 틈을 보고 움직이세요"
+        "shuffle": true
       },
       {
         "name": "네온 쇼군 · 시차 검",
@@ -212,11 +206,10 @@
           ],
           "distanceEvery": 2.5
         },
-        "shuffle": true,
-        "note": "참격이 시차를 두고 차례로 떨어집니다 · 떨어진 줄로 옮겨 서세요"
+        "shuffle": true
       },
-      { "name": "볼트 위버 · 회전 회로", "radius": 28, "stopDistance": 130, "sprite": "volt_weaver_re", "movement": { "orbitSpeed": 55, "reverseEvery": 3.5, "distances": [130, 170, 110, 180], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true, "note": "전선이 깔린 채로 돕니다 · 화살표 방향으로 함께 걸으세요" },
-      { "name": "베이스 드로퍼 · 리믹스", "radius": 34, "stopDistance": 80, "sprite": "bass_dropper_re", "movement": { "orbitSpeed": 65, "reverseEvery": 4, "distances": [80, 130, 70, 140], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true, "note": "음파의 잔향이 남습니다 · 방금 떠난 칸으로 돌아가지 마세요" }
+      { "name": "볼트 위버 · 회전 회로", "radius": 28, "stopDistance": 130, "sprite": "volt_weaver_re", "movement": { "orbitSpeed": 55, "reverseEvery": 3.5, "distances": [130, 170, 110, 180], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true },
+      { "name": "베이스 드로퍼 · 리믹스", "radius": 34, "stopDistance": 80, "sprite": "bass_dropper_re", "movement": { "orbitSpeed": 65, "reverseEvery": 4, "distances": [80, 130, 70, 140], "distanceEvery": 2.5 }, "onePatternAtATime": true, "shuffle": true }
     ],
     "_bossesComment": "관문마다 차례로 (v1 결투 단계 보스, 공격 무늬는 data/enemies.json)",
     "bosses": [

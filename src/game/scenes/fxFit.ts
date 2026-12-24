@@ -4,6 +4,9 @@
  * 예전 방식(그림 칸 크기 × 손으로 고른 배율·두께)은 직선 그림의 두께가 길이에 비례해 예고 폭의 몇 배가 되거나(레이저·검기),
  * 큰 원이 반지름 상한에 잘리거나(폭주 일격), 납작한 고리 그림이 원 예고와 어긋났음.
  */
+import type { FxShape } from '../render3d/vfx';
+import type { EnemyAttackDef } from '../sim/config';
+import type { Visual } from '../sim/world';
 
 /** 그림 한 칸 안에서 보이는 영역 (칸 왼쪽 위 기준 px) */
 export interface ContentBox {
@@ -101,4 +104,32 @@ export function fitPlacement(box: ContentBox, frameW: number, frameH: number, ta
     scaleX,
     scaleY,
   };
+}
+
+// ---------- 3D 화면의 이펙트 모양 (render3d/vfx.ts) ----------
+
+const NO_SHAPE: FxShape = { kind: 'circle', x: 0, y: 0, angle: 0, radius: 0, inner: 0, half: 0, from: 0, length: 0, width: 0 };
+
+/** 전투가 알려 준 그림 모양 */
+export function visualShape(v: Visual): FxShape {
+  if (v.shape === 'line') return { ...NO_SHAPE, kind: 'line', x: v.x1, y: v.y1, angle: Math.atan2(v.y2 - v.y1, v.x2 - v.x1), length: Math.max(1, Math.hypot(v.x2 - v.x1, v.y2 - v.y1)), width: v.width };
+  if (v.shape === 'cone') return { ...NO_SHAPE, kind: 'cone', x: v.x, y: v.y, angle: v.angle, radius: v.radius, half: v.spread / 2 };
+  return { ...NO_SHAPE, x: v.x, y: v.y, angle: v.angle ?? 0, radius: v.radius };
+}
+
+/** 적 공격이 실제로 맞히는 모양 */
+export function attackShape(a: EnemyAttackDef, x: number, y: number, angle: number, scale: number, radius: number, inner: number): FxShape {
+  const length = (a.length ?? 0) * scale;
+  const kind = a.shape === 'cone' || a.shape === 'line' ? a.shape : 'circle';
+  return { ...NO_SHAPE, kind, x, y, angle: kind === 'circle' ? 0 : angle, radius, inner: a.shape === 'ring' ? inner : 0, half: ((a.angleDeg ?? 0) * Math.PI) / 360, from: a.centered ? -length / 2 : 0, length, width: (a.width ?? 0) * scale };
+}
+
+/** 모양을 감싸는 상자 */
+export function shapeRect(s: FxShape): { x: number; y: number; right: number; bottom: number } {
+  if (s.kind !== 'line') return { x: s.x - s.radius, y: s.y - s.radius, right: s.x + s.radius, bottom: s.y + s.radius };
+  const [c, n] = [Math.cos(s.angle), Math.sin(s.angle)];
+  const xs = [s.x + c * s.from, s.x + c * (s.from + s.length)];
+  const ys = [s.y + n * s.from, s.y + n * (s.from + s.length)];
+  const w = s.width / 2;
+  return { x: Math.min(...xs) - w, y: Math.min(...ys) - w, right: Math.max(...xs) + w, bottom: Math.max(...ys) + w };
 }

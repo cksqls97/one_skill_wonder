@@ -87,7 +87,7 @@ export class Expedition {
   state: ExpeditionState;
   evaluation: Evaluation;
   /** 관문 보스와 마감 시각 (없으면 null) */
-  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; final?: boolean; affixSpeed?: number; affixRate?: number } | null = null;
+  gate: { depth: number; deadline: number; start: number; bossId: number; phase: number; baseSize: number; groggyUntil?: number; /** 단계 전환을 기다린 시간(초): 예고가 끝난 뒤 위험 지대를 기다린 만큼 */ hazardWaited?: number; final?: boolean; affixSpeed?: number; affixRate?: number } | null = null;
   /** 관문 보스를 잡아 최종 방화벽이 기다리는 깊이 (그 깊이의 다음 관문 도전은 최종 방화벽) */
   finalPending: number | null = null;
   /** 이번 출정에서 최종 방화벽 보스 코어를 이미 받은 비율 (실패해도 깎은 만큼 받고, 합쳐서 한 번 몫까지) */
@@ -459,7 +459,8 @@ export class Expedition {
       // 그로기: 대표기를 맞지 않고 넘기면 보스가 잠깐 기절하고 더 아프게 맞음 (실력으로 넘는 벽)
       for (const r of world.drainAttackResults()) {
         const gr = this.file.gate.groggy;
-        if (r.enemyId !== boss.id || !r.dodged || gr.seconds <= 0) continue;
+        // 단계 전환을 기다리는 중이면 기절하지 않고 바로 다음 단계로
+        if (r.enemyId !== boss.id || !r.dodged || gr.seconds <= 0 || boss.phaseWait) continue;
         // 재구성(무적)이 끝난 뒤부터 셈
         const from = Math.max(world.time, boss.invulnUntil ?? 0);
         boss.stunnedUntil = from + gr.seconds;
@@ -470,7 +471,18 @@ export class Expedition {
       if (this.gate.groggyUntil !== undefined && world.time >= this.gate.groggyUntil) this.endGroggy(boss);
       // 체력 단계: 넘은 단계마다 빨라지고 커지고 공격이 잦아짐 (단계 전용 공격이 열림)
       const phases = gatePhases(this.file, this.gate.depth, !!this.gate.final);
-      while (this.gate.phase < phases.length && boss.hp <= phases[this.gate.phase]!.at * boss.maxHp * (1 + 1e-9)) {
+      const due = () => this.gate!.phase < phases.length && boss.hp <= phases[this.gate!.phase]!.at * boss.maxHp * (1 + 1e-9);
+      // 하던 패턴은 끊지 않음: 이어지는 발까지 끝나고, 남은 위험 지대가 사라진 뒤에(오래 남는 것은 hazardWait초까지만) 넘어감
+      const waiting = due() && (world.patternBusy(boss, false) || (world.patternBusy(boss, true) && (this.gate.hazardWaited ?? 0) < this.file.gate.phaseLock.hazardWait));
+      boss.phaseWait = waiting;
+      if (waiting) {
+        if (!world.patternBusy(boss, false)) this.gate.hazardWaited = (this.gate.hazardWaited ?? 0) + dt;
+        // 기다리는 동안은 때려도 소용없으므로 제한 시간도 멈춤
+        this.gate.start += dt;
+        this.gate.deadline += dt;
+      }
+      while (!waiting && due()) {
+        delete this.gate.hazardWaited;
         const ph = phases[this.gate.phase]!;
         boss.speedScale = ph.speedScale * (this.file.gate.speedScale ?? 1) * (this.gate.affixSpeed ?? 1);
         boss.sizeScale = this.gate.baseSize * ph.sizeScale;
@@ -481,7 +493,7 @@ export class Expedition {
         const lock = this.file.gate.phaseLock;
         boss.invulnUntil = world.time + lock.seconds;
         boss.hpFloor = this.gate.phase < phases.length ? phases[this.gate.phase]!.at * boss.maxHp : undefined;
-        // 앞 단계가 남긴 위험 지대는 걷어 냄 (대표기와 겹치지 않게)
+        // 더 오래 남는 위험 지대는 걷어 냄 (대표기와 겹치지 않게)
         world.clearHazards(boss.id);
         // 그 단계의 대표기 (보스마다 단계마다 다름), 없으면 공통 폭주 일격
         const burst = world.phaseOpener(boss, this.gate.phase) ?? world.config.threat.specialAttacks[lock.attack];

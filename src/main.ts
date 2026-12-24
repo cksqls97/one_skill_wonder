@@ -5,7 +5,7 @@ import { validateExpedition } from './core/expedition/data';
 import { expeditionFile, laddersFile } from './core/expedition/raw';
 import { mountDebugPanel, TOGGLE_PANEL_EVENT } from './debug/panel';
 import { MetaStore } from './game/metaStore';
-import { currentMusic, musicConfig } from './game/music';
+import { currentMusic, musicConfig, musicState } from './game/music';
 import { bindDebugPanel, closeMenu, menuOpen } from './game/menu';
 import { fmt, getNotation } from './game/settings';
 import { ExpeditionScene } from './game/scenes/ExpeditionScene';
@@ -80,10 +80,12 @@ try {
     zoom: size.zoom,
     pixelArt: true,
     backgroundColor: '#0b0d14',
+    // 3D 전투 화면(three.js 캔버스)이 아래로 비쳐 보이게. 배경색은 카메라와 #game(src/debug/debug.css)이 칠함
+    transparent: true,
     scene: [scene, returnScene],
   });
   // 화면 점검 도구(tools/smoke, 개발 서버에서만): 헤드리스 브라우저가 화면 값과 전투 값을 대조할 수 있게 내부 상태를 내놓음
-  if (import.meta.env.DEV) (window as unknown as { __osw: unknown }).__osw = { game, meta, scene, returnScene, currentMusic, musicConfig, menuOpen, closeMenu, fmt, getNotation };
+  if (import.meta.env.DEV) (window as unknown as { __osw: unknown }).__osw = { game, meta, scene, returnScene, currentMusic, musicConfig, musicState, menuOpen, closeMenu, fmt, getNotation };
   // 저장 시간(타임 플럭스): 매 프레임 지금 시각을 알려 줌 (꺼 두거나 탭을 떠나 프레임이 멈춘 시간이 쌓임)
   game.events.on(Phaser.Core.Events.STEP, () => meta.tickFlux(Date.now()));
   const fit = (): void => {

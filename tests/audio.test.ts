@@ -63,6 +63,9 @@ describe('배경 음악 데이터', () => {
     expect(m.volume).toBeGreaterThan(0);
     expect(m.volume).toBeLessThan(audioConfig.master);
     expect(m.fadeMs).toBeGreaterThan(0);
+    expect(m.bossFadeMs).toBeGreaterThan(0);
+    expect(m.bossFadeMs).toBeLessThanOrEqual(300);
+    for (const t of Object.values(m.tracks)) expect(t.start ?? 0).toBeLessThanOrEqual(4);
     for (const t of Object.values(m.tracks)) {
       expect(t.volume).toBeGreaterThan(0);
       expect(t.volume).toBeLessThanOrEqual(1);

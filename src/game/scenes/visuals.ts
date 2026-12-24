@@ -1,6 +1,8 @@
 import manifestRaw from '../../../public/assets/sprites/manifest.json';
 import visualsRaw from '../../../data/visuals.json';
 import { enemyTypes, type SandboxConfig } from '../sim/config';
+import type { ModelId } from '../render3d/models';
+import { fx3dDef, PATTERNS, type Fx3dConfig } from '../render3d/vfx';
 
 /**
  * 화면 설정 (data/visuals.json)과 스프라이트 목록 (public/assets/sprites/manifest.json, tools/art/process.mjs가 생성).
@@ -256,7 +258,45 @@ export interface EvolutionColor {
   secondary: string;
 }
 
+/** V3 전투 무대 (three.js로 그리는 전투 화면, src/game/render3d) */
+export interface Stage3dConfig {
+  /** 카메라가 땅을 내려다보는 각 (도) */
+  tiltDeg: number;
+  /** 정면을 볼 때 몸을 카메라 쪽으로 기울이는 정도 */
+  lean: number;
+  background: string;
+  /** 몸 높이를 셀 때 가슴 위로 더하는 머리 높이 */
+  headHeight: number;
+  modelScale: Record<ModelId, number>;
+  /** 플레이어가 옆에 있을 때 몸을 카메라 쪽으로 덜 돌리는 정도 (모델마다, 없으면 0) */
+  faceCamera: Partial<Record<ModelId, number>>;
+  /** 공격 ID → 동작 이름 (render3d/attackMoves.ts MOVES). 없으면 공격의 성격으로 고름 */
+  attackMoves: Record<string, string>;
+  /** 적 종류 → 모델. 목록에 없으면 fallbackModel */
+  enemyModels: Record<string, ModelId>;
+  fallbackModel: ModelId;
+  /** 플레이어 발밑 고리 반지름 */
+  selfRing: number;
+  scarf: { color: string; segments: number; width: number }[];
+  /** 스킬을 쓰는 순간 둘레를 비추는 빛 (fade: 초당 줄어드는 빠르기) */
+  castLight: { color: string; intensity: number; radius: number; fade: number };
+  /** 정예·보스 외곽선 (width: 보통 외곽선의 배수) */
+  outline: { width: number; elite: string; bossWidth: number; boss: string };
+  /** 적 종류 색(enemies.json tint)을 섞는 정도, 기절 색, 위장한 적의 진하기 */
+  tintAmount: number;
+  stunTint: string;
+  cloakAlpha: number;
+  fall: { seconds: number; lie: number; fade: number; max: number; push: number; bitColor: string };
+  danger: { fade: number; track: { alpha: number; flash: number } };
+  /** 스킬·공격 이펙트 (render3d/vfx.ts) */
+  fx: Fx3dConfig;
+  bloom: { threshold: number; strength: number };
+  vignette: { radius: number; strength: number };
+  quality: { samples: number; maxHeight: number; sparks: number; crowd: Record<ModelId, number> };
+}
+
 export interface VisualsConfig {
+  stage3d: Stage3dConfig;
   /** 화면에 보이는 게임 좌표 범위 */
   view: { width: number; height: number };
   /** 최소 캔버스 해상도 배율: 캔버스는 화면에 맞는 가장 큰 크기(모니터 실제 픽셀)이되 view × pixelDensity보다 작아지지 않음 */
@@ -488,7 +528,7 @@ const HUB_COLORS = ['background', 'panel', 'border', 'text', 'dim', 'accent', 'h
 export type HubColor = (typeof HUB_COLORS)[number];
 
 export const manifest = manifestRaw as unknown as Manifest;
-export const visualsConfig = visualsRaw as VisualsConfig;
+export const visualsConfig = visualsRaw as unknown as VisualsConfig;
 
 /**
  * 적 종류(data/enemies.json)의 그림을 화면 설정에 연결. 아직 그림이 없는 종류는 임시로 1단계 적 그림
@@ -633,6 +673,22 @@ export function validateVisuals(
   if (!(v.pixelDensity >= 1)) errors.push('pixelDensity는 1 이상');
   for (const [key, s] of Object.entries(m)) if (s.density !== undefined && !(s.density > 0)) errors.push(`manifest ${key}: density는 0보다 커야 함`);
   // 네온 발광
+  const s3 = v.stage3d;
+  if (!(s3.tiltDeg > 20 && s3.tiltDeg < 80)) errors.push('stage3d.tiltDeg는 20~80 사이');
+  for (const [id, k] of Object.entries(s3.modelScale)) if (!(k > 0) || !(s3.quality.crowd[id as ModelId] > 0)) errors.push(`stage3d: 모델 ${id}의 modelScale·quality.crowd는 0보다 커야 함`);
+  for (const [id, k] of Object.entries(s3.faceCamera)) if (!s3.modelScale[id as ModelId] || !(k >= 0 && k <= 1)) errors.push(`stage3d.faceCamera.${id}: 있는 모델에 0~1`);
+  if (!(s3.outline.width > 0 && s3.outline.bossWidth > 0)) errors.push('stage3d.outline: width·bossWidth는 0보다 커야 함');
+  if (!s3.modelScale[s3.fallbackModel]) errors.push('stage3d.fallbackModel: 없는 모델');
+  for (const id of Object.keys(enemyTypes)) if (!s3.modelScale[s3.enemyModels[id]!]) errors.push(`stage3d.enemyModels: 적 ${id}의 모델 없음`);
+  const isTone = (t: [string, string]) => t.length === 2 && t.every(isHex);
+  for (const key of Object.keys(v.fx)) if (!fx3dDef(s3.fx, key)) errors.push(`stage3d.fx.keys: ${key}의 3D 모양 없음`);
+  for (const [key, d] of Object.entries(s3.fx.keys)) {
+    if (![d.p, ...(d.hold ? [d.hold.p] : [])].every((p) => PATTERNS.includes(p))) errors.push(`stage3d.fx.keys.${key}: 없는 모양 ${d.p}`);
+    if (Array.isArray(d.tone) && !isTone(d.tone)) errors.push(`stage3d.fx.keys.${key}.tone: #rrggbb 둘`);
+    if (d.size !== undefined && !(d.size > 0)) errors.push(`stage3d.fx.keys.${key}.size는 0보다 커야 함`);
+  }
+  for (const id of skillIds) if (!s3.fx.skills[id] || !isTone(s3.fx.skills[id])) errors.push(`stage3d.fx.skills: 스킬 ${id}의 색 없음`);
+  if (![s3.background, s3.castLight.color, s3.outline.elite, s3.outline.boss, s3.stunTint, s3.fall.bitColor, ...s3.scarf.map((x) => x.color)].every(isHex)) errors.push('stage3d: 색은 #rrggbb');
   const r = v.render;
   if (!(r.bloom.threshold >= 0 && r.bloom.threshold <= 1)) errors.push('render.bloom.threshold는 0~1');
   for (const k of ['blurRadius', 'blurSteps', 'amount'] as const) if (!(r.bloom[k] > 0)) errors.push(`render.bloom.${k}는 0보다 커야 함`);

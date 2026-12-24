@@ -14,6 +14,18 @@ body {
 }
 #game {
   flex: none;
+  position: relative;
+  background: #0b0d14;
+}
+/* 3D 전투 화면: 투명한 게임 캔버스 아래에 깔림 */
+#game #stage3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+#game canvas:not(#stage3d) {
+  position: relative;
 }
 /* 캔버스 아래 글자 줄 여백이 생겨 스크롤이 생기지 않게 */
 #game canvas {

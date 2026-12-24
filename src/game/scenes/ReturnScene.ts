@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { musicConfig, setMusic } from '../music';
+import { musicConfig, primeMusic, setMusic } from '../music';
 import type { GameData } from '../../core/data/gameData';
 import type { KernelNodeDef, TreeNodeDef } from '../../core/expedition/data';
 import { finalGate, fusionShares, fusionTargets, fusionVersion, newExpedition, soulBonus, stepDef } from '../../core/expedition/state';
@@ -139,6 +139,8 @@ export class ReturnScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.scale.on(Phaser.Scale.Events.RESIZE, fit);
     setMusic(musicConfig.logout);
+    // 첫 보스 곡은 로그아웃 화면에서 미리 받아 둠 (보스 장면을 바로 열어도 늦지 않게)
+    primeMusic([musicConfig.bosses[this.meta.file.gate.bosses[0]!.sprite]!]);
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
       setMusic(musicConfig.logout);
       this.message = '';

@@ -174,5 +174,6 @@ export function sanitizeKernel(raw: unknown, file: ExpeditionFile): KernelState 
     fresh: r.fresh === true,
     variants,
   };
-  return { ...k, program: activeProgram(file, k)?.id ?? ownedPrograms(file, k)[0]?.id ?? null };
+  // 직접 뺀 것(null)은 그대로 두고, 알 수 없는 값일 때만 가진 것의 첫 번째로
+  return { ...k, program: r.program === null ? null : (activeProgram(file, k)?.id ?? ownedPrograms(file, k)[0]?.id ?? null) };
 }

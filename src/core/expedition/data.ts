@@ -103,8 +103,6 @@ export interface GateBossDef {
   movement?: { orbitSpeed: number; reverseEvery: number; distances: number[]; distanceEvery: number };
   /** 공격 순서를 무작위로 (없으면 순번대로: 처음 만나는 보스는 익힐 수 있게) */
   shuffle?: boolean;
-  /** 처음 만났을 때 안내 배너에 쓰는 한 줄 (다시 만나는 보스: 무엇이 달라졌는지) */
-  note?: string;
   /** 앞 패턴이 남긴 위험 지대가 모두 사라진 뒤에만 다음 패턴을 시작 (남는 전선이 다음 공격과 겹치지 않게) */
   onePatternAtATime?: boolean;
 }
@@ -268,8 +266,6 @@ export interface FinalGateDef {
   name: string;
   /** 화면 문구: 관문 이름표(남은 시간 줄·배너), 시작 안내, 돌파 안내 */
   label: string;
-  intro?: string;
-  clear?: string;
   /** 잡았을 때 받는 것: integrity = 이번 다이브의 무결성 회복 수(최대치까지), soul = 그 깊이 검혼 가치 × soul을 보스 코어에 더함 */
   reward?: { integrity?: number; soul?: number };
   /** 전용 보스 (gate.bosses 항목과 같은 형식, 이름은 name) */
@@ -293,7 +289,6 @@ export interface FinalGateDef {
   /** 계정 해금 보스: 업로드한 펌웨어가 requireGraduated개 이상이고 계정이 unlock을 아직 얻지 못한 동안 나옴 (스킬 기록과 무관). 잡으면 unlock을 얻음 */
   requireGraduated?: number;
   unlock?: string;
-  unlockName?: string;
 }
 
 /** 커널 트리 노드 (계정 영구, 커널 포인트로 삼). 효과는 필드로: 코드에 노드마다 분기를 두지 않음 */
@@ -395,7 +390,7 @@ export interface ExpeditionFile {
   };
   /** 관문: every깊이마다, 보스 체력 = 잡몹 기준 체력 × hpScale, timeLimit초 안에 잡아야 함, 잡으면 그 깊이 처치 kiKills마리 몫의 기. phases = 보스 체력 단계 (체력 높은 쪽부터) */
   /**
-   * 관문. phaseLock: 단계 경계에서 체력이 잠기고(넘친 피해는 버려짐) seconds초 무적으로 재구성하며 attack을 예고.
+   * 관문. phaseLock: 단계 경계에서 체력이 잠기고(넘친 피해는 버려짐) 하던 패턴이 끝나면(남은 위험 지대는 hazardWait초까지만 기다림, 그동안 제한 시간은 멈춤) seconds초 무적으로 재구성하며 attack을 예고.
    * bossDamage: 보스 공격 피해 배율, escalation: 관문 번호마다 공격 빈도 +perGate (최대 max배)
    */
   gate: {
@@ -409,7 +404,7 @@ export interface ExpeditionFile {
     /** 두 번째 바퀴부터의 보스 (bosses와 같은 차례, 같은 계열이지만 공격이 다름) */
     rematch?: GateBossDef[];
     phases: GatePhaseDef[];
-    phaseLock: { seconds: number; attack: string };
+    phaseLock: { seconds: number; attack: string; hazardWait: number };
     /** 그로기 (2026-12-09 실력으로 넘는 벽): 단계 대표기(반복 포함)를 한 번도 맞지 않고 넘기면 보스가 seconds초 기절하고 받는 피해 × damageTaken */
     groggy: { seconds: number; damageTaken: number };
     bossDamage: number;
@@ -570,7 +565,6 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
     });
     if (!(fg.hpScale >= 1 && fg.damage >= 1)) errors.push(`gate.finals[${i}]: hpScale·damage는 1 이상`);
     if (!fg.label) errors.push(`gate.finals[${i}]: label 필요`);
-    if (!fg.unlock && (!fg.intro || !fg.clear)) errors.push(`gate.finals[${i}]: intro·clear 필요`);
     if (fg.reward && ((fg.reward.integrity ?? 0) < 0 || (fg.reward.soul ?? 0) < 0)) errors.push(`gate.finals[${i}]: reward는 0 이상`);
     if (fg.timeScale !== undefined && !(fg.timeScale >= 1)) errors.push(`gate.finals[${i}]: timeScale은 1 이상`);
     if (fg.phaseHeal !== undefined && !(fg.phaseHeal >= 0 && fg.phaseHeal <= 1)) errors.push(`gate.finals[${i}]: phaseHeal은 0~1`);
@@ -729,6 +723,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   const gl = file.gate;
   if (!(gl.groggy && gl.groggy.seconds >= 0 && gl.groggy.damageTaken >= 1)) errors.push('gate.groggy: seconds는 0 이상, damageTaken은 1 이상');
   if (!(gl.phaseLock && gl.phaseLock.seconds >= 0)) errors.push('gate.phaseLock.seconds는 0 이상');
+  else if (!(gl.phaseLock.hazardWait >= 0)) errors.push('gate.phaseLock.hazardWait는 0 이상');
   else if (!specialAttackIds.includes(gl.phaseLock.attack)) errors.push(`gate.phaseLock.attack: 알 수 없는 공격 ${gl.phaseLock.attack} (sandbox.json threat.specialAttacks)`);
   if (!(gl.hitCap > 0 && gl.hitCap <= 1)) errors.push('gate.hitCap은 0보다 크고 1 이하');
   if (!(gl.bossDamage > 0)) errors.push('gate.bossDamage는 0보다 커야 함');

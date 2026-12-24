@@ -135,7 +135,11 @@ describe('커널 · 리부트', () => {
     const node = f.kernel.nodes.find((n) => n.program)!;
     const b = buyKernel(f, m, node.id)!;
     expect(b.kernel.program).toBe(node.program);
-    expect(setProgram(f, b, null)!.kernel.program).toBeNull();
+    const off = setProgram(f, b, null)!;
+    expect(off.kernel.program).toBeNull();
+    // 뺀 상태가 새로 고쳐도 그대로 (저장을 읽을 때 저절로 다시 장착되지 않음)
+    expect(sanitizeMeta(JSON.parse(JSON.stringify(off)), f, data.raw.classDef.skills).kernel.program).toBeNull();
+    expect(sanitizeMeta(JSON.parse(JSON.stringify(b)), f, data.raw.classDef.skills).kernel.program).toBe(node.program);
   });
 
   it('네트워크 변조: 리부트 횟수만큼 켜지고 규칙 덮어쓰기가 적용됨', () => {

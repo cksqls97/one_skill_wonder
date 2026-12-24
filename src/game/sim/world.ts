@@ -84,6 +84,8 @@ export interface SimEnemy {
   shieldMax?: number;
   /** 관문 단계 잠금: 체력이 이 값 아래로 내려가지 않음 (넘친 피해는 버려짐, 없으면 잠금 없음) */
   hpFloor?: number;
+  /** 관문 단계 전환을 기다리는 중: 하던 패턴만 마저 하고 새 공격을 시작하지 않음, 피해는 막힘(궁극기 포함) */
+  phaseWait?: boolean;
   /** 이 시각까지 무적 (관문 단계 재구성, 피해는 막힌 회색 숫자) */
   invulnUntil?: number;
   /** 던전 기믹: 받는 피해 배율 (그로기, 없으면 1) */
@@ -711,6 +713,11 @@ export class World {
     if (e) e.busyUntil = 0;
   }
 
+  /** 적의 패턴이 아직 이어지는지: 예고(이어지는 발·후속 포함), 급습 이동, 남은 위험 지대(hazards면) */
+  patternBusy(e: SimEnemy, hazards: boolean): boolean {
+    return !!e.travel || this.telegraphs.some((t) => t.enemyId === e.id) || (hazards && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time));
+  }
+
   /** 적 하나가 남긴 위험 지대를 모두 지움 */
   clearHazards(enemyId: number): void {
     this.hazards = this.hazards.filter((h) => h.enemyId !== enemyId);
@@ -1096,7 +1103,7 @@ export class World {
     let mobAttackers = new Set(this.telegraphs.map((t) => t.enemyId).filter((id) => capped(this.enemies.find((e) => e.id === id)))).size;
     for (const e of this.enemies) {
       const list = e.extraAttacks ? [...(th.attacks[e.type] ?? []), ...e.extraAttacks] : th.attacks[e.type];
-      if (!e.alive || !list?.length || (e.busyUntil ?? 0) > this.time || (e.stunnedUntil ?? 0) > this.time) continue;
+      if (!e.alive || e.phaseWait || !list?.length || (e.busyUntil ?? 0) > this.time || (e.stunnedUntil ?? 0) > this.time) continue;
       if (this.telegraphs.some((t) => t.enemyId === e.id)) continue;
       if (e.onePatternAtATime && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time)) continue;
       const usable = list.filter((a) => attackInPhase(a, e.phase ?? 0) && !a.followOnly && a.opener === undefined);
@@ -1596,7 +1603,7 @@ export class World {
     // 흡혈: 보호막에 막힌 피해도 때린 것으로 침
     this.lifestealOnHit(amount);
     // 관문 단계 재구성: 무적 (막힌 피해는 회색 숫자). 궁극기는 무적을 뚫고 들어감 (단계 경계의 체력 잠금은 그대로)
-    if (source !== 'ultimate' && enemy.invulnUntil !== undefined && this.time < enemy.invulnUntil) {
+    if (enemy.phaseWait || (source !== 'ultimate' && enemy.invulnUntil !== undefined && this.time < enemy.invulnUntil)) {
       this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount, source, meta, shielded: true });
       return;
     }
