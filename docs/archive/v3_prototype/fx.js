@@ -23,34 +23,43 @@ export function crescentGeo(R, thick, spread, lift, seg = 40) {
   g.setIndex(ix);
   return g;
 }
+/** 검기: 바깥 날이 희게 빛나는 또렷한 초승달 (무늬가 흔들리지 않음) */
 export const waveMat = (a, b) =>
-  mk(`uniform vec3 A,B; uniform float o; void main(){ float e=max(0.,sin(3.14159*vUv.x)); float s=n(vec2(vUv.x*26.,vUv.y*2.5+t*9.));
-    float edge=smoothstep(.62,.93,vUv.y); float body=smoothstep(0.,.8,vUv.y)*(.35+.65*s);
-    vec3 c=mix(A,B,edge)+vec3(1.)*smoothstep(.8,.97,vUv.y)*.7;
-    gl_FragColor=vec4(c*(body+edge*1.1),(body*.75+edge)*pow(e,.45)*o); }`, { A: col(a), B: col(b), o: { value: 1 } });
+  mk(`uniform vec3 A,B; uniform float o; void main(){ float e=pow(max(0.,sin(3.14159*vUv.x)),.4); float body=smoothstep(.0,.75,vUv.y); float edge=smoothstep(.7,.86,vUv.y);
+    vec3 c=mix(A,B,edge)+vec3(.8)*smoothstep(.84,.96,vUv.y); gl_FragColor=vec4(c,(body*.75+edge*.6)*e*o); }`, { A: col(a), B: col(b), o: { value: 1 } });
+/** 뒤로 가늘어지는 곧은 꼬리: 어디서 날아왔는지 보임 (v 0 = 머리) */
+export const trailMat = (a) => mk('uniform vec3 A; uniform float o; void main(){ float x=abs(vUv.x*2.-1.), k=1.-vUv.y; gl_FragColor=vec4(A,smoothstep(k,k*.2,x)*k*.55*o); }', { A: col(a), o: { value: 1 } });
 /** 칼 궤적: 진행 p에 따라 쓸고 지나감 */
 export const slashMat = (a, b) =>
-  mk(`uniform vec3 A,B; uniform float p,d; void main(){ float u=d>0.?vUv.x:1.-vUv.x; float hd=p*1.6; float tail=smoothstep(hd-.75,hd,u)*step(u,hd);
-    float s=n(vec2(u*9.-t*3.,vUv.y*22.)); float e=smoothstep(0.,.9,vUv.y); vec3 c=mix(A,B,e*tail)+vec3(.9)*pow(vUv.y,7.)*tail;
-    gl_FragColor=vec4(c,tail*e*(.45+.55*s)*(1.-smoothstep(.55,1.,p))); }`, { A: col(a), B: col(b), p: { value: 0 }, d: { value: 1 } });
+  mk(`uniform vec3 A,B; uniform float p,d; void main(){ float u=d>0.?vUv.x:1.-vUv.x; float hd=min(1.05,p*2.2); float tail=smoothstep(hd-.85,hd,u)*step(u,hd);
+    float e=smoothstep(.1,.95,vUv.y); vec3 c=mix(A,B,e*tail)+vec3(.8)*smoothstep(.86,.97,vUv.y)*tail;
+    gl_FragColor=vec4(c*1.25,tail*(.25+e*.9)*(1.-smoothstep(.5,1.,p))); }`, { A: col(a), B: col(b), p: { value: 0 }, d: { value: 1 } });
+/** 맞은 자국: 베인 방향으로 길게 갈라지는 빛 */
+export const cutMat = (a) =>
+  mk('uniform vec3 A; uniform float p; void main(){ vec2 q=abs(vUv*2.-1.); float w=(1.-q.y)*(1.-p); float k=1.-smoothstep(w*.55,w,q.x); gl_FragColor=vec4(mix(A,vec3(1.6),1.-smoothstep(0.,w*.6,q.x)),k*(1.-p*p)); }', { A: col(a), p: { value: 0 } });
+/** 내 발밑 표시: 가는 청록 고리 */
+export const meMat = () => mk('void main(){ float r=length(vUv*2.-1.); gl_FragColor=vec4(.1,.85,1.,(smoothstep(.78,.84,r)*(1.-smoothstep(.93,.99,r)))*.6+(1.-r)*.12*step(r,1.)); }', {});
 /** 바닥 충격 고리 */
 export const ringMat = (a) =>
   mk(`uniform vec3 A; uniform float p; void main(){ vec2 q=vUv*2.-1.; float r=length(q); float w=mix(.22,.03,p); float k=smoothstep(p-w,p,r)*(1.-smoothstep(p,p+.02,r));
     float an=atan(q.y,q.x); k*=.55+.45*n(vec2(an*7.,2.)); gl_FragColor=vec4(A*1.3,k*(1.-p)); }`, { A: col(a), p: { value: 0 } });
 /** 바닥에 떨어지는 빛 */
 export const glowMat = (a, k = 0.5) => mk('uniform vec3 A; uniform float k; void main(){ float r=length(vUv*2.-1.); gl_FragColor=vec4(A,pow(max(0.,1.-r),2.)*k); }', { A: col(a), k: { value: k } });
-/** 예고 줄: 가장자리는 또렷, 안쪽은 시간에 따라 참 */
-const WARN = 'vec3 c=mix(vec3(1.,.42,.08),vec3(1.,.12,.16),p);';
-export const laneMat = () =>
-  mk(`uniform float p,len; void main(){ float e=abs(vUv.x*2.-1.); float edge=smoothstep(.82,.9,e); float fill=step(e,p)*.34+.10; float st=step(.5,fract(vUv.y*len/22.-t*.9))*.10; ${WARN} gl_FragColor=vec4(c,edge*.95+fill+st); }`, { p: { value: 0 }, len: { value: 600 } }, { blending: T.NormalBlending });
-export const circMat = () =>
-  mk(`uniform float p; void main(){ float r=length(vUv*2.-1.); float edge=smoothstep(.93,.95,r)*(1.-smoothstep(.985,1.,r)); float fill=step(r,p)*.34+step(r,.97)*.12; ${WARN} gl_FragColor=vec4(c,edge*.95+fill); }`, { p: { value: 0 } }, { blending: T.NormalBlending });
-/** 전기가 흐르는 줄 (폭 전체가 판정) */
+/*
+ * 위험 표시는 모두 빨강 하나. 테두리 = 맞는 범위, 안쪽이 차올라 테두리에 닿는 순간 = 맞는 순간(p=1).
+ * on=1이면 지금 맞는 중: 범위 전체가 진하게 참
+ */
+const RED = 'vec3 c=vec3(1.,.10,.14);', dangerU = () => ({ p: { value: 0 }, on: { value: 0 }, o: { value: 1 } });
+const danger = (frag, u = {}) => mk(`uniform float p,on,o; ${frag}`, { ...dangerU(), ...u }, { blending: T.NormalBlending });
+export const laneMat = () => danger(`void main(){ float e=abs(vUv.x*2.-1.); float edge=smoothstep(.80,.86,e); float f=step(e,p); ${RED} float a=max(edge*.95,.16+f*.36+on*.06); gl_FragColor=vec4(c*(1.+on*.1),a*o); }`);
+export const circMat = () => danger(`void main(){ float r=length(vUv*2.-1.); if(r>1.) discard; float edge=smoothstep(.93,.95,r); float f=step(r,p); ${RED} gl_FragColor=vec4(c*(1.+on*.1),max(edge*.95,.16+f*.36+on*.1)*o); }`);
+/** 부채꼴 (half = 반각) */
+export const coneMat = (half) => danger(`uniform float hf; void main(){ vec2 q=vUv*2.-1.; float r=length(q),a=abs(atan(q.x,q.y)); if(r>1.||a>hf) discard; float edge=max(smoothstep(.90,.94,r),smoothstep(hf-.05/max(r,.1),hf-.03/max(r,.1),a)); float f=step(r,p); ${RED} gl_FragColor=vec4(c*(1.+on*.1),max(edge*.9,.16+f*.36+on*.1)*o); }`, { hf: { value: half } });
+/** 전기 줄기: 빨간 범위 위에 흐르는 노란 번개. 모양이 뛰지 않고 이어서 흐름 */
 export const voltMat = () =>
-  mk(`uniform float o,len; void main(){ float x=vUv.x*2.-1.; float y=vUv.y*len/26.; float tt=floor(t*14.);
-    float a=(n(vec2(y*1.3,tt))-.5)*1.1; float b=(n(vec2(y*2.3+7.,tt+3.))-.5)*1.4; float k=.09/(abs(x-a)+.05)+.05/(abs(x-b)+.05);
-    float base=(1.-abs(x))*.35+smoothstep(.86,.96,abs(x))*.5; vec3 c=mix(vec3(1.,.62,.05),vec3(1.,.97,.75),clamp(k*.7,0.,1.));
-    gl_FragColor=vec4(c*min(1.5,base*.6+k*.55),clamp((base*.7+k*.7)*o,0.,1.)); }`, { o: { value: 1 }, len: { value: 600 } });
+  mk(`uniform float o,len; void main(){ float x=vUv.x*2.-1.; float y=vUv.y*len/30.;
+    float a=(n(vec2(y*1.2-t*1.6,t*.9))-.5)*1.1; float b=(n(vec2(y*1.7+t*1.3,t*.7+9.))-.5)*1.3; float k=.10/(abs(x-a)+.06)+.05/(abs(x-b)+.06);
+    gl_FragColor=vec4(mix(vec3(1.,.55,.05),vec3(1.,.95,.7),clamp(k*.7,0.,1.))*min(1.3,k),clamp(k*.75,0.,1.)*o); }`, { o: { value: 1 }, len: { value: 600 } });
 
 /** 입자 (늘어나는 불꽃·조각) 한 번에 그림 */
 export class Sparks {
@@ -80,6 +89,11 @@ export class Sparks {
     this.list = this.list.filter((p) => {
       p.age += dt;
       if (p.age > p.life) return false;
+      if (p.to && p.age > 0.3) { // 내게 날아와 흡수되는 조각
+        const dx = p.to.x - p.x, dy = 20 - p.y, dz = p.to.z - p.z, l = Math.hypot(dx, dy, dz), e = 1 - Math.exp(-9 * dt), k = 420;
+        if (l < 16) return false;
+        p.vx += ((dx / l) * k - p.vx) * e; p.vy += ((dy / l) * k - p.vy) * e; p.vz += ((dz / l) * k - p.vz) * e; p.g = 0;
+      }
       p.vy -= p.g * dt;
       const d = Math.exp(-p.drag * dt);
       p.vx *= d; p.vz *= d;
@@ -99,36 +113,5 @@ export class Sparks {
     this.m.count = n;
     this.m.instanceMatrix.needsUpdate = true;
     this.m.instanceColor.needsUpdate = true;
-  }
-}
-/** 지나온 길을 따라 남는 띠 */
-export class Ribbon {
-  constructor(scene, a, b, w, n = 16) {
-    this.n = n; this.w = w; this.pts = []; this.pos = new Float32Array(n * 6);
-    const g = new T.BufferGeometry(), uv = [], ix = [];
-    for (let i = 0; i < n; i++) { uv.push(0, i / (n - 1), 1, i / (n - 1)); if (i < n - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    g.setAttribute('position', new T.BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-    g.setIndex(ix);
-    this.mat = mk('uniform vec3 A,B; void main(){ float k=1.-vUv.y; float x=abs(vUv.x*2.-1.); float s=n(vec2(vUv.x*7.,vUv.y*9.-t*7.)); gl_FragColor=vec4(mix(A,B,k*k),(1.-x)*k*k*(.35+.65*s)*.8); }', { A: col(a), B: col(b) });
-    this.m = new T.Mesh(g, this.mat);
-    this.m.frustumCulled = false;
-    this.m.visible = false;
-    scene.add(this.m);
-  }
-  push(x, y, z) { this.pts.unshift([x, y, z]); if (this.pts.length > this.n) this.pts.pop(); this.draw(); }
-  shrink() { this.pts.pop(); this.draw(); }
-  draw() {
-    const P = this.pts;
-    this.m.visible = P.length > 2;
-    if (!this.m.visible) return;
-    for (let i = 0; i < this.n; i++) {
-      const at = Math.min(i, P.length - 1), a = P[at], b = P[Math.min(i + 1, P.length - 1)], c = P[Math.max(0, at - 1)];
-      let dx = c[0] - b[0], dz = c[2] - b[2];
-      const l = Math.hypot(dx, dz) || 1, w = this.w * (1 - (i / this.n) * 0.6);
-      dx = (dx / l) * w; dz = (dz / l) * w;
-      this.pos.set([a[0] - dz, a[1], a[2] + dx, a[0] + dz, a[1], a[2] - dx], i * 6);
-    }
-    this.m.geometry.attributes.position.needsUpdate = true;
   }
 }

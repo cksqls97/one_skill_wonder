@@ -6,7 +6,7 @@ body{margin:0;background:#07080f;color:#dfe6ff;font:15px/1.6 "Malgun Gothic","No
 main{max-width:1280px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:0 0 4px}p{margin:0 0 12px;color:#a7b1d4;max-width:70ch}
 .v{position:relative;aspect-ratio:16/9;background:#090b18;overflow:hidden;border-radius:6px}
-canvas{width:100%;height:100%;display:block}
+canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}canvas:focus-visible{box-shadow:inset 0 0 0 2px #35d3e6}
 #fps{position:absolute;right:10px;top:8px;font-size:12px;color:#a7b1d4;font-variant-numeric:tabular-nums}
 .r{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px}.g{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.g span{color:#a7b1d4;margin-right:4px}
 button{font:inherit;color:inherit;background:#151a30;border:1px solid #38426b;border-radius:5px;padding:7px 13px;cursor:pointer;min-height:44px}
@@ -14,10 +14,10 @@ button[aria-pressed=true]{background:#0f4a5c;border-color:#35d3e6;color:#fff}but
 </style>
 <main>
 <h1>원 스킬 원더 V3 모습 시제품</h1>
-<p>모델, 이펙트, 거리를 모두 코드로 만들었습니다. '모델 보기'에서는 서기, 달리기, 베기를 가까이서 되풀이합니다. '소탕'과 '볼트 위버'에서는 화살표 키로 직접 움직일 수 있습니다. 모습만 보는 용도라 피해와 체력 규칙은 실제 게임과 다릅니다.</p>
-<div class="v"><canvas id="c"></canvas><div id="fps"></div></div>
+<p><strong>화살표 키를 누르면 검객이 달립니다.</strong> 키가 듣지 않으면 화면을 한 번 누르세요. 휴대폰에서는 화면을 누른 채 끌면 됩니다. 베기는 저절로 나갑니다. 푸른색은 내 공격, 빨간색은 적의 공격이 닿는 곳이고, 빨간색이 테두리까지 차는 순간 맞습니다. 모습만 보는 용도라 피해와 체력 규칙은 실제 게임과 다릅니다.</p>
+<div class="v"><canvas id="c" tabindex="0" aria-label="화살표 키로 움직이는 게임 화면"></canvas><div id="fps"></div></div>
 <div class="r">
-<div class="g"><span>장면</span><button data-k="scene" data-v="look">모델 보기</button><button data-k="scene" data-v="sweep">소탕</button><button data-k="scene" data-v="duel">볼트 위버</button></div>
+<div class="g"><span>장면</span><button data-k="scene" data-v="play">직접 움직이기</button><button data-k="scene" data-v="sweep">소탕</button><button data-k="scene" data-v="duel">볼트 위버</button><button data-k="scene" data-v="look">모델 보기</button></div>
 <div class="g"><span>화풍</span><button data-k="style" data-v="cel">매끈한 만화풍</button><button data-k="style" data-v="pixel">픽셀 3D</button></div>
 <div class="g"><span>카메라 각도</span><button data-k="tilt" data-v="40">낮게</button><button data-k="tilt" data-v="48">중간</button><button data-k="tilt" data-v="60">높게</button></div>
 </div>

@@ -35,6 +35,11 @@ for (const spec of process.argv.slice(2)) {
   if (u) writeFileSync(name + '.png', Buffer.from(u.split(',')[1], 'base64'));
   if (q.includes('bench')) console.log('bench', JSON.stringify(await ev('__p.bench()')));
 }
+await send('Page.navigate', { url: 'file:///' + process.cwd().replace(/\\/g, '/') + '/index.html' }); await zz(3000);
+const before = await ev('JSON.stringify(__p.pos())');
+for (const type of ['rawKeyDown']) await send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+await zz(900); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+const mid = await ev('JSON.stringify(__p.pos())'); await zz(600); console.log('KEY', before, mid, await ev('JSON.stringify(__p.pos())'));
 const page = await send('Page.captureScreenshot', { format: 'png' });
 writeFileSync('page.png', Buffer.from(page.data, 'base64'));
 c.kill();

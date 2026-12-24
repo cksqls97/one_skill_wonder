@@ -126,12 +126,12 @@ export function sweep(P, W, { n = 8, sm = 4, flat = false, side = [1, 0, 0], fro
   return g;
 }
 
-/** 목도리: 바람과 움직임을 따라 휘날리는 띠 (목 자리만 정해 주면 나머지가 따라옴) */
+/** 목도리: 마디마다 앞 마디의 방향을 조금 늦게 따라감 (튕기지 않아 떨림이 없음) */
 export class Scarf {
   constructor(scene, color, { n = 11, len = 3.6, w = 2 } = {}) {
-    Object.assign(this, { n, len, w });
+    Object.assign(this, { n, len, w, ph: 0 });
+    this.d = Array.from({ length: n }, () => new T.Vector3(0, -1, -0.4).normalize());
     this.p = Array.from({ length: n }, () => new T.Vector3());
-    this.q = this.p.map((v) => v.clone());
     const g = new T.BufferGeometry(), ix = [];
     this.pos = new Float32Array(n * 6);
     g.setAttribute('position', new T.BufferAttribute(this.pos, 3));
@@ -142,25 +142,21 @@ export class Scarf {
     this.m.castShadow = true;
     scene.add(this.m);
   }
-  reset(a) { this.p.forEach((v, i) => { v.set(a.x, a.y, a.z - i); this.q[i].copy(v); }); }
-  update(dt, a, back, t, wind) {
-    const { p, q, n, len } = this, d = new T.Vector3();
-    if (p[0].distanceTo(a) > 60) this.reset(a);
+  /** a 매인 자리, back 뒤 방향(수평), v 속도 세기 0~1 */
+  update(dt, a, back, v) {
+    const { p, d, n, len } = this, D = new T.Vector3(back.x, -1.15 + v * 0.95, back.z).normalize(), S = new T.Vector3();
+    this.ph += dt * (1.8 + v * 3.4);
     p[0].copy(a);
+    for (let i = n - 1; i >= 0; i--) d[i].lerp(i ? d[i - 1] : D, 1 - Math.exp(-(i ? 26 : 12) * dt)).normalize();
     for (let i = 1; i < n; i++) {
-      d.subVectors(p[i], q[i]).multiplyScalar(0.9);
-      q[i].copy(p[i]);
-      const s = Math.sin(t * 8 - i * 0.8);
-      p[i].add(d);
-      p[i].x += (back.x * wind + back.z * s * 90) * dt * dt;
-      p[i].z += (back.z * wind - back.x * s * 90) * dt * dt;
-      p[i].y += (-95 + Math.cos(t * 6 - i * 0.7) * 90) * dt * dt;
-      if (p[i].y < 3) p[i].y = 3;
+      const e = d[i], l = Math.hypot(e.x, e.z) || 1, w = Math.sin(this.ph - i * 0.55) * 0.16 * (0.3 + v) * Math.min(1, i / 3);
+      p[i].copy(p[i - 1]).addScaledVector(e, len);
+      p[i].x += (-e.z / l) * w * len; p[i].z += (e.x / l) * w * len; p[i].y += w * len * 0.7;
+      if (p[i].y < 2.5) p[i].y = 2.5;
     }
-    for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { d.subVectors(p[i], p[i - 1]); const l = d.length() || 1; d.multiplyScalar((l - len) / l); if (i > 1) { p[i].addScaledVector(d, -0.5); p[i - 1].addScaledVector(d, 0.5); } else p[i].sub(d); }
     for (let i = 0; i < n; i++) {
-      d.subVectors(p[Math.min(n - 1, i + 1)], p[Math.max(0, i - 1)]);
-      const l = Math.hypot(d.x, d.z) || 1, w = this.w * (i === n - 1 ? 0.05 : 0.75 + 0.5 * (i / n)), h = 0.65 * w, sx = (-d.z / l) * w * 0.75, sz = (d.x / l) * w * 0.75;
+      S.subVectors(p[Math.min(n - 1, i + 1)], p[Math.max(0, i - 1)]);
+      const l = Math.hypot(S.x, S.z) || 1, w = this.w * (i === n - 1 ? 0.05 : 0.75 + 0.5 * (i / n)), h = 0.65 * w, sx = (-S.z / l) * w * 0.75, sz = (S.x / l) * w * 0.75;
       this.pos.set([p[i].x + sx, p[i].y + h, p[i].z + sz, p[i].x - sx, p[i].y - h, p[i].z - sz], i * 6);
     }
     this.m.geometry.attributes.position.needsUpdate = true;
