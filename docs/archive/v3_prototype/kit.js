@@ -21,7 +21,7 @@ export function toonMat() {
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += vColor.rgb * vGlow;
         float rim = smoothstep(.62, .72, 1. - abs(normalize(vN2).z)) * max(0., vN2.y * .6 + .4);
-        totalEmissiveRadiance += vec3(.16, .30, .48) * rim * (1. - step(.01, vGlow));
+        totalEmissiveRadiance += vec3(.30, .46, .72) * rim * (1. - step(.01, vGlow));
         totalEmissiveRadiance += vec3(uFlash);`,
       );
   };
@@ -93,5 +93,77 @@ export class Bone extends T.Group {
     let i = 0;
     for (const c of [...this.children]) if (c instanceof Bone) c.bake(mat, cache, key + '/' + i++);
     return this;
+  }
+}
+
+const vec = (a) => new T.Vector3(...a);
+/**
+ * 단면을 이어 뽑은 곡면. P = 중심선 점들, W = 점마다 [옆 반폭, 앞 두께, 뒤 두께(없으면 앞과 같음)]
+ * n 단면 각 수, sm 점 사이 나눔 수, flat 면마다 각지게, side 옆 방향, front(up) 앞 방향
+ */
+export function sweep(P, W, { n = 8, sm = 4, flat = false, side = [1, 0, 0], front, up } = {}) {
+  const C = new T.CatmullRomCurve3(P.map(vec), false, 'centripetal'), D = new T.CatmullRomCurve3(W.map(([a, b, c = b]) => vec([a, b, c])), false, 'centripetal');
+  const k = (P.length - 1) * sm, S0 = vec(side), F0 = vec(front ?? up ?? [0, 0, 1]), pos = [], ix = [], S = new T.Vector3(), F = new T.Vector3();
+  const at = (cv, A, u) => { if (sm > 1 && P.length > 2) return cv.getPoint(u); const x = u * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)); return cv.points[i].clone().lerp(cv.points[i + 1], x - i); };
+  let flip = false;
+  for (let i = 0; i <= k; i++) {
+    const u = i / k, c = at(C, P, u), w = at(D, W, u), t = at(C, P, Math.min(1, u + 0.01)).sub(at(C, P, Math.max(0, u - 0.01))).normalize();
+    S.copy(S0).addScaledVector(t, -S0.dot(t));
+    if (S.lengthSq() < 1e-4) S.crossVectors(t, F0);
+    S.normalize();
+    F.crossVectors(S, t);
+    flip = F.dot(F0) < 0;
+    if (flip) F.negate();
+    for (let j = 0; j < n; j++) { const a = (j / n) * Math.PI * 2, x = Math.cos(a) * Math.max(0.03, w.x), y = Math.sin(a), z = y * Math.max(0.03, y > 0 ? w.y : w.z); pos.push(c.x + S.x * x + F.x * z, c.y + S.y * x + F.y * z, c.z + S.z * x + F.z * z); }
+    if (i < k) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + ((j + 1) % n), d = a + n, e = b + n; flip ? ix.push(a, b, d, b, e, d) : ix.push(a, d, b, b, d, e); }
+  }
+  for (const [row, up2] of [[0, false], [k, true]]) { const c = at(C, P, row / k), m = pos.length / 3; pos.push(c.x, c.y, c.z); for (let j = 0; j < n; j++) { const a = row * n + j, b = row * n + ((j + 1) % n); up2 !== flip ? ix.push(m, b, a) : ix.push(m, a, b); } }
+  let g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix);
+  if (flat) g = g.toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+
+/** 목도리: 바람과 움직임을 따라 휘날리는 띠 (목 자리만 정해 주면 나머지가 따라옴) */
+export class Scarf {
+  constructor(scene, color, { n = 11, len = 3.6, w = 2 } = {}) {
+    Object.assign(this, { n, len, w });
+    this.p = Array.from({ length: n }, () => new T.Vector3());
+    this.q = this.p.map((v) => v.clone());
+    const g = new T.BufferGeometry(), ix = [];
+    this.pos = new Float32Array(n * 6);
+    g.setAttribute('position', new T.BufferAttribute(this.pos, 3));
+    for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setIndex(ix);
+    this.m = new T.Mesh(g, new T.MeshToonMaterial({ color, emissive: color, emissiveIntensity: 0.55, side: T.DoubleSide, gradientMap: ramp }));
+    this.m.frustumCulled = false;
+    this.m.castShadow = true;
+    scene.add(this.m);
+  }
+  reset(a) { this.p.forEach((v, i) => { v.set(a.x, a.y, a.z - i); this.q[i].copy(v); }); }
+  update(dt, a, back, t, wind) {
+    const { p, q, n, len } = this, d = new T.Vector3();
+    if (p[0].distanceTo(a) > 60) this.reset(a);
+    p[0].copy(a);
+    for (let i = 1; i < n; i++) {
+      d.subVectors(p[i], q[i]).multiplyScalar(0.9);
+      q[i].copy(p[i]);
+      const s = Math.sin(t * 8 - i * 0.8);
+      p[i].add(d);
+      p[i].x += (back.x * wind + back.z * s * 90) * dt * dt;
+      p[i].z += (back.z * wind - back.x * s * 90) * dt * dt;
+      p[i].y += (-95 + Math.cos(t * 6 - i * 0.7) * 90) * dt * dt;
+      if (p[i].y < 3) p[i].y = 3;
+    }
+    for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { d.subVectors(p[i], p[i - 1]); const l = d.length() || 1; d.multiplyScalar((l - len) / l); if (i > 1) { p[i].addScaledVector(d, -0.5); p[i - 1].addScaledVector(d, 0.5); } else p[i].sub(d); }
+    for (let i = 0; i < n; i++) {
+      d.subVectors(p[Math.min(n - 1, i + 1)], p[Math.max(0, i - 1)]);
+      const l = Math.hypot(d.x, d.z) || 1, w = this.w * (i === n - 1 ? 0.05 : 0.75 + 0.5 * (i / n)), h = 0.65 * w, sx = (-d.z / l) * w * 0.75, sz = (d.x / l) * w * 0.75;
+      this.pos.set([p[i].x + sx, p[i].y + h, p[i].z + sz, p[i].x - sx, p[i].y - h, p[i].z - sz], i * 6);
+    }
+    this.m.geometry.attributes.position.needsUpdate = true;
+    this.m.geometry.computeVertexNormals();
   }
 }
