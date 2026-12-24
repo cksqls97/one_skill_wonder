@@ -48,7 +48,6 @@ export const ACT = {
   thugWind: { tx: 0.5, ty: -0.6, ny: 0.45, rx: 0.7, rz: -0.6, re: -1.7, lx: -0.9, lz: 0.4, le: -0.5, bx: 1.6 },
   thugHit: { tx: 0.6, ty: 0.6, ny: -0.5, nx: -0.6, rx: -1.35, rz: 0.1, re: -0.05, lx: 0.7, lz: 0.5, le: -0.6, bx: 1.5 },
   gunKick: { tx: -0.04, rx: -1.15, re: -0.85, lx: -1.4 },
-  dead: { hx: -0.2, tx: -0.45, nx: 0.5, rx: -1.5, rz: -1.1, re: -0.5, lx: -1.6, lz: 1.2, le: -0.4, gx: -0.7, gz: 0.25, gk: 0.7, jx: -0.25, jz: -0.25, jk: 0.9, bx: 1.2 },
 };
 const mix = (a, b, k) => { const o = {}; for (const i in zero) { const x = a[i] ?? 0; o[i] = x + ((b[i] ?? 0) - x) * k; } return o; };
 export const blend = mix;
@@ -105,6 +104,16 @@ function upper(r, p, lean, yaw) {
   r.aL.rotation.set(p.lx, p.ly, p.lz); r.fL.rotation.set(p.le, 0, 0);
   if (r.blade) { r.blade.rotation.order = 'YXZ'; r.blade.rotation.set(p.bx, p.by, p.bz); }
 }
+/** 시선: 몸통이 어떻게 비틀려도 머리는 바라보는 쪽을 향함 (목이 돌아가는 한도 안에서) */
+const NECK = 1.35, hq2 = new T.Quaternion(), hq3 = new T.Quaternion(), ONE = new T.Quaternion();
+function gaze(r, lean, yaw, look) {
+  hq2.setFromAxisAngle(X.set(Math.cos(yaw), 0, Math.sin(yaw)), -lean).multiply(hq3.setFromEuler(E.set(0.06, look, 0, 'YXZ')));
+  E.order = 'XYZ';
+  hq2.premultiply(hq3.copy(hq).multiply(r.torso.quaternion).invert());
+  const a = 2 * Math.acos(Math.min(1, Math.abs(hq2.w)));
+  if (a > NECK) hq2.copy(hq3.copy(ONE).slerp(hq2, NECK / a));
+  r.head.quaternion.copy(hq2);
+}
 /** 자락: 속도를 늦게 따라가며 느리게 출렁임 */
 function cloth(r, g, t, v, dt) {
   g.cl += (v - g.cl) * ease(5, dt);
@@ -113,11 +122,11 @@ function cloth(r, g, t, v, dt) {
   r.tails?.forEach((j, i) => j.forEach((b, k) => { b.rotation.x = (k ? 0.05 : 0.14) + c * [0.8, 0.22, 0.12][k] + Math.sin(g.cw - k * 0.9 + i * 1.3) * (0.025 + c * 0.035) * (1 + k * 0.6); }));
 }
 /**
- * 한 프레임 움직임. s: { t, dt, x, z(땅 위 자리), yaw, k(크기), lean, twist(상체만 돌릴 각), cut(0~1, 음수면 없음), side, pose, pk(얹을 자세와 세기) }
+ * 한 프레임 움직임. s: { t, dt, x, z(땅 위 자리), yaw, k(크기), lean, look(머리만 더 돌릴 각), cut(0~1, 음수면 없음), side, pose, pk(얹을 자세와 세기) }
  * 속도는 자리 변화에서 스스로 구하므로 게임은 자리와 방향만 넘기면 됨
  */
 export function animate(r, kind, s) {
-  const { dt, yaw, k: size } = s, g = (r.g ??= { x: s.x, z: s.z, vx: 0, vz: 0, ph: 0, cl: 0, cw: Math.random() * 6, tw: 0, go: false, f: null, h: null });
+  const { dt, yaw, k: size } = s, g = (r.g ??= { x: s.x, z: s.z, vx: 0, vz: 0, ph: 0, cl: 0, cw: Math.random() * 6, tw: 0, leg: 0, back: false, look: 0, go: false, f: null, h: null });
   if (dt > 0) {
     let dx = (s.x - g.x) / dt, dz = (s.z - g.z) / dt;
     if (Math.hypot(dx, dz) > 1500) { dx = dz = 0; g.f = null; }
@@ -127,11 +136,17 @@ export function animate(r, kind, s) {
   }
   const speed = Math.hypot(g.vx, g.vz) / size, G = GAIT[kind], sy = Math.sin(yaw), cy = Math.cos(yaw);
   const mv = smooth(speed / (G?.ref ?? 34)), ahead = speed > 1 ? (g.vx * sy + g.vz * cy) / (speed * size) : 1;
-  g.tw += (clamp(s.twist ?? 0, -1.15, 1.15) - g.tw) * ease(12, dt);
+  // 몸은 yaw(바라보는 쪽)를 향하고, 하체만 가는 쪽으로 틀어짐. 뒤로 갈 때는 뒷걸음
+  if (G) {
+    const off = speed > 9 ? wrapA(Math.atan2(g.vx, g.vz) - yaw) : 0;
+    if (g.back ? Math.abs(off) < 1.35 : Math.abs(off) > 1.8) g.back = !g.back;
+    g.leg += (clamp(g.back ? wrapA(off + PI) : off, -1.05, 1.05) * mv - g.leg) * ease(11, dt);
+  }
+  g.look += (clamp(s.look ?? 0, -0.9, 0.9) - g.look) * ease(10, dt);
   const w = Math.cos(g.ph * TAU), run = kind === 'hero' ? smooth((speed - 40) / 90) : 0, m = MOVE[kind](w, run), lean = 0.35 + 0.65 * ahead;
   m.hx *= lean; m.tx *= lean; m.nx *= lean;
   let p = mix(IDLE[kind], m, mv), st = G && stand(r, IDLE[kind]);
-  const br = Math.sin(s.t * 1.7 + g.cw * 0) * (1 - mv);
+  const br = Math.sin(s.t * 1.7) * (1 - mv);
   p.tx += br * 0.022; p.rx += br * 0.03; p.lx += br * 0.03;
   const c = s.cut ?? -1;
   if (c >= 0 && c < 1) {
@@ -145,18 +160,20 @@ export function animate(r, kind, s) {
     for (const i of ['hx', 'hy']) p[i] += (base[i] - p[i]) * mv * 0.8;
   }
   if (s.pk > 0) p = mix(p, { ...p, ...s.pose }, s.pk);
-  p.ty += g.tw * 0.65; p.ny += g.tw * 0.35;
+  p.hy += g.leg * 0.8; p.ty -= g.leg * 0.8;
   upper(r, p, s.lean, yaw);
+  if (G) gaze(r, s.lean ?? 0, yaw, g.look);
   cloth(r, g, s.t, Math.max(mv * Math.max(0.15, ahead), c > 0.15 && c < 0.6 ? 0.6 : 0), dt);
-  if (!G || s.limp) { // 떠 있거나 나가떨어지는 몸: 다리는 각도 그대로
+  if (!G) { // 떠 있는 몸: 다리는 각도 그대로
     r.lL.rotation.set(p.gx, 0, p.gz); r.sL.rotation.set(p.gk, 0, 0); r.tL.rotation.set(0.6, 0, 0);
     r.lR.rotation.set(p.jx, 0, p.jz); r.sR.rotation.set(p.jk, 0, 0); r.tR.rotation.set(0.6, 0, 0);
-    r.hips.position.y = r.o.hip + (s.limp ? 0 : 9 + Math.sin(s.t * 1.5) * 1.6);
+    r.hips.position.y = r.o.hip + 9 + Math.sin(s.t * 1.5) * 1.6;
     return;
   }
   // ---- 발 ----
   const L = r.o.ul + r.o.ll, stride = G.stride(speed), duty = G.duty(speed), T1 = speed > 1 ? stride / speed : 1, go = speed > (g.go ? 5 : 9);
-  const home = (i) => { const a = st.f[i], x = (a.x + ((i ? -G.wide : G.wide) - a.x) * mv) * size, z = a.z * (1 - mv) * size; return [s.x + x * cy + z * sy, s.z - x * sy + z * cy]; };
+  const ly = yaw + g.leg, lsy = Math.sin(ly), lcy = Math.cos(ly);
+  const home = (i) => { const a = st.f[i], x = (a.x + ((i ? -G.wide : G.wide) - a.x) * mv) * size, z = a.z * (1 - mv) * size; return [s.x + x * lcy + z * lsy, s.z - x * lsy + z * lcy]; };
   g.f ??= [0, 1].map((i) => { const [x, z] = home(i); return { x, z, yaw, fx: x, fz: z, q: 1, sw: false, pu: 0, p: 0, dur: 0.2 }; });
   if (go && !g.go) { // 뒤에 있는 발부터 뗌
     const back = g.f.map((f) => (f.x - s.x) * g.vx + (f.z - s.z) * g.vz), i = back[0] < back[1] ? 0 : 1;
@@ -170,7 +187,7 @@ export function animate(r, kind, s) {
     const [hx, hz] = home(i), other = g.f[1 - i], u = (g.ph + i * 0.5) % 1, far = Math.hypot(f.x - s.x, f.z - s.z) / size;
     const cutting = c >= 0 && c < 1;
     if (!f.sw) {
-      const drift = Math.hypot(f.x - hx, f.z - hz) / size, start = go ? (f.pu < duty && u >= duty) || (far > L * 0.72 && !other.sw) : !other.sw && (drift > (cutting ? 3 : 4.5) || Math.abs(wrapA(yaw - f.yaw)) > 0.6);
+      const drift = Math.hypot(f.x - hx, f.z - hz) / size, start = go ? (f.pu < duty && u >= duty) || (far > L * 0.72 && !other.sw) : !other.sw && (drift > (cutting ? 3 : 4.5) || Math.abs(wrapA(ly - f.yaw)) > 0.6);
       if (start) { f.sw = true; f.q = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; f.dur = go ? 0 : cutting ? 0.11 : 0.24; }
     }
     f.pu = u;
@@ -180,9 +197,9 @@ export function animate(r, kind, s) {
       f.q = Math.min(1, f.q + dt / dur);
       const rem = go ? (1 - f.q) * dur + (duty * T1) / 2 : (1 - f.q) * dur * 0.5, e = smooth(f.q), tx = hx + g.vx * rem, tz = hz + g.vz * rem;
       f.x = f.fx + (tx - f.fx) * e; f.z = f.fz + (tz - f.fz) * e;
-      f.yaw = f.fy + wrapA(yaw + (i ? -0.12 : 0.12) - f.fy) * e;
+      f.yaw = f.fy + wrapA(ly + (i ? -0.12 : 0.12) - f.fy) * e;
       y = Math.sin(PI * f.q) * (go ? G.lift(speed) : 2.4);
-      want = go ? (f.q < 0.45 ? 0.45 + run * 0.6 : -0.22 * mv) : 0.15;
+      want = go ? (g.back ? 0.35 : f.q < 0.45 ? 0.45 + run * 0.6 : -0.22 * mv) : 0.15;
       if (f.q >= 1) f.sw = false;
     } else {
       // 몸보다 뒤에 남은 발은 뒤꿈치부터 들림
@@ -198,5 +215,5 @@ export function animate(r, kind, s) {
   const bob = -Math.cos((g.ph - duty / 2) * TAU * 2) * G.bob * (run > 0.5 ? 1 : -1) * mv, want = Math.min(st.h + (L * G.h + HEEL + 1 - st.h) * mv + bob, top);
   g.h = g.h === null ? want : g.h + (want - g.h) * ease(c >= 0 ? 30 : 20, dt);
   r.hips.position.y = g.h;
-  g.f.forEach((f, i) => solve(r, ...(i ? [r.lR, r.sR, r.tR, -1] : [r.lL, r.sL, r.tL, 1]), f.o, f.o.yaw * 0.6));
+  g.f.forEach((f, i) => solve(r, ...(i ? [r.lR, r.sR, r.tR, -1] : [r.lL, r.sL, r.tL, 1]), f.o, (f.o.yaw + g.leg) / 2));
 }

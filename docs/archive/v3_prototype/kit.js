@@ -6,32 +6,37 @@ const ramp = new T.DataTexture(new Uint8Array([70, 70, 150, 215, 255]), 5, 1, T.
 ramp.minFilter = ramp.magFilter = T.NearestFilter;
 ramp.needsUpdate = true;
 
+/** 흩어짐: 몸을 작은 칸으로 나눠 칸마다 다른 때에 사라짐 (d 0~1) */
+const DIS = `float cell(vec3 p){ p=floor(p*.62+.01); return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55); }`;
 export function toonMat() {
   const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
   m.userData.flash = { value: 0 };
+  m.userData.dis = { value: 0 };
   m.onBeforeCompile = (s) => {
     s.uniforms.uFlash = m.userData.flash;
+    s.uniforms.uDis = m.userData.dis;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vN2;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvGlow = glow; vN2 = normalize(normalMatrix * objectNormal);');
+      .replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow; varying vec3 vN2, vP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGlow = glow; vP = position; vN2 = normalize(normalMatrix * objectNormal);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vN2; uniform float uFlash;')
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec3 vN2, vP; uniform float uFlash, uDis; ' + DIS)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += vColor.rgb * vGlow;
         float rim = smoothstep(.62, .72, 1. - abs(normalize(vN2).z)) * max(0., vN2.y * .6 + .4);
         totalEmissiveRadiance += vec3(.30, .46, .72) * rim * (1. - step(.01, vGlow));
-        totalEmissiveRadiance += vec3(uFlash);`,
+        totalEmissiveRadiance += vec3(uFlash);
+        if (uDis > 0.) { float q = cell(vP) - uDis * 1.05; if (q < 0.) discard; totalEmissiveRadiance += vec3(.12, .75, .62) * (1. - smoothstep(0., .22, q)); }`,
       );
   };
   return m;
 }
 export const outlineMat = new T.ShaderMaterial({
   side: T.BackSide,
-  uniforms: { w: { value: 1 }, c: { value: new T.Color('#05060f') } },
-  vertexShader: 'attribute vec3 on; uniform float w; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + on * w, 1.); }',
-  fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }',
+  uniforms: { w: { value: 1 }, c: { value: new T.Color('#05060f') }, d: { value: 0 } },
+  vertexShader: 'attribute vec3 on; uniform float w; varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + on * w, 1.); }',
+  fragmentShader: DIS + 'uniform vec3 c; uniform float d; varying vec3 vP; void main(){ if (d > 0. && cell(vP) < d * 1.05) discard; gl_FragColor = vec4(c, 1.); }',
 });
 
 /** 위쪽을 좁히거나 넓힌 상자 */

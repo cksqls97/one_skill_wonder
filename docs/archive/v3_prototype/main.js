@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { outlineMat, Scarf } from './kit.js';
 import { hero, thug, gunner, weaver } from './models.js';
 import { animate, blend, ease, wrapA, ACT } from './motion.js';
+import { Ragdoll } from './ragdoll.js';
 import * as F from './fx.js';
 import { city, reflect } from './city.js';
 
@@ -129,33 +130,33 @@ function hit(x, y, z, dir, big) {
   sparks.burst(x, y, z, b, big ? 9 : 4, 190 * (big ? 1.4 : 1), { dir, fan: 0.8, up: 50 });
   pop(new T.Mesh(plane, F.cutMat(b)), big ? 0.26 : 0.2, (o, q) => { o.position.set(x, y, z + 6); o.quaternion.copy(cam.quaternion); o.rotateZ(tilt); o.scale.set(4 * k, (20 + 14 * q) * k, 1); o.material.uniforms.p.value = q; });
 }
-/** 쓰러짐: 벤 방향으로 몸이 날아가 눕고, 사라지며 데이터 조각이 내게 옴 */
+/** 쓰러짐: 힘이 풀려 무너지고(FALL), 잠깐 누웠다가(LIE), 데이터로 흩어져(FADE) 내게 흡수됨 */
+const FALL = 0.75, LIE = 0.25, FADE = 0.55, PUSH = 125, MAX_FALLEN = 24;
 function die(f, dir) {
   f.dead = true;
-  Object.assign(f, { yaw: dir + Math.PI, vx: Math.sin(dir) * 175, vz: Math.cos(dir) * 175, y: 0, vy: 95, t: 0, fl: 1 });
+  f.fl = 1; f.t = 0; f.bits = 0;
+  f.doll = new Ragdoll(f.m, dir, PUSH * (0.8 + Math.random() * 0.5), f.vx, f.vz);
+  f.edge = outlineMat.clone();
+  f.edge.uniforms.w = outlineMat.uniforms.w;
+  f.m.root.traverse((o) => { if (o.material === outlineMat) o.material = f.edge; });
   fallen.push(f);
+  if (fallen.length > MAX_FALLEN) fallen[0].t = Math.max(fallen[0].t, FALL + LIE);
 }
 function moveFallen(dt) {
   for (const f of fallen) {
     f.t += dt;
-    f.vy -= 420 * dt;
-    f.y = Math.max(0, f.y + f.vy * dt);
-    const slow = Math.exp(-(f.y > 0 ? 1 : 7) * dt);
-    f.vx *= slow; f.vz *= slow;
-    f.x += f.vx * dt; f.z += f.vz * dt;
-    f.fl = Math.max(0, f.fl - dt * 6);
-    const lie = Math.min(1, f.t / 0.42), out = Math.max(0, (f.t - 0.5) / 0.16);
-    f.m.root.rotation.set(-1.35 * lie * lie, f.yaw, 0, 'YXZ');
-    f.m.root.position.set(f.x, f.y + 5 * lie, f.z);
-    f.m.root.scale.setScalar(f.k * Math.max(0.01, 1 - out));
-    animate(f.m, f.kind, { t: clock, dt, x: 0, z: 0, yaw: 0, k: 1, limp: true, pose: ACT.dead, pk: Math.min(1, f.t / 0.14) });
-    f.m.mat.userData.flash.value = f.fl * 0.42 + Math.min(1, out) * 0.6;
-    if (out >= 1) {
-      for (let i = 0; i < 4; i++) sparks.add({ x: f.x, y: 8, z: f.z, vx: (Math.random() - 0.5) * 90, vz: (Math.random() - 0.5) * 90, vy: 70 + Math.random() * 40, g: 130, life: 1.6, s: 2.6, cube: true, color: '#5dffd0', to: P });
-      S.remove(f.m.root);
-      f.m.mat.dispose();
-      f.gone = true;
+    if (f.t < FALL + LIE + FADE * 0.4) f.doll.step(dt);
+    f.fl = Math.max(0, f.fl - dt * 9);
+    f.m.mat.userData.flash.value = f.fl * 0.42;
+    const q = Math.min(1, Math.max(0, (f.t - FALL - LIE) / FADE)), { p } = f.doll;
+    f.m.mat.userData.dis.value = f.edge.uniforms.d.value = q;
+    if (q > 0.45 && !f.noShadow) { f.noShadow = true; f.m.root.traverse((o) => { o.castShadow = false; }); }
+    // 흩어지는 자리에서 조각이 하나씩 떠올라 내게 옴
+    while (f.bits < Math.floor(q * 5)) {
+      const j = [p.aL, p.hL, p.sR, p.wL, p.top][f.bits++], k = f.k;
+      sparks.add({ x: f.m.root.position.x + j.x * k, y: j.y * k + 3, z: f.m.root.position.z + j.z * k, vx: (Math.random() - 0.5) * 16, vz: (Math.random() - 0.5) * 16, vy: 34, g: 0, life: 1.8, s: 2.2, cube: true, color: '#5dffd0', to: P });
     }
+    if (q >= 1) { S.remove(f.m.root); f.m.mat.dispose(); f.edge.dispose(); f.gone = true; }
   }
   fallen = fallen.filter((f) => !f.gone);
 }
@@ -163,7 +164,7 @@ function shoot() {
   const [a, b] = colors(), big = !!boss, side = (P.side *= -1);
   P.atk = 0;
   after(0.12, () => {
-    const yaw = P.aim, sw = new T.Mesh(geoSwing, F.slashMat(a, b));
+    const yaw = P.yaw, sw = new T.Mesh(geoSwing, F.slashMat(a, b));
     sw.material.uniforms.d.value = side;
     pop(sw, 0.26, (o, q) => { o.position.set(P.x, 26, P.z); o.rotation.set(0.1 * side, yaw, 0.22 * side); o.material.uniforms.p.value = q; });
     // 벤 쪽에 있는 적마다 하나씩, 곧게
@@ -288,11 +289,19 @@ function wrap(dt, yaw) {
   const v = Math.min(1, Math.hypot(you.g.vx, you.g.vz) / 160);
   scarves.forEach((s, i) => { nape.set(i ? -1 : 1, 18.6, -3); you.torso.localToWorld(nape); const a = yaw + (i ? 0.25 : -0.12); back.set(-Math.sin(a), 0, -Math.cos(a)); s.update(dt, nape, back, v); });
 }
-/** 벨 상대: 지금 상대를 되도록 유지. 달릴 때는 앞쪽을 먼저 */
-function pickTarget() {
+/** 바라볼 곳 (게임 v2와 같은 규칙): 결투는 보스, 소탕은 화면 안에서 가장 많이 모인 무리의 가운데. 없으면 null */
+const CROWD = 90;
+function lookPoint() {
   if (boss) return boss;
-  const v = Math.hypot(P.vx, P.vz), dir = Math.atan2(P.vx, P.vz), cost = (f) => dist(f, P) * (f === P.tg ? 0.65 : 1) * (v > 40 ? 1 + 0.7 * Math.abs(wrapA(Math.atan2(f.x - P.x, f.z - P.z) - dir)) : 1);
-  return foes.reduce((b, f) => (dist(f, P) < REACH && (!b || cost(f) < cost(b)) ? f : b), null);
+  const w = VIEW.w / 2 / opt.zoom, h = VIEW.h / 2 / opt.zoom / Math.sin(T.MathUtils.degToRad(opt.tilt)), seen = foes.filter((f) => Math.abs(f.x - C.x) < w && Math.abs(f.z - C.z) < h);
+  let best = null, score = 0;
+  for (const f of seen) {
+    const near = seen.filter((g) => dist(f, g) < CROWD), x = near.reduce((a, g) => a + g.x, 0) / near.length, z = near.reduce((a, g) => a + g.z, 0) / near.length;
+    // 같은 크기면 가까운 쪽, 지금 보던 무리를 조금 더 쳐 줌
+    const c = near.length - Math.hypot(x - P.x, z - P.z) / 200 + (P.tg && Math.hypot(x - P.tg.x, z - P.tg.z) < CROWD / 2 ? 1 : 0);
+    if (!best || c > score) { best = { x, z }; score = c; }
+  }
+  return best;
 }
 function movePlayer(dt) {
   const [wx, wz] = wish(), e = ease(Math.hypot(wx, wz) > 1 ? 13 : 16, dt);
@@ -301,20 +310,20 @@ function movePlayer(dt) {
   P.z = Math.max(-178, Math.min(300, P.z + P.vz * dt));
   P.atk += dt;
   P.hurt = Math.max(0, P.hurt - dt);
-  P.tg = pickTarget();
+  P.tg = lookPoint();
   const v = Math.hypot(P.vx, P.vz), go = v > 12, dir = go ? Math.atan2(P.vx, P.vz) : P.yaw, cutting = P.atk < CUT_TIME;
-  P.aim = turn(P.aim, P.tg ? Math.atan2(P.tg.x - P.x, P.tg.z - P.z) : dir, ease(14, dt));
-  let to = go ? dir : P.tg ? P.aim : P.yaw;
-  if (cutting && go) to = P.aim + Math.max(-1.1, Math.min(1.1, wrapA(dir - P.aim)));
-  P.yaw = turn(P.yaw, to, ease(12, dt));
+  // 바라볼 상대가 있으면 달리는 중에도 그쪽을 봄 (반대로 가면 뒷걸음). 없으면 가는 쪽
+  if (P.tg && Math.hypot(P.tg.x - P.x, P.tg.z - P.z) > 12) P.aim = Math.atan2(P.tg.x - P.x, P.tg.z - P.z);
+  else if (!P.tg) P.aim = dir;
+  P.yaw = turn(P.yaw, P.aim, ease(15, dt));
   you.root.position.set(P.x, 0, P.z);
   you.root.rotation.set(0, P.yaw, 0);
   me.position.set(P.x, 0.9, P.z);
   lamp.position.set(P.x, 70, P.z + 30);
-  animate(you, 'hero', { t: clock, dt, x: P.x, z: P.z, yaw: P.yaw, k: SIZE, lean: LEAN, twist: cutting ? wrapA(P.aim - P.yaw) : 0, cut: cutting ? P.atk / CUT_TIME : -1, side: P.side });
+  animate(you, 'hero', { t: clock, dt, x: P.x, z: P.z, yaw: P.yaw, k: SIZE, lean: LEAN, look: wrapA(P.aim - P.yaw), cut: cutting ? P.atk / CUT_TIME : -1, side: P.side });
   you.mat.userData.flash.value = Math.max(0, P.hurt - 0.4) * 2;
   wrap(dt, P.yaw);
-  if ((P.cd -= dt) <= 0 && P.tg) { P.cd = 0.95; shoot(); }
+  if ((P.cd -= dt) <= 0 && (boss || foes.some((f) => dist(f, P) < REACH))) { P.cd = 0.95; shoot(); }
 }
 function moveFoes(dt) {
   const e = ease(6, dt), busy = lanes.filter((l) => l.by).length;
@@ -330,7 +339,7 @@ function moveFoes(dt) {
     f.vx += (wx - f.vx) * e; f.vz += (wz - f.vz) * e;
     f.x += (f.vx + f.kx) * dt; f.z += (f.vz + f.kz) * dt;
     f.kx *= Math.exp(-9 * dt); f.kz *= Math.exp(-9 * dt);
-    if (!act) f.yaw = turn(f.yaw, Math.atan2(dx, dz), ease(5, dt));
+    if (!act) f.yaw = turn(f.yaw, Math.atan2(dx, dz), ease(8, dt));
     // 공격: 예고(빨간 범위) → 찌르기·사격
     f.atk += dt;
     if ((f.cd -= dt) <= 0 && !act && busy < 2 && d < (f.kind === 'thug' ? 62 : 210) && Math.abs(wrapA(Math.atan2(dx, dz) - f.yaw)) < 0.3) {
@@ -345,7 +354,7 @@ function moveFoes(dt) {
     else if (act) { pose = ACT.gunKick; pk = a < W ? 0 : Math.max(0, 1 - (a - W) / 0.4); }
     f.m.root.position.set(f.x, 0, f.z);
     f.m.root.rotation.set(0, f.yaw, 0);
-    animate(f.m, f.kind, { t: clock + f.sp, dt, x: f.x, z: f.z, yaw: f.yaw, k: f.k, lean: LEAN, pose: pose && Object.fromEntries(Object.keys(f.kind === 'thug' ? ACT.thugHit : ACT.gunKick).map((i) => [i, pose[i]])), pk });
+    animate(f.m, f.kind, { t: clock + f.sp, dt, x: f.x, z: f.z, yaw: f.yaw, k: f.k, lean: LEAN, look: act ? 0 : wrapA(Math.atan2(dx, dz) - f.yaw), pose: pose && Object.fromEntries(Object.keys(f.kind === 'thug' ? ACT.thugHit : ACT.gunKick).map((i) => [i, pose[i]])), pk });
     f.fl = Math.max(0, f.fl - dt * 6);
     f.m.mat.userData.flash.value = f.fl * 0.42;
     if (d > 430) { f.dead = true; S.remove(f.m.root); f.m.mat.dispose(); }
@@ -461,7 +470,7 @@ function size() {
   R.setSize(w, h, false);
   comp.setPixelRatio(1);
   comp.setSize(w, h);
-  refl.setSize(w >> 3, h >> 3);
+  refl.setSize(w >> 5, h >> 5);
   reflect.uRes.value.set(w, h);
   cv.style.imageRendering = px ? 'pixelated' : 'auto';
   outlineMat.uniforms.w.value = px ? 0.6 : 0.7;
@@ -501,6 +510,18 @@ window.__p = {
   adv(k) { for (let i = 0; i < k; i++) { step(1 / 60); F.time.value += 1 / 60; camera(1 / 60); } draw(); },
   key: (...k) => { keys.clear(); k.forEach((x) => keys.add(x)); touched = clock; },
   pos: () => [P.x, P.z],
+  /** 쓰러짐만 가까이서: 갱 셋과 저격병 하나를 세워 두고 한꺼번에 벰 */
+  fall(zoom = 1.9) {
+    while (foes.length) { const f = foes.pop(); S.remove(f.m.root); }
+    lanes.forEach((l) => { l.t = 99; });
+    P.x = 0; P.z = 60; C.x = 0; C.z = 10; opt.zoom = zoom; P.cd = 99; P.tg = null;
+    [-120, -55, 55, 120].forEach((x, i) => { spawn(); const f = foes.at(-1); Object.assign(f, { x, z: 5, cd: 99, stop: 40, go: false, yaw: 0, vx: 0, vz: 12 }); f.m.g = null; });
+    for (let i = 0; i < 20; i++) moveFoes(1 / 60);
+    const dirs = [Math.PI, Math.PI - 0.6, Math.PI + 0.5, Math.PI / 2];
+    foes.slice(0, 4).forEach((f, i) => die(f, dirs[i]));
+    foes = foes.filter((f) => !f.dead); foes.forEach((f) => { f.x = 900; });
+  },
+  cost(n = 120) { const t = [0, 0, 0]; for (let i = 0; i < n; i++) { let a = performance.now(); step(1 / 60); t[0] += performance.now() - a; a = performance.now(); moveFallen(0.0001); t[1] += performance.now() - a; } return [...t.map((x) => x / n), fallen.length, R.info.render.calls]; },
   run(s) { clock = 0; touched = -99; Object.assign(P, { yaw: 0, aim: 0 }); const z0 = opt.zoom; reset(); if (z0 !== 1 && opt.keep) opt.zoom = z0; C.x = C.z = 0; for (let i = 0; i < s * 60; i++) { step(1 / 60); F.time.value += 1 / 60; camera(1 / 60); } town.rain(0, C.x, C.z); draw(); return [foes.length, waves.length, lanes.length]; },
   bench(k = 60) {
     const gl = R.getContext(), px = new Uint8Array(4), t = performance.now();
