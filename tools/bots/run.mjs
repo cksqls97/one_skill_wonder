@@ -1,5 +1,6 @@
 // 사람 흉내 봇으로 장면마다 난이도를 잼 (브라우저 없이, 새 패키지 없음).
-// 사용: npm run bots -- [--skill all|<스킬 id>] [--spot <장면 id나 묶음 이름의 일부>] [--runs 12] [--out 보고서.md] [--jobs n]
+// 사용: npm run bots -- [--skill all|<스킬 id>] [--spot <장면 id나 묶음 이름의 일부>] [--runs 12] [--out 보고서.md] [--jobs n] [--meets 3]
+// --meets n: 난이도 보고서 대신 모든 보스를 1~n번째로 만난 다이브마다 재어 클리어율 표만 냄 (한 번에 스킬 하나).
 // 장면은 data/spots.json(강화 상태는 페이싱 시뮬레이션), 봇의 반응·실수는 data/bots.json. 같은 옵션이면 결과가 늘 같음.
 // 최종 보스는 전체에 더해 체력 단계마다 따로 잼 (그 단계만 가득 찬 체력으로 넘는 비율). 끝에 직접 볼 만한 장면을 골라 줌.
 import { fork } from 'node:child_process';
@@ -14,6 +15,7 @@ const RUNS = Number(opt('--runs', 12));
 const SKILL = opt('--skill', null);
 const SPOT = opt('--spot', null);
 const OUT = opt('--out', null);
+const MEETS = Number(opt('--meets', 0));
 /** 직접 볼 장면으로 고르는 수와 기준 */
 const PICKS = 5;
 const SHORT_FIGHT = 8;
@@ -39,6 +41,12 @@ if (process.send) {
     if (job === 'end') return void vite.close().then(() => process.exit(0));
     const { spotId, skillId } = job;
     try {
+      if (job.meet) {
+        const build = spots.buildMeet(data, file, ladders, all.find((d) => d.id === spotId), skillId, job.meet);
+        const rates = levels.map((l) => Array.from({ length: job.runs }, (_, i) => bot.playSpot(data, ladders, build, l, i + 1)).filter((r) => r.result === 'clear').length / job.runs);
+        process.send({ ...job, run: build.run, rates });
+        return;
+      }
       const build = spots.buildSpot(data, file, ladders, all.find((d) => d.id === spotId), skillId);
       const phases = build.def.final ? spots.spotPhases(file, build.def) : 0;
       const run = (level, phase, one) => Array.from({ length: job.runs }, (_, i) => bot.playSpot(data, ladders, build, level, i + 1, phase, one));
@@ -51,10 +59,10 @@ if (process.send) {
 } else {
   const skills = SKILL === 'all' ? file.mainSkills : [SKILL ?? file.mainSkills[0]];
   for (const s of skills) if (!file.mainSkills.includes(s)) throw new Error(`없는 스킬: ${s} (${file.mainSkills.join(', ')})`);
-  const picked = all.filter((d) => d.kind !== 'start' && (!SPOT || d.id.includes(SPOT) || d.group.includes(SPOT)));
+  const picked = all.filter((d) => (MEETS ? d.kind === 'gate' : d.kind !== 'start') && (!SPOT || d.id.includes(SPOT) || d.group.includes(SPOT)));
   if (!picked.length) throw new Error(`맞는 장면이 없음: ${SPOT} (${all.map((d) => d.id).join(', ')})`);
   // 오래 걸리는 장면(최종 보스·깊은 곳)부터 나눠 줌
-  const jobs = skills.flatMap((skillId) => picked.map((d) => ({ spotId: d.id, skillId, runs: RUNS }))).sort((a, b) => cost(b) - cost(a));
+  const jobs = skills.flatMap((skillId) => picked.flatMap((d) => (MEETS ? Array.from({ length: MEETS }, (_, i) => ({ spotId: d.id, skillId, runs: RUNS, meet: i + 1 })) : [{ spotId: d.id, skillId, runs: RUNS }]))).sort((a, b) => cost(b) - cost(a));
   function cost(j) {
     const d = all.find((x) => x.id === j.spotId);
     return (d.final ? 1000 : 0) + (d.kind === 'depth' ? 500 : 0) + d.depth;
@@ -79,11 +87,25 @@ if (process.send) {
     }
   });
   process.stderr.write('\n');
-  const text = report(results, skills, picked);
+  const text = MEETS ? meetReport(results, skills[0], picked) : report(results, skills, picked);
   console.log(text);
   if (OUT) writeFileSync(OUT, text);
   await vite.close();
   if (results.length < total || results.some((r) => r.error)) process.exitCode = 1;
+}
+
+/** 보스마다 만난 순서별 클리어율. 칸 = 봇 수준마다의 클리어율, 괄호 = 그 스킬의 몇 번째 다이브 */
+function meetReport(results, skillId, defs) {
+  const nth = Array.from({ length: MEETS }, (_, i) => i + 1);
+  const out = ['# 보스를 만난 순서별 클리어율', '', `${data.skills.get(skillId).name} · 칸마다 봇 수준별 ${RUNS}번 · 칸 = ${levels.map((l) => l.name).join(' / ')} (몇 번째 다이브) · 만남 = 그 보스에 도전한 다이브마다 한 번으로 셈`, '', `| 보스 | ${nth.map((n) => `${n}번째 만남`).join(' | ')} |`, `|---|${nth.map(() => '---').join('|')}|`];
+  for (const d of [...defs].sort((a, b) => a.depth - b.depth || Number(!!a.final) - Number(!!b.final))) {
+    const cells = nth.map((n) => {
+      const r = results.find((x) => x.spotId === d.id && x.skillId === skillId && x.meet === n);
+      return !r || r.error ? `측정 실패: ${(r?.error ?? '결과 없음').split('\n')[0]}` : `${r.rates.map((x) => `${Math.round(x * 100)}%`).join(' / ')} (${r.run})`;
+    });
+    out.push(`| ${d.final ? `${d.depth} 뒤 · ` : ''}${d.name} | ${cells.join(' | ')} |`);
+  }
+  return [...out, ''].join('\n');
 }
 
 function report(results, skills, defs) {

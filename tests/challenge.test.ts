@@ -4,9 +4,9 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { applyOverrides } from '../src/core/expedition/data';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { simulateRun, spendSoul } from '../src/core/expedition/pacing';
+import { runLegacy, simulateRun, spendSoul } from '../src/core/expedition/pacing';
 import { fusionShares, gateTimeLimit, integrityMax, newExpedition, soulBonus } from '../src/core/expedition/state';
-import { activeChallenge, challengesUnlocked, effectiveFile, finishExpedition, graduate, graduateBlock, legacyOf, META_VERSION, newMeta, sanitizeMeta, selectChallenge, type MetaState } from '../src/core/meta/meta';
+import { activeChallenge, challengesUnlocked, effectiveFile, finishExpedition, legacyOf, META_VERSION, newMeta, sanitizeMeta, selectChallenge, type MetaState } from '../src/core/meta/meta';
 
 /** 도전 출정 (2026-12-13, data/expedition.json challenges): 규칙을 묶은 출정, 달성은 계정 전체·한 번, 보상은 영구 */
 const data = loadGameData(rawGameData);
@@ -103,14 +103,10 @@ describe('도전 출정', () => {
     expect(sanitizeMeta({ version: 4, graduated: [FIRST] }, f, data.raw.classDef.skills)).toMatchObject({ challengesDone: [], challenge: null });
   });
 
-  it('목표 깊이: 첫 업로드 직후 업로드한 스킬로 닿을 수 있음 (페이싱 시뮬레이션, 쓰러짐은 세지 않음)', () => {
-    // 첫 스킬을 업로드할 때까지 보통 출정
-    let meta = newMeta(f);
-    for (let run = 1; run <= 30 && graduateBlock(f, meta, FIRST) !== null; run++) {
-      const { state } = simulateRun(data, f, laddersFile, meta, { skillId: FIRST }, run);
-      meta = spendSoul(f, finishExpedition(f, meta, state).meta, FIRST);
-    }
-    meta = graduate(f, meta, FIRST)!;
+  it('목표 깊이: 도전이 열린 직후(업로드 unlockGraduated개) 첫 스킬로 닿을 수 있음 (페이싱 시뮬레이션, 쓰러짐은 세지 않음)', () => {
+    // 도전이 열릴 때까지 보통 출정으로 차례로 업로드
+    const meta: MetaState = { ...runLegacy(data, f, laddersFile, f.mainSkills.slice(0, f.challenges.unlockGraduated), 30, {}, newMeta(f)).meta, current: FIRST };
+    expect(challengesUnlocked(f, meta)).toBe(true);
     for (const ch of f.challenges.list) {
       // 세 번 안에 (도전 출정으로 번 검혼도 쌓임)
       const file = effectiveFile(f, [], ch.id);

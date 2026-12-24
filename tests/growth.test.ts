@@ -76,12 +76,12 @@ describe('보스 성장 곡선', () => {
     }
   });
 
-  it('아이기스는 처음 만나면 약 2배가 모자라 못 넘고, 세 번째 만남에 넘음', () => {
+  it('아이기스는 처음 만나면 제한 시간의 1.3배 넘게 걸려 못 넘고, 두 번째 만남에 빠듯하게 넘음', () => {
     for (const fg of f.gate.finals!.filter((x) => x.after <= f.inheritance.depth)) {
       const rs = tries.get(`F${fg.after}`)!.map((t) => t.ratio);
-      expect(rs[0]!, fg.label).toBeGreaterThan(1.8);
-      expect(rs[1]!, fg.label).toBeGreaterThan(1.1);
-      expect(rs[2]!, fg.label).toBeLessThanOrEqual(1);
+      expect(rs[0]!, fg.label).toBeGreaterThan(1.3);
+      expect(rs[1]!, fg.label).toBeGreaterThan(0.75);
+      expect(rs[1]!, fg.label).toBeLessThanOrEqual(1);
     }
   });
 

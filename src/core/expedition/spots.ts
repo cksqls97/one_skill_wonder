@@ -105,11 +105,30 @@ export function buildSpot(data: GameData, base: ExpeditionFile, ladders: Ladders
   throw new Error(`장면 ${def.name}: ${spotsFile.maxRuns}번 다이브 안에 넘지 못함`);
 }
 
+/**
+ * 보스를 n번째로 만난 다이브의 장면 (n은 1부터): 그 다이브에서 그 보스에 마지막으로 도전한 순간의 상태.
+ * 특별 보스는 넘은 뒤 다시 나오지 않으므로, 그다음 다이브는 바로 앞 방화벽 보스에 도전한 상태로 다시 만난 것으로 침
+ */
+export function buildMeet(data: GameData, base: ExpeditionFile, ladders: LaddersFile, def: SpotDef, skillId: string, n: number): SpotBuild {
+  const { meta, file } = buildSpot(data, base, ladders, def, skillId);
+  const log = diveLog(base, def.stage, skillId, meta);
+  const key = spotKey('gate', def.depth, !!def.final);
+  const before = spotKey('gate', def.depth, false);
+  let met = 0;
+  for (let run = 1; run <= spotsFile.maxRuns; run++) {
+    if (log.dives.length < run) log.next = runDive(data, file, ladders, skillId, log, run);
+    const dive = log.dives[run - 1]!;
+    const state = dive.tried.get(key) ?? (met > 0 ? dive.tried.get(before) : undefined);
+    if (state && ++met === n) return { def, skillId, meta: dive.meta, file, state, run };
+  }
+  throw new Error(`장면 ${def.name}: ${spotsFile.maxRuns}번 다이브 안에 ${n}번 만나지 못함`);
+}
+
 const spotKey = (kind: string, depth: number, final: boolean) => `${kind}:${depth}${final ? ':final' : ''}`;
 
-/** 단계·스킬마다 차례로 돌린 다이브: 시작하기 직전의 진행과, 넘은 방화벽·들어간 깊이마다 그 순간의 상태 (장면마다 처음부터 다시 돌리지 않게 기억) */
+/** 단계·스킬마다 차례로 돌린 다이브: 시작하기 직전의 진행과, 넘은 방화벽·들어간 깊이(passed)와 도전한 방화벽(tried, 못 넘은 것 포함, 마지막 도전)마다 그 순간의 상태 (장면마다 처음부터 다시 돌리지 않게 기억) */
 interface DiveLog {
-  dives: { meta: MetaState; passed: Map<string, ExpeditionState> }[];
+  dives: { meta: MetaState; passed: Map<string, ExpeditionState>; tried: Map<string, ExpeditionState> }[];
   /** 다음 다이브를 시작할 진행 */
   next: MetaState;
 }
@@ -127,6 +146,7 @@ function diveLog(base: ExpeditionFile, stage: SpotStage, skillId: string, start:
 function runDive(data: GameData, file: ExpeditionFile, ladders: LaddersFile, skillId: string, log: DiveLog, run: number): MetaState {
   const meta = log.next;
   const passed = new Map<string, ExpeditionState>();
+  const tried = new Map<string, ExpeditionState>();
   // 도전 중인 방화벽: 넘지 못하면 다음 도전이 덮어쓰고, 그 뒤에 다른 곳이 관찰되거나 더 깊이 갔으면 넘은 것
   let open: { key: string; state: ExpeditionState } | null = null;
   const { state } = simulateRun(data, file, ladders, meta, {
@@ -136,13 +156,16 @@ function runDive(data: GameData, file: ExpeditionFile, ladders: LaddersFile, ski
       const copy = { ...s, counts: { ...s.counts } };
       if (open && open.key !== key) passed.set(open.key, open.state);
       open = null;
-      if (kind === 'gate') open = { key, state: copy };
+      if (kind === 'gate') {
+        open = { key, state: copy };
+        tried.set(key, copy);
+      }
       else if (!passed.has(key)) passed.set(key, copy);
     },
   }, run);
   const last = open as { key: string; state: ExpeditionState } | null;
   if (last && state.maxDepth > last.state.depth) passed.set(last.key, last.state);
-  log.dives.push({ meta, passed });
+  log.dives.push({ meta, passed, tried });
   return spendSoul(file, finishExpedition(file, meta, state).meta, skillId);
 }
 

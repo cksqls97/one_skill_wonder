@@ -21,8 +21,8 @@ const data = loadGameData(rawGameData);
 const DT = 1 / 60;
 /** 표본 수, 잡몹 측정 시간(초) */
 const SAMPLES = { crowd: 14, gate: 8, crowdSeconds: 40 };
-/** 표본을 고르는 출정 수 (깊이 100 안팎까지: 2026-12-25 새 보스마다 로그아웃해 6번 → 23번) */
-const CAMPAIGN_RUNS = 23;
+/** 표본을 고르는 출정 수 (깊이 100 안팎까지: 2026-12-25 새 보스마다 로그아웃해 6번 → 23번 → 아이기스를 두 번째에 넘게 되어 21번) */
+const CAMPAIGN_RUNS = 21;
 /** 잡몹 표본으로 쓰는 최소 '무리 이론 DPS ÷ 잡몹 체력' (무리 20마리에 나뉘어 40초 안에 쓰러뜨리려면 약 0.5) */
 const MIN_KILL_POWER = 0.5;
 
