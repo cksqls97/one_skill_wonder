@@ -1,0 +1,24 @@
+<title>V3 모습 시제품</title>
+<meta name="claude:search" content="게임 그래픽 방향을 정하기 위한 3D 시제품. 비 내리는 네온 거리에서 검객이 무리와 보스를 상대하는 장면을 코드로 만든 모델과 이펙트로 보여 줌. 장면, 화풍, 카메라 각도를 단추로 바꾸고 화살표 키로 움직임.">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07080f;color:#dfe6ff;font:15px/1.6 "Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 12px;color:#a7b1d4;max-width:70ch}
+.v{position:relative;aspect-ratio:16/9;background:#090b18;overflow:hidden;border-radius:6px}
+canvas{width:100%;height:100%;display:block}
+#fps{position:absolute;right:10px;top:8px;font-size:12px;color:#a7b1d4;font-variant-numeric:tabular-nums}
+.r{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px}.g{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.g span{color:#a7b1d4;margin-right:4px}
+button{font:inherit;color:inherit;background:#151a30;border:1px solid #38426b;border-radius:5px;padding:7px 13px;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{background:#0f4a5c;border-color:#35d3e6;color:#fff}button:focus-visible{outline:2px solid #35d3e6;outline-offset:2px}
+</style>
+<main>
+<h1>원 스킬 원더 V3 모습 시제품</h1>
+<p>모델, 이펙트, 거리를 모두 코드로 만들었습니다. 스스로 움직이며, 화살표 키를 누르면 직접 움직입니다. 모습만 보는 용도라 피해와 체력 규칙은 실제 게임과 다릅니다.</p>
+<div class="v"><canvas id="c"></canvas><div id="fps"></div></div>
+<div class="r">
+<div class="g"><span>장면</span><button data-k="scene" data-v="sweep">소탕</button><button data-k="scene" data-v="duel">볼트 위버</button></div>
+<div class="g"><span>화풍</span><button data-k="style" data-v="cel">매끈한 만화풍</button><button data-k="style" data-v="pixel">픽셀 3D</button></div>
+<div class="g"><span>카메라 각도</span><button data-k="tilt" data-v="40">낮게</button><button data-k="tilt" data-v="48">중간</button><button data-k="tilt" data-v="60">높게</button></div>
+</div>
+</main>
