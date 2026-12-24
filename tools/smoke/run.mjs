@@ -852,6 +852,9 @@ const groups = {
       await ev(`__osw.scene.world.player.invulnUntil = 1e9`);
       await sleep(600);
       check((await ev(`__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)?.type`)) === type, `${id}: ${type}가 나옴`);
+      const song = await ev(`__osw.musicConfig.bosses['${type}']`);
+      check((await ev('__osw.currentMusic()')) === song, `${id}: 보스 곡 ${song}`);
+      check(await ev(`(async () => { const r = await fetch('assets/music/${song}.mp3'); const a = new Audio('assets/music/${song}.mp3'); return r.ok && (await new Promise((ok) => { a.oncanplay = () => ok(true); a.onerror = () => ok(false); setTimeout(() => ok(false), 8000); a.load(); })); })()`), `${id}: 곡 파일을 재생할 수 있음`);
       await shot(`new_${id}_start`);
       for (const at of attacks) {
         await force(at);

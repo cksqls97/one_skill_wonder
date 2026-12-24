@@ -27,10 +27,10 @@
       "titan_walker_re": "titan",
       "glitch_queen_re": "glitch_queen",
       "neon_shogun_re": "neon_shogun",
-      "volt_weaver": "railgun",
-      "volt_weaver_re": "railgun",
-      "bass_dropper": "swarm",
-      "bass_dropper_re": "swarm",
+      "volt_weaver": "volt_weaver",
+      "volt_weaver_re": "volt_weaver",
+      "bass_dropper": "bass_dropper",
+      "bass_dropper_re": "bass_dropper",
       "aegis_outer": "aegis",
       "root_aegis": "aegis",
       "kernel_cerberus": "cerberus"
@@ -50,6 +50,8 @@
       "titan": { "name": "타이탄 워커", "volume": 0.79 },
       "glitch_queen": { "name": "글리치 퀸", "volume": 0.97 },
       "neon_shogun": { "name": "네온 쇼군", "volume": 0.88 },
+      "volt_weaver": { "name": "볼트 위버", "volume": 0.91 },
+      "bass_dropper": { "name": "베이스 드로퍼", "volume": 1.00 },
       "aegis": { "name": "아이기스", "volume": 0.81 },
       "cerberus": { "name": "케르베로스", "volume": 0.94 }
     }

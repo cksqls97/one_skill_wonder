@@ -51,8 +51,7 @@ describe('배경 음악 데이터', () => {
       expect(have.has(`${id}.mp3`), `${id}.mp3 없음`).toBe(true);
     }
     // 보스마다 다른 곡 (두 번째 바퀴는 같은 보스의 곡, 깊이 50 아이기스는 깊이 100과 같은 곡), 쓰지 않는 곡 없음
-    // 볼트 위버·베이스 드로퍼는 전용 곡이 만들어질 때까지 다른 보스의 곡을 빌려 씀 (2026-12-24)
-    const borrowed = ['volt_weaver', 'bass_dropper', 'aegis_outer'];
+    const borrowed = ['aegis_outer'];
     const again = new Set(f.gate.rematch!.map((b) => b.sprite));
     const first = Object.keys(m.bosses).filter((k) => !again.has(k) && !borrowed.includes(k));
     expect(new Set(first.map((k) => m.bosses[k])).size).toBe(first.length);
