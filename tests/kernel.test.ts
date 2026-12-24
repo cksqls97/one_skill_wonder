@@ -164,7 +164,7 @@ describe('커널 · 리부트', () => {
   });
 
   it('페이싱: 바퀴가 돌수록 빨라짐 (둘째 바퀴는 첫 바퀴의 절반 안, 넷째 바퀴는 둘째보다 빠르거나 같음)', () => {
-    const r = simulateKernel(data, f, laddersFile, 4, ['k_zone', 'k_preheat', 'k_cache', 'k_power', 'k_soul']);
+    const r = simulateKernel(data, f, laddersFile, 4, ['k_power', 'k_zone', 'k_preheat', 'k_cache', 'k_soul']);
     expect(r).toHaveLength(4);
     expect(r[1]!.time).toBeLessThan(r[0]!.time * 0.65);
     expect(r[3]!.time).toBeLessThan(r[1]!.time);

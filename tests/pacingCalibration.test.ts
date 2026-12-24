@@ -21,6 +21,8 @@ const data = loadGameData(rawGameData);
 const DT = 1 / 60;
 /** 표본 수, 잡몹 측정 시간(초) */
 const SAMPLES = { crowd: 14, gate: 8, crowdSeconds: 40 };
+/** 표본을 고르는 출정 수 (깊이 100 안팎까지: 2026-12-25 새 보스마다 로그아웃해 6번 → 23번) */
+const CAMPAIGN_RUNS = 23;
 /** 잡몹 표본으로 쓰는 최소 '무리 이론 DPS ÷ 잡몹 체력' (무리 20마리에 나뉘어 40초 안에 쓰러뜨리려면 약 0.5) */
 const MIN_KILL_POWER = 0.5;
 
@@ -32,7 +34,7 @@ function seeded(seed: number) {
 /** 시뮬레이션이 지나간 출정 상태와 그때의 검혼 트리 (트리가 형태 단계·변이를 정하므로 함께) */
 type Observed = { state: ExpeditionState; tree: TreeLevels };
 const states: Record<'gate' | 'depth', Observed[]> = { gate: [], depth: [] };
-simulateCampaign(data, f, laddersFile, 6, { observe: (k, s, tree) => states[k].push({ state: { ...s }, tree: { ...tree } }) });
+simulateCampaign(data, f, laddersFile, CAMPAIGN_RUNS, { observe: (k, s, tree) => states[k].push({ state: { ...s }, tree: { ...tree } }) });
 const spread = <T,>(xs: T[], n: number) => xs.filter((_, i) => i % Math.max(1, Math.floor(xs.length / n)) === 0).slice(0, n);
 
 function arena({ state: st, tree }: Observed, seed: number) {
@@ -83,12 +85,19 @@ describe('페이싱 가정값 보정 (자동 플레이 실측)', () => {
   }, 300000);
 
   it('관문 보스: 실측 피해 ÷ 단일 이론 DPS의 평균이 singleEfficiency ±0.08', () => {
-    const effs = spread(states.gate, SAMPLES.gate).map((st, i) => {
+    // 다시 만난 보스는 첫 몇 타에 끝나 화력을 잴 수 없음 → 처음 만난 보스만
+    let deepest = 0;
+    const fresh = states.gate.filter((o) => o.state.depth >= deepest && (deepest = o.state.depth) > 0);
+    const effs = spread(fresh, SAMPLES.gate).map((st, i) => {
       const { ex, step, world } = arena(st, 200 + i);
       const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
       const theory = ex.evaluation.scenarios.find((s) => s.scenario.id === 'single')!.rotation.dps;
       let t = 0;
-      for (; t < f.gate.timeLimit && boss.alive; t += DT) step();
+      // 단계 전환(무적 동안 이어지는 패턴)은 제한 시간도 멈추고 시뮬레이션이 따로 더하므로 재지 않음
+      for (let guard = 0; t < f.gate.timeLimit && boss.alive && guard < f.gate.timeLimit * 3; guard += DT) {
+        step();
+        if (!boss.sequence) t += DT;
+      }
       return (boss.maxHp - Math.max(0, boss.hp)) / t / theory;
     });
     const mean = effs.reduce((a, b) => a + b, 0) / effs.length;
@@ -100,7 +109,7 @@ describe('페이싱 가정값 보정 (자동 플레이 실측)', () => {
     const out: string[] = [];
     for (const skillId of f.mainSkills) {
       const seen: Observed[] = [];
-      simulateCampaign(data, f, laddersFile, 6, { skillId, observe: (k, s, tree) => k === 'depth' && seen.push({ state: { ...s }, tree: { ...tree } }) });
+      simulateCampaign(data, f, laddersFile, CAMPAIGN_RUNS, { skillId, observe: (k, s, tree) => k === 'depth' && seen.push({ state: { ...s }, tree: { ...tree } }) });
       let logs = 0;
       let n = 0;
       spread(seen.filter((s) => !isGateDepth(f, s.state.depth)), 24).forEach((obs, i) => {

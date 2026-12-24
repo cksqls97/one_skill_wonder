@@ -6,7 +6,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
 import { gateAttackRate, gateBoss } from '../src/core/expedition/state';
-import { attackInPhase, enemyTypes, sandboxConfig } from '../src/game/sim/config';
+import { attackInPhase, enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
 import { Expedition, type ExpeditionEvent } from '../src/game/sim/expedition';
 import { dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
@@ -44,6 +44,7 @@ function endPattern(world: World, bossId: number): void {
   world.cancelTelegraphs(bossId);
   world.clearHazards(bossId);
   delete world.enemies.find((e) => e.id === bossId)?.travel;
+  delete world.enemies.find((e) => e.id === bossId)?.sequence;
 }
 
 describe('출정 관문 보스', () => {
@@ -90,7 +91,7 @@ describe('출정 관문 보스', () => {
     boss.hp = boss.maxHp * (phases[0]!.at - 0.01);
     endPattern(world, boss.id);
     const evs = ex.update(world, DT);
-    expect(evs).toContainEqual({ type: 'gatePhase', depth: ex.gate!.depth, index: 1, name: phases[0]!.name, lock: f.gate.phaseLock.seconds });
+    expect(evs).toContainEqual({ type: 'gatePhase', depth: ex.gate!.depth, index: 1, name: phases[0]!.name, steps: transitionAttacks('plasma_priest', 1).length });
     expect(boss.phase).toBe(1);
     expect(boss.speedScale).toBeCloseTo(phases[0]!.speedScale * (f.gate.speedScale ?? 1));
     // 공격 빈도 = 관문 번호의 기본 배율 × 단계 배율
@@ -234,11 +235,13 @@ describe('출정 관문 보스', () => {
     const opener = world.phaseOpener(boss, 1)?.id ?? f.gate.phaseLock.attack;
     expect(world.telegraphs.some((t) => t.enemyId === boss.id && t.attack.id === opener)).toBe(true);
     // 재구성이 끝나면 다시 깎이고, 다음 단계 경계에서 또 멈춤
+    delete boss.sequence;
     world.time = boss.invulnUntil! + 0.01;
     world.dealDamage(boss, boss.maxHp * 10, 'test');
     expect(boss.hp).toBeCloseTo(boss.maxHp * phases[1]!.at);
     endPattern(world, boss.id);
     ex.update(world, DT);
+    delete boss.sequence;
     world.time = boss.invulnUntil! + 0.01;
     // 마지막 단계 뒤에는 잠금 없음
     expect(boss.hpFloor).toBeUndefined();
@@ -596,7 +599,7 @@ describe('보스 배치와 두 아이기스 (2026-12-24 사용자 요청)', () =
 
   const beat = (record: number, lose: number) => {
     const world = new World(sandboxConfig, sandboxConfig.modes[0]!.id);
-    const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, record, () => 0.5);
+    const ex = new Expedition(data, f, laddersFile, f.mainSkills[0]!, {}, 0, record, () => 0.5, { essences: [], accountMult: 1 });
     ex.start(world);
     ex.jumpTo(world, outer.after);
     world.threats = false;

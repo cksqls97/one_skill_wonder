@@ -243,8 +243,8 @@ const groups = {
     await sleep(1500);
     const hp1 = await ev(`(() => { const ex = __t.ex(); return __osw.scene.world.enemies.find((e) => e.id === ex.gate?.bossId)?.hp ?? 0; })()`);
     check(hp1 < hp0, '자동 시전이 보스 체력을 깎음', `${hp0} → ${hp1}`);
-    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 60 } }; __osw.scene.debugRefresh(); __osw.scene.world.player.invulnUntil = 1e9; window.__sawDeath = false; window.__deathPoll = setInterval(() => { if (__osw.scene.bossDeath) window.__sawDeath = true; }, 16); })()`);
-    const cleared = await until('__t.ex() && !__t.ex().gate && __t.ex().state.depth === 6', 30000);
+    await ev(`(() => { const ex = __t.ex(); ex.state = { ...ex.state, counts: { ...ex.state.counts, blade: 90 } }; __osw.scene.debugRefresh(); __osw.scene.world.player.invulnUntil = 1e9; window.__sawDeath = false; window.__deathPoll = setInterval(() => { if (__osw.scene.bossDeath) window.__sawDeath = true; }, 16); })()`);
+    const cleared = await until('__t.ex() && !__t.ex().gate && __t.ex().state.depth === 6', 60000);
     check(cleared, '보스를 잡으면 깊이 6으로', cleared ? '' : await ev(`(() => { const ex = __t.ex(); if (!ex) return '다이브 없음'; const b = __osw.scene.world.enemies.find((e) => e.id === ex.gate?.bossId); return JSON.stringify({ depth: ex.state.depth, gate: !!ex.gate, integrity: ex.integrity, boss: b ? [b.hp, b.maxHp] : null, left: ex.gateTimeLeft(), ready: ex.gateReady }); })()`));
     await sleep(500);
     check(await ev('window.__sawDeath'), '보스 사망 연출이 시작됨');
@@ -272,6 +272,47 @@ const groups = {
     if (!out) await ev(`__osw.scene.exitToReturn()`);
     check((await ev('__osw.meta.state.lastRun?.integrityLost')) > 0, '지난 다이브에 무결성 손실 기록');
     await invariants('강제 로그아웃 뒤');
+  },
+
+  async '알림'() {
+    const shot = async (name) => {
+      if (!SHOTS) return;
+      mkdirSync(SHOTS, { recursive: true });
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.data, 'base64'));
+    };
+    // 알림 줄은 금방 사라지므로 뜬 제목을 모두 모아 두고 봄
+    const collect = () => ev(`(() => { clearInterval(window.__feedPoll); window.__feed = []; window.__feedRight = 0; window.__feedPoll = setInterval(() => { const h = __osw.scene.hud; for (const b of h.feed) if (!window.__feed.includes(b.title)) window.__feed.push(b.title); for (const l of h.feedLines) if (l.text.visible) window.__feedRight = Math.max(window.__feedRight, l.text.x + l.text.width); }, 30); })()`);
+    const has = (word) => until(`window.__feed.some((t) => t.includes(${JSON.stringify(word)}))`, 6000);
+    await fresh();
+    for (const n of [1, 2]) {
+      await collect();
+      await dive();
+      check(await has('다이브 · '), `${n}번째 다이브도 시작 알림`);
+      await ev(`(() => { const ex = __t.ex(); __osw.scene.world.player.invulnUntil = 1e9; ex.state = { ...ex.state, ki: 1e6 }; __osw.scene.debugJump(5); })()`);
+      check(await has('방화벽 5 · '), `${n}번째 다이브도 방화벽 시작 알림`);
+      await keyDown('Shift');
+      await press('1');
+      await press('4');
+      await keyUp('Shift');
+      check(await has('도약'), `${n}번째 다이브도 도약 알림`);
+      check(await has('진화 · '), `${n}번째 다이브도 진화 알림`);
+      await shot(`alert_${n}`);
+      check((await ev('window.__feedRight')) < 230, '알림이 왼쪽 가장자리에만 있음', String(await ev('window.__feedRight')));
+      if (n === 1) await logout();
+    }
+    // 보스 단계 전환·돌파
+    await ev(`(() => { window.__killPoll = setInterval(() => { const ex = __t.ex(); const w = __osw.scene.world; const b = w.enemies.find((e) => e.id === ex?.gate?.bossId); if (b && !b.sequence && !(b.invulnUntil > w.time)) w.dealDamage(b, b.maxHp, 'test'); }, 200); })()`);
+    check(await has('2단계'), '단계 전환 알림');
+    await sleep(700);
+    await shot('alert_phase');
+    check(await until('window.__feed.some((t) => t.includes("방화벽 5 돌파"))', 60000), '돌파 알림');
+    await shot('alert_clear');
+    await ev(`(() => { clearInterval(window.__killPoll); clearInterval(window.__feedPoll); __osw.scene.world.threats = false; })()`);
+    await ev(`__osw.scene.hud.banner('gate', '점검용')`);
+    await sleep(2200);
+    check(!(await ev(`__osw.scene.hud.feed.some((b) => b.title === '점검용')`)), '2초 안에 사라짐');
+    await invariants('알림 뒤');
   },
 
   async '로그아웃 정산·저장'() {
@@ -904,7 +945,6 @@ const groups = {
     await fresh();
     await ev(`(() => { const m = __osw.meta; const id = m.state.current; m.set({ ...m.state, skills: { ...m.state.skills, [id]: { ...m.file && { soul: 0, soulEarned: 0, bestDepth: 0, runs: 0, tree: {} }, ...m.state.skills[id], soul: 77, soulEarned: 77, bestDepth: 9 } } }); })()`);
     const before = await ev(`localStorage.getItem('projectone.v2')`);
-    const seen = await ev(`localStorage.getItem('projectone.seenBanners')`);
     const start = async (id, phase = 0) => {
       await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${id}"]').click(); })()`);
       return until(`__osw.meta.trial && !!__t.ex() && !document.querySelector('#spot-review')`, 60000, 200);
@@ -943,7 +983,6 @@ const groups = {
     await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
     check(await until(`!__osw.meta.trial && !__t.ex() && __osw.game.scene.isActive('ReturnScene')`, 3000), '끝내기로 로그아웃 화면');
     check((await ev(`JSON.stringify(__osw.meta.state)`)) === before && (await ev(`localStorage.getItem('projectone.v2')`)) === before, '실제 진행이 그대로');
-    check((await ev(`localStorage.getItem('projectone.seenBanners')`)) === seen, "'본 배너'가 그대로");
     // 최종 보스 3단계부터
     check(await start('aegis', 2), '아이기스 3단계 장면 시작');
     await ev(`__osw.scene.world.player.invulnUntil = 1e9`);

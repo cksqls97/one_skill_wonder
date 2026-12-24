@@ -343,8 +343,6 @@ export interface VisualsConfig {
     hpColor: string;
     hpBackColor: string;
     hurtTint: string;
-    hitShake: number;
-    hitShakeMs: number;
     /** 흡혈 회복 숫자 색, healInterval초마다 모아서 한 번 (1 미만이면 다음으로 넘김) */
     healColor: string;
     healInterval: number;
@@ -360,7 +358,7 @@ export interface VisualsConfig {
     enemyFx: Record<string, string>;
     /**
      * 적 공격 판정 이펙트: 예고 자리에 실제 공격이 떨어짐. duration 이펙트 재생(초), flash 판정 범위가 flashSeconds초 동안 밝게 번쩍(flashColor, flashAlpha),
-     * fx 모양별 이펙트 키(V.fx), byAttack 공격 ID별 이펙트 키(모양별보다 우선), bossShake·bossShakeMs 보스 공격 판정 흔들림
+     * fx 모양별 이펙트 키(V.fx), byAttack 공격 ID별 이펙트 키(모양별보다 우선)
      */
     impact: {
       duration: number;
@@ -371,8 +369,6 @@ export interface VisualsConfig {
       mobFlashScale: number;
       fx: Record<'circle' | 'ring' | 'cone' | 'line', string>;
       byAttack: Record<string, string>;
-      bossShake: number;
-      bossShakeMs: number;
       /** 번쩍임: 범위 넓이가 이보다 크면 옅게 */
       flashAreaCap: number;
       /** 안전지대형(safe) 공격: 화면 안 위험한 곳에 흩뿌리는 그림(개수, 반지름)과 위험한 곳 전체 번쩍임 진하기 */
@@ -485,7 +481,7 @@ export interface VisualsConfig {
       multiKill: { min: number; baseMs: number; perKillMs: number; maxMs: number };
       eliteKill: { hitstopMs: number; fxScale: number; kiTextSize: number };
       /** 보스 사망 연출 (그림만) */
-      bossKill: { ms: number; hitstopMs: number; slowScale: number; bursts: number; burstScale: number[]; finalAt: number; finalScale: number; jitterPx: number; flashAlpha: number; shake: number; shakeMs: number };
+      bossKill: { ms: number; hitstopMs: number; slowScale: number; bursts: number; burstScale: number[]; finalAt: number; finalScale: number; jitterPx: number; flashAlpha: number };
     };
     /** 출정 HUD·귀환 화면 색과 안내 배너 시간 */
     ui: Record<(typeof EXPEDITION_UI_COLORS)[number], string> & { panelAlpha: number; bannerSeconds: number };
@@ -790,7 +786,7 @@ export function validateVisuals(
   if (!(d.fontSize > 0 && d.rise >= 0 && d.duration > 0)) errors.push('drops: fontSize > 0, rise >= 0, duration > 0');
   const tv = v.threat;
   for (const k of ['telegraphColor', 'hpColor', 'hpBackColor', 'hurtTint'] as const) if (!/^#[0-9a-fA-F]{6}$/.test(tv[k])) errors.push(`threat.${k}는 #rrggbb`);
-  if (!(tv.hpBarWidth > 0 && tv.hpBarHeight > 0 && tv.hpBarGap >= 0 && tv.fillAlpha >= 0 && tv.outlineAlpha >= 0 && tv.hitShake >= 0 && tv.hitShakeMs >= 0)) errors.push('threat: 크기는 0보다, 나머지는 0 이상');
+  if (!(tv.hpBarWidth > 0 && tv.hpBarHeight > 0 && tv.hpBarGap >= 0 && tv.fillAlpha >= 0 && tv.outlineAlpha >= 0)) errors.push('threat: 크기는 0보다, 나머지는 0 이상');
   if (!(tv.healInterval > 0 && typeof tv.healColor === 'string')) errors.push('threat.healInterval > 0, healColor 필요');
   const tl = tv.trackLock;
   if (!(tl && tl.trackingAlpha >= 0 && tl.trackingAlpha <= 1 && tl.lockedWidth > 0 && tl.lockFlash >= 0 && tl.lockFlashAlpha >= 0 && tl.lockFlashAlpha <= 1)) errors.push('threat.trackLock: trackingAlpha·lockFlashAlpha 0~1, lockedWidth > 0, lockFlash >= 0');
@@ -799,7 +795,7 @@ export function validateVisuals(
   const bt = tv.bossTrail;
   if (!(bt && /^#[0-9a-fA-F]{6}$/.test(bt.color) && bt.interval > 0 && bt.life > 0 && bt.alpha > 0)) errors.push('threat.bossTrail: color #rrggbb, 나머지 0보다 큼');
   const im = tv.impact;
-  if (!(im && im.duration > 0 && im.flashSeconds >= 0 && im.flashAlpha >= 0 && im.bossShake >= 0 && im.bossShakeMs >= 0)) errors.push('threat.impact: duration > 0, 나머지 0 이상');
+  if (!(im && im.duration > 0 && im.flashSeconds >= 0 && im.flashAlpha >= 0)) errors.push('threat.impact: duration > 0, 나머지 0 이상');
   for (const key of [...Object.values(im?.fx ?? {}), ...Object.values(im?.byAttack ?? {})]) if (!v.fx[key]) errors.push(`threat.impact: 이펙트 키 ${key}가 fx에 없음`);
   for (const shape of ['circle', 'ring', 'cone', 'line'] as const) if (!im?.fx?.[shape]) errors.push(`threat.impact.fx.${shape} 필요`);
   for (const key of [...Object.values(tv.hazardFx ?? {}), ...Object.values(tv.enemyFx ?? {})]) if (!v.fx[key]) errors.push(`threat: 이펙트 키 ${key}가 fx에 없음`);

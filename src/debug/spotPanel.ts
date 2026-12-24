@@ -1,5 +1,5 @@
 import type { GameData } from '../core/data/gameData';
-import { bossRushList, buildRushSpot, buildSpot, spotList, spotPhases, type SpotDef } from '../core/expedition/spots';
+import { bossRushList, buildSpot, spotList, spotPhases, type SpotDef } from '../core/expedition/spots';
 import type { MetaStore } from '../game/metaStore';
 import type { ExpeditionScene } from '../game/scenes/ExpeditionScene';
 import { esc, rushTable, showRushSummary, showRushWait, showSpotReview, type RushRow } from './spotReview';
@@ -37,7 +37,7 @@ export class SpotPanel {
     const rush = this.rush;
     const rushHtml = `<h4>보스 일괄 테스트</h4><p><button data-rush="start">보스 전부 이어서 (${bosses.length})</button>${
       rush && rush.at < bosses.length ? ` <button data-rush="resume">${rush.at + 1}번째부터 이어서 · ${esc(bosses[rush.at]!.name)} · ${esc(this.data.skills.get(rush.skillId)!.name)}</button>` : ''
-    }</p><p class="muted">깊이 순으로 하나씩, 보스마다 처음 만날 때의 강화 상태 · 몇 초에 끝날 보스만 피해 강화를 덜어 낸 상태 · 보스마다 평가 창 · '끝내기' 뒤에도 그 보스부터 이어서 가능</p>${rush?.rows.size ? rushTable([...rush.rows.values()]) : ''}`;
+    }</p><p class="muted">깊이 순으로 하나씩, 보스마다 처음 만날 때의 강화 상태 · 보스마다 평가 창 · '끝내기' 뒤에도 그 보스부터 이어서 가능</p>${rush?.rows.size ? rushTable([...rush.rows.values()]) : ''}`;
     return `<section><h3>장면 바로가기</h3>
       <p class="muted">보고 싶은 곳부터 바로 시작 · 그곳을 처음 넘을 때쯤의 강화 상태 · 실제 진행은 바뀌지 않음 · 끝나면 1~5점 평가 (플레이 로그에 남음)</p>
       <p>스킬 <select data-spot-set="skill">${file.mainSkills.map((id) => option(id, this.data.skills.get(id)!.name, id === this.skillId)).join('')}</select>
@@ -98,8 +98,8 @@ export class SpotPanel {
     showRushWait(`보스 ${order} · ${def.name} 준비 중…`);
     setTimeout(() => {
       try {
-        const build = buildRushSpot(this.data, file, this.meta.ladders, def, rush.skillId);
-        const title = `보스 ${order} · ${def.name} · ${this.data.skills.get(rush.skillId)!.name}${build.eased ? ` · 피해 강화 ${build.eased}개 덜어 냄` : ''}`;
+        const build = buildSpot(this.data, file, this.meta.ladders, def, rush.skillId);
+        const title = `보스 ${order} · ${def.name} · ${this.data.skills.get(rush.skillId)!.name}`;
         this.notice = '';
         document.getElementById('spot-review')?.remove();
         this.scene.playSpot(build, 0, title, (end) => {

@@ -16,15 +16,16 @@ const DIRS = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), 
 export class Walker {
   private plan: { x: number; y: number }[] = [];
   private planAt = -Infinity;
-  private seen = '';
+  private seen = new Set<string>();
 
   input(world: World): { moveX: number; moveY: number } {
     const p = world.player;
     // 추적 예고는 자리가 고정된 뒤에만 앞날을 앎
     const known = world.telegraphs.filter((t) => world.time >= Math.max(t.start + REACTION, t.attack.track ? t.at - t.attack.track : 0));
-    const key = [...known.map((t) => t.id), ...world.hazards.map((h) => `h${h.id}`)].join();
-    if (key !== this.seen || world.time - this.planAt > 0.5) {
-      this.seen = key;
+    // 새 위험이 나타났을 때만 다시 찾음 (사라진 것은 지금 길이 그대로 유효)
+    const keys = [...known.map((t) => `${t.id}`), ...world.hazards.map((h) => `h${h.id}`)];
+    if (keys.some((k) => !this.seen.has(k)) || world.time - this.planAt > 0.5) {
+      this.seen = new Set(keys);
       this.planAt = world.time;
       this.plan = this.search(world, known);
     }
@@ -47,7 +48,9 @@ export class Walker {
       const out: Zone[] = [];
       for (const t of known) {
         const at = t.at - world.time;
-        if (at > (k - 1) * STEP - 0.02 && at < (k + 1) * STEP + 0.02) out.push({ weight: 1, covers: (x, y) => world.telegraphCovers(t, x, y) });
+        // 이 걸음까지 닿을 수 없는 원은 셈에서 뺌
+        const far = (x: number, y: number, r: number) => t.attack.shape === 'circle' && Math.hypot(x - p.x, y - p.y) > r + reach * k + 2 * CELL + 24;
+        if (at > (k - 1) * STEP - 0.02 && at < (k + 1) * STEP + 0.02 && !far(t.x, t.y, (t.attack.radius ?? 0) * t.scale)) out.push({ weight: 1, covers: (x, y) => world.telegraphCovers(t, x, y) });
         // 판정 뒤 남아서 흘러가거나 도는 것까지 내다봄
         const a = t.attack;
         const age = k * STEP - at;
@@ -84,7 +87,8 @@ export class Walker {
       const danger = (x: number, y: number) => zones.reduce((sum, z) => sum + (z.covers(x, y) ? z.weight : 0), 0);
       for (let i = 0; i < size; i++) {
         if (cost[i] === Infinity) continue;
-        for (let d = -1; d < DIRS.length; d++) {
+        // 위험이 없는 걸음은 여덟 방향이면 충분함
+        for (let d = -1; d < DIRS.length; d += zones.length || d < 0 ? 1 : 2) {
           const x = xs[k - 1]![i]! + (d < 0 ? 0 : DIRS[d]![0] * reach);
           const y = ys[k - 1]![i]! + (d < 0 ? 0 : DIRS[d]![1] * reach);
           if (x < p.radius || y < p.radius || x > width - p.radius || y > height - p.radius) continue;

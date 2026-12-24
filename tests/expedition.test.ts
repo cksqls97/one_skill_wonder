@@ -3,7 +3,7 @@ import { evaluate } from '../src/core/combat/evaluate';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
-import { longestGap, novelMoments, simulateCampaign, simulateLegacy } from '../src/core/expedition/pacing';
+import { longestGap, novelMoments, simulateCampaign, simulateLegacy, type RunTrace } from '../src/core/expedition/pacing';
 import {
   buy,
   buyBlock,
@@ -154,11 +154,11 @@ describe('형태 사다리 (결투 진화·소탕 진화, 형태는 저절로 �
 });
 
 describe('깊이·관문·축척·검혼', () => {
-  it('관문은 every 깊이마다, 보스 체력 = 잡몹 기준 × hpScale, 쓰러지면 직전 관문 다음 깊이', () => {
+  it('관문은 every 깊이마다, 보스 체력 = 잡몹 기준 × hpScale × 곡선, 쓰러지면 직전 관문 다음 깊이', () => {
     const every = f.gate.every;
     expect(isGateDepth(f, every)).toBe(true);
     expect(isGateDepth(f, every + 1)).toBe(false);
-    expect(gateBossHp(f, every)).toBeCloseTo(mobBaseHp(f, every) * f.gate.hpScale);
+    expect(gateBossHp(f, every)).toBeCloseTo(mobBaseHp(f, every) * f.gate.hpScale * f.gate.curve[0]!);
     expect(checkpointDepth(f, every * 2 + 3)).toBe(every * 2 + 1);
     expect(checkpointDepth(f, 3)).toBe(1);
   });
@@ -173,10 +173,10 @@ describe('깊이·관문·축척·검혼', () => {
     expect(far / near).toBeCloseTo(street.range);
   });
 
-  it('검혼: minDepth 아래는 0, 깊을수록 지수로 늘고, 번 검혼 하나마다 피해 +bonusPerSoul', () => {
+  it('검혼: minDepth 아래는 0, 깊을수록 지수로 늘고, 누적 보너스는 (1 + 번 검혼 × bonusPerSoul)^bonusPower', () => {
     expect(soulFor(f, f.soul.minDepth - 1)).toBe(0);
     expect(soulFor(f, f.soul.minDepth + 10)).toBeGreaterThan(soulFor(f, f.soul.minDepth));
-    expect(soulBonus(f, 100)).toBeCloseTo(1 + f.soul.bonusPerSoul * 100);
+    expect(soulBonus(f, 100)).toBeCloseTo((1 + f.soul.bonusPerSoul * 100) ** f.soul.bonusPower);
     const base = mainSkill(start()).stats.damage;
     const s = evaluateExpedition(data, f, laddersFile, start(), {}, 100).skills.find((x) => x.skillId === MAIN)!.stats.damage;
     expect(s / base).toBeCloseTo(soulBonus(f, 100));
@@ -669,14 +669,15 @@ describe('페이싱 (시뮬레이션 목표, 기획 브리프 8장)', () => {
   const { traces } = simulateCampaign(data, f, laddersFile, 25);
   const first = traces[0]!;
 
-  it('첫 출정: 형태 1이 2분 안, 큰 순간 사이 공백이 5분 이하, 벽이 깊이 20~40', () => {
+  it('첫 출정: 형태 1이 2분 안, 큰 순간 사이 공백이 5분 이하, 첫 보스는 넘고 두세 번째 새 보스에서 막힘', () => {
     const form1 = first.moments.find((m) => m.kind === 'form');
     expect(form1!.t).toBeLessThanOrEqual(120);
     expect(longestGap(first)).toBeLessThanOrEqual(300);
-    expect(first.maxDepth).toBeGreaterThanOrEqual(20);
-    expect(first.maxDepth).toBeLessThanOrEqual(40);
-    // 첫 출정이 끝날 때 주력 스킬이 피해 대부분
-    expect(first.mainShare).toBeGreaterThanOrEqual(0.9);
+    expect(first.maxDepth).toBeGreaterThanOrEqual(f.gate.every * 2);
+    expect(first.maxDepth).toBeLessThanOrEqual(f.gate.every * 3);
+    // 첫 출정이 끝날 때 주력 스킬이 피해 대부분 (첫 출정이 약 4분으로 짧아져 88%, 둘째부터는 95% 이상)
+    expect(first.mainShare).toBeGreaterThanOrEqual(0.85);
+    for (const t of traces.slice(1)) expect(t.mainShare).toBeGreaterThanOrEqual(0.95);
   });
 
   it('귀환 뒤 다음 출정은 앞 출정의 벽 깊이에 더 빨리 닿음 (앞 출정 시간의 70% 안)', () => {
@@ -685,10 +686,10 @@ describe('페이싱 (시뮬레이션 목표, 기획 브리프 8장)', () => {
     expect(t!).toBeLessThanOrEqual(first.time * 0.7);
   });
 
-  it('깊이 100(계승 조건)은 5~15번째 출정 사이, 같은 벽에서 막히는 출정은 5번 이하 연속', () => {
+  it('첫 스킬은 새 보스마다 출정 한 번(깊이 100은 18~28번째 출정), 같은 벽에서 막히는 출정은 5번 이하 연속', () => {
     const reach = traces.findIndex((t) => t.maxDepth >= 100) + 1;
-    expect(reach).toBeGreaterThanOrEqual(5);
-    expect(reach).toBeLessThanOrEqual(15);
+    expect(reach).toBeGreaterThanOrEqual(18);
+    expect(reach).toBeLessThanOrEqual(28);
     let streak = 1;
     let worst = 1;
     for (let i = 1; i < reach; i++) {
@@ -706,16 +707,17 @@ describe('페이싱 (시뮬레이션 목표, 기획 브리프 8장)', () => {
       expect(r, node.id).toBeGreaterThan(0);
       expect(Math.abs(r - base), node.id).toBeLessThanOrEqual(1);
     }
-  }, 60000);
+  }, 240000);
 
   it('깊이 100에 닿기까지 출정마다 처음 보는 순간(더 높은 형태·변이 단계, 기록보다 깊은 관문)이 있음 (2026-12-08 플레이테스트: 업그레이드가 끝나면 의미가 없어짐)', () => {
     const reach = traces.findIndex((t) => t.maxDepth >= 100) + 1;
     for (const t of traces.slice(0, reach)) {
       const novel = novelMoments(t);
       expect(novel.length, `출정 ${t.run}`).toBeGreaterThan(0);
-      // 처음 보는 형태 단계(변이 포함)가 출정마다 하나 이상
-      expect(novel.some((m) => m.kind === 'form'), `출정 ${t.run}`).toBe(true);
     }
+    // 처음 보는 형태 단계(변이 포함)는 형태 강화까지 연 첫 출정 뒤 잠깐 쉬었다가, 극의를 연 뒤로는 출정마다 나옴 (2026-12-25: 출정마다 새 보스 하나가 앞쪽의 새것)
+    const deep = traces.slice(0, reach).filter((t) => t.maxDepth > 50);
+    expect(deep.filter((t) => novelMoments(t).some((m) => m.kind === 'form')).length).toBeGreaterThanOrEqual(deep.length - 1);
   });
 
   it('변이 단계: 마지막 정해진 단계 뒤로 진화 라인 every개마다 끝없이, 그 형태 피해 × mult', () => {
@@ -868,11 +870,12 @@ describe('결투 형태·소탕 형태 (자동 전환, 형태마다 힘을 버�
     expect(ex.state.gateSurge).toBeUndefined();
   });
 
-  it('페이싱: 첫 출정에서 두 진화 라인을 모두 사고(배분 결정이 살아 있음), 결투 전리품도 받음', () => {
-    const t1 = simulateCampaign(data, f, laddersFile, 1).traces[0]!;
+  it('페이싱: 첫 출정에서 두 진화 라인을 모두 사고(배분 결정이 살아 있음), 다시 만난 보스에게서 결투 전리품을 받음', () => {
+    const [t1, t2] = simulateCampaign(data, f, laddersFile, 2).traces as [RunTrace, RunTrace];
     expect(t1.formSteps.a).toBeGreaterThanOrEqual(1);
     expect(t1.formSteps.b).toBeGreaterThanOrEqual(1);
-    expect(t1.moments.some((m) => m.label.includes('전리품'))).toBe(true);
+    // 처음 만난 보스는 전리품 기준 시간 안에 못 잡고, 다시 만나면 받음
+    expect(t2.moments.some((m) => m.label.includes('전리품'))).toBe(true);
   }, 120000);
 });
 

@@ -339,7 +339,7 @@ export class ReturnScene extends Phaser.Scene {
     this.text(W - PAD - soulT.width - 6, 9, '코어', c.soul, V.hub.fontSize + 1, true).setOrigin(1, 0);
     this.diamond(g, W - PAD - soulT.width - 40, 15, 5, c.soul);
     const bonus = soulBonus(file, p.soulEarned);
-    this.text(W - PAD - soulT.width - 50, 10, `번 코어 ${num(p.soulEarned)} × ${Math.round(file.soul.bonusPerSoul * 100)}% → 모든 피해 ×${bonus.toFixed(2)}`, c.dim, V.hub.fontSize - 0.5).setOrigin(1, 0);
+    this.text(W - PAD - soulT.width - 50, 10, `지금까지 번 코어 ${num(p.soulEarned)} → 모든 피해 ×${bonus < 100 ? bonus.toFixed(2) : num(bonus)}`, c.dim, V.hub.fontSize - 0.5).setOrigin(1, 0);
 
     this.renderLastRun(num);
     this.renderTree(num);

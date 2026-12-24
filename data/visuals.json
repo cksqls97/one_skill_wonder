@@ -1966,7 +1966,7 @@
     "_beamsComment": "드랍 등급별 빛기둥 (월드 좌표, height 0이면 기둥 없이 작은 반짝임만). shard = 이미 가진 아이템(조각), single = 새 단일 장비, special = 새 세트 장비·무기·보조무기. 목표 세팅의 새 아이템은 이름 앞에 targetLabel"
   },
   "threat": {
-    "_comment": "적의 위협 화면: 예고(바닥에 공격 범위 테두리 + 판정까지 차오르는 채움), 플레이어 체력바(스킬 슬롯 위, hpBarGap만큼 띄움), 맞으면 hurtTint 색·카메라 흔들림(hitShake 세기, hitShakeMs)",
+    "_comment": "적의 위협 화면: 예고(바닥에 공격 범위 테두리 + 판정까지 차오르는 채움), 플레이어 체력바(스킬 슬롯 위, hpBarGap만큼 띄움), 맞으면 hurtTint 색 (화면은 흔들지 않음, 2026-12-25)",
     "telegraphColor": "#ff3b4e",
     "fillAlpha": 0.32,
     "outlineAlpha": 0.85,
@@ -1982,8 +1982,6 @@
     "hpColor": "#ff5468",
     "hpBackColor": "#2a3048",
     "hurtTint": "#ff7070",
-    "hitShake": 0.004,
-    "hitShakeMs": 150,
     "healColor": "#5dff8a",
     "healInterval": 0.6,
     "_hazardComment": "위험 지대(공격 뒤 남는 불길·지뢰·회전 빔·퍼지는 충격파): 예고(telegraphColor 빨강, 테두리 + 차오르는 채움)와 구분되게 hazardColor(주황, 일렁임)로 채우고 공격 ID별 그림(hazardFx)을 계속 재생. 모양별 배치: circle 원 하나, ring 지금 반지름의 고리, line 지금 각도의 빔, cone 부채꼴 안에 불길 여러 개. 남는 공격(enemies.json persist)은 모두 그림이 있어야 함 (2026-12-07 플레이 피드백: 빨간 예고 같은 면만 남고 공격 그림이 없었음)",
@@ -2547,8 +2545,6 @@
         "kern_tri5": "enemy_laser",
         "kern_spin": "enemy_grid"
       },
-      "bossShake": 0.005,
-      "bossShakeMs": 160,
       "flashAreaCap": 9000,
       "_safeComment": "안전지대형(safe, 빈 원만 안전) 공격의 판정 그림: 화면 안 위험한 곳(빈 원 밖)에 safeFx를 safeFxCount개 흩뿌리고 위험한 곳 전체를 safeFlashAlpha로 번쩍 (전에는 그림이 없어 예고만 보였음)",
       "safeFx": "enemy_lightning",
@@ -2591,10 +2587,10 @@
       "multiKill": { "min": 4, "baseMs": 28, "perKillMs": 6, "maxMs": 70 },
       "eliteKill": { "hitstopMs": 120, "fxScale": 2.8, "kiTextSize": 13 },
       "_bossKillComment": "보스 사망 연출 (2026-12-14, 2026-12-16 눈에 띄게: 이펙트 위에 그리고, 큰 폭발 전까지 시간이 slowScale배로 느리게 흐르며 카메라가 보스 쪽을 봄): 싸워서 잡은 방화벽 보스가 그 자리에 ms 동안 남아 떨며(jitterPx) 하얗게 달아오르고(flashAlpha까지) 몸 곳곳에서 폭발 bursts번(크기 burstScale), finalAt 지점에서 큰 폭발(finalScale)과 함께 납작하게 무너지며 사라짐. 시작할 때 순간 정지 hitstopMs, 큰 폭발 때 흔들림 shake·shakeMs",
-      "bossKill": { "ms": 1700, "hitstopMs": 180, "slowScale": 0.35, "bursts": 9, "burstScale": [2.4, 4], "finalAt": 0.72, "finalScale": 7, "jitterPx": 2.5, "flashAlpha": 0.85, "shake": 0.006, "shakeMs": 220 }
+      "bossKill": { "ms": 1700, "hitstopMs": 180, "slowScale": 0.35, "bursts": 9, "burstScale": [2.4, 4], "finalAt": 0.72, "finalScale": 7, "jitterPx": 2.5, "flashAlpha": 0.85 }
     },
     "ui": {
-      "_comment": "출정 HUD·귀환 화면 색 (2026-12-07 UI 개편, src/game/scenes/expeditionHud.ts·ReturnScene.ts). panel 판 바탕(panelAlpha 진하기), border 테두리, text·dim 글자, ki 기, soul 검혼, gold ×2 도약·기록·방향 고르기, good 살 수 있음·켜짐·DPS 증가, bad 부족·실패, duel 결투형(a), sweep 소탕형(b), gate 관문(결투), locked 잠김. bannerSeconds 안내 배너 하나를 보여 주는 시간(초, 줄이 길면 짧아짐)",
+      "_comment": "출정 HUD·귀환 화면 색 (2026-12-07 UI 개편, src/game/scenes/expeditionHud.ts·ReturnScene.ts). panel 판 바탕(panelAlpha 진하기), border 테두리, text·dim 글자, ki 기, soul 검혼, gold ×2 도약·기록·방향 고르기, good 살 수 있음·켜짐·DPS 증가, bad 부족·실패, duel 결투형(a), sweep 소탕형(b), gate 관문(결투), locked 잠김. bannerSeconds 왼쪽 알림 한 줄을 보여 주는 시간(초)",
       "panel": "#0c1020",
       "panelAlpha": 0.86,
       "border": "#2a3350",
@@ -2609,7 +2605,7 @@
       "sweep": "#4fb4ff",
       "gate": "#ff4d5e",
       "locked": "#4a5470",
-      "bannerSeconds": 1.8
+      "bannerSeconds": 1.4
     }
   },
   "run": {

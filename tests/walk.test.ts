@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expeditionFile as f } from '../src/core/expedition/raw';
-import { enemyTypes, sandboxConfig } from '../src/game/sim/config';
+import { enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
 import { World } from '../src/game/sim/world';
 import { Walker } from './walker';
 
@@ -52,6 +52,53 @@ describe.runIf(on)('걷기만으로 피할 수 있음 (실제 판정)', () => {
           if (hit) hitRuns++;
         }
         if (hitRuns > MAX_HIT_RUNS) fails.push(`${a.id}: ${RUNS}번 중 ${hitRuns}번 맞음 (${[...by].join(', ')})`);
+      }
+      expect(fails).toEqual([]);
+    },
+    600000,
+  );
+});
+
+/** 단계 전환 (2026-12-25): 이어지는 패턴 하나하나를 앞 패턴에서 이어서도 걸어서 피할 수 있는지 (WALK=1로 돌림, 약 5분) */
+describe.runIf(on)('단계 전환을 걷기만으로 피할 수 있음 (transitionseq)', () => {
+  const only = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.WALK_ONLY?.split(',');
+  const list = [
+    ...[...f.gate.bosses, ...f.gate.rematch!].map((b) => ({ b, phases: f.gate.phases, one: !!b.onePatternAtATime })),
+    ...f.gate.finals!.map((x) => ({ b: x.boss, phases: x.phases!, one: !!x.onePatternAtATime })),
+  ].filter((x) => !only || only.includes(x.b.sprite));
+  const SEQUENCE_RUNS = 4;
+  it.each(list.map((x) => [x.b.sprite, x] as const))(
+    '%s',
+    (_name, { b, phases, one }) => {
+      const fails: string[] = [];
+      for (let phase = 1; phase <= phases.length; phase++) {
+        const hitRuns = new Map<string, number>();
+        let total = 0;
+        for (let s = 1; s <= SEQUENCE_RUNS; s++) {
+          const world = new World(sandboxConfig, 'single');
+          world.reseed(s * 7.3);
+          world.threats = true;
+          for (const e of world.enemies) e.alive = false;
+          world.player.x = 200 + ((s * 97) % 400);
+          world.player.y = 150 + ((s * 61) % 300);
+          const e = world.addEnemy({ ...b, name: 'b', hp: 1e12 }, world.player.x + Math.cos(s * 2.4) * 130, world.player.y + Math.sin(s * 2.4) * 130, { sizeScale: phases[phase - 1]!.sizeScale, damageScale: 0.01 });
+          e.phase = phase;
+          e.onePatternAtATime = one;
+          world.startSequence(e, transitionAttacks(b.sprite, phase));
+          const walker = new Walker();
+          const by = new Set<string>();
+          for (let t = 0; t < 25 && (e.sequence || world.telegraphs.length || world.hazards.length); t += DT) {
+            if (!e.sequence) e.nextAttackAt = Infinity;
+            world.update(DT, walker.input(world));
+            for (const h of world.drainPlayerHits()) {
+              by.add(h.attackId);
+              total++;
+            }
+          }
+          for (const id of by) hitRuns.set(id, (hitRuns.get(id) ?? 0) + 1);
+        }
+        console.log(b.sprite, phase, '맞음', (total / SEQUENCE_RUNS).toFixed(1), [...hitRuns].map(([id, n]) => `${id}:${n}`).join(' '));
+        for (const [id, n] of hitRuns) if (n > SEQUENCE_RUNS / 2) fails.push(`${phase}단계 ${id}: ${SEQUENCE_RUNS}번 중 ${n}번 맞음`);
       }
       expect(fails).toEqual([]);
     },

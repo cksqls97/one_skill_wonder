@@ -150,7 +150,22 @@ export interface EnemyTypeDef {
   /** 그림에 곱하는 색 (다시 만나는 보스가 한눈에 다르게) */
   tint?: string;
   traits?: EnemyTraits;
+  /** 단계 전환: 새로 들어가는 단계(1부터)마다 차례로 이어지는 공격들 (data/enemies.json _transitionsComment) */
+  transitions?: Record<string, TransitionStep[]>;
   attacks: EnemyAttackDef[];
+}
+
+/** 단계 전환의 한 걸음: 공격 ID, 또는 그 공격에서 몇 가지를 바꾼 것 */
+export type TransitionStep = string | ({ attack: string } & Partial<Omit<EnemyAttackDef, 'id' | 'name' | 'shape'>>);
+
+/** 그 적이 단계 phase로 넘어갈 때 차례로 쓸 공격들 (원래의 반복·이어지는 공격은 빼고 한 번씩, 정해 두지 않았으면 빈 목록) */
+export function transitionAttacks(type: string, phase: number): EnemyAttackDef[] {
+  const def = enemyTypes[type];
+  return (def?.transitions?.[phase] ?? []).map((step) => {
+    const { attack, ...over } = typeof step === 'string' ? { attack: step } : step;
+    const { repeat: _r, followUp: _f, followAny: _a, ...base } = def!.attacks.find((a) => a.id === attack)!;
+    return { ...base, ...over };
+  });
 }
 
 export const enemyTypes = (enemiesRaw as unknown as { enemies: Record<string, EnemyTypeDef> }).enemies;
@@ -410,6 +425,15 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
       if (a.phases !== undefined && !(a.phases.length > 0 && a.phases.every((n) => Number.isInteger(n) && n >= 0))) errors.push(`${at}.phases: 0 이상 정수 목록`);
       if (a.opener !== undefined && !(Number.isInteger(a.opener) && a.opener >= 0)) errors.push(`${at}.opener: 0 이상 정수`);
       if (a.opener !== undefined && list.filter((b) => b.opener === a.opener).length > 1) errors.push(`${at}.opener: 같은 단계의 대표기가 둘`);
+    }
+  }
+  for (const [type, def] of Object.entries(enemyTypes)) {
+    for (const [phase, steps] of Object.entries(def.transitions ?? {})) {
+      const at = `enemies.${type}.transitions.${phase}`;
+      const list = steps.map((s) => def.attacks.find((a) => a.id === (typeof s === 'string' ? s : s.attack)));
+      if (list.length === 0 || list.some((a) => !a)) errors.push(`${at}: 같은 적의 공격 ID 목록이어야 함`);
+      else if (list[0]!.opener !== Number(phase)) errors.push(`${at}: 첫 공격은 그 단계의 대표기(opener)`);
+      else if (transitionAttacks(type, Number(phase)).some((a) => !(a.windup >= t.minWindup))) errors.push(`${at}: 예고(windup)는 ${t.minWindup}초 이상`);
     }
   }
   if (typeof ctl.options !== 'string' || !ctl.options) errors.push('sandbox.controls.options가 없음');

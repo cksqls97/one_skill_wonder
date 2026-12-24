@@ -86,6 +86,8 @@ export interface SimEnemy {
   hpFloor?: number;
   /** 관문 단계 전환을 기다리는 중: 하던 패턴만 마저 하고 새 공격을 시작하지 않음, 피해는 막힘(궁극기 포함) */
   phaseWait?: boolean;
+  /** 차례로 이어 쓰는 공격 (관문 단계 전환): index는 다음에 쓸 것. 다 쓸 때까지 평소 공격을 하지 않음 */
+  sequence?: { steps: EnemyAttackDef[]; index: number };
   /** 이 시각까지 무적 (관문 단계 재구성, 피해는 막힌 회색 숫자) */
   invulnUntil?: number;
   /** 던전 기믹: 받는 피해 배율 (그로기, 없으면 1) */
@@ -302,6 +304,8 @@ export interface PlayerInput {
   moveY: number;
 }
 
+/** 이어 쓰는 공격에서 몸 둘레 공격이 닿지 않는 것으로 보는 거리(반지름 × from)와 달려와 서는 거리(반지름 × to) */
+const SEQUENCE_REACH = { from: 0.8, to: 0.55 };
 /** 무작위 순서에서 연달아 나오지 않게 빼는 최근 공격 수 */
 const RECENT_PICKS = 2;
 
@@ -715,7 +719,7 @@ export class World {
 
   /** 적의 패턴이 아직 이어지는지: 예고(이어지는 발·후속 포함), 급습 이동, 남은 위험 지대(hazards면) */
   patternBusy(e: SimEnemy, hazards: boolean): boolean {
-    return !!e.travel || this.telegraphs.some((t) => t.enemyId === e.id) || (hazards && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time));
+    return !!e.sequence || !!e.travel || this.telegraphs.some((t) => t.enemyId === e.id) || (hazards && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time));
   }
 
   /** 적 하나가 남긴 위험 지대를 모두 지움 */
@@ -738,8 +742,45 @@ export class World {
     this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
   }
 
-  /** 지켜보는 공격 (forceAttack watch) */
-  private attackWatch: { enemyId: number; attackId: string; hit: boolean } | null = null;
+  /** 공격들을 차례로 이어 씀 (관문 단계 전환). 하나가 끝나면 바로 다음을 예고하고, 다 끝나면 한 번도 맞지 않았는지를 알려 줌 (drainAttackResults) */
+  startSequence(e: SimEnemy, steps: EnemyAttackDef[]): void {
+    this.cancelTelegraphs(e.id);
+    e.sequence = { steps, index: 0 };
+    this.attackWatch = { enemyId: e.id, attackId: null, hit: false };
+    this.sequenceStep(e);
+  }
+
+  /** 이어 쓰는 공격의 다음 것을 예고 (앞 공격의 예고·이동이 끝났을 때만) */
+  private sequenceStep(e: SimEnemy): void {
+    const q = e.sequence!;
+    if (e.travel || this.telegraphs.some((t) => t.enemyId === e.id)) return;
+    const a = q.steps[q.index++];
+    if (!a) {
+      delete e.sequence;
+      const last = q.steps[q.steps.length - 1]!;
+      e.nextAttackAt = this.time + last.cooldown / this.attackRateOf(e);
+      const w = this.attackWatch;
+      if (w?.enemyId === e.id) {
+        this.pendingAttackResults.push({ enemyId: e.id, attackId: last.id, dodged: !w.hit });
+        this.attackWatch = null;
+      }
+      return;
+    }
+    // 몸 둘레 공격이 닿지 않는 거리면 먼저 달려옴 (예고는 도착할 자리에)
+    const p = this.player;
+    const d = Math.hypot(p.x - e.x, p.y - e.y) || 0.001;
+    const reach = (a.radius ?? 0) * (e.sizeScale ?? 1) + (a.expand ?? 0) * (a.persist ?? 0); // 퍼지는 고리는 다 퍼진 거리까지
+    let wait = 0;
+    if (a.anchor === 'self' && !a.blink && !a.volley && !a.summon && ['circle', 'cone', 'ring'].includes(a.shape) && d > reach * SEQUENCE_REACH.from) {
+      wait = this.config.threat.blinkSeconds;
+      const to = reach * SEQUENCE_REACH.to;
+      this.startTravel(e, p.x + ((e.x - p.x) / d) * to, p.y + ((e.y - p.y) / d) * to, wait);
+    }
+    this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1), undefined, false, wait);
+  }
+
+  /** 지켜보는 공격 (forceAttack watch). attackId가 null이면 이어 쓰는 공격 전부 */
+  private attackWatch: { enemyId: number; attackId: string | null; hit: boolean } | null = null;
   private pendingAttackResults: { enemyId: number; attackId: string; dodged: boolean }[] = [];
 
   /** 지켜본 공격이 끝남: dodged면 플레이어가 그 공격에 한 번도 맞지 않음 */
@@ -909,9 +950,9 @@ export class World {
     this.pendingImpactsAttack.push({ attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) });
     const hit = this.telegraphCovers(t, p.x, p.y) && this.damagePlayer(t.damage, a.id, a.knockdown ?? 0);
     const w = this.attackWatch;
-    if (w && w.enemyId === e.id && w.attackId === a.id) {
+    if (w && w.enemyId === e.id && (w.attackId === null || w.attackId === a.id)) {
       if (hit) w.hit = true;
-      if (t.primary && t.repeatsLeft === 0) {
+      if (w.attackId !== null && t.primary && t.repeatsLeft === 0) {
         this.pendingAttackResults.push({ enemyId: e.id, attackId: a.id, dodged: !w.hit });
         this.attackWatch = null;
       }
@@ -1045,6 +1086,7 @@ export class World {
     if (!this.threats || this.player.dead) {
       this.telegraphs = [];
       this.hazards = [];
+      for (const e of this.enemies) delete e.sequence;
       return;
     }
     // 감속: 적의 시계만 느리게 (예고·위험 지대·공격 대기가 그만큼 밀림)
@@ -1103,6 +1145,11 @@ export class World {
     let mobAttackers = new Set(this.telegraphs.map((t) => t.enemyId).filter((id) => capped(this.enemies.find((e) => e.id === id)))).size;
     for (const e of this.enemies) {
       const list = e.extraAttacks ? [...(th.attacks[e.type] ?? []), ...e.extraAttacks] : th.attacks[e.type];
+      if (e.alive && e.sequence) {
+        // 한 번에 한 패턴인 보스는 앞 공격이 남긴 위험 지대가 사라진 뒤에 이어 감
+        if (!e.onePatternAtATime || !this.hazards.some((h) => h.enemyId === e.id && h.until > this.time)) this.sequenceStep(e);
+        continue;
+      }
       if (!e.alive || e.phaseWait || !list?.length || (e.busyUntil ?? 0) > this.time || (e.stunnedUntil ?? 0) > this.time) continue;
       if (this.telegraphs.some((t) => t.enemyId === e.id)) continue;
       if (e.onePatternAtATime && this.hazards.some((h) => h.enemyId === e.id && h.until > this.time)) continue;

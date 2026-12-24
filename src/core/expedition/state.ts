@@ -389,7 +389,13 @@ export function mobBaseHp(file: ExpeditionFile, depth: number): number {
 
 /** 관문 보스 체력 (final이면 그 깊이의 최종 방화벽) */
 export function gateBossHp(file: ExpeditionFile, depth: number, final = false): number {
-  return mobBaseHp(file, depth) * file.gate.hpScale * ((final ? finalGate(file, depth)?.hpScale : undefined) ?? 1);
+  return mobBaseHp(file, depth) * file.gate.hpScale * bossCurve(file, depth) * ((final ? finalGate(file, depth)?.hpScale : undefined) ?? 1);
+}
+
+/** 보스 체력 곡선 (gate.curve): 관문 번호마다 정해진 배율, 목록보다 깊으면 마지막 값. 몇 번을 만나도 같음 */
+export function bossCurve(file: ExpeditionFile, depth: number): number {
+  const c = file.gate.curve;
+  return c[Math.min(c.length, Math.max(1, Math.floor(depth / file.gate.every))) - 1] ?? 1;
 }
 
 /** 관문 보스의 기본 공격 빈도 배율: 관문 번호마다 +perGate, 최대 max (단계 배율에 곱함) */
@@ -399,14 +405,13 @@ export function gateAttackRate(file: ExpeditionFile, depth: number): number {
 }
 
 /**
- * 관문에 걸리는 시간 (이론): 단계 재구성 동안은 무적이고, 단계 경계에서 체력이 잠겨 넘친 피해가 버려짐.
+ * 관문 제한 시간에서 쓰는 시간 (이론): 단계 전환 동안은 무적이고 제한 시간도 멈추므로 빼고(gateLockSeconds), 단계 경계에서 체력이 잠겨 넘친 피해가 버려짐.
  * 궁극기 한 방(burst)은 관문 시작 때 쓰므로 첫 단계 경계까지만 깎음
  */
 export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: number, burst = 0, final = false, burstEvery = 0): number {
   const hp = gateBossHp(file, depth, final);
   const phases = gatePhases(file, depth, final);
   const firstCap = phases.length ? (1 - phases[0]!.at) * hp : hp;
-  const locks = phases.length * file.gate.phaseLock.seconds;
   const left = Math.max(0, hp - Math.min(burst, firstCap));
   // 긴 싸움(최종 방화벽): 궁극기가 쿨타임마다 다시 돌아옴 (한 방은 단계 하나 몫까지만 깎는다고 봄)
   if (burst > 0 && burstEvery > 0) {
@@ -414,10 +419,15 @@ export function gateFightSeconds(file: ExpeditionFile, depth: number, dps: numbe
     // n번 더 쓴 뒤 끝나는 시각 = max(n번째 시각, 남은 체력 ÷ dps): 다음 궁극기 전에 끝나는 가장 작은 n
     for (let n = 0; n < 1000; n++) {
       const t = Math.max(n * burstEvery, (left - n * again) / dps);
-      if (t <= (n + 1) * burstEvery) return locks + Math.max(0, t);
+      if (t <= (n + 1) * burstEvery) return Math.max(0, t);
     }
   }
-  return locks + left / dps;
+  return left / dps;
+}
+
+/** 그 관문의 단계 전환 패턴에 걸리는 시간 합 (제한 시간에는 들어가지 않음) */
+export function gateLockSeconds(file: ExpeditionFile, depth: number, final = false): number {
+  return gatePhases(file, depth, final).length * file.gate.phaseLock.seconds;
 }
 
 /** 그 관문 보스의 체력 단계 (최종 방화벽은 자기 단계가 있으면 그것) */
@@ -503,7 +513,7 @@ export function bossCore(file: ExpeditionFile, depth: number, final = false): nu
   const s = file.soul;
   if (depth < s.minDepth) return 0;
   const fin = final ? finalGate(file, depth) : undefined;
-  return s.base * Math.pow(s.growth, depth - s.minDepth) * s.bossCore * (fin ? fin.hpScale / (fin.timeScale ?? 1) : 1);
+  return s.base * Math.pow(s.growth, depth - s.minDepth) * s.bossCore * (fin ? (fin.coreScale ?? fin.hpScale / (fin.timeScale ?? 1)) : 1);
 }
 
 /** 귀환할 때 받는 보스 코어 몫: 반복 출정 감소는 받지 않고 무결성 벌점은 받음 */
@@ -531,9 +541,9 @@ function sourced(mods: ModifierDef[], source: ModifierSource): SourcedModifier[]
   return mods.map((def) => ({ def, source }));
 }
 
-/** 검혼 누적 보너스 배수: 지금까지 번 검혼 하나마다 피해 +soul.bonusPerSoul (쓴 검혼도 셈, 잃지 않음) */
+/** 검혼 누적 보너스 배수: (1 + 지금까지 번 검혼 × soul.bonusPerSoul)^soul.bonusPower (쓴 검혼도 셈, 잃지 않음) */
 export function soulBonus(file: ExpeditionFile, soulEarned: number): number {
-  return 1 + file.soul.bonusPerSoul * soulEarned;
+  return Math.pow(1 + file.soul.bonusPerSoul * soulEarned, file.soul.bonusPower);
 }
 
 /** 출정 상태 → 수정자 목록 (구매 라인 · 마일스톤 · 형태 단계 · 검혼 트리 · 검혼 누적 보너스), 출처 포함 */

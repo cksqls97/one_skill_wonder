@@ -18,6 +18,7 @@ import {
   evaluateExpedition,
   formStep,
   gateFightSeconds,
+  gateLockSeconds,
   isGateDepth,
   bossCore,
   finalGate,
@@ -265,6 +266,8 @@ export function simulateRun(data: GameData, rules: ExpeditionFile, ladders: Ladd
       o.observe?.('gate', state, tree, prog.soulEarned, finalPending);
       // 관문: 결투 형태의 단일 DPS로 제한 시간 안에 잡는지 (들고 들어간 연속 처치만큼 소탕 기세)
       const fight = gateFight(state.depth);
+      // 단계 전환 패턴 동안은 제한 시간이 멈추지만 실제 시간은 흐름
+      const locks = gateLockSeconds(file, state.depth, finalPending);
       if (marching(state.depth) && fight <= limitNow() * file.march.gateMargin) {
         // 질주: 싸우지 않고 지나감 (보상 기, 전리품 없음)
         state = { ...state, ki: state.ki + gateKi(file, state.depth, false) * kiTree, depth: state.depth + 1, kills: 0, maxDepth: Math.max(state.maxDepth, state.depth + 1), bossSoul: (state.bossSoul ?? 0) + bossCore(file, state.depth) };
@@ -273,12 +276,12 @@ export function simulateRun(data: GameData, rules: ExpeditionFile, ladders: Ladd
       }
       if (fight <= limitNow()) {
         const trophy = earnsTrophy(file, 'a', fight, tree);
-        split.gate += fight;
+        split.gate += fight + locks;
         const core = bossCore(file, state.depth, finalPending) * (finalPending ? 1 - finalPaid : 1);
         if (finalPending) finalPaid = 0;
         if (finalPending) state = withFinalCleared(file, state, state.depth);
         const reward = finalPending ? finalRewardSoul(file, state.depth) : 0;
-        state = { ...state, time: state.time + fight, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (state.bossSoul ?? 0) + core + reward };
+        state = { ...state, time: state.time + fight + locks, ki: state.ki + gateKi(file, state.depth, trophy) * kiTree, trophies: (state.trophies ?? 0) + (trophy ? 1 : 0), bossSoul: (state.bossSoul ?? 0) + core + reward };
         moments.push({ t: state.time, kind: 'gate', label: `${finalPending ? finalGate(file, state.depth)!.label : `방화벽 ${state.depth}`}${trophy ? ' · 전리품' : ''}`, depth: state.depth });
         // 최종 방화벽: 아직 넘은 적 없으면 관문 보스 바로 뒤에 이어서 (깊이는 그대로)
         if (!finalPending && finalGateDue(file, state.depth, bestAtStart, state)) {
@@ -389,7 +392,8 @@ export function simulateCampaign(data: GameData, file: ExpeditionFile, ladders: 
     meta = spendSoul(file, fin.meta, state.skillId, opts.choices);
     const moments = trace.moments.map((m) => ({
       ...m,
-      novel: m.kind === 'form' ? (m.step ?? 0) > best[m.dir ?? 'a'] : m.kind === 'gate' || m.kind === 'scale' ? (m.depth ?? 0) > best.depth : false,
+      // 관문을 넘으면 다음 깊이로 가므로, 최고 깊이와 같은 관문은 아직 넘은 적이 없는 보스
+      novel: m.kind === 'form' ? (m.step ?? 0) > best[m.dir ?? 'a'] : m.kind === 'gate' ? (m.depth ?? 0) >= best.depth : m.kind === 'scale' ? (m.depth ?? 0) > best.depth : false,
     }));
     best.a = Math.max(best.a, trace.formSteps.a);
     best.b = Math.max(best.b, trace.formSteps.b);

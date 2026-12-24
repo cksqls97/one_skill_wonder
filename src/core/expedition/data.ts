@@ -274,6 +274,8 @@ export interface FinalGateDef {
   phases?: GatePhaseDef[];
   /** 그 깊이 관문 보스 체력에 곱함 */
   hpScale: number;
+  /** 보스 코어 배율 (없으면 hpScale ÷ timeScale). 체력을 크게 잡은 보스가 코어까지 쏟아 내지 않게 */
+  coreScale?: number;
   /** 제한 시간(gate.timeLimit)에 곱함 (없으면 1). 보스 코어는 난이도 = hpScale ÷ timeScale만큼 */
   timeScale?: number;
   /** 체력 단계가 넘어갈 때마다 플레이어가 잃은 체력 × phaseHeal을 회복 (없으면 0). 싸움이 긴 최종 보스에서 실수 몇 번을 허용 */
@@ -390,7 +392,7 @@ export interface ExpeditionFile {
   };
   /** 관문: every깊이마다, 보스 체력 = 잡몹 기준 체력 × hpScale, timeLimit초 안에 잡아야 함, 잡으면 그 깊이 처치 kiKills마리 몫의 기. phases = 보스 체력 단계 (체력 높은 쪽부터) */
   /**
-   * 관문. phaseLock: 단계 경계에서 체력이 잠기고(넘친 피해는 버려짐) 하던 패턴이 끝나면(남은 위험 지대는 hazardWait초까지만 기다림, 그동안 제한 시간은 멈춤) seconds초 무적으로 재구성하며 attack을 예고.
+   * 관문. phaseLock: 단계 경계에서 체력이 잠기고(넘친 피해는 버려짐) 하던 패턴이 끝나면(남은 위험 지대는 hazardWait초까지만 기다림) 무적으로 전환 패턴(data/enemies.json transitions, 없으면 attack 하나)을 이어 씀. 그동안 제한 시간은 멈춤. seconds는 전환 하나에 걸리는 평균 시간(페이싱 계산용).
    * bossDamage: 보스 공격 피해 배율, escalation: 관문 번호마다 공격 빈도 +perGate (최대 max배)
    */
   gate: {
@@ -418,6 +420,8 @@ export interface ExpeditionFile {
     /** 보스를 싸워서 잡으면 잃은 체력 × 이 비율을 회복 (없으면 0) */
     clearHeal?: number;
     escalation: { perGate: number; max: number };
+    /** 보스 체력 곡선: 관문 번호(깊이 ÷ every) 차례의 체력 배율. 만난 횟수와 무관하게 고정 */
+    curve: number[];
   };
   scales: ScaleDef[];
   elites: EliteDef;
@@ -431,7 +435,7 @@ export interface ExpeditionFile {
    * 귀환하면 검혼 = floor(base × growth^(이번 출정 최고 깊이 - minDepth)), minDepth 미만이면 0.
    * 지금까지 번 검혼 하나마다 피해 +bonusPerSoul (쓴 검혼도 셈, 잃지 않음: 클리커 히어로즈식 프레스티지)
    */
-  soul: { base: number; growth: number; minDepth: number; bonusPerSoul: number; /** 보스 코어: 관문 보스를 넘을 때마다 그 깊이 검혼 가치 × bossCore (state.ts bossCore) */ bossCore: number; /** 기록을 넘지 못한 출정은 진행 시간 ÷ repeatSeconds만큼만 검혼을 받음 (state.ts repeatFactor) */ repeatSeconds: number };
+  soul: { base: number; growth: number; minDepth: number; bonusPerSoul: number; /** 누적 보너스를 몇 제곱할지 (로그아웃 한 번의 도약을 정함) */ bonusPower: number; /** 보스 코어: 관문 보스를 넘을 때마다 그 깊이 검혼 가치 × bossCore (state.ts bossCore) */ bossCore: number; /** 기록을 넘지 못한 출정은 진행 시간 ÷ repeatSeconds만큼만 검혼을 받음 (state.ts repeatFactor) */ repeatSeconds: number };
   tree: TreeNodeDef[];
   automation: AutomationDef[];
   /** 기록 구간 질주 (자동화 fast_march): 최고 기록보다 얕은 깊이의 처치 수 배율, 싸우지 않고 지나가는 관문의 여유 (이론 관문 시간 ≤ 제한 시간 × gateMargin) */
@@ -555,6 +559,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
   checkCurve(errors, 'depth.enemyHp', d.enemyHp);
   checkCurve(errors, 'depth.ki', d.ki);
   if (!(file.gate.every > 0 && file.gate.hpScale > 0 && file.gate.timeLimit > 0)) errors.push('gate: every·hpScale·timeLimit는 0보다 커야 함');
+  if (!file.gate.curve?.length || !file.gate.curve.every((x) => x > 0)) errors.push('gate.curve: 0보다 큰 배율이 하나 이상');
   if (file.gate.bosses.length === 0) errors.push('gate.bosses가 비어 있음');
   (file.gate.finals ?? []).forEach((fg, i) => {
     if (!(Number.isInteger(fg.after) && fg.after > 0 && fg.after % file.gate.every === 0)) errors.push(`gate.finals[${i}]: after는 관문 깊이여야 함`);
@@ -809,7 +814,7 @@ export function validateExpedition(data: GameData, file: ExpeditionFile, ladders
       if (!e.name) errors.push(`inheritance.essences.${id}: name 필요`);
     }
   }
-  if (!(file.soul.base > 0 && file.soul.growth >= 1 && file.soul.minDepth >= 1 && file.soul.bonusPerSoul >= 0)) errors.push('soul: base > 0, growth >= 1, minDepth >= 1, bonusPerSoul >= 0');
+  if (!(file.soul.base > 0 && file.soul.growth >= 1 && file.soul.minDepth >= 1 && file.soul.bonusPerSoul >= 0 && file.soul.bonusPower >= 1)) errors.push('soul: base > 0, growth >= 1, minDepth >= 1, bonusPerSoul >= 0, bonusPower >= 1');
   const p = file.pacing;
   if (!(p.crowdEfficiency > 0 && p.crowdEfficiency <= 1.5 && p.singleEfficiency > 0 && p.singleEfficiency <= 1.5)) errors.push('pacing: 효율은 0 초과 1.5 이하');
   if (!(p.killCap > 0)) errors.push('pacing.killCap은 0보다 커야 함');

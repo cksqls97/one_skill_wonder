@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as file, laddersFile as ladders } from '../src/core/expedition/raw';
-import { bossRushList, buildRushSpot, buildSpot, spotList, spotPhases, spotsFile } from '../src/core/expedition/spots';
+import { bossRushList, buildSpot, spotList, spotPhases, spotsFile } from '../src/core/expedition/spots';
 import { gateBoss } from '../src/core/expedition/state';
 import { newMeta } from '../src/core/meta/meta';
 import { MetaStore } from '../src/game/metaStore';
@@ -31,24 +31,13 @@ describe('장면 바로가기', () => {
     expect(spot('start_kernel').meta.kernel.reboots).toBe(1);
   }, 180000);
 
-  it('방화벽 장면은 모두 보스를 볼 수 있을 만큼 싸움이 이어짐: 벽이던 방화벽(40·60·80 등)도 몇 초에 끝나지 않음', () => {
-    for (const id of ['gate_40', 'gate_60', 'gate_80']) {
-      const r = playSpot(gameData, ladders, spot(id), expert!, 1);
-      expect(r.time, id).toBeGreaterThan(20);
-      expect(r.phase, id).toBeGreaterThanOrEqual(1);
-    }
-  }, 60000);
-
-  it('보스 일괄 테스트: 모든 보스가 깊이 순으로 한 번씩, 조우 스펙보다 세지 않고 어느 보스도 몇 초에 끝나지 않음', () => {
+  it('보스 일괄 테스트: 모든 보스가 깊이 순으로 한 번씩, 처음 넘는 다이브의 상태이고 어느 보스도 몇 초에 끝나지 않음', () => {
     const rush = bossRushList(file);
     expect(rush.map((d) => d.id).sort()).toEqual(list.filter((d) => d.kind === 'gate').map((d) => d.id).sort());
     expect(rush.map((d) => d.depth)).toEqual(rush.map((d) => d.depth).sort((a, b) => a - b));
     for (const def of rush) {
-      const met = buildSpot(gameData, file, ladders, def, SKILL);
-      const b = buildRushSpot(gameData, file, ladders, def, SKILL);
-      expect({ ...b.state.counts, blade: b.state.counts.blade! + (b.eased ?? 0) }, def.name).toEqual(met.state.counts);
-      if (def.final) expect(b.eased, def.name).toBeUndefined();
-      else expect(playSpot(gameData, ladders, b, expert!, 1).time, def.name).toBeGreaterThan(15);
+      const b = buildSpot(gameData, file, ladders, def, SKILL);
+      if (!def.final) expect(playSpot(gameData, ladders, b, expert!, 1).time, def.name).toBeGreaterThan(20);
     }
   }, 120000);
 

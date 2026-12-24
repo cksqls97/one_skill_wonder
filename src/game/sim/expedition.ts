@@ -40,7 +40,7 @@ import {
   type Legacy,
   type TreeLevels,
 } from '../../core/expedition/state';
-import { enemyTypes, type SandboxMode } from './config';
+import { enemyTypes, transitionAttacks, type SandboxMode } from './config';
 import type { SimEnemy, World } from './world';
 
 /**
@@ -69,7 +69,7 @@ export type ExpeditionEvent =
   /** 관문 통과 (걸린 시간, 받은 기, 결투 전리품을 받았는지·지금 수) */
   | { type: 'gateClear'; depth: number; time: number; ki: number; trophy: boolean; trophies: number; auto?: boolean; final?: boolean; unlock?: string; restored?: number }
   /** 관문 보스 체력 단계 (빨라지고 커지고, 단계 전용 공격이 열림) */
-  | { type: 'gatePhase'; depth: number; index: number; name: string; lock: number }
+  | { type: 'gatePhase'; depth: number; index: number; name: string; /** 전환 동안 이어지는 패턴 수 */ steps: number }
   /** 관문 실패 (앞 깊이에서 기를 모아 다시 도전) */
   | { type: 'gateFail'; depth: number }
   /** 쓰러짐 → 직전 관문 다음 깊이에서 다시 (무결성 하나와 가진 기 일부를 잃음) */
@@ -480,6 +480,11 @@ export class Expedition {
         // 기다리는 동안은 때려도 소용없으므로 제한 시간도 멈춤
         this.gate.start += dt;
         this.gate.deadline += dt;
+      } else if (boss.sequence) {
+        // 단계 전환 패턴이 이어지는 동안은 무적이고 제한 시간도 멈춤
+        boss.invulnUntil = world.time + dt;
+        this.gate.start += dt;
+        this.gate.deadline += dt;
       }
       while (!waiting && due()) {
         delete this.gate.hazardWaited;
@@ -491,19 +496,19 @@ export class Expedition {
         boss.phase = this.gate.phase;
         // 단계 잠금: 잠깐 무적으로 재구성하며 큰 공격을 예고, 다음 단계 경계에서 다시 잠김
         const lock = this.file.gate.phaseLock;
-        boss.invulnUntil = world.time + lock.seconds;
         boss.hpFloor = this.gate.phase < phases.length ? phases[this.gate.phase]!.at * boss.maxHp : undefined;
         // 더 오래 남는 위험 지대는 걷어 냄 (대표기와 겹치지 않게)
         world.clearHazards(boss.id);
-        // 그 단계의 대표기 (보스마다 단계마다 다름), 없으면 공통 폭주 일격
-        const burst = world.phaseOpener(boss, this.gate.phase) ?? world.config.threat.specialAttacks[lock.attack];
-        if (burst) world.forceAttack(boss, burst, true);
+        // 단계 전환: 그 단계의 대표기로 시작해 여러 패턴이 이어짐 (보스마다 단계마다 다름), 정해 두지 않은 적이면 공통 폭주 일격
+        const steps = transitionAttacks(boss.type, this.gate.phase);
+        boss.invulnUntil = world.time + dt;
+        world.startSequence(boss, steps.length ? steps : [world.config.threat.specialAttacks[lock.attack]!]);
         // 재구성하면 앞 단계의 그로기는 끝남
         this.endGroggy(boss);
         // 단계 회복 (최종 보스 데이터 phaseHeal): 잃은 체력의 일부를 돌려줌
         const phaseHeal = this.gate.final ? (finalGate(this.file, this.gate.depth)?.phaseHeal ?? 0) : 0;
         if (phaseHeal > 0) world.healMissing(phaseHeal);
-        events.push({ type: 'gatePhase', depth: this.gate.depth, index: this.gate.phase, name: ph.name, lock: lock.seconds });
+        events.push({ type: 'gatePhase', depth: this.gate.depth, index: this.gate.phase, name: ph.name, steps: boss.sequence?.steps.length ?? 0 });
       }
       if (this.state.time >= this.gate.deadline) {
         // 관문 실패: 보스는 (소환물·장판과 함께) 물러나고 앞 깊이에서 계속

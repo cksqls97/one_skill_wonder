@@ -28,7 +28,7 @@ import { SkillController, type AimAssistTarget } from '../sim/controller';
 import { combatMovementInput, dodgeThreatInput } from '../sim/movement';
 import { ultimateFxKeys } from '../sim/ultimate';
 import { World, type AttackImpact, type EnemyFxEvent, type SimEnemy, type Visual } from '../sim/world';
-import { ExpeditionHud, type FluxClick } from './expeditionHud';
+import { ExpeditionHud, type BannerKind, type FluxClick } from './expeditionHud';
 import { densityOf, directionOf, enemySheet, fxFor, manifest, playerSheet, skillIcon, visualsConfig as V, type CastFxDef, type FxDef } from './visuals';
 
 /**
@@ -82,8 +82,8 @@ const FUSION_LAB_MIN_MEASURE = 5;
 /** 무결성 붕괴 안내를 보여 주는 시간 (ms) 뒤 로그아웃 */
 const BREACH_EXIT_MS = 2500;
 const FUSION_LAB_BANNER_MS = 2600;
-/** 이미 본 안내 배너 키를 저장하는 브라우저 키 */
-const SEEN_BANNERS_KEY = 'projectone.seenBanners';
+/** 오버클럭 중에도 띄우는 알림 (나머지는 배속에서 줄줄이 지나가 읽을 수 없음) */
+const FLUX_ALERTS: readonly BannerKind[] = ['down', 'gateFail', 'record', 'automation', 'scale'];
 /** 플레이 로그 스냅숏 간격 (실제 시간, ms) */
 const LOG_SNAPSHOT_MS = 5000;
 /** 장면 바로가기: 결과가 난 뒤 평가 창까지 (ms, 보스 사망 연출을 볼 만큼) */
@@ -287,7 +287,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private hitstopUntil = 0;
   private lastFlashAt = -Infinity;
   /** 이미 띄운 안내 배너 키 (처음 한 번만, once) */
-  private seenBanners: Set<string> | null = null;
+  private seenThisDive = new Set<string>();
   /** 적마다 마지막으로 맞은 월드 시각 (회전 베기 중 바라볼 방향) */
   private recentHits = new Map<number, number>();
   /** 다음 잔상을 남길 월드 시각 */
@@ -826,7 +826,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.closeSpot();
     closeMenu();
     meta.beginTrial(build.meta);
-    setLogContext({ spot: build.def.id, spotPhase: phase, ...(build.eased ? { eased: build.eased } : {}) });
+    setLogContext({ spot: build.def.id, spotPhase: phase });
     this.spot = { build, title, onEnd, startedAt: 0, end: { result: 'quit', time: 0, taken: 0, bossLeft: null, attacks: {} }, endAt: null, countUntil: Infinity, done: false, seen: new Set() };
     this.scene.wake();
     this.scene.sleep('ReturnScene');
@@ -919,10 +919,13 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hud?.reset();
     this.hud?.setVisible(true);
     this.recordAnnounced = false;
+    this.seenThisDive.clear();
     this.applyEvaluation(ex.evaluation);
     this.cameraScale = this.cameraScaleTarget = ex.scale().camera;
     this.applyZoom();
-    if (challenge) this.hud?.banner('record', `도전 다이브 · ${challenge.name}`);
+    this.notify('start', `다이브 · ${this.skillName(skillId)}`);
+    if (challenge) this.notify('record', `도전 다이브 · ${challenge.name}`);
+    if (ex.state.fusion?.slots.length) this.notify('start', `융합 · ${ex.state.fusion.slots.map((f) => meta.file.fusion.hybrids[f.partner]?.name ?? f.partner).join(' · ')}`);
     this.handleExpeditionEvents(ex.start(this.world));
     meta.touch();
   }
@@ -1060,7 +1063,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.autoMove = keep.auto;
     this.fluxOn = keep.flux && meta.flux.bank > 0;
     const name = this.gameData.skills.get(skillId)?.name ?? skillId;
-    this.hud?.banner('automation', uploaded ? `자동 업로드 · ${name}` : '자동 로그아웃');
+    this.notify('automation', uploaded ? `자동 업로드 · ${name}` : '자동 로그아웃');
     return true;
   }
 
@@ -1150,11 +1153,10 @@ export class ExpeditionScene extends Phaser.Scene {
     if (Date.now() - L.at >= LOG_SNAPSHOT_MS) this.logSnapshot(ex);
   }
 
-  /** 출정 진행 이벤트: 큰 순간 안내(HUD 배너 줄), 자동화 해금, 축척 카메라, 평가 다시 */
+  /** 출정 진행 이벤트: 큰 순간 안내(왼쪽 알림 줄), 자동화 해금, 축척 카메라, 평가 다시 */
   private handleExpeditionEvents(events: ExpeditionEvent[]): void {
     const meta = this.meta!;
     const ex = meta.expedition!;
-    const hud = this.hud;
     const ctl = sandboxConfig.controls;
     let reevaluate = false;
     let modeChanged = false;
@@ -1176,69 +1178,77 @@ export class ExpeditionScene extends Phaser.Scene {
         const best = skillProgress(meta.state, ex.state.skillId).bestDepth;
         if (best > 0 && ev.depth > best && !this.recordAnnounced) {
           this.recordAnnounced = true;
-          hud?.banner('record', `새 기록 · 깊이 ${ev.depth}`);
+          this.notify('record', `새 기록 · 깊이 ${ev.depth}`);
         }
         // 도전 출정: 목표 깊이에 닿는 순간 (달성 기록은 로그아웃할 때)
         const ch = meta.challenge ? meta.file.challenges.list.find((c2) => c2.id === meta.challenge) : undefined;
         if (ch && ev.depth >= ch.goalDepth && !this.challengeAnnounced) {
           this.challengeAnnounced = true;
-          hud?.banner('record', `도전 달성 · ${ch.name}`);
+          this.notify('record', `도전 달성 · ${ch.name}`);
         }
         const autos = newAutomation(meta.file, meta.state, ev.depth);
         if (autos.length) {
           meta.set(unlockAutomation(meta.state, autos.map((a) => a.id), meta.file));
-          for (const a of autos) hud?.banner('automation', `${a.name} 해금${a.defaultOn ? '' : ` · [${this.keyLabel(ctl.toggleAutoBuy)}]`}`);
+          for (const a of autos) this.notify('automation', `${a.name} 해금${a.defaultOn ? '' : ` · [${this.keyLabel(ctl.toggleAutoBuy)}]`}`);
         }
       } else if (ev.type === 'scale') {
         this.cameraScaleTarget = ev.scale.camera;
         reevaluate = true;
         this.softFlash(V.expedition.scaleFlashMs, 255, 255, 255, true);
         playSfx(this, 'scale');
-        this.once(`scale:${ev.scale.id}`, () => hud?.banner('scale', `축척 상승 · ${ev.scale.name}`));
+        this.notify('scale', `축척 상승 · ${ev.scale.name}`);
       } else if (ev.type === 'gateStart') {
         playSfx(this, 'gate_start');
         this.gateBossId = ex.gate?.bossId ?? null;
         // 타이밍형 손 조작(차징·결정타)은 결투 형태에서 주력 스킬 키로 (처음 한 번 안내)
         const handType = this.gameData.skills.get(ex.state.skillId)?.mechanics?.a?.type;
         const handKey = this.keyLabel(sandboxConfig.controls.skillKeys[ex.state.skillId] ?? '');
-        if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `[${handKey}] 꾹 눌러 차징`));
-        if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => hud?.banner('form', `마지막 타격에 [${handKey}] 결정타`));
-        // 보스 이름·남은 시간은 관문 HUD가 늘 보여 주므로, 특별 보스만 이름을 띄움
-        if (ev.final) hud?.banner('gate', ev.boss.name);
+        if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => this.notify('form', `[${handKey}] 꾹 눌러 차징`));
+        if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => this.notify('form', `마지막 타격에 [${handKey}] 결정타`));
+        this.notify('gate', ev.final ? ev.boss.name : `방화벽 ${ev.depth} · ${ev.boss.name}`);
+        if (ev.affix) this.notify('elite', `변조 · ${ev.affix.name}`);
+        if (ev.escorts) this.notify('elite', `정예 호위 ${ev.escorts}`);
       } else if (ev.type === 'gatePhase') {
         // 단계 잠금: 넘친 피해는 버려지고 잠깐 무적으로 재구성하며 폭주 일격 (예고 원 밖으로)
-        this.cameras.main.shake(V.threat.impact.bossShakeMs * 2, V.threat.impact.bossShake * 1.5);
         playSfx(this, 'boss_phase');
+        this.notify('gate', ev.name.includes('단계') ? ev.name : `${ev.index + 1}단계 · ${ev.name}`);
       } else if (ev.type === 'groggy') {
         playSfx(this, 'groggy');
+        this.notify('gateClear', '모두 회피 · 그로기');
       } else if (ev.type === 'gateClear') {
         if (!ev.auto) this.pilotFails = 0;
         // 일반 관문은 보스가 쓰러지는 연출로 충분함 (질주로 지나간 관문은 소리 없음)
         if (!ev.auto) this.startBossDeath();
-        if (ev.final) hud?.banner('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? ev.depth} 돌파${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`);
+        if (ev.final) this.notify('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? ev.depth} 돌파${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`);
+        else this.notify('gateClear', `방화벽 ${ev.depth} ${ev.auto ? '통과' : ev.trophy ? '돌파 · 결투 전리품' : '돌파'}`);
       } else if (ev.type === 'gateFail') {
         if (this.autoMove || this.fluxOn) this.pilotFails++;
         playSfx(this, 'gate_fail');
-        hud?.banner('gateFail', `방화벽 실패 · [${this.keyLabel(ctl.retryRun)}] 재도전`);
+        this.notify('gateFail', `방화벽 실패 · [${this.keyLabel(ctl.retryRun)}] 재도전`);
+      } else if (ev.type === 'elitePack') {
+        this.notify('elite', `정예 무리 · ${ev.affix.name}`);
+      } else if (ev.type === 'comboMax') {
+        this.notify('milestone', `연속 처치 ${ev.combo} · 최대`);
       } else if (ev.type === 'down') {
         this.clearEnemies();
         playSfx(this, 'down');
         // 무결성을 잃으면 배속은 즉시 꺼짐 (빠르게 돌다 연달아 쓰러지지 않게, 다시 켜는 것은 손으로)
         if (this.fluxOn) {
           this.fluxOn = false;
+          this.notify('automation', '오버클럭 중단');
         }
-        hud?.banner('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`);
+        this.notify('down', `쓰러짐 · 무결성 ${ev.integrity}/${ex.integrityMax}`);
       } else if (ev.type === 'breach') {
         // 무결성 0: 다이브 강제 종료 (코어는 이번 최고 깊이로 그대로)
-        hud?.banner('down', '무결성 0 · 강제 로그아웃');
+        this.notify('down', '무결성 0 · 강제 로그아웃');
         this.breachAt = this.time.now + BREACH_EXIT_MS;
       } else if (ev.type === 'milestone') {
         this.softFlash(V.expedition.momentFlashMs, 255, 230, 160);
         playSfx(this, 'milestone');
+        this.notify('milestone', `${ev.label} ${ev.count}개 · 도약`);
         reevaluate = true;
       } else if (ev.type === 'form') {
-        // 그 스킬·형태에서 처음 닿은 단계만 (앞 출정에서 본 단계는 화면 번쩍임과 출정 카드로만)
-        this.once(`form:${ex.state.skillId}:${ev.dir}:${ev.step}`, () => hud?.banner('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 · ${ev.name}`));
+        this.notify('form', `${ev.dir === 'a' ? '결투' : '소탕'} 진화 · ${ev.name}`);
         this.softFlash(V.expedition.momentFlashMs, 160, 230, 255);
         playSfx(this, 'form');
         reevaluate = true;
@@ -1360,7 +1370,6 @@ export class ExpeditionScene extends Phaser.Scene {
       d.final = true;
       this.hitFx.push({ x: d.x, y: mid, angle: 0, scale: bk.finalScale, start: this.world.time });
       this.stage?.bossHeat(null);
-      this.cameras.main.shake(bk.shakeMs, bk.shake);
       this.softFlash(V.expedition.modeFlashMs, 255, 255, 255);
     }
     if (k < bk.finalAt) {
@@ -1401,31 +1410,17 @@ export class ExpeditionScene extends Phaser.Scene {
     });
   }
 
-  /**
-   * 안내 배너는 같은 내용을 처음 한 번만 (2026-12-08 플레이테스트: 가운데 알림이 너무 산만함).
-   * 본 키는 브라우저에 저장(projectone.seenBanners, 진행도 완전 초기화가 지움). 쓰러짐·관문 실패·새 기록·자동화 해금은 늘 띄움
-   */
+  /** 왼쪽 알림 한 줄 (2026-12-25 사용자: 설명만 빼고 모두, 일어날 때마다). 오버클럭 중에는 꼭 알아야 하는 것만 */
+  private notify(kind: BannerKind, title: string): void {
+    if (this.fluxLite && !FLUX_ALERTS.includes(kind)) return;
+    this.hud?.banner(kind, title);
+  }
+
+  /** 손 조작 안내처럼 되풀이할 까닭이 없는 것은 다이브(장면)마다 처음 한 번 */
   private once(key: string, show: () => void): void {
-    // 장면 바로가기: 장면마다 한 번, 실제 플레이의 '본 배너'에는 남기지 않음
-    if (this.spot) {
-      if (this.spot.seen.has(key)) return;
-      this.spot.seen.add(key);
-      return show();
-    }
-    if (!this.seenBanners) {
-      try {
-        this.seenBanners = new Set(JSON.parse(localStorage.getItem(SEEN_BANNERS_KEY) ?? '[]') as string[]);
-      } catch {
-        this.seenBanners = new Set();
-      }
-    }
-    if (this.seenBanners.has(key)) return;
-    this.seenBanners.add(key);
-    try {
-      localStorage.setItem(SEEN_BANNERS_KEY, JSON.stringify([...this.seenBanners]));
-    } catch {
-      // 저장이 안 되면 이번 실행 동안만 기억
-    }
+    const seen = this.spot?.seen ?? this.seenThisDive;
+    if (seen.has(key)) return;
+    seen.add(key);
     show();
   }
 
@@ -1758,7 +1753,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const clicks = this.fluxClicks.splice(0);
       if (justDown(cfg.controls.autoMove) || clicks.some((k) => k.kind === 'auto')) {
         if (fluxOk) this.autoMove = !this.autoMove;
-        else this.hud?.banner('automation', `자동 조종 · ${why}`);
+        else this.notify('automation', `자동 조종 · ${why}`);
       }
       if (justDown(cfg.controls.fluxSpeed)) this.fluxIndex = (this.fluxIndex + 1) % fx.speeds.length;
       // 단계 칸을 누르면 그 단계를 고르고, 꺼져 있으면 켬
@@ -1769,19 +1764,19 @@ export class ExpeditionScene extends Phaser.Scene {
         pickOn = !this.fluxOn;
       }
       if (justDown(cfg.controls.fluxToggle) || clicks.some((k) => k.kind === 'toggle') || pickOn) {
-        if (!fluxOk) this.hud?.banner('automation', `오버클럭 · ${why}`);
-        else if (meta.flux.bank <= 0) this.hud?.banner('automation', '비축 사이클 없음');
+        if (!fluxOk) this.notify('automation', `오버클럭 · ${why}`);
+        else if (meta.flux.bank <= 0) this.notify('automation', '비축 사이클 없음');
         else this.fluxOn = !this.fluxOn;
       }
       // 기록 깊이에 닿음: 배속·자동 조종을 끄고 손을 기다림
       if (!fluxOk && (this.fluxOn || this.autoMove)) {
         this.fluxOn = false;
         this.autoMove = false;
-        this.hud?.banner('record', '기록 구간 끝 · 직접 조종');
+        this.notify('record', '기록 구간 끝 · 직접 조종');
       }
       if (this.fluxOn && meta.flux.bank <= 0) {
         this.fluxOn = false;
-        this.hud?.banner('automation', '비축 사이클 소진');
+        this.notify('automation', '비축 사이클 소진');
       }
       // 자동 조종 중 막힌 관문: 기를 모으다 일정 시간마다 다시 도전
       if (ex.gateReady === null || ex.gate || !(this.autoMove || this.fluxOn)) this.autoRetryAt = null;
@@ -1895,7 +1890,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const cast = this.controller.lastCast;
       // 방향키로 잡은 돌진을 처음 쓴 순간 한 번 안내
       if (cast && cast.castNo !== before && (steer.x || steer.y) && this.controller.steers(cast.skillId))
-        this.once('steerDash', () => this.hud?.banner('form', '방향키 쪽으로 돌진'));
+        this.once('steerDash', () => this.notify('form', '방향키 쪽으로 돌진'));
     } else {
       this.castFromKeys(fresh, down);
     }
@@ -1970,7 +1965,6 @@ export class ExpeditionScene extends Phaser.Scene {
         this.spot.end.taken += h.amount;
       }
       playSfx(this, 'player_hurt');
-      if (!this.fluxLite) this.cameras.main.shake(V.threat.hitShakeMs, V.threat.hitShake);
       this.addingDamageText = true;
       const text = this.add
         .text(h.x, h.y - this.playerHeight, `-${Math.round(h.amount)}`, { ...this.textStyle(V.drops.fontSize + 2, V.threat.hpColor), stroke: '#05060c', strokeThickness: 3 })
@@ -2046,17 +2040,13 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hitFx.push({ x, y: y - this.bodyHeight(e) / 2, angle: v.hitAngle, scale, start: this.world.time });
   }
 
-  /** 판정 순간의 적 공격을 모음 (보스 공격은 작은 흔들림) */
+  /** 판정 순간의 적 공격을 모음 (화면은 흔들지 않음) */
   private collectAttackImpacts(): void {
-    const im = V.threat.impact;
     for (const impact of this.world.drainAttackImpacts()) {
       this.logState.used[impact.attack.id] = (this.logState.used[impact.attack.id] ?? 0) + 1;
       if (this.fluxLite) continue;
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
-      if (impact.boss) {
-        this.cameras.main.shake(im.bossShakeMs, im.bossShake);
-        playSfx(this, 'boss_impact');
-      }
+      if (impact.boss) playSfx(this, 'boss_impact');
     }
   }
 
@@ -2264,7 +2254,7 @@ export class ExpeditionScene extends Phaser.Scene {
       return;
     }
     // 단계 전환을 기다리는 동안은 남은 시간이 정해지지 않음
-    const left = e.phaseWait ? Infinity : e.invulnUntil! - now;
+    const left = e.phaseWait || e.sequence ? Infinity : e.invulnUntil! - now;
     const body = this.bodyHeight(e);
     const cx = e.x;
     const cy = e.y - body / 2;
@@ -2282,7 +2272,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.invulnLabel = this.add.text(0, 0, '', { ...this.textStyle(iv.labelSize, iv.color), stroke: '#05060c', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(DEPTH.text + 2);
       this.addingDamageText = false;
     }
-    this.invulnLabel.setText(e.phaseWait ? iv.label : `${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
+    this.invulnLabel.setText(e.sequence ? `${iv.label} ${e.sequence.index}/${e.sequence.steps.length}` : e.phaseWait ? iv.label : `${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
   }
 
   private groggyLabel: Phaser.GameObjects.Text | null = null;
@@ -2926,6 +2916,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.softFlash(PROGRAM_FLASH_MS, 94, 240, 208);
     } else if (pe.type === 'slow') this.softFlash(PROGRAM_FLASH_MS, 198, 156, 255);
     else if (pe.type === 'recall') this.softFlash(PROGRAM_FLASH_MS, 61, 255, 181);
+    this.once(`program:${d.id}`, () => this.notify('automation', `커널 프로그램 · ${d.name}`));
   }
 
   /** 커널 프로그램 표시 (예고와 같은 바닥 층): 펄스 고리, 좌표 귀환이 남긴 자리 */

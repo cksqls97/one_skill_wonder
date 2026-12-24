@@ -15,7 +15,7 @@ import { skillIcon, visualsConfig as V } from './visuals';
  * - 위 가운데 깊이: 축척, 관문까지 남은 칸(소탕 구간 → 관문 결투), 처치 수. 관문 중에는 보스 체력바(화면이 그림) 아래 남은 시간
  * - 오른쪽 아래 구매 카드 3장: 키, 이름, 단계·개수, 비용, 한 개의 효과, 다음 한 개로 오르는 DPS, 다음 도약(×2·진화)까지 막대
  *   그 아래 자동 구매 상태(잠김 조건 / 꺼짐 / 켜짐과 기준)
- * - 가운데 안내 배너는 줄을 세워 하나씩 (축척 변화와 자동화 해금처럼 같이 와도 가려지지 않게)
+ * - 알림은 왼쪽 가장자리에 한 줄씩 (전투 자리를 가리지 않게, 설명 없이, 금방 사라짐)
  * - 방향 고르기·귀환 확인 창 (그동안 멈춤)
  * 이 모듈은 그리기만 합니다. 상태는 Expedition(sim)과 영구 진행(MetaStore)에 있고, 키 입력은 ExpeditionScene이 받습니다.
  * 모든 글·도형은 HUD 카메라 좌표(V.view, 640×360)로 그립니다.
@@ -29,8 +29,8 @@ const L = {
   depth: { y: 1, trackY: 25, trackW: 180, trackH: 6, trackGap: 3, subY: 34 },
   gate: { timerY: 42, barW: 240, barH: 3 },
   shop: { w: 180, cardH: 37, gap: 3, headerH: 20, footerH: 12, right: 634, bottom: 355 },
-  /** 짧은 알림 한 줄: 보스 막대 아래, 전투를 가리지 않는 자리 */
-  banner: { y: 66, h: 17, padX: 10, fadeMs: 260 },
+  /** 짧은 알림 줄: 왼쪽 가장자리, 출정 카드와 버프 줄 아래 (캐릭터가 서는 가운데를 비워 둠) */
+  feed: { x: 6, gapY: 5, rowH: 14, rowGap: 2, padX: 7, slideMs: 110, slidePx: 10, fadeMs: 220, rows: 4 },
   perk: { y: 74, barW: 150, barH: 2 },
   /** 타임 플럭스 판 (왼쪽 아래, 조작 안내 줄 위): 저장 시간 막대, 배속 단계 칸, 자동 조종 */
   flux: { x: 6, bottom: 344, w: 196, h: 50, barH: 3, chipH: 12, chipGap: 2, pillW: 62 },
@@ -39,12 +39,10 @@ const L = {
 /** 구매 카드를 누른 뒤 번쩍임(ms), 살 수 있는 카드 테두리 일렁임 빠르기 */
 const CARD_FLASH_MS = 260;
 const GLOW_HZ = 1.4;
-/** 배너 줄이 길면 하나당 보여 주는 시간을 줄임 (최소 비율) */
-const BANNER_QUEUE_SPEEDUP = 0.55;
-/** 한꺼번에 기다리는 알림 수 (넘으면 오래 기다린 것부터 버림) */
-const BANNER_QUEUE_MAX = 3;
+/** 알림 나이에 한 프레임이 더할 수 있는 최대 시간 (ms) */
+const FEED_MAX_FRAME_MS = 50;
 
-export type BannerKind = 'form' | 'scale' | 'gate' | 'gateClear' | 'gateFail' | 'down' | 'automation' | 'record';
+export type BannerKind = 'form' | 'scale' | 'gate' | 'gateClear' | 'gateFail' | 'down' | 'automation' | 'record' | 'elite' | 'milestone' | 'start';
 
 /** 타임 플럭스 판을 마우스로 누름: 배속 켜기/끄기, 자동 조종, 배속 단계 고르기 */
 export type FluxClick = { kind: 'toggle' } | { kind: 'auto' } | { kind: 'speed'; index: number };
@@ -186,12 +184,15 @@ export class ExpeditionHud {
   private fluxChips: Label[] = [];
   /** 타임 플럭스 판을 마우스로 눌렀을 때 (화면이 받아 키 입력과 같이 처리) */
   onFlux: ((click: FluxClick) => void) | null = null;
-  private bannerTitle!: Label;
+  private feedLines: Label[] = [];
   private all: Phaser.GameObjects.GameObject[] = [];
   private visible = false;
 
-  private banners: { kind: BannerKind; title: string }[] = [];
-  private bannerStart = 0;
+  /** 떠 있는 알림. age = 화면에 그려진 시간(ms) */
+  private feed: { kind: BannerKind; title: string; age: number }[] = [];
+  private feedDrawnAt = 0;
+  /** 알림 첫 줄의 y (왼쪽 위 카드가 끝나는 곳) */
+  private feedY = 0;
   private cardFlash: number[] = [];
   /** 구매 카드 '다음 한 개' 미리 보기 (구매·방향·축척·관문이 바뀔 때만 다시 계산) */
   private previewKey = '';
@@ -280,7 +281,7 @@ export class ExpeditionHud {
     zone(lay.toggle, { kind: 'toggle' });
     zone(lay.auto, { kind: 'auto' });
     lay.chips.forEach((r, index) => zone(r, { kind: 'speed', index }));
-    this.bannerTitle = this.label(9.5, c.text, true, 0.5, 0.5, true);
+    this.feedLines = Array.from({ length: L.feed.rows }, () => this.label(8.5, c.text, true, 0, 0.5, true));
   }
 
   setVisible(on: boolean): void {
@@ -288,19 +289,18 @@ export class ExpeditionHud {
     if (!on) {
       for (const o of this.all) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
       this.g.clear();
-      this.banners = [];
+      this.feed = [];
       this.rectList = [];
     } else {
       this.g.setVisible(true);
     }
   }
 
-  /** 짧은 알림을 줄에 넣음 (같은 내용이 이미 기다리면 넣지 않음). 2026-12-24: 한 줄만, 설명 없음. 다른 곳에 이미 보이는 일은 알리지 않음 */
+  /** 짧은 알림 한 줄 (설명 없음). 같은 내용이 떠 있으면 시간만 다시 시작하고, 줄이 넘치면 오래된 것부터 지움 */
   banner(kind: BannerKind, title: string): void {
-    if (this.banners.some((b) => b.title === title)) return;
-    if (this.banners.length === 0) this.bannerStart = -1;
-    this.banners.push({ kind, title });
-    if (this.banners.length > BANNER_QUEUE_MAX) this.banners.splice(1, 1);
+    this.feed = this.feed.filter((b) => b.title !== title);
+    this.feed.push({ kind, title, age: 0 });
+    if (this.feed.length > L.feed.rows) this.feed.shift();
   }
 
   /** 구매 키를 누름: 그 카드가 번쩍 */
@@ -313,10 +313,10 @@ export class ExpeditionHud {
     return this.rectList;
   }
 
-  /** 새 출정: 미리 보기·배너 비움 */
+  /** 새 출정: 미리 보기·알림 비움 */
   reset(): void {
     this.previewKey = '';
-    this.banners = [];
+    this.feed = [];
   }
 
   update(input: HudInput): void {
@@ -328,7 +328,7 @@ export class ExpeditionHud {
     this.drawDepth(input);
     this.drawShop(input);
     this.drawFlux(input);
-    this.drawBanner(input.now);
+    this.drawFeed(input.now);
   }
 
   // ── 그리기 도우미 ──
@@ -474,6 +474,7 @@ export class ExpeditionHud {
     this.rectList.push(new Phaser.Geom.Rectangle(k.x, k.y, k.w, L.soul.y - k.y));
     const lineW = Math.max(12 + this.soulLine.width + (rec ? 8 + this.recordLabel.width : 0), perkH > 0 ? this.perkLine.width + 2 : 0) + 4;
     this.rectList.push(new Phaser.Geom.Rectangle(k.x, L.soul.y - 1, Math.max(k.w, lineW), 13 + perkH));
+    this.feedY = L.soul.y + 12 + perkH + L.feed.gapY;
   }
 
   /**
@@ -758,12 +759,13 @@ export class ExpeditionHud {
     return { frac: (n - prev) / (next - prev), text: `${label}까지 ${next - n}개`, color: c.gold };
   }
 
-  // ── 가운데: 안내 배너 ──
+  // ── 왼쪽: 알림 줄 ──
 
   private bannerColor(kind: BannerKind): string {
     const c = this.c;
     switch (kind) {
       case 'record':
+      case 'milestone':
         return c.gold;
       case 'scale':
         return c.soul;
@@ -774,37 +776,38 @@ export class ExpeditionHud {
       case 'gateFail':
       case 'down':
         return c.bad;
+      case 'elite':
+        return c.sweep;
+      case 'start':
+        return c.text;
       default:
         return c.ki;
     }
   }
 
-  private drawBanner(now: number): void {
-    const b = L.banner;
-    const head = this.banners[0];
-    if (!head) {
-      this.bannerTitle.hide();
-      return;
-    }
-    if (this.bannerStart < 0) this.bannerStart = now;
-    // 줄이 길면 하나당 시간을 줄임
-    const dur = this.c.bannerSeconds * 1000 * Math.max(BANNER_QUEUE_SPEEDUP, 1 - 0.2 * (this.banners.length - 1));
-    const age = now - this.bannerStart;
-    if (age >= dur) {
-      this.banners.shift();
-      this.bannerStart = this.banners.length ? now : -1;
-      return this.drawBanner(now);
-    }
-    const alpha = age > dur - b.fadeMs ? Math.max(0, (dur - age) / b.fadeMs) : 1;
-    const color = this.bannerColor(head.kind);
-    const cx = V.view.width / 2;
-    this.bannerTitle.set(head.title, color);
-    const w = this.bannerTitle.width + b.padX * 2;
-    const { h, y } = b;
-    const x = cx - w / 2;
-    this.g.fillStyle(hex(this.c.panel), 0.72 * alpha).fillRoundedRect(x, y, w, h, L.radius);
-    this.bannerTitle.at(cx, y + h / 2);
-    this.bannerTitle.text.setAlpha(alpha);
-    this.rectList.push(new Phaser.Geom.Rectangle(x, y, w, h));
+  private drawFeed(now: number): void {
+    const f = L.feed;
+    const dur = this.c.bannerSeconds * 1000;
+    // 화면이 멈칫한 동안(그림을 받거나 무대를 만드는 첫 프레임)은 세지 않음: 못 본 채 사라지지 않게
+    const dt = Math.min(FEED_MAX_FRAME_MS, now - this.feedDrawnAt);
+    this.feedDrawnAt = now;
+    for (const b of this.feed) b.age += dt;
+    this.feed = this.feed.filter((b) => b.age < dur);
+    this.feedLines.forEach((line, i) => {
+      const b = this.feed[i];
+      if (!b) return line.hide();
+      const { age } = b;
+      const alpha = Math.min(1, age / f.slideMs, (dur - age) / f.fadeMs);
+      const x = f.x - f.slidePx * Math.max(0, 1 - age / f.slideMs);
+      const y = this.feedY + i * (f.rowH + f.rowGap);
+      const color = this.bannerColor(b.kind);
+      line.set(b.title, color);
+      const w = line.width + f.padX * 2;
+      this.g.fillStyle(hex(this.c.panel), 0.62 * alpha).fillRoundedRect(x, y, w, f.rowH, L.radius);
+      this.g.fillStyle(hex(color), 0.9 * alpha).fillRect(x, y + 2, 2, f.rowH - 4);
+      line.at(x + f.padX, y + f.rowH / 2);
+      line.text.setAlpha(alpha);
+      this.rectList.push(new Phaser.Geom.Rectangle(x, y, w, f.rowH));
+    });
   }
 }

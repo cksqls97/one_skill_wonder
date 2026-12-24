@@ -24,7 +24,7 @@ export const TOGGLE_PANEL_EVENT = 'projectone:toggle-panel';
 const KI_GIFT = 1000;
 const SOUL_GIFT = 100;
 /** 페이싱 시뮬레이션 출정 수 (디버그 패널) */
-const PACING_RUNS = 20;
+const PACING_RUNS = 26;
 
 /**
  * 디버그 패널 (순수 HTML, v2).
