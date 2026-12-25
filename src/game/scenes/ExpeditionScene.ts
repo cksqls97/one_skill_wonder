@@ -264,6 +264,10 @@ export class ExpeditionScene extends Phaser.Scene {
   private get fluxLite(): boolean {
     return (this.fluxOn || (this.autoMove && !this.spot)) && !!this.expedition;
   }
+  /** 탭이 가려져도 진행할지 (임시조치, background.ts): 효과음이 나는 자동 조종만. 직접 조작 중이거나 효과음이 없는 다이브 자동 조종·오버클럭은 전처럼 멈춤 */
+  get runsHidden(): boolean {
+    return this.autoMove && !this.fluxLite;
+  }
   /** 장면 바로가기 (디버그 패널): 진행 중인 장면 */
   private spot: SpotPlay | null = null;
   private aimAngle = 0;

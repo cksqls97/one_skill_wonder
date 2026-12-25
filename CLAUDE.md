@@ -66,6 +66,7 @@ src/
     metaStore.ts      영구 진행 저장(브라우저 projectone.v2)과 진행 중인 출정 (귀환 화면·출정 화면·디버그 패널이 같이 씀)
     lateSheets.ts     큰 그림(fx_·enemy_)을 첫 화면 뒤에 받음
     bossVoice.ts      고른 보스 소리를 공격마다 다른 높낮이·박자로 틂 (Phaser 없음, 값은 data/audio.json bosses.voices)
+    background.ts     창이 뒤에 있거나 탭이 가려져도 소리가 나게 함 (임시조치)
     playLog.ts        플레이 로그 (브라우저 projectone-playlog, 디버그 패널에서 내려받기)
     scenes/           Phaser 씬. 입력을 sim에 넘기고 상태를 그리기만 함 (ReturnScene 귀환 화면, ExpeditionScene 출정·훈련장, expeditionHud.ts 출정 HUD, visuals.ts: 화면 설정 로드·검증)
   debug/              디버그 패널 (HTML 오버레이), 이펙트 갤러리

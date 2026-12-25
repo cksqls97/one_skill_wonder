@@ -79,7 +79,7 @@ export function toggleMusic(): boolean {
   return off;
 }
 
-const silent = () => isMuted() || isMusicOff() || document.hidden;
+const silent = () => isMuted() || isMusicOff();
 
 function tryPlay(p: Playing): void {
   p.el.play().then(
@@ -102,12 +102,18 @@ function tryPlay(p: Playing): void {
   );
 }
 
+let tickedAt = 0;
+
 function tick(): void {
+  // 가려진 탭에서는 브라우저가 이 타이머를 1초에 한 번까지 늦추므로, 지난 시간만큼 한꺼번에 움직임
+  const now = performance.now();
+  const ms = Math.max(TICK_MS, now - tickedAt);
+  tickedAt = now;
   const want = silent() ? null : (preview ?? current);
-  const step = TICK_MS / Math.max(TICK_MS, want && isBossTrack(want) ? musicConfig.bossFadeMs : musicConfig.fadeMs);
+  const step = ms / Math.max(TICK_MS, want && isBossTrack(want) ? musicConfig.bossFadeMs : musicConfig.fadeMs);
   // 낮춤: 빠르게 내렸다가 천천히 돌아옴
-  const low = performance.now() < ducked.until ? ducked.to : 1;
-  duck = low < duck ? Math.max(low, duck - TICK_MS / DUCK_MS.down) : Math.min(low, duck + TICK_MS / DUCK_MS.up);
+  const low = now < ducked.until ? ducked.to : 1;
+  duck = low < duck ? Math.max(low, duck - ms / DUCK_MS.down) : Math.min(low, duck + ms / DUCK_MS.up);
   let busy = duck !== 1 || low !== 1;
   for (const [id, p] of players) {
     const target = id === want ? 1 : 0;
@@ -126,7 +132,9 @@ function tick(): void {
 }
 
 function start(): void {
-  if (timer === null) timer = window.setInterval(tick, TICK_MS);
+  if (timer !== null) return;
+  tickedAt = performance.now();
+  timer = window.setInterval(tick, TICK_MS);
 }
 
 /** 중요한 소리가 들리게 음악을 잠깐 낮춤: 지금 배율, 목표와 끝나는 시각 */
