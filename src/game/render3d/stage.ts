@@ -3,7 +3,7 @@
 // 모델은 늘리지 않으므로 몸은 비스듬히 본 모습 그대로임. 이 파일에서 z라고 부르는 것은 늘린 뒤의 값
 import * as T from 'three';
 import type { Hazard, SimEnemy, Telegraph } from '../sim/world';
-import { appearanceOf, enemyTypes } from '../sim/config';
+import { appearanceOf, enemyTypes, jumpHeight, lingers } from '../sim/config';
 import type { Stage3dConfig } from '../scenes/visuals';
 import { COLLAPSE, COLLAPSES, collapseWeights } from './collapse';
 import { actionWeights, moveFor, MOVES, type Action } from './attackMoves';
@@ -224,7 +224,7 @@ export class Stage3D {
     S.add(...lights, this.sun.target);
 
     this.street = new Street(S, arena.width, arena.height * this.stretch, arena.margin, this.stretch, this.reflection);
-    this.danger = new DangerField(S, arena.width, arena.height, this.stretch);
+    this.danger = new DangerField(S, arena.width, arena.height, this.stretch, cfg.danger.lingerColor);
     this.sparks = new Sparks(S, cfg.quality.sparks);
     this.vfx = new Vfx(S, this.stretch, Math.cos(this.tilt));
     this.shots = new Shots(S);
@@ -592,7 +592,7 @@ export class Stage3D {
       a.py *= back;
       // 불길을 뿜는 동안은 반동으로 몸이 떨림
       const rattle = a.act?.move.nozzles && f.time >= a.act.first && f.time <= a.act.last ? Math.sin(f.time * RATTLE.speed) * RATTLE.amount : Math.sin(f.time * REVEAL.speed) * REVEAL.shake * strain * strain;
-      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, x: e.x + a.px + rattle, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA((at === null ? want : to) - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}), ...this.downOf(a), kick: this.kickOf(a, f.time) });
+      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, air: jumpHeight(e, f.time), x: e.x + a.px + rattle, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA((at === null ? want : to) - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}), ...this.downOf(a), kick: this.kickOf(a, f.time) });
       a.flash = Math.max(0, a.flash - dt * FLASH.fade);
       const l = a.rig.look;
       l.flash = a.flash * (a.boss ? FLASH.boss : FLASH.enemy);
@@ -835,7 +835,7 @@ export class Stage3D {
     danger.begin();
     const base = (x: number, y: number, angle: number, scale: number, a: Telegraph['attack']): DangerShape => {
       const length = (a.length ?? 0) * scale;
-      return { kind: a.shape === 'safe' ? 'circle' : a.shape, x, z: y, angle, radius: (a.radius ?? 0) * scale, inner: (a.inner ?? 0) * scale, half: ((a.angleDeg ?? 0) * Math.PI) / 360, from: a.centered ? -length / 2 : 0, length, width: (a.width ?? 0) * scale, fill: 0, on: 0, alpha: 1, lock: 0 };
+      return { kind: a.shape === 'safe' ? 'circle' : a.shape, x, z: y, angle, radius: (a.radius ?? 0) * scale, inner: (a.inner ?? 0) * scale, half: ((a.angleDeg ?? 0) * Math.PI) / 360, from: a.centered ? -length / 2 : 0, length, width: (a.width ?? 0) * scale, fill: 0, on: 0, alpha: 1, lock: 0, lingers: lingers(a) };
     };
     for (const h of f.hazards) {
       const s = base(h.x, h.y, h.angle, h.scale, h.attack);

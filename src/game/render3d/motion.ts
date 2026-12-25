@@ -197,6 +197,8 @@ export interface MotionState {
   h: number | null;
   /** 관절마다 늦게 따라오는 지금 자세 (적만) */
   pose: Pose | null;
+  /** 앞 프레임에 떠 있었는지 (도약) */
+  air: boolean;
 }
 const states = new WeakMap<Rig, MotionState>();
 export const motionOf = (r: Rig): MotionState | undefined => states.get(r);
@@ -286,6 +288,8 @@ export interface MotionInput {
   down?: { move: Collapse; s: number; k: number };
   /** 마지막 판정 뒤 지난 시간(초): 총구 불꽃·반동 */
   kick?: number;
+  /** 뛰어올라 떠 있는 높이 (땅에 있으면 0) */
+  air?: number;
   /** 구르기 진행 0~1 */
   roll?: number;
   /** 쓰러져 누운 정도 0~1 */
@@ -296,11 +300,15 @@ const TELEPORT_SPEED = 1500;
 
 function stateOf(r: Rig, s: MotionInput): MotionState {
   let g = states.get(r);
-  if (!g) states.set(r, (g = { x: s.x, z: s.z, vx: 0, vz: 0, phase: 0, cloth: 0, clothPhase: Math.random() * 6, leg: 0, back: false, look: 0, go: false, feet: null, h: null, pose: null }));
+  if (!g) states.set(r, (g = { x: s.x, z: s.z, vx: 0, vz: 0, phase: 0, cloth: 0, clothPhase: Math.random() * 6, leg: 0, back: false, look: 0, go: false, feet: null, h: null, pose: null, air: false }));
   if (s.dt <= 0) return g;
   let dx = (s.x - g.x) / s.dt;
   let dz = (s.z - g.z) / s.dt;
-  if (Math.hypot(dx, dz) > TELEPORT_SPEED) {
+  // 떠 있는 동안과 내려앉는 순간에는 걸음으로 치지 않음
+  const flying = !!s.air || g.air;
+  g.air = !!s.air;
+  if (flying) g.vx = g.vz = 0;
+  if (flying || Math.hypot(dx, dz) > TELEPORT_SPEED) {
     dx = dz = 0;
     g.feet = null;
   }
@@ -316,7 +324,7 @@ function stateOf(r: Rig, s: MotionInput): MotionState {
 export function animate(r: Rig, kind: ModelId, s: MotionInput): void {
   const { dt, yaw, size } = s;
   const g = stateOf(r, s);
-  r.root.position.set(s.x, 0, s.z);
+  r.root.position.set(s.x, s.air ?? 0, s.z);
   r.root.rotation.set(0, yaw, 0);
   if (s.roll !== undefined || (s.floored ?? 0) > 0) {
     tumble(r, g, s);

@@ -158,16 +158,18 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     moves: {
       slam: move('heavy', { hx: -0.02, hy: -0.2, tx: -0.2, ty: -0.25, nx: 0.05, rx: -2.75, ry: -0.1, rz: -0.35, re: -0.7, lx: -1.5, lz: 0.4, le: -0.9, ...LEGS.rearL }, { hx: 0.36, hy: 0.15, tx: 0.66, ty: 0.3, nx: -0.75, rx: -0.95, ry: 0.15, rz: 0.05, re: -0.05, lx: 0.3, lz: 0.75, le: -0.8, ...LEGS.lungeL, py: -4 }),
       stomp: move('heavy', { hx: -0.04, tx: 0.1, tz: 0.12, nx: -0.2, rx: -0.35, rz: -0.85, re: -0.5, lx: -0.35, lz: 0.95, le: -0.5, ...LEGS.lift }, { hx: 0.18, tx: 0.42, tz: -0.04, nx: -0.5, rx: -0.1, rz: -0.6, re: -0.55, lx: -0.1, lz: 0.65, le: -0.55, ...LEGS.stamp }),
-      // 망치를 몸 뒤로 돌렸다가 땅을 훑어 앞으로
-      scrape: move('heavy', { hx: 0.16, tx: 0.4, ty: -0.95, nx: -0.4, ny: 0.8, rx: 0.35, ry: -0.6, rz: -0.8, re: -0.35, lx: -1.0, ly: -0.2, lz: 0.3, le: -1.0, ...LEGS.rearL }, { hx: 0.24, tx: 0.5, ty: 0.85, nx: -0.55, ny: -0.7, rx: -0.85, ry: 0.75, rz: -0.05, re: -0.1, lx: 0.55, lz: 0.75, le: -0.8, ...LEGS.lungeR, py: -3 }, { launch: { kind: 'wave', from: 'handR', seconds: 0.32, arc: 0 } }),
       // 왼 주먹을 어깨 뒤로 당겼다가 무릎을 꿇으며 땅에 박음
-      punch: move('mid', { hx: 0.04, tx: 0.12, ty: 0.7, ny: -0.6, rx: -0.9, rz: -0.3, re: -0.9, lx: 0.35, ly: 0.3, lz: 0.75, le: -1.9, ...LEGS.rearR }, { hx: 0.34, tx: 0.7, ty: -0.45, nx: -0.7, ny: 0.35, rx: 0.35, rz: -0.6, re: -0.7, lx: -0.95, ly: -0.1, lz: 0.05, le: -0.1, ...LEGS.kneel }, { launch: { kind: 'wave', from: 'handL', seconds: 0.32, arc: 0 } }),
+      punch: move('mid', { hx: 0.04, tx: 0.12, ty: 0.7, ny: -0.6, rx: -0.9, rz: -0.3, re: -0.9, lx: 0.35, ly: 0.3, lz: 0.75, le: -1.9, ...LEGS.rearR }, { hx: 0.34, tx: 0.7, ty: -0.45, nx: -0.7, ny: 0.35, rx: 0.35, rz: -0.6, re: -0.7, lx: -0.95, ly: -0.1, lz: 0.05, le: -0.1, ...LEGS.kneel }),
       // 몸을 말았다가 가슴을 열고 포효
       roar: move('heavy', { hx: 0.2, tx: 0.62, nx: 0.2, rx: -0.85, ry: 0.5, rz: 0, re: -1.4, lx: -0.85, ly: -0.5, lz: 0, le: -1.5, ...LEGS.crouch, py: -3 }, { hx: -0.02, tx: -0.24, nx: 0.05, rx: 0.1, ry: 0, rz: -0.95, re: -0.7, lx: 0.1, ly: 0, lz: 1.05, le: -0.8, ...LEGS.wide, py: 1 }, { sustain: true }),
       // 두 주먹을 머리 위로 들었다가 함께 내리침 (연달아 퍼지는 고리)
       pound: move('mid', { hx: -0.06, tx: -0.22, nx: 0.05, rx: -2.6, ry: 0.15, rz: -0.25, re: -0.8, lx: -2.6, ly: -0.15, lz: 0.25, le: -0.8, ...LEGS.wide, py: 2 }, { hx: 0.36, tx: 0.66, nx: -0.75, rx: -0.95, ry: 0.2, rz: 0, re: -0.1, lx: -0.95, ly: -0.2, lz: 0, le: -0.1, ...LEGS.crouch, py: -3 }),
+      // 웅크렸다가 뛰어올라 망치를 머리 뒤로 젖히고, 내려앉으며 내리찍음
+      leap: move('heavy', { hx: 0.1, hy: -0.15, tx: -0.24, ty: -0.2, nx: 0.1, rx: -2.85, ry: -0.05, rz: -0.25, re: -0.75, lx: -2.3, ly: -0.1, lz: 0.3, le: -0.9, ...LEGS.crouch, py: -5 }, { hx: 0.4, hy: 0.1, tx: 0.72, ty: 0.22, nx: -0.8, rx: -0.95, ry: 0.12, rz: 0.05, re: -0.05, lx: -0.5, lz: 0.5, le: -0.5, ...LEGS.crouch, py: -6 }),
+      // 두 주먹을 모아 들고 뛰어, 무릎을 꿇으며 땅에 박음
+      drop: move('mid', { hx: 0.12, tx: -0.1, nx: -0.1, rx: -2.55, ry: 0.25, rz: -0.1, re: -1.0, lx: -2.55, ly: -0.25, lz: 0.1, le: -1.0, ...LEGS.crouch, py: -4 }, { hx: 0.4, tx: 0.74, nx: -0.8, rx: -0.95, ry: 0.25, rz: 0.05, re: -0.1, lx: -0.95, ly: -0.25, lz: -0.05, le: -0.1, ...LEGS.kneel, py: -4 }),
     },
-    by: { burst: ['stomp', 'pound', 'slam', 'punch', 'roar'], field: ['punch', 'scrape'] },
+    by: { burst: ['stomp', 'pound', 'slam', 'punch', 'roar'], leap: ['leap', 'drop'] },
     glow: '#ffb83a',
   },
 

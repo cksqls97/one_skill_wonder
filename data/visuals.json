@@ -16,9 +16,9 @@
       "crusher_land": "slam", "crusher_smash": "slam", "re_crusher_land": "slam", "re_crusher_end": "slam",
       "crusher_stomp": "stomp", "crusher_aftershock": "stomp", "crusher_quake2": "stomp", "crusher_collapse3": "stomp", "crusher_waves": "stomp", "re_crusher_leap": "stomp", "re_crusher_hunt3": "stomp", "re_crusher_shard2": "stomp", "bass_kick": "stomp", "bass_kick3": "stomp", "bass_beat": "stomp", "bass_four": "stomp", "bass_penta": "stomp", "bass_stereo": "stomp",
       "crusher_quake": "pound", "crusher_pound": "pound", "crusher_waves2": "pound", "crusher_smash2": "pound", "crusher_collapse2": "pound", "re_crusher_pair": "pound", "re_crusher_storm": "pound", "re_crusher_end2": "pound",
-      "crusher_double": "punch", "crusher_collapse": "punch", "crusher_aftershock2": "punch", "crusher_double2": "punch", "re_crusher_scatter": "punch", "re_crusher_leap2": "punch", "re_crusher_epi2": "punch", "re_crusher_hunt": "punch",
+      "crusher_double": "punch", "crusher_collapse": "punch", "crusher_aftershock2": "punch", "crusher_double2": "punch", "re_crusher_scatter": "punch", "re_crusher_leap2": "punch", "re_crusher_epi2": "drop", "re_crusher_hunt": "leap",
       "crusher_rage": "roar", "re_crusher_rage": "roar",
-      "re_crusher_epi": "scrape", "re_crusher_hunt2": "scrape",
+      "re_crusher_epi": "leap", "re_crusher_hunt2": "drop",
       "shogun_rend": "cleave",
       "shogun_draw": "draw", "shogun_infinite": "draw", "re_shogun_open": "draw", "re_shogun_inf": "draw", "shogun_cross": "draw", "shogun_plus": "draw", "shogun_iaicross2": "draw", "re_shogun_diag": "draw",
       "shogun_flurry": "sweep", "shogun_storm": "sweep", "re_shogun_fan": "sweep", "re_shogun_dbl": "sweep", "shogun_cross2": "sweep", "shogun_plus2": "sweep", "shogun_infinite3": "sweep", "shogun_octa2b": "sweep", "re_shogun_grid90": "sweep", "re_shogun_diag2": "sweep", "re_shogun_fan2": "sweep",
@@ -28,10 +28,10 @@
       "re_shadow_clock": "spin", "shadow_fan": "spin", "shadow_triple2": "spin", "shadow_ambush2": "spin", "shadow_feint2": "spin", "shadow_eclipse": "spin", "re_shadow_eclipse": "spin", "re_shadow_clock6": "spin", "re_shadow_ambush2": "spin",
       "shadow_triple3": "rise", "re_shadow_twin": "rise", "re_shadow_steps2": "rise", "re_shadow_ambush": "rise",
       "shadow_first": "cross", "shadow_blink": "cross", "shadow_triple": "cross", "shadow_ambush": "cross", "shadow_brand_x": "cross", "shadow_feint": "cross", "re_shadow_open": "cross", "re_shadow_twin2": "cross", "re_shadow_eclipse2": "cross", "re_shadow_ambush3": "cross",
-      "sniper_lockon": "kneel", "sniper_pierce": "kneel", "sniper_overcharge": "kneel", "re_sniper_open": "kneel", "re_sniper_rails": "kneel", "sniper_hexsight": "kneel", "re_sniper_hex": "kneel",
+      "sniper_lockon": "kneel", "sniper_pierce": "kneel", "sniper_overcharge": "kneel", "re_sniper_open": "kneel", "re_sniper_rails": "kneel", "sniper_hexsight": "kneel",
       "sniper_aim": "shoulder", "re_sniper_rails2": "shoulder",
-      "sniper_burst": "hip", "sniper_quickshot": "hip", "re_sniper_volley": "hip", "re_sniper_volley2": "hip", "re_sniper_cross2": "hip", "re_sniper_radar": "hip",
-      "sniper_crosshair": "brace", "re_sniper_cross": "brace", "re_sniper_radar2": "brace",
+      "sniper_burst": "hip", "sniper_quickshot": "hip", "re_sniper_volley": "hip", "re_sniper_volley2": "hip", "re_sniper_cross2": "hip", "re_sniper_radar": "hip", "re_sniper_radar2": "hip", "re_sniper_hex": "hip",
+      "sniper_crosshair": "brace", "re_sniper_cross": "brace",
       "priest_orb": "push", "priest_wall": "push", "priest_ruin2": "push", "queen_eject": "push", "queen_yoyo": "push", "queen_eject2": "push",
       "priest_pools": "drift", "priest_sea": "drift", "priest_wrath2": "drift", "re_priest_gather": "drift",
       "titan_homing": "cannon", "re_titan_wall2": "cannon",
@@ -154,8 +154,9 @@
       "push": 125,
       "bitColor": "#5dffd0"
     },
-    "_dangerComment": "예고: 플레이어를 따라오는 동안은 track.alpha로 옅게, 자리가 정해지는 순간 track.flash초 동안 밝게. fade = 남는 위험 지대가 사라지는 시간",
+    "_dangerComment": "색: 피하면 끝인 공격은 빨강, 판정 뒤에도 그 자리에서 이어지는 공격(enemies.json persist: 도는 것·남는 것·퍼지는 것·흘러가는 것)은 예고부터 끝까지 lingerColor (2026-12-25 사용자). 예고: 플레이어를 따라오는 동안은 track.alpha로 옅게, 자리가 정해지는 순간 track.flash초 동안 밝게. fade = 남는 위험 지대가 사라지는 시간",
     "danger": {
+      "lingerColor": "#ffb400",
       "fade": 0.3,
       "track": {
         "alpha": 0.55,
@@ -175,7 +176,7 @@
         "skill_basic_attack": ["#6f93ff", "#e6ecff"]
       },
       "keys": {
-        "impact_fill": {"p": "fill", "ground": true, "tone": ["#ffb27a", "#ffe9cf"]},
+        "impact_fill": {"p": "fill", "ground": true, "tone": ["#d9d4e6", "#ffffff"]},
         "hit_spark": {"p": "burst", "size": 1.15, "n": 5, "alpha": 0.95, "sparks": {"n": 3, "speed": 120, "up": 70}},
         "hit_ring": {"p": "ring", "size": 1.2, "alpha": 0.7},
         "mechanic_bonus": {"p": "burst", "size": 0.75, "n": 8, "tone": ["#ffb300", "#fff3b0"], "alpha": 0.8},
@@ -2022,9 +2023,9 @@
     "hurtTint": "#ff7070",
     "healColor": "#5dff8a",
     "healInterval": 0.6,
-    "_hazardComment": "위험 지대(공격 뒤 남는 불길·지뢰·회전 빔·퍼지는 충격파): 예고(telegraphColor 빨강, 테두리 + 차오르는 채움)와 구분되게 hazardColor(주황, 일렁임)로 채우고 공격 ID별 그림(hazardFx)을 계속 재생. 모양별 배치: circle 원 하나, ring 지금 반지름의 고리, line 지금 각도의 빔, cone 부채꼴 안에 불길 여러 개. 남는 공격(enemies.json persist)은 모두 그림이 있어야 함 (2026-12-07 플레이 피드백: 빨간 예고 같은 면만 남고 공격 그림이 없었음)",
+    "_hazardComment": "위험 지대(공격 뒤 남는 불길·지뢰·회전 빔·퍼지는 충격파): 남을 공격은 예고부터 hazardColor(호박색)로 보이고(피하면 끝인 예고는 telegraphColor 빨강, 2026-12-25), 남은 동안 같은 색으로 일렁이게 채우고 공격 ID별 그림(hazardFx)을 계속 재생. 모양별 배치: circle 원 하나, ring 지금 반지름의 고리, line 지금 각도의 빔, cone 부채꼴 안에 불길 여러 개. 남는 공격(enemies.json persist)은 모두 그림이 있어야 함 (2026-12-07 플레이 피드백: 빨간 예고 같은 면만 남고 공격 그림이 없었음)",
     "hazardAlpha": 0.28,
-    "hazardColor": "#ff8a3d",
+    "hazardColor": "#ffb400",
     "hazardFx": {
       "volt_open": "enemy_wire",
       "volt_lanes": "enemy_wire",
@@ -2157,7 +2158,7 @@
     "impact": {
       "_comment": "적 공격 판정 이펙트: 예고가 끝나는 순간 그 자리에 실제 공격(그림 431~435)이 떨어지고 판정 범위가 잠깐 번쩍임. 그림은 보이는 영역(불투명 픽셀 상자)이 예고 범위의 바깥 상자와 정확히 겹치게 늘여 그림(2026-12-08, src/game/scenes/fxFit.ts: 예전 반지름 상한·배율·두께 방식은 레이저·검기가 예고 폭의 몇 배로 두껍고 큰 원이 잘렸음), flashAreaCap: 번쩍임은 범위 넓이(px²)가 이보다 크면 √비율만큼 옅게. fx = 모양별 이펙트 키, byAttack = 공격 ID별(우선)",
       "duration": 0.45,
-      "flashColor": "#ffd2a8",
+      "flashColor": "#ffe0e4",
       "flashAlpha": 0.5,
       "flashSeconds": 0.16,
       "mobFlashScale": 0.35,

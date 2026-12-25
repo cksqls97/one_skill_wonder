@@ -1,5 +1,5 @@
 // 이펙트 부품 (V3): 바닥의 위험 표시(모든 모양을 셰이더 하나로 한 번에), 바닥 빛, 발밑 표시, 입자.
-// 규칙은 docs/V3_PLAN.md '움직임과 이펙트 기준': 위험은 빨강 하나, 테두리 = 맞는 범위, 안쪽이 차서 테두리에 닿는 순간 = 맞는 순간
+// 규칙은 docs/V3_PLAN.md '움직임과 이펙트 기준': 피하면 끝인 위험은 빨강, 판정 뒤에도 이어지는 위험은 lingerColor, 테두리 = 맞는 범위, 안쪽이 차서 테두리에 닿는 순간 = 맞는 순간
 import * as T from 'three';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
@@ -63,6 +63,8 @@ export interface DangerShape {
   alpha: number;
   /** 자리가 고정된 순간의 밝기 0~1 */
   lock: number;
+  /** 판정 뒤에도 이어지는 위험(도는 것·남는 것): 빨강 대신 lingerColor */
+  lingers: boolean;
 }
 const KIND = { circle: 0, ring: 1, cone: 2, line: 3 } as const;
 /** 테두리 두께 (땅 위 거리) */
@@ -71,6 +73,7 @@ const DANGER_CAP = 128;
 const HOLES = 8;
 
 const DANGER_FRAGMENT = `
+uniform vec3 uLinger;
 varying vec2 vL; varying vec4 vA, vB, vS;
 void main(){
   float r = length(vL), kind = vA.x, d, f;
@@ -93,7 +96,7 @@ void main(){
   // 차오르는 가장자리는 조금 더 밝게: 언제 닿는지 보임
   float front = full * smoothstep(.12, 0., vS.x - f) * (1. - vS.y);
   float a = max(edge * .95, .15 + full * .30 + front * .22 + vS.y * .14 + vS.w * .35);
-  gl_FragColor = vec4(vec3(1., .10, .14) * (1. + vS.y * .12), a * inside * vS.z);
+  gl_FragColor = vec4(mix(vec3(1., .10, .14), uLinger, vA.w) * (1. + vS.y * .12), a * inside * vS.z);
 }`;
 
 /** 바닥의 모든 위험 표시: 한 번에 그림. 매 프레임 begin → add(위험마다) → end */
@@ -105,7 +108,7 @@ export class DangerField {
   private readonly safeU = { uP: { value: 0 }, uOn: { value: 0 }, uO: { value: 0 }, uH: { value: Array.from({ length: HOLES }, () => new T.Vector3()) }, uHalf: { value: new T.Vector2() }, uStretch: { value: 1 } };
   private n = 0;
   /** stretch: 땅의 세로를 늘린 정도 (stage.ts) */
-  constructor(scene: T.Scene, arenaW: number, arenaH: number, stretch: number) {
+  constructor(scene: T.Scene, arenaW: number, arenaH: number, stretch: number, lingerColor: string) {
     this.geo.setAttribute('position', groundPlane.attributes.position!);
     this.geo.setIndex(groundPlane.index);
     const attr = (size: number) => {
@@ -124,6 +127,7 @@ export class DangerField {
           void main(){ vL = quad.xy + position.xz * quad.zw; vA = sa; vB = sb; vS = ss;
             vec2 w = place.xy + vec2(place.z * vL.x - place.w * vL.y, place.w * vL.x + place.z * vL.y);
             gl_Position = projectionMatrix * viewMatrix * vec4(w.x, 1.1, w.y * ${stretch.toFixed(5)}, 1.); }`,
+        uniforms: { uLinger: { value: new T.Color(lingerColor) } },
         fragmentShader: DANGER_FRAGMENT,
         transparent: true,
         depthWrite: false,
@@ -169,7 +173,7 @@ export class DangerField {
     place.setXYZW(i, s.x, s.z, Math.cos(s.angle), Math.sin(s.angle));
     if (s.kind === 'line') quad.setXYZW(i, s.from + s.length / 2, 0, s.length / 2 + pad, s.width / 2 + pad);
     else quad.setXYZW(i, 0, 0, s.radius + pad, s.radius + pad);
-    sa.setXYZW(i, KIND[s.kind], s.radius, s.inner, 0);
+    sa.setXYZW(i, KIND[s.kind], s.radius, s.inner, s.lingers ? 1 : 0);
     sb.setXYZW(i, s.half, s.from, s.length, s.width);
     ss.setXYZW(i, s.fill, s.on, s.alpha, s.lock);
   }

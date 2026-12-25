@@ -86,6 +86,8 @@ export interface EnemyAttackDef {
   opener?: number;
   repeat?: number;
   lunge?: boolean;
+  /** 판정 전 이만큼(초) 뛰어올라, 판정 순간에 몸으로 예고 자리에 내려앉음 (anchor player의 한 자리 공격) */
+  jump?: number;
   /** 아래는 공격 부품 (data/enemies.json _comment) */
   volley?: { count: number; pattern: 'random' | 'line' | 'checker' | 'ring' | 'wall'; spread?: number; spacing?: number; size?: number; /** wall: 가운데 근처에 이만큼 이어서 비워 둔 틈 */ hole?: number; interval: number };
   spokes?: number;
@@ -171,6 +173,19 @@ export function transitionAttacks(type: string, phase: number): EnemyAttackDef[]
     const { repeat: _r, followUp: _f, followAny: _a, ...base } = def!.attacks.find((a) => a.id === attack)!;
     return { ...base, ...over };
   });
+}
+
+/** 피하고 끝이 아니라 판정 뒤에도 그 자리에서 이어지는 공격(도는 것·남는 것·퍼지는 것·흘러가는 것)인지: 예고부터 다른 색으로 보임 */
+export const lingers = (a: Pick<EnemyAttackDef, 'persist'>): boolean => (a.persist ?? 0) > 0;
+
+/** 도약(jump)의 높이: 가장 높은 곳 = base + 거리 × perDistance (그림만) */
+const JUMP = { base: 46, perDistance: 0.16 };
+/** 지금 떠 있는 높이 (땅에 있으면 0, 그림만) */
+export function jumpHeight(e: { travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; jump?: boolean } }, time: number): number {
+  const L = e.travel;
+  if (!L?.jump || time <= L.start || time >= L.until) return 0;
+  const q = (time - L.start) / (L.until - L.start);
+  return (JUMP.base + Math.hypot(L.toX - L.fromX, L.toY - L.fromY) * JUMP.perDistance) * 4 * q * (1 - q);
 }
 
 export const enemyTypes = (enemiesRaw as unknown as { enemies: Record<string, EnemyTypeDef> }).enemies;

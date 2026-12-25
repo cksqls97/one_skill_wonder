@@ -788,6 +788,15 @@ const groups = {
     await ev(`document.querySelector('[data-menu-value="이펙트 투명도:40%"]').click()`);
     check((await ev(`localStorage.getItem('projectone.fxOpacity')`)) === '0.4', '이펙트 투명도');
     await ev(`document.querySelector('[data-menu-value="이펙트 투명도:100%"]').click()`);
+    // 디버그 패널 맨 위: 백그라운드 소리(기본 안 들리기)와 플레이 로그
+    const top = await ev(`[...document.querySelectorAll('#debug-panel section h3')].slice(0, 2).map((h) => h.textContent).join(',')`);
+    check(top === '백그라운드 소리,플레이 로그', '디버그 패널 맨 위에 백그라운드 소리와 플레이 로그', top);
+    const bg = () => ev(`[document.querySelector('[data-action="background-sound"].on').textContent, __osw.game.sound.pauseOnBlur].join(',')`);
+    check((await bg()) === '안 들리기,true', '백그라운드 소리는 기본으로 안 들림', await bg());
+    await ev(`document.querySelector('[data-action="background-sound"][data-on="1"]').click()`);
+    check((await bg()) === '들리기,false', '백그라운드 소리 들리기', await bg());
+    await ev(`document.querySelector('[data-action="background-sound"][data-on="0"]').click()`);
+    check((await bg()) === '안 들리기,true', '백그라운드 소리 다시 끄기', await bg());
     // 디버그 패널 줄
     const hidden0 = await ev(`document.getElementById('layout').classList.contains('panel-closed')`);
     await ev(`document.querySelector('[data-menu-value="디버그 패널:${hidden0 ? '보임' : '숨김'}"]').click()`);

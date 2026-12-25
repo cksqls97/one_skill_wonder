@@ -19,7 +19,7 @@ import { spotsFile, type SpotBuild } from '../../core/expedition/spots';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
-import { appearanceOf, enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
+import { appearanceOf, enemyTypes, jumpHeight, lingers, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
 import { ProgramRunner, type ProgramEvent } from '../sim/program';
 import { activeProgram, kernelAuto, kernelSoulMult } from '../../core/meta/kernel';
@@ -2216,7 +2216,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const fade = base.t > FADE_FROM ? 1 - (base.t - FADE_FROM) / (1 - FADE_FROM) : 1;
       s.setAlpha(fx.alpha * fade);
     }
-    // 위험 지대 (불길·지뢰·회전 빔·퍼지는 충격파): 예고(빨강)와 다른 색(hazardColor)으로 남은 동안 채우고, 공격별 그림을 모양에 맞게 계속 재생
+    // 위험 지대 (불길·지뢰·회전 빔·퍼지는 충격파): 예고 때와 같은 색(hazardColor)으로 남은 동안 채우고, 공격별 그림을 모양에 맞게 계속 재생
     const tv = V.threat;
     const hc = hex(tv.hazardColor);
     for (const h of this.world.hazards) {
@@ -2442,12 +2442,13 @@ export class ExpeditionScene extends Phaser.Scene {
     g.clear();
     this.rotateG.clear();
     const tv = V.threat;
-    const c = hex(tv.telegraphColor);
     const now = this.world.time;
     const live = new Set<number>();
     for (const t of this.world.telegraphs) {
       live.add(t.id);
       const a = t.attack;
+      // 피하면 끝인 공격은 빨강, 판정 뒤에도 이어지는 공격은 남는 색
+      const c = hex(lingers(a) ? tv.hazardColor : tv.telegraphColor);
       const k = Math.min(1, Math.max(0, (now - t.start) / Math.max(0.01, t.at - t.start)));
       const r = (a.radius ?? 0) * t.scale;
       // 추적 예고: 따라오는 동안은 옅게, 자리가 고정되는 순간부터 굵게 + 잠깐 밝게 (그때 피하면 됨)
@@ -2764,7 +2765,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const kb = sinceHit < hf.hitstopMs * 2 ? (heavy ? hf.heavyKnockback : hf.knockback) * (1 - sinceHit / (hf.hitstopMs * 2)) : 0;
       const ox = Math.cos(v.hitAngle ?? 0) * kb;
       const oy = Math.sin(v.hitAngle ?? 0) * kb * 0.5;
-      v.sprite.setPosition(e.x + ox, e.y + oy).setFlipX(flip).setDepth(DEPTH.actor + e.y).setScale(scale);
+      v.sprite.setPosition(e.x + ox, e.y + oy - jumpHeight(e, this.world.time)).setFlipX(flip).setDepth(DEPTH.actor + e.y).setScale(scale);
       const gm = V.run.gimmick;
       const tint =
         (e.stunnedUntil ?? 0) > this.world.time
@@ -3099,7 +3100,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.bossTrailNext > now + cfg.interval) this.bossTrailNext = 0; // 새 판
     if (now < this.bossTrailNext) return;
     for (const e of this.world.enemies) {
-      const view = e.alive && e.kind === 'boss' && (e.travel || e.leap) ? this.enemies.get(e.id) : undefined;
+      const view = e.alive && e.kind === 'boss' && ((e.travel && now >= e.travel.start) || e.leap) ? this.enemies.get(e.id) : undefined;
       if (!view) continue;
       this.bossTrailNext = now + cfg.interval;
       this.leaveGhost(view.sprite, e.id, cfg.color, cfg.alpha, cfg.life);

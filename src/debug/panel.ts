@@ -1,3 +1,4 @@
+import { backgroundSound, toggleBackgroundSound } from '../game/background';
 import { clearPlayLog, playLogEntries, playLogText, savePlayLog } from '../game/playLog';
 import { BEHAVIORS } from '../core/combat/behaviors';
 import { evaluate, type Evaluation } from '../core/combat/evaluate';
@@ -204,6 +205,13 @@ function renderMeta(data: GameData, meta: MetaStore): string {
     <p><button data-action="meta-reset">영구 진행 초기화</button> <button data-action="wipe-all" class="danger">진행도 완전 초기화</button></p></section>`;
 }
 
+/** 창이 뒤에 있거나 탭이 가려졌을 때 소리를 낼지 (src/game/background.ts) */
+function renderBackgroundSound(): string {
+  const now = backgroundSound();
+  const button = (value: boolean, label: string) => `<button data-action="background-sound" data-on="${value ? 1 : 0}"${now === value ? ' class="on"' : ''}>${label}</button>`;
+  return `<section><h3>백그라운드 소리</h3><p>${button(true, '들리기')} ${button(false, '안 들리기')} <span class="muted">다른 창이나 탭을 보는 동안</span></p></section>`;
+}
+
 /** 플레이 로그: 기록 수와 내려받기·복사·지우기 (src/game/playLog.ts) */
 function renderPlayLog(): string {
   const list = playLogEntries();
@@ -261,13 +269,14 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
     const ev = scene.currentEvaluation() ?? evaluate(data, []);
     root.innerHTML = [
       '<h2 class="panel-title">디버그 패널 <button data-action="collapse-panel" class="collapse" title="접기 (P)">접기 ▶</button></h2>',
+      renderBackgroundSound(),
+      renderPlayLog(),
       spots.render(),
       renderExpedition(data, meta),
       renderMeta(data, meta),
       renderTraining(data, train),
       renderPacing(pacingHtml),
       renderAudio(),
-      renderPlayLog(),
       renderCombatPower(data, ev),
       ...ev.skills.map((s) => renderSkill(data, ev, s.skillId)),
     ].join('');
@@ -304,6 +313,10 @@ export function mountDebugPanel(root: HTMLElement, data: GameData, meta: MetaSto
     if (action === 'sfx-mute') {
       toggleMute();
       refreshMusic();
+      return render();
+    }
+    if (action === 'background-sound') {
+      if ((t.dataset.on === '1') !== backgroundSound()) toggleBackgroundSound();
       return render();
     }
     if (action === 'music') return previewMusic(t.dataset.id || null);

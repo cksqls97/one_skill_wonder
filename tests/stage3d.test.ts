@@ -45,7 +45,8 @@ const aimError = (id: ModelId, model: Model, move: AttackMove): number => {
   return best;
 };
 
-describe('3D 전투 화면', () => {
+// 뼈대를 수천 번 움직여 보는 계산이라 느린 컴퓨터에서는 기본 제한(5초)을 넘을 수 있음
+describe('3D 전투 화면', { timeout: 30000 }, () => {
   it('설정의 모델 목록이 실제 모델과 같다', () => {
     const c = visualsConfig.stage3d;
     expect(Object.keys(c.modelScale).sort()).toEqual([...ids].sort());
@@ -125,6 +126,13 @@ describe('3D 전투 화면', () => {
     }
   });
 
+  it('크러셔는 아무것도 던지지 않고, 떨어진 자리는 뛰어올라 내려찍는다', () => {
+    for (const m of Object.values(MOVES.crusher!.moves)) expect(m.launch).toBeUndefined();
+    const c = visualsConfig.stage3d;
+    for (const type of ['heavy_crusher', 'heavy_crusher_re'])
+      for (const a of enemyTypes[type]!.attacks.filter((x) => x.jump)) expect(['leap', 'drop'].map((n) => MOVES.crusher!.moves[n]), a.id).toContain(moveFor('crusher', a, c.attackMoves));
+  });
+
   it('쇼군은 아무것도 쏘지 않고, 여러 줄을 한꺼번에 치면 줄마다 분신·칼·총이 하나씩 선다', () => {
     for (const m of Object.values(MOVES.shogun!.moves)) expect(m.launch).toBeUndefined();
     const c = visualsConfig.stage3d;
@@ -133,6 +141,11 @@ describe('3D 전투 화면', () => {
       if (!MOVES[kind]?.summon) continue;
       for (const a of def.attacks ?? []) {
         if (a.shape !== 'line' || a.lunge) continue;
+        // 제자리에서 돌며 차례로 쏘는 총은 몸이 직접 쏨 (2026-12-25 사용자)
+        if (kind === 'sniper' && a.spokeDelay) {
+          expect(summonFor(kind, warning(a), { x: 0, y: 0 }), `${type} ${a.id}`).toBeNull();
+          continue;
+        }
         const many = (a.spokes ?? 1) > 1 || !!a.volley || isPlaced(a);
         if (many) expect(summonFor(kind, warning(a), { x: 0, y: 0 }), `${type} ${a.id}`).toBe(MOVES[kind]!.summon);
       }
@@ -157,7 +170,11 @@ describe('3D 전투 화면', () => {
     slow.forEach((b, i) => expect(aimOf(b, 0, { x: 0, y: 0 }, 0)).toBe(i));
     const fast = beatsOf([1, 1.1, 1.2].map((at, i) => tele(at, i)), move);
     expect(fast.length).toBe(1);
-    expect(aimOf(fast[0]!, 1.15, { x: 0, y: 0 }, 0)).toBe(2);
+    // 돌며 이어 칠 때는 갈래 사이를 멈추지 않고 돎 (몸이 뒤따르는 만큼 조금 앞을 봄)
+    const spin = [1, 1.05, 1.1, 1.15, 1.2].map((at) => aimOf(fast[0]!, at, { x: 0, y: 0 }, 0)!);
+    spin.forEach((x, i) => i && expect(x).toBeGreaterThanOrEqual(spin[i - 1]!));
+    expect(Math.abs(spin[2]! - 1)).toBeLessThan(0.5);
+    expect(spin[4]).toBe(2);
     // 한꺼번에 여러 방향이면 플레이어 쪽
     expect(aimOf(beatsOf([tele(1, 0), tele(1, 1.5), tele(1, 3)], move)[0]!, 0, { x: 0, y: 0 }, 1.4)).toBe(1.5);
   });

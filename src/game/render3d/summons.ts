@@ -50,12 +50,13 @@ const spanOf = (t: Pick<Telegraph, 'attack' | 'scale'>): [number, number] => {
   return t.attack.centered ? [-l / 2, l / 2] : [0, l];
 };
 
-/** 이 예고에 세울 것. 몸이 직접 치는 한 발(총은 정면의 한 줄)이면 null */
+/** 이 예고에 세울 것. 몸이 직접 치는 한 발(총은 정면의 한 줄, 그리고 제자리에서 돌며 차례로 쏘는 갈래)이면 null */
 export function summonFor(kind: ModelId, t: Telegraph, from: { x: number; y: number }): SummonKind | null {
   const s = MOVES[kind]?.summon;
   const a = t.attack;
   if (!s || a.shape !== 'line' || a.lunge) return null;
-  if (s !== 'gun' || isPlaced(a) || (a.spokes ?? 1) > 1) return s;
+  if (s !== 'gun' || isPlaced(a)) return s;
+  if ((a.spokes ?? 1) > 1) return a.spokeDelay ? null : s;
   return a.volley && Math.hypot(t.x - from.x, t.y - from.y) > GUN.own ? s : null;
 }
 

@@ -287,7 +287,7 @@ export interface Stage3dConfig {
   stunTint: string;
   cloakAlpha: number;
   fall: { seconds: number; lie: number; fade: number; max: number; push: number; bitColor: string };
-  danger: { fade: number; track: { alpha: number; flash: number } };
+  danger: { lingerColor: string; fade: number; track: { alpha: number; flash: number } };
   /** 스킬·공격 이펙트 (render3d/vfx.ts) */
   fx: Fx3dConfig;
   bloom: { threshold: number; strength: number };
@@ -688,7 +688,7 @@ export function validateVisuals(
     if (d.size !== undefined && !(d.size > 0)) errors.push(`stage3d.fx.keys.${key}.size는 0보다 커야 함`);
   }
   for (const id of skillIds) if (!s3.fx.skills[id] || !isTone(s3.fx.skills[id])) errors.push(`stage3d.fx.skills: 스킬 ${id}의 색 없음`);
-  if (![s3.background, s3.castLight.color, s3.outline.elite, s3.outline.boss, s3.stunTint, s3.fall.bitColor, ...s3.scarf.map((x) => x.color)].every(isHex)) errors.push('stage3d: 색은 #rrggbb');
+  if (![s3.background, s3.danger.lingerColor, s3.castLight.color, s3.outline.elite, s3.outline.boss, s3.stunTint, s3.fall.bitColor, ...s3.scarf.map((x) => x.color)].every(isHex)) errors.push('stage3d: 색은 #rrggbb');
   const r = v.render;
   if (!(r.bloom.threshold >= 0 && r.bloom.threshold <= 1)) errors.push('render.bloom.threshold는 0~1');
   for (const k of ['blurRadius', 'blurSteps', 'amount'] as const) if (!(r.bloom[k] > 0)) errors.push(`render.bloom.${k}는 0보다 커야 함`);

@@ -6,7 +6,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
 import { gateAttackRate, gateBoss } from '../src/core/expedition/state';
-import { appearanceOf, attackInPhase, enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
+import { appearanceOf, attackInPhase, enemyTypes, jumpHeight, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
 import { Expedition, type ExpeditionEvent } from '../src/game/sim/expedition';
 import { dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
@@ -927,5 +927,55 @@ describe('몸에서 뻗어 도는 공격 (2026-12-25 플레이 피드백: 화염
     }
     expect(worst).toBeGreaterThanOrEqual(0);
     expect(worst).toBeLessThan(e.radius / 4);
+  });
+});
+
+describe('도약해서 내려찍는 공격 (2026-12-25 플레이 피드백: 던지지 말고 예고 자리로 뛰어 내려찍기)', () => {
+  const setupJump = (id: string, at: { x: number; y: number }) => {
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 130, sprite: 'heavy_crusher_re' }, 400, 150);
+    e.nextAttackAt = Infinity;
+    Object.assign(world.player, at);
+    const a = enemyTypes.heavy_crusher_re!.attacks.find((x) => x.id === id)!;
+    world.forceAttack(e, a);
+    return { world, e, a, t: world.telegraphs[0]! };
+  };
+  const jumps = enemyTypes.heavy_crusher_re!.attacks.filter((a) => a.jump);
+
+  it('떨어진 자리를 치는 크러셔의 공격은 모두 도약이다', () => {
+    expect(jumps.length).toBeGreaterThan(0);
+    for (const type of ['heavy_crusher', 'heavy_crusher_re']) for (const a of enemyTypes[type]!.attacks) expect(!!a.jump, a.id).toBe(a.anchor === 'player');
+    for (const a of jumps) expect(a.jump!, a.id).toBeLessThan(a.windup);
+  });
+
+  it.each(jumps.map((a) => a.id))('%s: 뛰기 전에는 제자리, 판정 순간에 예고 자리에 내려앉고, 플레이어를 떠밀지 않는다', (id) => {
+    for (const walk of [0, 1]) {
+      const { world, e, a, t } = setupJump(id, { x: 520, y: 300 });
+      let peak = 0;
+      while (world.telegraphs.includes(t)) {
+        const p = { x: world.player.x, y: world.player.y };
+        world.update(DT, { moveX: walk, moveY: 0 });
+        if (world.time < t.at - a.jump!) expect([e.x, e.y]).toEqual([400, 150]);
+        if (!walk) expect([world.player.x, world.player.y]).toEqual([p.x, p.y]);
+        peak = Math.max(peak, jumpHeight(e, world.time));
+      }
+      expect(peak).toBeGreaterThan(40);
+      expect(jumpHeight(e, world.time)).toBe(0);
+      // 이어지는 도약이 있으면 아직 뛰기 전
+      if (e.travel?.jump) expect(e.travel.start).toBeGreaterThan(world.time);
+      expect(Math.hypot(e.x - t.x, e.y - t.y)).toBeLessThanOrEqual(e.radius + world.player.radius + 1);
+      expect(Math.hypot(e.x - world.player.x, e.y - world.player.y)).toBeGreaterThanOrEqual(e.radius + world.player.radius - 1);
+      // 비켜섰으면 예고 한가운데로
+      if (walk) expect(Math.hypot(e.x - t.x, e.y - t.y)).toBeLessThan(5);
+    }
+  });
+
+  it('뛰기 전에 예고가 끊기면 뛰지 않는다', () => {
+    const { world, e } = setupJump('re_crusher_epi', { x: 520, y: 300 });
+    world.update(DT, { moveX: 0, moveY: 0 });
+    world.cancelTelegraphs(e.id);
+    expect(e.travel).toBeUndefined();
   });
 });

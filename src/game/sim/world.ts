@@ -55,7 +55,7 @@ export interface SimEnemy {
   /** 보스 체력 단계 (0부터, 단계마다 쓸 수 있는 공격이 늘어남) */
   phase?: number;
   /** 눈에 보이게 옮기는 중 (급습 이동 blink · 돌진 lunge): 시작 자리 → 도착 자리, around면 그 점 둘레를 돌아서 */
-  travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; around?: Vec };
+  travel?: { fromX: number; fromY: number; toX: number; toY: number; start: number; until: number; around?: Vec; /** 뛰어올라 예고 자리에 내려앉는 중 (start가 되면 뜀) */ jump?: boolean };
   /** 공격 한 번의 피해 상한 (플레이어 최대 체력 비율, 방화벽 보스) */
   hitCap?: number;
   /** 공격 순서를 무작위로 (방금 쓴 것들은 빼고), 뽑아 둔 다음 공격과 최근에 쓴 공격 ID */
@@ -736,7 +736,13 @@ export class World {
   cancelTelegraphs(enemyId: number): void {
     this.telegraphs = this.telegraphs.filter((t) => t.enemyId !== enemyId);
     const e = this.enemies.find((x) => x.id === enemyId);
-    if (e) e.busyUntil = 0;
+    if (!e) return;
+    e.busyUntil = 0;
+    this.stopJump(e);
+  }
+  /** 아직 뛰지 않은 도약은 예고와 함께 그만둠 (이미 떠 있으면 그대로 내려앉음) */
+  private stopJump(e: SimEnemy): void {
+    if (e.travel?.jump && this.time < e.travel.start) delete e.travel;
   }
 
   /** 적이 지금 무적인지: 관문 단계 전환(기다리는 중, 전환 패턴이 이어지는 중)이거나 정해진 시각 전. 피해·궁극기 막기·화면의 '무적' 표시가 모두 이것을 씀 */
@@ -924,6 +930,12 @@ export class World {
     }
     if (side) return;
     e.busyUntil = this.time + wait + a.windup + last;
+    if (a.jump) {
+      // 도약: 판정 순간에 예고 자리에 닿게 뜀
+      const seconds = Math.min(a.jump, a.windup);
+      this.startTravel(e, spots[0]!.x, spots[0]!.y, seconds);
+      Object.assign(e.travel!, { start: e.busyUntil - seconds, until: e.busyUntil, jump: true });
+    }
     // 겹치는 패턴: 처음 예고할 때 곁들이는 공격들도 함께 (그 공격들은 판정만)
     if ((a.also || a.alsoAny) && repeatsLeft === Math.max(0, (a.repeat ?? 1) - 1)) {
       const pool = [...(a.alsoAny?.from ?? [])];
@@ -953,6 +965,22 @@ export class World {
   /** 옮기는 중인 적의 이번 자리 */
   private travelStep(e: SimEnemy): void {
     const L = e.travel!;
+    if (L.jump) {
+      if (this.time < L.start) return;
+      // 떠 있는 동안 플레이어가 있는 쪽을 피해 내려앉음 (몸으로 떠밀지 않게, 판정은 예고 자리 그대로)
+      const p = this.player;
+      const min = p.radius + e.radius;
+      const d = Math.hypot(L.toX - p.x, L.toY - p.y);
+      const a = d > 1 ? Math.atan2(L.toY - p.y, L.toX - p.x) : Math.atan2(L.fromY - p.y, L.fromX - p.x);
+      const { width, height } = this.config.arena;
+      const toX = clamp(d < min ? p.x + Math.cos(a) * min : L.toX, e.radius, width - e.radius);
+      const toY = clamp(d < min ? p.y + Math.sin(a) * min : L.toY, e.radius, height - e.radius);
+      const q = Math.min(1, (this.time - L.start) / (L.until - L.start));
+      e.x = L.fromX + (toX - L.fromX) * q;
+      e.y = L.fromY + (toY - L.fromY) * q;
+      if (q >= 1) delete e.travel;
+      return;
+    }
     const k = Math.min(1, (this.time - L.start) / (L.until - L.start));
     const ease = k * k * (3 - 2 * k);
     if (k >= 1) delete e.travel;
@@ -1016,6 +1044,7 @@ export class World {
       this.hazards.push(impact.hazard);
     }
     if (!t.primary) return;
+    if (e.travel?.jump && this.time >= e.travel.until) this.travelStep(e); // 이어지는 공격은 내려앉은 자리에서
     if (a.lunge) {
       // 돌진: 판정 순간 직선 끝까지 짧게 돌진 (이어지는 공격은 도착할 자리에서)
       const len = (a.length ?? 0) * t.scale;
@@ -1444,6 +1473,7 @@ export class World {
   clearThreats(): void {
     this.telegraphs = [];
     this.hazards = [];
+    for (const e of this.enemies) this.stopJump(e);
   }
 
   /** 다른 적 둘레를 도는 적 (강화 드론): 중심 적이 움직인 뒤 그 둘레 자리로 (시간이 멈추면 멈춤) */
@@ -1540,7 +1570,7 @@ export class World {
     if (this.dash) return;
     for (const enemy of this.enemies) {
       // 급습 이동·돌진 중인 적은 몸을 지나감
-      if (!enemy.alive || enemy.travel) continue;
+      if (!enemy.alive || (enemy.travel && this.time >= enemy.travel.start)) continue;
       const dx = enemy.x - this.player.x;
       const dy = enemy.y - this.player.y;
       const dist = Math.hypot(dx, dy) || 0.001;
