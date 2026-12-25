@@ -1,8 +1,9 @@
-"""효과음 후보를 선택 페이지용으로 다듬음: 앞 침묵을 자르고 크기를 비슷하게 맞춘 mp3와 파형 목록(sounds.js).
+"""효과음 후보를 선택 페이지용으로 다듬음: 앞 침묵을 자르고 크기를 비슷하게 맞춘 mp3와 파형 목록(sounds.js), 소리를 한 파일에 담은 것(audio.js).
 
 사용: python tools/audio/candidate_page.py  (먼저 node tools/audio/candidates.mjs, ffmpeg와 numpy 필요)
 고른 소리는 여기서 나온 mp3를 그대로 public/assets/audio에 복사합니다.
 """
+import base64
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +53,8 @@ def main():
         for g in groups
     ]
     (OUT / "sounds.js").write_text("self.SOUNDS=" + ",\n".join(json.dumps(g, ensure_ascii=False, separators=(",", ":")) for g in page).join(["[", "]"]) + ";\n", encoding="utf8")
+    audio = {name: base64.b64encode((OUT / f"{name}.mp3").read_bytes()).decode() for name in done}
+    (OUT / "audio.js").write_text("self.AUDIO=" + json.dumps(audio, separators=(",\n", ":")) + ";\n", encoding="utf8")
     short = [f"{n} {s:.2f}초" for n, (_, s) in done.items() if s < 0.3]
     print(f"{len(done)}개", "너무 짧음:" if short else "", *short)
 
