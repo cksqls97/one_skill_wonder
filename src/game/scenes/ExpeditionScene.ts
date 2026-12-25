@@ -257,9 +257,12 @@ export class ExpeditionScene extends Phaser.Scene {
   private pilotFails = 0;
   private programRing: { x: number; y: number; radius: number; at: number } | null = null;
 
-  /** 배속·자동 조종 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관 */
+  /**
+   * 배속·자동 조종 중: 이펙트·피해 숫자·타격감·효과음을 그리지 않음 (한 프레임에 수십 걸음이 몰려 화면을 덮고 느려지지 않게). 판정과 무관.
+   * 보스 전부 이어서의 자동 조종은 손을 대신할 뿐이라 화면·소리·규칙이 직접 할 때와 똑같음 (2026-12-25 사용자)
+   */
   private get fluxLite(): boolean {
-    return (this.fluxOn || this.autoMove) && !!this.expedition;
+    return (this.fluxOn || (this.autoMove && !this.spot)) && !!this.expedition;
   }
   /** 장면 바로가기 (디버그 패널): 진행 중인 장면 */
   private spot: SpotPlay | null = null;
@@ -1231,7 +1234,7 @@ export class ExpeditionScene extends Phaser.Scene {
         if (ev.final) this.notify('gateClear', `${finalGate(meta.file, ev.depth)?.label ?? ev.depth} 돌파${ev.restored ? ` · 무결성 +${ev.restored}` : ''}`);
         else this.notify('gateClear', `방화벽 ${ev.depth} ${ev.auto ? '통과' : ev.trophy ? '돌파 · 결투 전리품' : '돌파'}`);
       } else if (ev.type === 'gateFail') {
-        if (this.autoMove || this.fluxOn) this.pilotFails++;
+        if (!this.spot && (this.autoMove || this.fluxOn)) this.pilotFails++;
         playSfx(this, 'gate_fail');
         this.notify('gateFail', `방화벽 실패 · [${this.keyLabel(ctl.retryRun)}] 재도전`);
       } else if (ev.type === 'elitePack') {
@@ -1788,7 +1791,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.notify('automation', '비축 사이클 소진');
       }
       // 자동 조종 중 막힌 관문: 기를 모으다 일정 시간마다 다시 도전
-      if (ex.gateReady === null || ex.gate || !(this.autoMove || this.fluxOn)) this.autoRetryAt = null;
+      if (this.spot || ex.gateReady === null || ex.gate || !(this.autoMove || this.fluxOn)) this.autoRetryAt = null;
       else {
         this.autoRetryAt ??= world.time + fx.autoRetry;
         if (world.time >= this.autoRetryAt) {
@@ -1817,13 +1820,17 @@ export class ExpeditionScene extends Phaser.Scene {
     // 조향 돌진: 손으로 누른 방향키만 (자동 이동 입력은 돌진 방향을 바꾸지 않음)
     const steer = { x: input.moveX, y: input.moveY };
     if (pilot && input.moveX === 0 && input.moveY === 0) input = combatMovementInput(world, cfg.combatMovement);
+    const roll = (angle: number, auto = false): boolean => {
+      if (!this.controller.dodge(world, angle)) return false;
+      if (auto && this.fluxLite) return true;
+      playSfx(this, 'dodge');
+      if (ex) logPlay('dodge', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate, ...(auto ? { auto } : {}) });
+      return true;
+    };
     // 구르기 (Space): 누르고 있는 방향(없으면 바라보는 방향)으로. 시전 중이면 그 시전은 끊김
     if (justDown(cfg.controls.dodge)) {
       const angle = input.moveX || input.moveY ? Math.atan2(input.moveY, input.moveX) : world.player.facing;
-      if (this.controller.dodge(world, angle)) {
-        playSfx(this, 'dodge');
-        if (ex) logPlay('dodge', { gt: short(ex.state.time), d: ex.state.depth, gate: !!ex.gate });
-      }
+      roll(angle);
     }
     // 커널 프로그램 (다이브에서만): 장착한 능력 하나를 손으로
     if (ex && this.program) {
@@ -1834,7 +1841,7 @@ export class ExpeditionScene extends Phaser.Scene {
       }
     }
     // 자동 이동(V)은 예고를 보고 알아서 피함 (테스트용)
-    if (pilot && world.threats) input = dodgeThreatInput(world, (a) => this.controller.dodge(world, a)) ?? input;
+    if (pilot && world.threats) input = dodgeThreatInput(world, (a) => roll(a, true)) ?? input;
 
     // 조준: 무기 방향별 자동 조준(보스 세팅 = 가장 강한 적, 파밍 세팅 = 가장 많이 모인 무리), 없으면 바라보는 방향(기본) 또는 마우스
     const assist = this.controller.aimAssist(world, this.cameras.main.worldView);

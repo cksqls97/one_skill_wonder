@@ -102,7 +102,7 @@
         {"seconds": 0.32, "semi": 1},
         {"semi": -1.5, "room": 0.35, "after": [{"at": 0.22, "semi": 1, "gain": 0.45}]}
       ],
-      "groggy": {"duck": {"to": 0.35, "seconds": 1.3}}
+      "groggy": {"duck": {"to": 0.35, "seconds": 1}}
     },
     "rematchDetune": -300,
     "families": {
@@ -283,10 +283,10 @@
       "detune": 0
     },
     "groggy": {
-      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Stunning deep sub bass hit, muffled concussion, dazed low wobbling drone fading out",
-      "duration": 1.6,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Hydraulic line bursts with a loud thick pop and strong steam blast, heavy metal joints buckle with a groan, midrange",
+      "duration": 1.4,
       "influence": 0.6,
-      "volume": 1,
+      "volume": 0.8,
       "minGapMs": 500,
       "detune": 0
     },

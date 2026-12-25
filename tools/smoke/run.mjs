@@ -946,6 +946,40 @@ const groups = {
     }
   },
 
+  // 2026-12-25: 보스 전부 자동으로 이어서 = 조작만 대신하고 소리·이펙트·피해 숫자·평가 창은 직접 할 때와 같음
+  async '보스 자동 조종'() {
+    await fresh();
+    await ev(`(() => { window.__sfx = []; const cache = __osw.scene.cache.audio, start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function () { const k = cache.getKeys().find((x) => cache.get(x) === this.buffer); if (k) window.__sfx.push(k); return start.apply(this, arguments); }; })()`);
+    const end = async () => {
+      await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
+      check(await until(`!!document.querySelector('#spot-review [data-go=next]')`, 8000), '평가 창이 뜸');
+      return ev(`[...document.querySelectorAll('#spot-review button, #spot-review input')].map((b) => b.dataset.go ?? b.dataset.scale ?? b.name).join()`);
+    };
+    const seen = {};
+    for (const mode of ['start', 'auto']) {
+      await ev(`(() => { window.__sfx.length = 0; document.querySelector('[data-rush=${mode}]').click(); })()`);
+      check(await until(`__osw.meta.trial && __t.ex()?.gate?.depth === 5`, 60000), `${mode}: 깊이 5부터`);
+      check((await ev('__osw.scene.autoMove')) === (mode === 'auto'), `${mode}: 자동 조종 ${mode === 'auto' ? '켜짐' : '꺼짐'}`);
+      check(!(await ev('__osw.scene.fluxLite')), `${mode}: 가벼운 화면이 아님`);
+      // 쓰러지지 않게 하고, 맞는 거리에 세워 둠
+      await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 1e9; const b = w.enemies.find((e) => e.kind === 'boss'); w.player.x = b.x - 90; w.player.y = b.y; window.__dmg = 0; window.__fx = 0; const t = setInterval(() => { window.__dmg = Math.max(window.__dmg, __osw.scene.activeDamageTexts); window.__fx = Math.max(window.__fx, __osw.scene.attackImpacts.length); }, 30); setTimeout(() => clearInterval(t), 9000); })()`);
+      for (const id of ['warn_swarm', 'hit_swarm', 'cast_', 'hit']) check(await until(`window.__sfx.some((k) => ${id === 'hit' ? "k === 'sfx_hit'" : `k.startsWith('sfx_${id}')`})`, 9000, 50), `${mode}: ${id} 소리`);
+      check(await until('window.__dmg > 0 && window.__fx > 0', 9000, 50), `${mode}: 피해 숫자와 보스 공격 이펙트`);
+      if (mode === 'auto') check(await until(`window.__sfx.includes('sfx_dodge')`, 25000, 50), 'auto: 스스로 구를 때도 구르기 소리');
+      seen[mode] = await end();
+      if (mode === 'start') await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+      await sleep(400);
+    }
+    check(seen.auto === seen.start, '평가 창이 똑같음', `${seen.start} / ${seen.auto}`);
+    await sleep(3000);
+    check(await ev(`!!document.querySelector('#spot-review [data-go=next]')`), '자동이어도 평가 창은 누를 때까지 기다림');
+    await ev(`document.querySelector('#spot-review [data-go=next]').click()`);
+    check(await until(`__osw.meta.trial && __t.ex()?.gate?.depth === 10 && __osw.scene.autoMove`, 60000), '다음 보스도 자동 조종');
+    await end();
+    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+    check(await until(`!__osw.meta.trial && !__t.ex() && !__osw.scene.autoMove`, 3000), '끝내면 자동 조종도 꺼짐');
+  },
+
   // 2026-12-24: 신규 보스 2종, 깊이 50 아이기스와 그 보상(무결성·코어·아이기스 프로토콜)
   async '신규 보스와 아이기스 보상'() {
     await fresh();
@@ -1107,22 +1141,6 @@ const groups = {
     await shot('spot_rush_summary');
     await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
     check(await until(`!__osw.meta.trial && !__t.ex()`, 3000), '보스 일괄: 결과 창을 닫으면 로그아웃 화면');
-    // 자동으로 이어서: 자동 조종이 켜진 채 시작하고, 결과가 나면 스스로 다음 보스로. 싸우는 중에 V로 끄고 켤 수 있음
-    await ev(`document.querySelector('[data-rush=auto]').click()`);
-    check(await rushAt(5), '보스 자동: 깊이 5부터');
-    check(await ev('__osw.scene.autoMove'), '보스 자동: 자동 조종이 켜져 있음');
-    await sleep(1500);
-    check((await ev('__osw.scene.autoMove')) && (await ev('__osw.scene.world.player.x')) !== undefined, '보스 자동: 새 깊이에서도 꺼지지 않음');
-    await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
-    check(await until(`!!document.querySelector('#spot-review [data-go=stop]')`, 8000), '보스 자동: 결과를 잠깐 보여 줌');
-    await shot('spot_rush_auto');
-    check(await rushAt(10), '보스 자동: 스스로 다음 보스로');
-    await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
-    await until(`!!document.querySelector('#spot-review [data-go=stop]')`, 8000);
-    await ev(`document.querySelector('#spot-review [data-go=stop]').click()`);
-    check(await until(`!!document.querySelector('#spot-review [data-go=exit]')`, 2000), '보스 자동: 멈추면 평가 창');
-    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
-    check(await until(`!__osw.meta.trial && !__t.ex() && !__osw.scene.autoMove`, 3000), '보스 자동: 끝내면 자동 조종도 꺼짐');
     // 장면 뒤 보통 다이브
     await dive();
     check((await ev('__osw.meta.trial')) === false && (await ev('__t.ex().state.depth')) === 1, '장면 뒤 보통 다이브는 깊이 1부터');
