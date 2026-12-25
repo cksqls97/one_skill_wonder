@@ -40,8 +40,13 @@ describe('효과음 데이터', () => {
       expect(audioConfig.bosses.families[b.sprite.replace(/_re$/, '')], b.sprite).toBeDefined();
       const [first, again] = [bossSfx('hit', b.sprite.replace(/_re$/, ''))!, bossSfx('hit', b.sprite)!];
       expect(again.id).toBe(first.id);
-      if (first.id !== 'boss_impact') expect(again.detune).toBeLessThan(first.detune);
+      expect(again.detune).toBeLessThan(first.detune);
     }
+  });
+
+  it('보스 계열마다 고유의 예고·타격 소리가 있고 그로기 시작·끝 소리가 있음', () => {
+    for (const x of Object.values(audioConfig.bosses.families)) for (const id of [`warn_${x}`, `hit_${x}`]) expect(audioConfig.sounds[id], id).toBeDefined();
+    expect(audioConfig.sounds[GROGGY_END_SFX]).toBeDefined();
   });
 
   it('모든 소리의 파일이 있음 (node tools/audio/generate.mjs)', () => {

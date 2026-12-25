@@ -900,6 +900,42 @@ const groups = {
     }
   },
 
+  // 2026-12-25: 보스 계열마다 고른 예고·타격 소리, 강화 보스는 낮게, 그로기 시작·끝 소리
+  async '보스 소리'() {
+    await fresh();
+    await ev(`(() => { window.__sfx = []; const s = __osw.scene.sound, play = s.play; s.play = function (key, c) { window.__sfx.push([key, c?.detune ?? 0]); return play.apply(this, arguments); }; })()`);
+    const boss = `__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)`;
+    const start = async (spot, phase = 0) => {
+      await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
+      check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 100), `${spot} 시작`);
+      await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; ${boss}.invulnUntil = 1e9; window.__sfx.length = 0; })()`);
+    };
+    const heard = (id) => `window.__sfx.some(([k]) => k === 'sfx_${id}')`;
+    const families = ['swarm', 'crusher', 'shadow', 'sniper', 'priest', 'titan', 'queen', 'shogun', 'volt', 'bass'];
+    for (const [spot, family, phase, again] of [
+      ...families.map((f, i) => [`gate_${(i + 1) * 5}`, f, 0]),
+      ['gate_55', 'swarm', 0, true],
+      ['aegis_outer', 'aegis', 0],
+      ['aegis', 'aegis', 0],
+      ['cerberus', 'aegis', 0],
+      ['cerberus', 'cerberus', 2],
+    ]) {
+      await start(spot, phase);
+      for (const kind of ['warn', 'hit']) check(await until(heard(`${kind}_${family}`), 15000, 50), `${spot} ${phase + 1}단계: ${kind}_${family} 재생`);
+      const own = await ev(`[...new Set(window.__sfx.map(([k]) => k).filter((k) => /^sfx_(warn_|hit_|boss_impact)/.test(k)))].sort().join(' ')`);
+      check(own === `sfx_hit_${family} sfx_warn_${family}`, `${spot} ${phase + 1}단계: 자기 계열 소리만`, own);
+      if (again) check(await ev(`window.__sfx.filter(([k]) => /^sfx_(warn|hit)_/.test(k)).every(([, d]) => d <= -200)`), `${spot}: 강화 보스는 낮은 소리`);
+      if (spot === 'gate_5') {
+        await ev(`(() => { ${boss}.invulnUntil = 0; __osw.scene.world.pendingAttackResults.push({ enemyId: ${boss}.id, dodged: true }); })()`);
+        check(await until(heard('groggy'), 3000, 50), '그로기 시작 소리');
+        check(!(await ev(heard('groggy_end'))), '그로기 끝 소리는 아직');
+        check(await until(heard('groggy_end'), 6000, 50), '그로기 끝나기 직전 소리');
+      }
+      await ev('__osw.scene.leaveSpot()');
+      await sleep(300);
+    }
+  },
+
   // 2026-12-24: 신규 보스 2종, 깊이 50 아이기스와 그 보상(무결성·코어·아이기스 프로토콜)
   async '신규 보스와 아이기스 보상'() {
     await fresh();

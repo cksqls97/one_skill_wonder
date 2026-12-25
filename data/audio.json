@@ -57,7 +57,7 @@
       "cerberus": { "name": "케르베로스", "volume": 0.94, "start": 1 }
     }
   },
-  "_bossesComment": "보스 공격 소리 (2026-12-25 사용자: 보스마다 고유의 공격 소리). families = 보스 → 계열. 소리는 sounds의 warn_<계열>(예고)과 hit_<계열>(타격)이고, 아직 고르지 않아 없으면 예고는 조용하고 타격은 boss_impact. 강화 보스(_re)는 rematchDetune 센트만큼 낮고 무겁게. 위장한 케르베로스(1·2단계)는 아이기스 소리",
+  "_bossesComment": "보스 공격 소리 (2026-12-25 사용자: 보스마다 고유의 공격 소리). families = 보스 → 계열. 소리는 sounds의 warn_<계열>(예고)과 hit_<계열>(타격) (2026-12-25 사용자가 후보 5개씩에서 고름, 음량은 들리는 크기를 재어 타격은 보스 곡과 비슷하게·예고는 그보다 2dB 작게). 강화 보스(_re)는 rematchDetune 센트만큼 낮고 무겁게. 위장한 케르베로스(1·2단계)는 아이기스 소리",
   "bosses": {
     "rematchDetune": -300,
     "families": {
@@ -238,12 +238,212 @@
       "detune": 0
     },
     "groggy": {
-      "prompt": "Synthesized cyberpunk video game sound effect, electronic and digital, no real metal sword, no voice, no music. System stunned: descending glitch stutter into an electric short-circuit fizz, short",
-      "duration": 0.9,
-      "influence": 0.7,
-      "volume": 0.55,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Stunning deep sub bass hit, muffled concussion, dazed low wobbling drone fading out",
+      "duration": 1.6,
+      "influence": 0.6,
+      "volume": 1,
       "minGapMs": 500,
       "detune": 0
+    },
+    "groggy_end": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Low power surge swelling up quickly and stopping, short, dark",
+      "duration": 0.8,
+      "influence": 0.6,
+      "volume": 0.7,
+      "minGapMs": 500,
+      "detune": 0
+    },
+    "warn_swarm": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Bombs falling through air, low airy whoosh descending, tension",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.33,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_swarm": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Short fuel explosion, fiery whoomp, low",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.53,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_crusher": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Giant hydraulic arm raising, heavy strained servo, low and slow",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.25,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_crusher": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Colossal ground slam, deep earth shaking boom, concrete cracking",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.61,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_shadow": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Two blades drawn slowly from sheaths, dark steel scrape, tension",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.27,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_shadow": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Plasma dagger strikes, crackling short slash, low sizzle",
+      "duration": 0.9,
+      "influence": 0.6,
+      "volume": 0.42,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_sniper": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Electromagnetic rails energizing, thick buzzing current with metal tension",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.34,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_sniper": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Short heavy plasma beam blast, low roaring burst",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.48,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_priest": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Dark ritual energy gathering, deep resonant cavern drone swelling",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.32,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_priest": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Heavy energy discharge, crackling blast with low body",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.63,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_titan": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Mech reactor overheating, turbine roar rising, low",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.31,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_titan": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Giant steel foot stomps and crushes pavement, massive low thud",
+      "duration": 1.3,
+      "influence": 0.6,
+      "volume": 0.74,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_queen": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Reversed distorted digital sound sucking inward, dark glitch",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.4,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_queen": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Signal cut with a violent static slam, short, low",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.57,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_shogun": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Energy gathering along a huge blade, low humming power rising",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.5,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_shogun": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Enormous greatsword slash, heavy cutting air with deep impact",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.45,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_volt": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. High voltage transformer hum surging louder, low buzzing",
+      "duration": 1.1,
+      "influence": 0.6,
+      "volume": 0.34,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_volt": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Power transformer explodes, deep electrical blast with sparks",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.49,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_bass": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Low filtered noise sweep pulling inward before a drop, dark",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.42,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_bass": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Loudspeaker stack blowing out, crunching low explosion",
+      "duration": 1.0,
+      "influence": 0.6,
+      "volume": 0.61,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_aegis": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Thick energy barrier powering up, low resonant hum swelling",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.61,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_aegis": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Heavy orbital laser hitting the ground, roaring burst",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.52,
+      "minGapMs": 250,
+      "detune": 80
+    },
+    "warn_cerberus": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Giant beast straining against thick chains, metal links snapping, growl",
+      "duration": 1.2,
+      "influence": 0.6,
+      "volume": 0.38,
+      "minGapMs": 400,
+      "detune": 40
+    },
+    "hit_cerberus": {
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Three giant jaws snapping shut in quick succession, crushing bites, deep",
+      "duration": 1.3,
+      "influence": 0.6,
+      "volume": 0.59,
+      "minGapMs": 250,
+      "detune": 80
     },
     "boss_kill": { "prompt": "Short instrumental victory music sting for a cyberpunk action game, no vocals, no voice. A deep soft sub bass impact, then a warm bright synthwave chord progression rising two steps and resolving on a triumphant major chord with gentle shimmering arpeggio sparkle and a smooth reverb tail. Heroic and satisfying, rounded and warm, not harsh, not shrill, no screech, no siren, comfortable on the ears", "duration": 4.5, "influence": 0.6, "volume": 0.8, "minGapMs": 1500, "detune": 0 },
     "gate_fail": {
