@@ -180,6 +180,37 @@ const RETURN_PRESETS = {
 };
 
 const groups = {
+  async '무적 표시'() {
+    // 구르기: 몸 색이 바뀐 프레임과 실제 무적인 프레임이 같아야 함 (3D와 예전 화면 모두)
+    for (const view of ['3d', '2d']) {
+      await fresh();
+      await dive();
+      if (view === '2d' && !(await ev(`!!__osw.scene.stage`))) continue;
+      if (view === '2d') await ev(`(() => { __osw.scene.stage = null; })()`);
+      const r = await ev(`new Promise((done) => {
+        const { scene } = __osw; const w = scene.world; const rows = [];
+        const step = () => {
+          const shown = scene.stage ? scene.stage.hero.look.tintAmount > 0 : scene.player.tintTopLeft !== 0xffffff;
+          rows.push([shown, w.evading(), w.time < w.player.dodgeUntil]);
+          if (rows.length === 1) w.startDodge(0);
+          if (rows.length > 45) { scene.events.off('postupdate', step); done(rows); }
+        };
+        scene.events.on('postupdate', step);
+      })`);
+      const seen = r.slice(1);
+      check(seen.some((x) => x[1]) && seen.every((x) => x[0] === x[1]), `${view}: 무적으로 보이는 프레임 = 실제 무적 프레임`, JSON.stringify(seen.filter((x) => x[0] !== x[1]).slice(0, 5)));
+      check(seen.every((x) => !x[2] || x[1]), `${view}: 구르는 모션 내내 무적`);
+      if (SHOTS) {
+        await sleep(1200);
+        await ev(`(() => { const { scene } = __osw; scene.world.startDodge(0); setTimeout(() => scene.game.loop.sleep(), 160); })()`);
+        await sleep(400);
+        mkdirSync(SHOTS, { recursive: true });
+        writeFileSync(join(SHOTS, `evade_${view}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        await ev(`__osw.scene.game.loop.wake()`);
+      }
+    }
+  },
+
   async '시작 화면'() {
     await fresh();
     check((await ev('__osw.currentMusic()')) === (await ev('__osw.musicConfig.logout')), '로그아웃 화면 곡');

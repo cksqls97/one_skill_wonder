@@ -292,6 +292,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private recentHits = new Map<number, number>();
   /** 다음 잔상을 남길 월드 시각 */
   private ghostNext = 0;
+  private evadeNext = 0;
   private bossTrailNext = 0;
   /** 궁극기 버프 연격 수 표시와 마지막으로 표시한 수 */
   private buffText!: Phaser.GameObjects.Text;
@@ -690,6 +691,7 @@ export class ExpeditionScene extends Phaser.Scene {
         floored: down ? clamp((now - p.downAt) / wakeFallTime) : p.downAt > -Infinity && p.downUntil >= p.downAt ? clamp(1 - (now - p.downUntil) / wakeRiseTime) : 0,
         hurt: now < p.hurtUntil,
         alpha: now < p.phaseUntil ? sandboxConfig.effects.blinkPlayerAlpha : 1,
+        evade: world.evading() ? V.player.evade : null,
       },
       enemies: world.enemies,
       telegraphs: world.telegraphs,
@@ -1942,6 +1944,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.drawAimAssist(assist);
     this.drawEffects();
     this.drawGhosts();
+    this.drawEvadeTrail();
     this.drawBossTrail();
     this.syncStage();
     this.drawBuffCounter();
@@ -2248,7 +2251,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private drawInvuln(g: Phaser.GameObjects.Graphics, enemies: SimEnemy[]): void {
     const iv = V.expedition.invuln;
     const now = this.world.time;
-    const e = enemies.find((x) => x.phaseWait || (x.invulnUntil !== undefined && now < x.invulnUntil));
+    const e = enemies.find((x) => this.world.invulnerable(x));
     if (!e) {
       this.invulnLabel?.setVisible(false);
       return;
@@ -2282,7 +2285,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const gate = this.meta?.expedition?.gate;
     const now = this.world.time;
     const e = gate?.groggyUntil !== undefined ? this.world.enemies.find((x) => x.alive && x.id === gate.bossId) : undefined;
-    if (!gate || !e || now >= gate.groggyUntil! || now < (e.invulnUntil ?? 0)) {
+    if (!gate || !e || now >= gate.groggyUntil! || this.world.invulnerable(e)) {
       this.groggyLabel?.setVisible(false);
       return;
     }
@@ -2456,7 +2459,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const down = this.world.isDown();
     const rising = !down && p.downAt > -Infinity && p.downUntil >= p.downAt && this.world.time - p.downUntil < V.player.wakeRiseTime;
     this.player.setAngle(down && !hasWake ? (this.player.flipX ? -DOWN_ANGLE : DOWN_ANGLE) : 0);
-    if (hurt) this.player.setTint(hex(V.threat.hurtTint));
+    const evading = this.world.evading();
+    if (evading) this.player.setTint(hex(V.player.evade.color)).setAlpha(this.player.alpha * V.player.evade.alpha);
+    else if (hurt) this.player.setTint(hex(V.threat.hurtTint));
     else this.player.clearTint();
     // 달리기 재생 속도: 실제 이동 속도 × 프레임 수 ÷ 한 바퀴 거리 (발이 미끄러지지 않게)
     const dt = this.world.time - this.lastPlayerT;
@@ -2979,6 +2984,17 @@ export class ExpeditionScene extends Phaser.Scene {
     const cfg = V.ultimate.ghost;
     this.ghostNext = now + cfg.interval;
     this.leaveGhost(this.player, null, cfg.tints[g.ultId] ?? '#ffffff', cfg.alpha, cfg.life);
+  }
+
+  /** 이동기로 무적인 동안 지나온 자리에 잔상 (무적이 끝나면 더 남기지 않음) */
+  private drawEvadeTrail(): void {
+    const { evade } = V.player;
+    const p = this.world.player;
+    const now = this.world.time;
+    if (this.evadeNext > now + evade.interval) this.evadeNext = 0; // 새 판
+    if (!this.world.evading() || now >= p.dodgeUntil || now < this.evadeNext) return;
+    this.evadeNext = now + evade.interval;
+    this.leaveGhost(this.player, null, evade.color, evade.ghostAlpha, evade.ghostLife);
   }
 
   /** 지금 그림을 한 색으로 남기고 life초 동안 사라지게 함 (enemyId: 적, null이면 플레이어) */
@@ -3885,9 +3901,11 @@ export class ExpeditionScene extends Phaser.Scene {
         const left = controller.ultimateCooldownLeft(world);
         const ultIcon = ult ? V.ultimateIcons[ult.def.id] : undefined;
         if (ultIcon) s.icon?.setTexture(ultIcon);
-        s.icon?.setVisible(!!ultIcon).setAlpha(left > 0 ? 0.45 : 1);
+        // 보스 단계 전환 중에는 쓸 수 없음 (쿨타임처럼 어둡게)
+        const blocked = controller.ultimateBlocked(world);
+        s.icon?.setVisible(!!ultIcon).setAlpha(left > 0 || blocked ? 0.45 : 1);
         s.label.setText(ult && !ultIcon ? `${s.key} ${ult.def.name.slice(0, 2)}` : s.key);
-        slotFrame(s, !ult || left > 0 ? cu.slotCooldown : cu.slotActive, ult ? 1 : 0.5);
+        slotFrame(s, !ult || left > 0 || blocked ? cu.slotCooldown : cu.slotActive, ult ? 1 : 0.5);
         if (ult && left > 0) {
           const w = s.frame.width - 6;
           const h = (s.frame.height - 6) * Math.min(1, left / sandboxConfig_ultimateCooldown(this.gameData));

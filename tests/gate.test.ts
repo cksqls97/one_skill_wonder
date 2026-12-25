@@ -191,7 +191,7 @@ describe('출정 관문 보스', () => {
     }
   });
 
-  it('보스 무적(단계 재구성)은 일반 공격만 막고 궁극기는 들어감, 단계 경계의 체력 잠금은 그대로', () => {
+  it('보스 무적(단계 전환)은 궁극기까지 모두 막고, 단계 경계의 체력 잠금은 궁극기에도 걸림', () => {
     const { world, ex } = setup(f.gate.every);
     const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
     boss.invulnUntil = world.time + 5;
@@ -199,9 +199,43 @@ describe('출정 관문 보스', () => {
     world.dealDamage(boss, 100, 'hit');
     expect(boss.hp).toBe(hp0);
     world.dealDamage(boss, 100, 'ultimate');
+    expect(boss.hp).toBe(hp0);
+    boss.invulnUntil = undefined;
+    world.dealDamage(boss, 100, 'ultimate');
     expect(boss.hp).toBe(hp0 - 100);
     world.dealDamage(boss, boss.maxHp * 10, 'ultimate');
     expect(boss.hp).toBeCloseTo(boss.hpFloor!);
+  });
+
+  // 화면에는 무적이라고 나오는데 피해가 들어가던 버그 (2026-12-25): 무적 시각이 다음 프레임 판정 시각과 같아 60프레임에서는 전부 통했음
+  it.each([
+    ['고른 60프레임', () => DT],
+    ['들쭉날쭉한 프레임', (i: number) => [1 / 144, 1 / 60, 1 / 30, 1 / 45][i % 4]!],
+  ] as const)('단계 전환이 시작돼서 끝날 때까지 보스 체력이 줄지 않고 궁극기도 못 씀 (%s)', (_n, dtOf) => {
+    const { world, ex, c } = setup(f.gate.every * 3);
+    const boss = world.enemies.find((e) => e.id === ex.gate!.bossId)!;
+    world.player.invulnUntil = Infinity;
+    world.dealDamage(boss, boss.maxHp * 10, 'test');
+    const locked = boss.hp;
+    let frames = 0;
+    let began = false;
+    for (let i = 0; i < 6000; i++) {
+      const dt = dtOf(i);
+      c.autoCast(world);
+      if (began && boss.sequence) expect(c.tryUltimate(world, 0)).toBe(false);
+      world.update(dt, { moveX: 0, moveY: 0 });
+      c.tick(world, dt);
+      // 이 프레임에 전환이 끝났으면 그 뒤의 피해는 정상
+      if (began && !boss.sequence) break;
+      expect(boss.hp).toBe(locked);
+      ex.update(world, dt);
+      world.drainDamageEvents();
+      world.drainAttackImpacts();
+      if (boss.sequence) began = true;
+      if (began) frames++;
+    }
+    expect(began).toBe(true);
+    expect(frames).toBeGreaterThan(60);
   });
 
   it('방화벽 시작 때 그 보스의 첫 단계 대표기를 예고', () => {
@@ -236,13 +270,11 @@ describe('출정 관문 보스', () => {
     expect(world.telegraphs.some((t) => t.enemyId === boss.id && t.attack.id === opener)).toBe(true);
     // 재구성이 끝나면 다시 깎이고, 다음 단계 경계에서 또 멈춤
     delete boss.sequence;
-    world.time = boss.invulnUntil! + 0.01;
     world.dealDamage(boss, boss.maxHp * 10, 'test');
     expect(boss.hp).toBeCloseTo(boss.maxHp * phases[1]!.at);
     endPattern(world, boss.id);
     ex.update(world, DT);
     delete boss.sequence;
-    world.time = boss.invulnUntil! + 0.01;
     // 마지막 단계 뒤에는 잠금 없음
     expect(boss.hpFloor).toBeUndefined();
     world.dealDamage(boss, boss.maxHp * 10, 'test');

@@ -277,6 +277,11 @@ export class SkillController {
     return Math.max(0, this.ultimateUntil - world.time);
   }
 
+  /** 보스 단계 전환 중에는 궁극기를 못 씀: 무적이라 그대로 버려지므로 쿨타임을 쓰지 않고 막아 둠 */
+  ultimateBlocked(world: World): boolean {
+    return world.enemies.some((e) => e.alive && e.kind === 'boss' && world.invulnerable(e));
+  }
+
   /**
    * 궁극기 (R). 무기·보조무기 방향에 따라 정해지고(evaluate의 ultimateFor) 장비로 강화되지 않음.
    * 다른 스킬을 시전하거나 누르고 있는(차징) 중이면 그 시전을 끊고 바로 씀 (2026-12-05, 구르기와 같은 끊기). 궁극기 중·시간이 멈춘 동안은 못 씀.
@@ -284,7 +289,7 @@ export class SkillController {
    */
   tryUltimate(world: World, aimAngle: number): boolean {
     const ult = this.evaluation?.ultimate;
-    if (!ult || world.isDown() || this.ultimateCooldownLeft(world) > 0 || world.time < world.freezeUntil) return false;
+    if (!ult || world.isDown() || this.ultimateCooldownLeft(world) > 0 || world.time < world.freezeUntil || this.ultimateBlocked(world)) return false;
     if (this.isCasting(world)) {
       if (this.lastCast?.ultimateId) return false;
       this.cancelCast(world);
@@ -295,7 +300,7 @@ export class SkillController {
     this.ultimateUntil = world.time + file.cooldown;
     this.lastUltimate = { at: world.time, timing };
     // 궁극기 무적: 시전 중(lock과 화면 어둡게 중 긴 쪽) + 그 뒤 invulnAfter초
-    world.player.invulnUntil = Math.max(world.player.invulnUntil, world.time + Math.max(timing.lock, timing.dimUntil) + file.invulnAfter);
+    world.grantInvuln(Math.max(timing.lock, timing.dimUntil) + file.invulnAfter);
     // 캐릭터 동작은 궁극기의 기준 스킬 동작으로
     this.lastCast = { castNo: ++this.castNo, skillId: ult.def.skillId, at: world.time, castTime: timing.lock, aim: aimAngle, ultimateId: ult.def.id, focusId: timing.focusId };
     return true;

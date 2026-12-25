@@ -88,7 +88,7 @@ export interface SimEnemy {
   phaseWait?: boolean;
   /** 차례로 이어 쓰는 공격 (관문 단계 전환): index는 다음에 쓸 것. 다 쓸 때까지 평소 공격을 하지 않음 */
   sequence?: { steps: EnemyAttackDef[]; index: number };
-  /** 이 시각까지 무적 (관문 단계 재구성, 피해는 막힌 회색 숫자) */
+  /** 이 시각까지 무적 (시각이 정해진 무적. 관문 단계 전환은 sequence·phaseWait, 판정은 World.invulnerable) */
   invulnUntil?: number;
   /** 던전 기믹: 받는 피해 배율 (그로기, 없으면 1) */
   damageTaken?: number;
@@ -330,6 +330,8 @@ export class World {
     hp: number;
     maxHp: number;
     invulnUntil: number;
+    /** 스스로 얻은 무적(구르기·기상기·좌표 귀환·궁극기)이 끝나는 시각. 맞은 직후·쓰러진 동안의 무적은 넣지 않음 (화면의 무적 표시, evading) */
+    evadeUntil: number;
     dead: boolean;
     dodgeUntil: number;
     hurtUntil: number;
@@ -408,6 +410,7 @@ export class World {
       hp: config.threat.playerHp,
       maxHp: config.threat.playerHp,
       invulnUntil: 0,
+      evadeUntil: 0,
       dead: false,
       dodgeUntil: 0,
       hurtUntil: 0,
@@ -552,6 +555,7 @@ export class World {
     p.hp = p.maxHp;
     p.dead = false;
     p.invulnUntil = 0;
+    p.evadeUntil = 0;
     p.dodgeUntil = 0;
     p.hurtUntil = 0;
     p.dodgeReadyAt = 0;
@@ -571,6 +575,19 @@ export class World {
     return !this.player.dead && this.time >= this.player.dodgeReadyAt && this.time >= this.freezeUntil;
   }
 
+  /** 지금부터 seconds초 무적 (스스로 쓴 회피·궁극기) */
+  grantInvuln(seconds: number): void {
+    const p = this.player;
+    p.invulnUntil = Math.max(p.invulnUntil, this.time + seconds);
+    p.evadeUntil = Math.max(p.evadeUntil, this.time + seconds);
+  }
+
+  /** 스스로 얻은 무적이 지금 통하는지: 화면의 무적 표시가 이것을 그대로 따라가 실제 판정과 늘 같음 */
+  evading(): boolean {
+    const p = this.player;
+    return !p.dead && this.time < Math.min(p.evadeUntil, p.invulnUntil);
+  }
+
   /** 피격이상으로 쓰러져 있는지 */
   isDown(): boolean {
     return this.time < this.player.downUntil;
@@ -584,7 +601,7 @@ export class World {
     p.wokeAt = this.time;
     const delta = this.clampTravel(p.x, p.y, angle, w.distance);
     this.startDash(delta.x, delta.y, w.duration);
-    p.invulnUntil = Math.max(p.invulnUntil, this.time + w.invuln + this.playerUtility.dodgeInvuln);
+    this.grantInvuln(w.invuln + this.playerUtility.dodgeInvuln);
     p.dodgeUntil = this.time + w.duration;
     p.wakeReadyAt = this.time + (this.config.threat.dodge.cooldown * w.cooldownScale) / (1 + this.playerUtility.dodgeRecovery);
     p.facing = angle;
@@ -601,7 +618,7 @@ export class World {
     this.glide = null;
     this.holdUntil = 0;
     this.startDash(delta.x, delta.y, d.duration);
-    p.invulnUntil = Math.max(p.invulnUntil, this.time + d.invuln + this.playerUtility.dodgeInvuln);
+    this.grantInvuln(d.invuln + this.playerUtility.dodgeInvuln);
     p.dodgeUntil = this.time + d.duration;
     p.dodgeReadyAt = this.time + d.cooldown / (1 + this.playerUtility.dodgeRecovery);
     p.facing = angle;
@@ -715,6 +732,11 @@ export class World {
     this.telegraphs = this.telegraphs.filter((t) => t.enemyId !== enemyId);
     const e = this.enemies.find((x) => x.id === enemyId);
     if (e) e.busyUntil = 0;
+  }
+
+  /** 적이 지금 무적인지: 관문 단계 전환(기다리는 중, 전환 패턴이 이어지는 중)이거나 정해진 시각 전. 피해·궁극기 막기·화면의 '무적' 표시가 모두 이것을 씀 */
+  invulnerable(e: SimEnemy): boolean {
+    return !!e.phaseWait || !!e.sequence || (e.invulnUntil !== undefined && this.time < e.invulnUntil);
   }
 
   /** 적의 패턴이 아직 이어지는지: 예고(이어지는 발·후속 포함), 급습 이동, 남은 위험 지대(hazards면) */
@@ -1405,7 +1427,7 @@ export class World {
     const a = this.config.arena;
     p.x = Math.max(p.radius, Math.min(a.width - p.radius, x));
     p.y = Math.max(p.radius, Math.min(a.height - p.radius, y));
-    p.invulnUntil = Math.max(p.invulnUntil, this.time + invuln);
+    this.grantInvuln(invuln);
   }
 
   /** 진행 중인 예고와 위험 지대를 모두 지움 (출정 관문 시작: 물러난 잡몹의 불길이 결투에 남지 않게) */
@@ -1649,8 +1671,8 @@ export class World {
     let amount = amount0 * (enemy.damageTaken ?? 1) * affinity;
     // 흡혈: 보호막에 막힌 피해도 때린 것으로 침
     this.lifestealOnHit(amount);
-    // 관문 단계 재구성: 무적 (막힌 피해는 회색 숫자). 궁극기는 무적을 뚫고 들어감 (단계 경계의 체력 잠금은 그대로)
-    if (enemy.phaseWait || (source !== 'ultimate' && enemy.invulnUntil !== undefined && this.time < enemy.invulnUntil)) {
+    // 관문 단계 전환: 무적 (막힌 피해는 회색 숫자), 궁극기도 막힘 (2026-12-25: 전환이 5초 넘게 길어져 그 동안은 피하기만)
+    if (this.invulnerable(enemy)) {
       this.pendingDamage.push({ time: this.time, enemyId: enemy.id, x: enemy.x, y: enemy.y, amount, source, meta, shielded: true });
       return;
     }

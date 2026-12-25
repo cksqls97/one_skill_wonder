@@ -37,7 +37,10 @@ describe('장면 바로가기', () => {
     expect(rush.map((d) => d.depth)).toEqual(rush.map((d) => d.depth).sort((a, b) => a - b));
     for (const def of rush) {
       const b = buildSpot(gameData, file, ladders, def, SKILL);
-      if (!def.final) expect(playSpot(gameData, ladders, b, expert!, 1).time, def.name).toBeGreaterThan(20);
+      if (def.final) continue;
+      // 넘었다면 몇 초 만에 녹인 것이 아니어야 함 (봇이 먼저 쓰러진 것은 난이도라 여기서 보지 않음)
+      const r = playSpot(gameData, ladders, b, expert!, 1);
+      if (r.result === 'clear') expect(r.time, def.name).toBeGreaterThan(20);
     }
   }, 120000);
 

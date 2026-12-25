@@ -461,11 +461,9 @@ export class Expedition {
         const gr = this.file.gate.groggy;
         // 단계 전환을 기다리는 중이면 기절하지 않고 바로 다음 단계로
         if (r.enemyId !== boss.id || !r.dodged || gr.seconds <= 0 || boss.phaseWait) continue;
-        // 재구성(무적)이 끝난 뒤부터 셈
-        const from = Math.max(world.time, boss.invulnUntil ?? 0);
-        boss.stunnedUntil = from + gr.seconds;
+        boss.stunnedUntil = world.time + gr.seconds;
         boss.damageTaken = gr.damageTaken;
-        this.gate.groggyUntil = from + gr.seconds;
+        this.gate.groggyUntil = world.time + gr.seconds;
         events.push({ type: 'groggy', depth: this.gate.depth, seconds: gr.seconds, damageTaken: gr.damageTaken });
       }
       if (this.gate.groggyUntil !== undefined && world.time >= this.gate.groggyUntil) this.endGroggy(boss);
@@ -481,8 +479,7 @@ export class Expedition {
         this.gate.start += dt;
         this.gate.deadline += dt;
       } else if (boss.sequence) {
-        // 단계 전환 패턴이 이어지는 동안은 무적이고 제한 시간도 멈춤
-        boss.invulnUntil = world.time + dt;
+        // 단계 전환 패턴이 이어지는 동안은 무적(World.invulnerable)이고 제한 시간도 멈춤
         this.gate.start += dt;
         this.gate.deadline += dt;
       }
@@ -501,7 +498,6 @@ export class Expedition {
         world.clearHazards(boss.id);
         // 단계 전환: 그 단계의 대표기로 시작해 여러 패턴이 이어짐 (보스마다 단계마다 다름), 정해 두지 않은 적이면 공통 폭주 일격
         const steps = transitionAttacks(boss.type, this.gate.phase);
-        boss.invulnUntil = world.time + dt;
         world.startSequence(boss, steps.length ? steps : [world.config.threat.specialAttacks[lock.attack]!]);
         // 재구성하면 앞 단계의 그로기는 끝남
         this.endGroggy(boss);

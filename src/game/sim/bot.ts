@@ -145,15 +145,16 @@ export function playSpot(data: GameData, ladders: LaddersFile, build: SpotBuild,
   const human = new HumanPlayer(level, rng);
   const out: SpotResult = { result: 'timeout', time: 0, taken: 0, bossLeft: 0, phase: 0, groggy: 0, attacks: {} };
   const attack = (id: string, name: string) => (out.attacks[id] ??= { name, used: 0, hits: 0, damage: 0 });
-  const limit = spotTimeLimit(build) + (def.kind === 'gate' ? 5 : 0);
+  // 보스전은 출정이 제한 시간을 셈 (단계 전환 동안 멈춤): 실패하면 gateFail이 옴. 여기 한도는 끝나지 않는 경우를 막을 뿐
+  const limit = spotTimeLimit(build) * (def.kind === 'gate' ? 4 : 1);
   let ultReady: number | null = null;
   while (out.time < limit) {
     const input = human.input(world, c);
-    // 궁극기: 준비되고 조금 뒤에 (재구성 무적 중에는 아낌)
+    // 궁극기: 준비되고 조금 뒤에 (단계 전환 중에는 쓸 수 없음)
     if (ex.evaluation.ultimate && c.ultimateCooldownLeft(world) <= 0) {
       ultReady ??= world.time + level.ultDelay * (0.5 + rng());
       const target = boss?.alive ? boss : world.nearestEnemy(world.player.x, world.player.y);
-      if (world.time >= ultReady && target && world.time >= (target.invulnUntil ?? 0) && c.tryUltimate(world, Math.atan2(target.y - world.player.y, target.x - world.player.x))) ultReady = null;
+      if (world.time >= ultReady && target && c.tryUltimate(world, Math.atan2(target.y - world.player.y, target.x - world.player.x))) ultReady = null;
     }
     c.tick(world, DT);
     c.autoCast(world, { steer: { x: input.moveX, y: input.moveY } });

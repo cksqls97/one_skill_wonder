@@ -286,6 +286,8 @@
     "_runComment": "달리기는 실제 이동 속도에 맞춰 재생 (발이 미끄러지지 않게): 초당 프레임 = 이동 속도(px/초) × 달리기 프레임 수 ÷ runCycleDistance(달리기 한 바퀴 = 두 걸음에 나아가는 거리, 시트의 보폭으로 잼). 구르기는 dodgeMotion 동작을 구르는 시간 동안 한 번",
     "runCycleDistance": 72,
     "dodgeMotion": "roll",
+    "_evadeComment": "무적 표시 (2026-12-25 사용자): 구르기·기상기·좌표 귀환·궁극기로 무적인 동안 몸이 이 색으로 물들고(3D는 외곽선도) alpha만큼 비침, 구르는 동안은 interval초마다 잔상. 실제 무적 판정(World.evading)을 그대로 따라가 끝나는 순간 바로 원래대로. tint = 3D에서 물드는 정도. 깜빡이지 않음(눈 피로)",
+    "evade": { "color": "#8fe9ff", "tint": 0.6, "alpha": 0.62, "interval": 0.05, "ghostAlpha": 0.4, "ghostLife": 0.2 },
     "_wakeComment": "피격이상 동작 (wakeup 시트, 2026-12-05): 쓰러질 때 0~2번 프레임을 wakeFallTime초에, 쓰러진 동안 2번에 멈춤, 일어날 때(기상기·다운 끝) 3~13번을 wakeRiseTime초에. 시트가 없으면 맞은 동작을 눕혀 씀",
     "wakeFallTime": 0.2,
     "wakeRiseTime": 0.35,

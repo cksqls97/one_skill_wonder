@@ -324,6 +324,8 @@ export interface VisualsConfig {
     skillMotionRepeat?: Record<string, number>;
     faceMoveSkills?: string[];
     faceHitWindow?: number;
+    /** 스스로 얻은 무적(구르기·기상기·좌표 귀환·궁극기) 동안의 색·비침, 구르는 동안 잔상 간격·짙기·수명(초) */
+    evade: { color: string; tint: number; alpha: number; interval: number; ghostAlpha: number; ghostLife: number };
   };
   enemies: { walkFps: number; idleFps: number; sprites: Record<string, string>; attackSheets: Record<string, string> };
   /** 적의 위협 화면 (예고, 체력바, 맞음) */
@@ -613,6 +615,8 @@ export function validateVisuals(
   }
   for (const d of v.appearance.dyes) if (!isHex(d.color)) errors.push(`appearance.dyes: 색은 #rrggbb (${d.color})`);
   for (const id of v.player.faceMoveSkills ?? []) if (!skillIds.includes(id)) errors.push(`player.faceMoveSkills: 알 수 없는 스킬 ${id}`);
+  const ev = v.player.evade;
+  if (!(ev?.interval > 0 && ev.ghostLife > 0 && ev.alpha > 0 && ev.alpha <= 1 && ev.tint >= 0 && ev.tint <= 1)) errors.push('player.evade: interval·ghostLife는 0보다 크고 alpha·tint는 0~1');
   if (v.player.faceMoveSkills?.length && !(v.player.faceHitWindow! > 0)) errors.push('player.faceHitWindow는 0보다 커야 함 (faceMoveSkills가 있을 때)');
   for (const [id, n] of Object.entries(v.player.skillMotionRepeat ?? {})) {
     if (!skillIds.includes(id)) errors.push(`player.skillMotionRepeat: 알 수 없는 스킬 ${id}`);

@@ -21,6 +21,38 @@ describe('적의 위협: 규칙', () => {
     expect(validateSandboxConfig(broken).some((e) => e.includes('예고'))).toBe(true);
   });
 
+  it('구르기: 구르는 모션 내내 무적이고(2026-12-25 사용자), 화면의 무적 표시는 실제로 피해가 막히는 때와 늘 같음', () => {
+    expect(th.dodge.invuln).toBe(th.dodge.duration);
+    const world = new World(sandboxConfig, 'single');
+    world.enemyMovement = false;
+    world.resetPlayerHealth();
+    world.startDodge(0);
+    let rolling = 0;
+    for (let i = 0; i < 60; i++) {
+      const p = world.player;
+      const shown = world.evading();
+      const hp = p.hp;
+      const hurt = world.damagePlayer(1, 'test');
+      expect(hurt).toBe(!shown);
+      if (world.time < p.dodgeUntil) {
+        rolling++;
+        expect(shown).toBe(true);
+      }
+      // 맞은 직후의 짧은 무적은 표시하지 않으므로, 다음 프레임 판정을 위해 지움
+      if (hurt) Object.assign(p, { invulnUntil: 0, hp });
+      world.update(DT, idle);
+    }
+    expect(rolling).toBeGreaterThanOrEqual(17);
+  });
+
+  it('맞은 직후의 짧은 무적은 이동기 무적으로 표시하지 않음', () => {
+    const world = new World(sandboxConfig, 'single');
+    world.resetPlayerHealth();
+    world.damagePlayer(1, 'test');
+    expect(world.time < world.player.invulnUntil).toBe(true);
+    expect(world.evading()).toBe(false);
+  });
+
   it('보스 내려찍기: 예고 뒤 서 있으면 맞고, 판정 직전에 구르면 무적이라 안 맞음', () => {
     const run = (dodge: boolean) => {
       const world = new World(sandboxConfig, 'single');

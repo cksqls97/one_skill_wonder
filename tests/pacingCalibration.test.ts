@@ -96,7 +96,7 @@ describe('페이싱 가정값 보정 (자동 플레이 실측)', () => {
       // 단계 전환(무적 동안 이어지는 패턴)은 제한 시간도 멈추고 시뮬레이션이 따로 더하므로 재지 않음
       for (let guard = 0; t < f.gate.timeLimit && boss.alive && guard < f.gate.timeLimit * 3; guard += DT) {
         step();
-        if (!boss.sequence) t += DT;
+        if (!boss.sequence && !boss.phaseWait) t += DT;
       }
       return (boss.maxHp - Math.max(0, boss.hp)) / t / theory;
     });

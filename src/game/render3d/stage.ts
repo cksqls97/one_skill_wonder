@@ -28,6 +28,8 @@ export interface HeroFrame {
   floored: number;
   hurt: boolean;
   alpha: number;
+  /** 스스로 얻은 무적 중의 모습 (무적이 아니면 null) */
+  evade: { color: string; tint: number; alpha: number } | null;
 }
 /** 궁극기 분신 */
 export interface PhantomFrame {
@@ -64,6 +66,7 @@ const FACING: ReadonlySet<string> = new Set(['shot', 'dash', 'fan']);
 /** 정신을 잃고 깨어나는 빠르기 (초당) */
 const DAZE = 7;
 const TURN = { hero: 15, enemy: 8, boss: 3.5 };
+const HERO_OUTLINE = '#05060f';
 const FLASH = { fade: 6, enemy: 0.42, boss: 0.2, hero: 0.45 };
 const SHADOW = { map: 1536, half: 460, sun: new T.Vector3(-230, 460, 170) };
 const CAMERA_DISTANCE = 1100;
@@ -414,7 +417,11 @@ export class Stage3D {
     });
     this.heroFlash = h.hurt ? 1 : Math.max(0, this.heroFlash - dt * FLASH.fade);
     hero.look.flash = this.heroFlash * FLASH.hero;
-    hero.look.alpha = h.alpha;
+    // 무적(이동기·궁극기): 몸이 옅은 색으로 물들고 비침. 끝나는 순간 바로 돌아옴
+    hero.look.alpha = h.evade ? h.alpha * h.evade.alpha : h.alpha;
+    hero.look.tintAmount = h.evade ? h.evade.tint : 0;
+    if (h.evade) hero.look.tint.set(h.evade.color);
+    hero.look.outlineColor.set(h.evade ? h.evade.color : HERO_OUTLINE);
     this.me.position.set(h.x, 0.9, z);
     this.lamp.position.set(h.x, 70, z + 30);
     this.castLight.position.set(h.x + Math.cos(h.angle) * 40, 34, z + Math.sin(h.angle) * 40);
