@@ -395,18 +395,18 @@
       "detune": 80
     },
     "warn_queen": {
-      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Reversed distorted digital sound sucking inward, dark glitch",
-      "duration": 1.1,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Large crystal ring spinning up, airy rotating whoosh getting faster, solid midrange body",
+      "duration": 1.2,
       "influence": 0.6,
-      "volume": 0.4,
+      "volume": 0.26,
       "minGapMs": 400,
       "detune": 40
     },
     "hit_queen": {
-      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Signal cut with a violent static slam, short, low",
-      "duration": 1.1,
+      "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Dark royal magic strike: heavy low impact with short warm crystalline resonance, elegant, powerful",
+      "duration": 1.0,
       "influence": 0.6,
-      "volume": 0.57,
+      "volume": 0.4,
       "minGapMs": 250,
       "detune": 80
     },
