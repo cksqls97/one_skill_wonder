@@ -1,6 +1,6 @@
 import { logPlay, setLogContext, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
-import { audioConfig, castSfx, GROGGY_END_SFX, playBossAttack, playGroggy, playSfx, preloadAudio, prepareBossVoices, setSfxSuppressed } from '../audio';
+import { audioConfig, castSfx, GROGGY_END_SFX, playBossAttack, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
 import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getBattleView, getFxOpacity, onSettingsChange } from '../settings';
 import type { PhantomFrame, Stage3D } from '../render3d/stage';
@@ -1221,7 +1221,7 @@ export class ExpeditionScene extends Phaser.Scene {
         playSfx(this, 'boss_phase');
         this.notify('gate', ev.name.includes('단계') ? ev.name : `${ev.index + 1}단계 · ${ev.name}`);
       } else if (ev.type === 'groggy') {
-        playGroggy(this);
+        playSfx(this, 'groggy');
         duckMusic(bossVoices.groggy.duck);
         this.notify('gateClear', '모두 회피 · 그로기');
       } else if (ev.type === 'gateClear') {
@@ -2070,8 +2070,6 @@ export class ExpeditionScene extends Phaser.Scene {
   private playBossWarnings(): void {
     // 새 다이브·장면에서는 전투 시각이 처음부터 다시 흐름
     if (this.bossWarnedAt > this.world.time) this.bossWarnedAt = -Infinity;
-    const boss = this.fluxLite ? undefined : this.world.enemies.find((e) => e.alive && e.kind === 'boss');
-    if (boss) prepareBossVoices(this, appearanceOf(boss).type);
     for (const t of this.world.telegraphs) {
       if (t.start <= this.bossWarnedAt) continue;
       const e = this.world.enemies.find((x) => x.id === t.enemyId);

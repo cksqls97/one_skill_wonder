@@ -65,7 +65,7 @@ src/
     render3d/         3D 전투 화면 (V3, three.js). 전투 상태를 읽어 그리기만 함. Phaser를 import하지 않음 (stage.ts 무대, kit.ts 모델 도구, models.ts 주인공·잡몹 모델, bosses.ts 보스 모델, figure.ts 인물 공통 부품, motion.ts 동작, bossPoses.ts 보스 자세, attackMoves.ts 공격 동작, attackPlan.ts 예고에서 치는 때·방향 계산, shots.ts 쏘아 보내는 것, collapse.ts 보스마다의 그로기 쓰러짐, vfx.ts 스킬·공격 이펙트, ragdoll.ts 쓰러짐, fx.ts 위험 표시·입자, street.ts 거리, pipeline.ts 번짐·마무리). 설정은 data/visuals.json stage3d
     metaStore.ts      영구 진행 저장(브라우저 projectone.v2)과 진행 중인 출정 (귀환 화면·출정 화면·디버그 패널이 같이 씀)
     lateSheets.ts     큰 그림(fx_·enemy_)을 첫 화면 뒤에 받음
-    bossVoice.ts      고른 보스 소리에서 공격마다 다른 소리를 만듦 (파형 계산만, 재생은 audio.ts, 값은 data/audio.json bosses.voices)
+    bossVoice.ts      고른 보스 소리를 공격마다 다른 높낮이·박자로 틂 (Phaser 없음, 값은 data/audio.json bosses.voices)
     playLog.ts        플레이 로그 (브라우저 projectone-playlog, 디버그 패널에서 내려받기)
     scenes/           Phaser 씬. 입력을 sim에 넘기고 상태를 그리기만 함 (ReturnScene 귀환 화면, ExpeditionScene 출정·훈련장, expeditionHud.ts 출정 HUD, visuals.ts: 화면 설정 로드·검증)
   debug/              디버그 패널 (HTML 오버레이), 이펙트 갤러리
@@ -279,7 +279,7 @@ tests/                vitest
 - 3D 화면의 거리는 2D와 1:1입니다(카메라가 기운 만큼 땅을 세로로 늘림, 2026-12-24). 좁아 보이게 하는 변경을 하지 않습니다. 3D와 예전 화면(옵션) 양쪽에서 확인합니다.
 - 3D 이펙트는 data/visuals.json stage3d.fx, 보스 공격 동작은 stage3d.attackMoves에서 정합니다(그 공격의 갈래에 있는 동작만). 직접 치는 공격은 빨간 예고가 끝나는 순간 그 방향으로 치고, 떨어진 자리를 치는 공격은 몸에서 쏜 것이 그 순간에 닿게 합니다. 여러 번 치면 몸도 그만큼 칩니다. 새 이펙트 이름은 fx와 stage3d.fx 양쪽에 넣습니다.
 - 캐릭터 그림에 궤적·빛 이펙트를 넣지 않습니다. 아바타는 의상 통째 교체 + 염색 방식입니다. 새 캐릭터 그림 교체는 검무희·기상기까지 다 만들어질 때까지 보류.
-- 효과음에 삑·뿅 같은 음정 있는 소리를 쓰지 않습니다. 새 소리는 하나마다 후보를 5개 이상 만들어 선택 페이지(비공개 아티팩트)에서 사용자가 고른 것만 넣습니다(2026-12-25). 보스 공격 소리는 고른 소리에서 공격마다 다르게 변형해 냅니다(같은 소리가 되풀이되지 않게). 오버클럭 중에는 효과음 없이 전용 곡만 나옵니다.
+- 효과음에 삑·뿅 같은 음정 있는 소리를 쓰지 않습니다. 새 소리는 하나마다 후보를 5개 이상 만들어 선택 페이지(비공개 아티팩트)에서 사용자가 고른 것만 넣습니다(2026-12-25). 보스 공격 소리는 고른 소리의 음색을 그대로 두고 공격마다 높낮이·박자·길이·울림만 달리합니다(같은 소리가 되풀이되지 않게. 깎기·일그러뜨리기·잘게 끊기·떨림은 고장 난 소리로 들려 버림). 오버클럭 중에는 효과음 없이 전용 곡만 나옵니다.
 - 자주 쓰지 않는 토글에는 단축키를 만들지 않고 Esc 메뉴의 옵션에 둡니다.
 
 **진행 방식**

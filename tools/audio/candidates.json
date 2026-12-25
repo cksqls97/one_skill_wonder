@@ -3,6 +3,17 @@
   "prefix": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones.",
   "influence": 0.6,
   "groups": [
+    { "name": "그로기 다시 고르기", "note": "보스의 단계 전환 공격을 모두 피해 무력화한 순간의 소리입니다. 이번에는 작은 스피커에서도 들리는 소리로만 만들었습니다.", "sounds": [
+        {"id": "groggy_start", "heard": true, "title": "그로기 시작 (다시 고르기)", "now": "groggy", "duration": 1.4, "list": [
+          ["장갑 파쇄", "두꺼운 장갑이 한 번에 쪼개지고 파편이 흩어짐", "Guard break: thick metal armor shatters in one powerful crack, solid impact, metal shards scattering on concrete, punchy midrange, dry"],
+          ["방벽 붕괴", "에너지 방패가 유리처럼 깨지며 꺼짐", "Energy shield breaks: heavy glass-like shatter with a strong punch, then the field collapses with a short falling whoosh, full midrange"],
+          ["큰 망치 한 방", "강철을 때리는 묵직한 타격과 짧은 울림", "Giant hammer strikes a steel vault door, one huge clang with warm short ring, strong midrange punch, satisfying"],
+          ["무너지는 거구", "타격 뒤 거대한 기계가 우당탕 주저앉음", "Giant mech is staggered: sharp hit, then heavy metal body crashes down to its knees, clattering plates, clear midrange detail"],
+          ["회로 단락", "굵은 전기 폭발 뒤 기계가 꺼짐", "Overloaded reactor shorts out: thick electric burst crackle with a punch, then machine powers down with descending turbine, audible midrange"],
+          ["느려지는 충격", "강한 한 방 뒤 시간이 늘어지는 느낌", "Cinematic critical hit: hard punchy impact then slow motion whoosh trailing away, wide, midrange body"],
+          ["사슬 끊김", "팽팽한 쇠사슬이 터지듯 끊어짐", "Massive tensioned steel chain snaps with a violent crack, links whipping and falling on the ground, punchy"],
+          ["유압 파열", "압력이 터지며 거구가 휘청임", "Hydraulic line bursts with a loud thick pop and strong steam blast, heavy metal joints buckle with a groan, midrange"]
+        ] } ] },
     { "name": "그로기", "sounds": [
       { "id": "groggy", "title": "그로기 시작", "now": "groggy", "duration": 1.6, "list": [
         ["무릎 꿇는 거구", "무거운 몸이 주저앉고 전원이 꺼짐", "Huge armored robot collapses to its knees: deep heavy body thud, then a low power-down hum sinking to silence"],

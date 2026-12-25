@@ -59,74 +59,50 @@
   },
   "_bossesComment": "보스 공격 소리 (2026-12-25 사용자: 보스마다 고유의 공격 소리). families = 보스 → 계열. 소리는 sounds의 warn_<계열>(예고)과 hit_<계열>(타격) (2026-12-25 사용자가 후보 5개씩에서 고름, 음량은 들리는 크기를 재어 타격은 보스 곡과 비슷하게·예고는 그보다 2dB 작게). 강화 보스(_re)는 rematchDetune 센트만큼 낮고 무겁게. 위장한 케르베로스(1·2단계)는 아이기스 소리",
   "bosses": {
-    "_voicesComment": "공격마다 다른 소리 (2026-12-25 사용자: 한 가지 음만 계속 들리면 귀아픔). 고른 소리 warn_/hit_<계열>을 실행 중에 바꿔 공격 id마다 하나씩 만듦 (src/game/bossVoice.ts). kinds = 공격 성격마다의 꼴, pitches × textures = 같은 성격의 공격끼리 다른 높낮이(반음)와 결, soften = 날카로운 높은 소리를 낮추고 깎음, gain = 고른 소리보다 작게(dB), repeat = 연타는 작게 번갈아. groggy = 고른 그로기 소리(50Hz 울림뿐이라 작은 스피커에서 안 들림)에 배음을 더하고 음악을 잠깐 낮춤",
+    "_voicesComment": "공격마다 다른 소리 (2026-12-25 사용자: 한 가지 음만 계속 들리면 귀아픔). 고른 소리 warn_/hit_<계열>을 음색 그대로 두고 공격 id마다 높낮이·박자·길이·울림만 달리 틂 (src/game/bossVoice.ts). kinds = 공격 성격마다의 박자, pitches × textures = 같은 성격의 공격끼리 다른 높낮이(반음)와 결, soften = 아주 날카로운 소리만 낮춤, raise = 아주 낮은 소리만 올림, repeat = 연타는 작게 번갈아. 깎기·일그러뜨리기·잘게 끊기·떨림은 고장 난 소리로 들려 버림",
     "voices": {
-      "soften": {
-        "center": 1800,
-        "maxOctaves": 1.5,
-        "low": 4200
-      },
-      "body": {
-        "center": 700,
-        "drive": 2.2,
-        "lift": { "octaves": 1.6, "gain": 1.1 },
-        "high": 130
-      },
-      "gain": {
-        "warn": -3,
-        "hit": -3
-      },
-      "repeat": {
-        "ms": 900,
-        "scale": 0.62,
-        "cents": [0, -140, 90, -60, 130]
-      },
-      "pitches": [0, -3.2, 2.6, -6, 5],
-      "lap": {
-        "semi": -1.2,
-        "seconds": 0.72
-      },
+      "soften": {"center": 2600, "maxSemi": 5, "shelfHz": 4500, "shelfDb": -7},
+      "raise": {"center": 180, "maxSemi": 3},
+      "gain": {"warn": 0.75, "hit": 0.75},
+      "repeat": {"ms": 900, "scale": 0.62, "cents": [0, -140, 90, -60, 130]},
+      "pitches": [0, -2.5, 2, -4.5, 3.5],
+      "lapSemi": -0.7,
+      "room": {"seconds": 0.9, "gain": 0.5},
       "kinds": {
         "hit": {
-          "shot": { "semi": 1, "seconds": 0.45, "tail": 0.13, "high": 140 },
-          "cut": { "semi": 2, "seconds": 0.5, "tail": 0.15, "stutter": { "gap": 0.055, "n": 2 }, "high": 150 },
-          "fan": { "seconds": 0.65, "fadeIn": 0.07, "tail": 0.2, "low": 3400 },
-          "burst": { "semi": -3, "seconds": 0.95, "tail": 0.34, "low": 2200, "drive": 1.6 },
-          "ring": { "semi": -1.5, "seconds": 0.6, "tail": 0.14, "low": 2800, "echo": { "gap": 0.13, "n": 3, "fade": 0.55 } },
-          "field": { "semi": -1, "seconds": 0.6, "tail": 0.17, "low": 3600 },
-          "channel": { "semi": -4, "seconds": 1.2, "fadeIn": 0.05, "tail": 0.6, "low": 2400, "trem": { "hz": 7, "depth": 0.55 } },
-          "force": { "semi": -4, "glide": -9, "seconds": 0.9, "tail": 0.32, "low": 2600, "trem": { "hz": 4, "depth": 0.35 } },
-          "dash": { "semi": 1, "glide": 8, "seconds": 0.6, "fadeIn": 0.03, "tail": 0.2, "low": 3600 },
-          "call": { "semi": 3, "seconds": 0.6, "tail": 0.14, "low": 3200, "stutter": { "gap": 0.085, "n": 3 } }
+          "shot": {"semi": 1, "seconds": 0.4},
+          "cut": {"semi": 1, "after": [{"at": 0.09, "semi": 2, "gain": 0.7}]},
+          "fan": {"glide": -3, "fadeIn": 0.03},
+          "burst": {"semi": -2, "room": 0.35},
+          "ring": {"semi": -1, "after": [{"at": 0.17, "semi": -1, "gain": 0.55}, {"at": 0.34, "semi": -2, "gain": 0.3}]},
+          "field": {"semi": -1, "seconds": 0.55, "room": 0.2},
+          "channel": {"semi": -2, "after": [{"at": 0.24, "semi": 0, "gain": 0.75}, {"at": 0.48, "semi": 0, "gain": 0.5}]},
+          "force": {"semi": -2, "glide": 5},
+          "dash": {"semi": 1, "glide": -5, "seconds": 0.45},
+          "call": {"semi": 1, "after": [{"at": 0.12, "semi": -1.5, "gain": 0.8}, {"at": 0.26, "semi": -3, "gain": 0.65}]}
         },
         "warn": {
-          "shot": { "semi": 1, "seconds": 0.5, "fadeIn": 0.02, "tail": 0.22, "high": 160, "low": 3400 },
-          "cut": { "semi": 2, "seconds": 0.55, "tail": 0.2, "stutter": { "gap": 0.09, "n": 2 }, "low": 3200 },
-          "fan": { "seconds": 0.6, "fadeIn": 0.16, "tail": 0.18, "low": 2800 },
-          "burst": { "semi": -3, "seconds": 0.8, "fadeIn": 0.12, "tail": 0.3, "low": 1900 },
-          "ring": { "semi": -2, "seconds": 0.45, "fadeIn": 0.03, "tail": 0.12, "low": 2400, "echo": { "gap": 0.17, "n": 2, "fade": 0.7 } },
-          "field": { "semi": -1, "seconds": 0.5, "fadeIn": 0.03, "tail": 0.16, "low": 3000 },
-          "channel": { "semi": -4, "seconds": 1.0, "fadeIn": 0.2, "tail": 0.4, "low": 2000, "trem": { "hz": 5, "depth": 0.6 } },
-          "force": { "semi": -3, "seconds": 0.6, "tail": 0.24, "low": 2400, "swell": 0.3 },
-          "dash": { "glide": 9, "seconds": 0.5, "fadeIn": 0.06, "tail": 0.2, "low": 3000 },
-          "call": { "semi": 3, "seconds": 0.6, "tail": 0.16, "low": 2800, "stutter": { "gap": 0.12, "n": 2 } }
+          "shot": {"semi": 1, "seconds": 0.5},
+          "cut": {"semi": 1, "after": [{"at": 0.14, "semi": 1.5, "gain": 0.75}]},
+          "fan": {"fadeIn": 0.12},
+          "burst": {"semi": -2, "fadeIn": 0.08, "room": 0.25},
+          "ring": {"semi": -1, "after": [{"at": 0.2, "semi": -1, "gain": 0.6}]},
+          "field": {"semi": -1, "room": 0.2},
+          "channel": {"semi": -2, "fadeIn": 0.15, "after": [{"at": 0.3, "semi": 0, "gain": 0.8}]},
+          "force": {"semi": -2, "glide": 4, "fadeIn": 0.05},
+          "dash": {"semi": 1, "glide": -5, "seconds": 0.5},
+          "call": {"semi": 1, "after": [{"at": 0.16, "semi": 0, "gain": 0.8}, {"at": 0.32, "semi": 0, "gain": 0.65}]}
         }
       },
-      "textures": [{}, { "echo": { "gap": 0.11, "n": 1, "fade": 0.7 } }, { "drive": 5, "low": 1100 }, { "stutter": { "gap": 0.045, "n": 2 } }, { "glide": -8 }, { "trem": { "hz": 16, "depth": 0.9 }, "tail": 0.35 }],
-      "groggy": {
-        "voice": {
-          "seconds": 1.15,
-          "drive": 3.5,
-          "lift": { "octaves": 2.5, "gain": 1.6 },
-          "high": 170,
-          "low": 3000
-        },
-        "loud": -13,
-        "duck": {
-          "to": 0.35,
-          "seconds": 1.3
-        }
-      }
+      "textures": [
+        {},
+        {"room": 0.6},
+        {"after": [{"at": 0.14, "semi": -3, "gain": 0.5}]},
+        {"glide": 3},
+        {"seconds": 0.32, "semi": 1},
+        {"semi": -1.5, "room": 0.35, "after": [{"at": 0.22, "semi": 1, "gain": 0.45}]}
+      ],
+      "groggy": {"duck": {"to": 0.35, "seconds": 1.3}}
     },
     "rematchDetune": -300,
     "families": {

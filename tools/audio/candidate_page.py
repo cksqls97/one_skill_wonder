@@ -20,17 +20,24 @@ TARGET_DB, CEILING, LOUD_WINDOW = -15, 0.97, 0.2
 # 앞쪽 침묵: 가장 큰 값의 이 비율보다 작은 구간을 자르고 조금만 남김
 SILENCE, LEAD = 0.02, 0.01
 BARS = 48
+# heard인 소리는 작은 스피커에서 들리는 부분(이 Hz 위)만으로 크기를 잼
+HEARD_HZ = 150
 
 
 def process(job):
-    src, name = job
+    src, name, heard = job
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     a = np.frombuffer(raw, np.float32).reshape(-1, 2)
     mono = np.abs(a).max(axis=1)
     loud = np.nonzero(mono > mono.max() * SILENCE)[0]
     a = a[max(0, loud[0] - int(LEAD * RATE)) : loud[-1] + 1]
     n = int(LOUD_WINDOW * RATE)
-    power = np.convolve((a**2).mean(axis=1), np.ones(n) / n, "same").max()
+    m = a
+    if heard:
+        f = np.fft.rfft(a, axis=0)
+        f[np.fft.rfftfreq(len(a), 1 / RATE) < HEARD_HZ] = 0
+        m = np.fft.irfft(f, len(a), axis=0)
+    power = np.convolve((m**2).mean(axis=1), np.ones(n) / n, "same").max()
     a = a * 10 ** ((TARGET_DB - 10 * np.log10(power)) / 20)
     a = CEILING * np.tanh(a / CEILING)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-b:a", "128k", str(OUT / f"{name}.mp3")], input=a.astype(np.float32).tobytes(), check=True)
@@ -42,8 +49,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     groups = json.loads((Path(__file__).parent / "candidates.json").read_text(encoding="utf8"))["groups"]
     sounds = [s for g in groups for s in g["sounds"]]
-    jobs = [(SRC / f"{s['id']}_{i + 1}.mp3", f"{s['id']}_{i + 1}") for s in sounds for i in range(len(s["list"]))]
-    jobs += [(ROOT / f"public/assets/audio/{n}.mp3", f"now_{n}") for n in {s["now"] for s in sounds if s["now"]}]
+    jobs = [(SRC / f"{s['id']}_{i + 1}.mp3", f"{s['id']}_{i + 1}", s.get("heard")) for s in sounds for i in range(len(s["list"]))]
+    jobs += [(ROOT / f"public/assets/audio/{n}.mp3", f"now_{n}", False) for n in {s["now"] for s in sounds if s["now"]}]
     with ThreadPoolExecutor(6) as pool:
         done = {name: (wave, seconds) for name, wave, seconds in pool.map(process, jobs)}
     page = [

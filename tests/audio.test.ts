@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { expeditionFile } from '../src/core/expedition/raw';
 import { audioConfig, bossSfx, castSfx, GROGGY_END_SFX, SFX_EVENTS } from '../src/game/audio';
-import { bossVoices, brightness, loudness, render, voiceFor, voiceSlots } from '../src/game/bossVoice';
+import { comfort, voiceFor, voiceSlots } from '../src/game/bossVoice';
 import { diveTrack, musicConfig } from '../src/game/music';
 
 const musicFiles = import.meta.glob('/public/assets/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -58,34 +58,29 @@ describe('효과음 데이터', () => {
 
 describe('보스 공격마다 다른 소리 (고른 소리에서 만들어 냄)', () => {
   const families = [...new Set(Object.values(audioConfig.bosses.families))];
-  const RATE = 22050;
-  /** 울림(hz)과 잡음이 섞여 잦아드는 0.8초 소리, 앞 0.1초는 조용함 */
-  const tone = (hz: number, noise: number): Float32Array =>
-    Float32Array.from({ length: RATE * 0.8 }, (_, i) => (i < RATE * 0.1 ? 0 : (Math.sin((i * hz * 2 * Math.PI) / RATE) * 0.5 + (((i * 7919) % 101) / 50 - 1) * noise) * Math.exp((-3 * i) / RATE)));
-
   it.each(families)('%s: 공격이 다르면 예고·타격 소리의 꼴도 모두 다르다', (family) => {
     const ids = [...voiceSlots(family).keys()];
     expect(ids.length).toBeGreaterThan(10);
     for (const when of ['warn', 'hit'] as const) expect(new Set(ids.map((id) => JSON.stringify(voiceFor(when, family, id)))).size, when).toBe(ids.length);
   });
 
-  it('만든 소리는 크기가 고르고 넘치지 않으며, 날카로운 소리는 낮아진다', () => {
-    const sharp = tone(6000, 0.3);
-    for (const [when, kinds] of Object.entries(bossVoices.kinds))
-      for (const [kind, base] of Object.entries(kinds))
-        for (const texture of bossVoices.textures) {
-          const x = render(sharp, RATE, { ...base, ...texture }, -18);
-          expect(x.every((s) => Number.isFinite(s) && Math.abs(s) <= 1), `${when} ${kind}`).toBe(true);
-          expect(Math.abs(loudness(x, RATE) + 18), `${when} ${kind} 크기`).toBeLessThan(2.5);
-          expect(brightness(x, RATE), `${when} ${kind} 밝기`).toBeLessThan(brightness(sharp, RATE) * 0.6);
+  it('고른 소리를 알아들을 수 있게: 높낮이는 한 옥타브 안, 되풀이는 잘게 끊기지 않고 점점 작게 (2026-12-25 플레이 피드백: 소리가 고장 난 것 같음)', () => {
+    for (const family of families)
+      for (const when of ['warn', 'hit'] as const)
+        for (const id of voiceSlots(family).keys()) {
+          const v = voiceFor(when, family, id)!;
+          const strikes = [{ at: 0, semi: 0, gain: 1 }, ...(v.after ?? [])].sort((a, b) => a.at - b.at);
+          for (const s of strikes) expect(Math.abs((v.semi ?? 0) + s.semi), `${when} ${id} 높낮이`).toBeLessThanOrEqual(12);
+          expect(strikes.length, `${when} ${id} 타격 수`).toBeLessThanOrEqual(4);
+          expect(v.seconds ?? 1, `${when} ${id} 길이`).toBeGreaterThanOrEqual(0.3);
         }
   });
 
-  it('그로기: 아주 낮은 울림뿐인 소리도 작은 스피커에서 들리는 높이가 된다', () => {
-    const boom = tone(50, 0);
-    const x = render(boom, RATE, bossVoices.groggy.voice, bossVoices.groggy.loud);
-    expect(brightness(x, RATE)).toBeGreaterThan(200);
-    expect(loudness(x, RATE)).toBeGreaterThan(loudness(boom, RATE) + 6);
+  it('아주 날카로운 소리만 낮추고 아주 낮은 소리만 올린다', () => {
+    expect(comfort(10000).semi).toBeLessThan(0);
+    expect(comfort(10000).shelf).toBe(true);
+    expect(comfort(60).semi).toBeGreaterThan(0);
+    expect(comfort(800)).toEqual({ semi: 0, shelf: false });
   });
 });
 

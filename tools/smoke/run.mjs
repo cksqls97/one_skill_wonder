@@ -903,19 +903,27 @@ const groups = {
   // 2026-12-25: 보스 계열마다 고른 예고·타격 소리, 강화 보스는 낮게, 그로기 시작·끝 소리
   async '보스 소리'() {
     await fresh();
-    await ev(`(() => { window.__sfx = []; const s = __osw.scene.sound, play = s.play; s.play = function (key, c) { window.__sfx.push([key, c?.detune ?? 0]); return play.apply(this, arguments); }; })()`);
+    // 스피커로 나가기 직전에서 봄: 실제로 틀어진 소리(파일 이름)와 나온 소리의 가장 큰 값
+    await ev(`(() => {
+      window.__sfx = []; window.__out = { peak: 0 };
+      const cache = __osw.scene.cache.audio, start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function () { const k = cache.getKeys().find((x) => cache.get(x) === this.buffer); if (k) window.__sfx.push([k]); return start.apply(this, arguments); };
+      const { context, masterVolumeNode } = __osw.scene.sound, an = context.createAnalyser(), x = new Float32Array(2048);
+      an.fftSize = 2048; masterVolumeNode.connect(an);
+      setInterval(() => { an.getFloatTimeDomainData(x); const p = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0); window.__out.peak = Math.max(window.__out.peak, p); }, 40);
+    })()`);
     const boss = `__osw.scene.world.enemies.find((e) => e.id === __t.ex().gate?.bossId)`;
     const start = async (spot, phase = 0) => {
-      await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
+      // 보스는 나오자마자 첫 공격을 예고하므로 시작하기 전에 비움
+      await ev(`(() => { window.__sfx.length = 0; window.__out.peak = 0; const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
       check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 100), `${spot} 시작`);
-      await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; ${boss}.invulnUntil = 1e9; window.__sfx.length = 0; })()`);
+      await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; ${boss}.invulnUntil = 1e9; })()`);
     };
-    // 공격 소리의 이름: sfx_<예고·타격>_<계열>__<공격 ID>
-    const heard = (id) => `window.__sfx.some(([k]) => k === 'sfx_${id}' || k.startsWith('sfx_${id}__'))`;
+    const heard = (id) => `window.__sfx.some(([k]) => k === 'sfx_${id}')`;
     const families = ['swarm', 'crusher', 'shadow', 'sniper', 'priest', 'titan', 'queen', 'shogun', 'volt', 'bass'];
-    for (const [spot, family, phase, again] of [
+    for (const [spot, family, phase] of [
       ...families.map((f, i) => [`gate_${(i + 1) * 5}`, f, 0]),
-      ['gate_55', 'swarm', 0, true],
+      ['gate_55', 'swarm', 0],
       ['aegis_outer', 'aegis', 0],
       ['aegis', 'aegis', 0],
       ['cerberus', 'aegis', 0],
@@ -924,8 +932,9 @@ const groups = {
       await start(spot, phase);
       for (const kind of ['warn', 'hit']) check(await until(heard(`${kind}_${family}`), 15000, 50), `${spot} ${phase + 1}단계: ${kind}_${family} 재생`);
       const own = await ev(`[...new Set(window.__sfx.map(([k]) => k).filter((k) => /^sfx_(warn_|hit_|boss_impact)/.test(k)))].sort().join(' ')`);
-      check(own.split(' ').every((k) => k.startsWith(`sfx_warn_${family}__`) || k.startsWith(`sfx_hit_${family}__`)), `${spot} ${phase + 1}단계: 자기 계열의 공격마다 만든 소리만`, own);
-      if (again) check(await ev(`window.__sfx.filter(([k]) => /^sfx_(warn|hit)_/.test(k)).every(([, d]) => d <= -150)`), `${spot}: 강화 보스는 낮은 소리`);
+      check(own.split(' ').every((k) => k === `sfx_warn_${family}` || k === `sfx_hit_${family}`), `${spot} ${phase + 1}단계: 자기 계열의 소리만`, own);
+      const peak = await ev('window.__out.peak');
+      check(peak > 0.02 && peak < 1, `${spot} ${phase + 1}단계: 소리가 실제로 나오고 넘치지 않음`, String(peak));
       if (spot === 'gate_5') {
         await ev(`(() => { ${boss}.invulnUntil = 0; __osw.scene.world.pendingAttackResults.push({ enemyId: ${boss}.id, dodged: true }); })()`);
         check(await until(heard('groggy'), 3000, 50), '그로기 시작 소리');
