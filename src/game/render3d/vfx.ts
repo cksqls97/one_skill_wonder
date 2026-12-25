@@ -204,8 +204,10 @@ void main(){
       lay(tone(d / max(w, .01) * .95), aa(d - w) * on * step(.03, fade)); }
     if (!line) lay(tone(r * 5.), aa((r - .2 * (1. - t)) * R));
   } else if (id < 8.5) { // flame: 불길 (화면 위로 타오름)
-    vec2 p = vW * .062; float m = sat(-sd / 9.), v = fb(vec2(p.x + seed, p.y + age * 2.3)) * 1.05 + .22 * ns(vec2(p.x * 2.7, p.y * 2. + age * 4.6)) - .12;
+    vec2 p = vW * .062; float m = sat(-sd / 5.), v = fb(vec2(p.x + seed, p.y + age * 2.3)) * 1.05 + .22 * ns(vec2(p.x * 2.7, p.y * 2. + age * 4.6)) - .12;
     v *= m * mix(.82, 1., m);
+    // 맞는 범위 끝까지 달아오른 바닥이 차고, 그 위로 불꽃이 탐 (꼭짓점·가장자리에 빈 곳이 없게)
+    lay(A * .42, .62 * aa(sd)); lay(A, .85 * aa(max(sd, -sd - 2.2)));
     lay(A * .55, smoothstep(.26, .3, v) * .75); lay(A, smoothstep(.40, .43, v)); lay(B, smoothstep(.55, .58, v)); lay(W, smoothstep(.72, .75, v));
   } else if (id < 9.5) { // blast: 폭발 (직선이면 줄줄이)
     vec2 p = q; float tt = t, sd2 = seed;
@@ -280,8 +282,26 @@ void main(){
     vec2 p2 = abs(rot(-a * 1.4) * p); float sq = max(p2.x, p2.y);
     lay(A, .22 * smoothstep(1., 0., r) * f); lay(B, aa((abs(length(p) - .93) - .025) * R) * f); lay(W, aa((abs(hx - .7) - .03) * R) * f); lay(A, aa((abs(sq - .42) - .03) * R) * f);
   } else if (id < 22.5) { // mine: 깔린 지뢰
-    float p = .5 + .5 * sin(age * 6.28); lay(A, aa((abs(r - .93) - .035) * R) * step(.4, fract((an + age * .5) * 8. / PI)) * .9);
-    lay(vec3(.05, .06, .11), aa((r - .4) * R)); lay(B, aa((abs(r - .36) - .045) * R)); lay(mix(A, W, p), aa((r - .15) * R)); col += A * .3 * p * exp(-r * 6.);
+    float p = .5 + .5 * sin(age * 6.28), S = 2. * PI;
+    // 닿으면 터지는 범위: 끊어진 고리와 천천히 도는 감지 빛
+    lay(A, .12 * smoothstep(1., .35, r));
+    lay(A, .34 * pow(fract((an - age * 1.5) / S), 3.) * smoothstep(.97, .9, r) * smoothstep(.4, .5, r));
+    lay(A, aa((abs(r - .93) - .03) * R) * step(.4, fract((an + age * .5) * 8. / PI)) * .9);
+    // 몸통: 땅에 박히며 조금 커 보였다가 제 크기로
+    vec2 u = q / (1. + .7 * pow(max(0., 1. - age / .16), 2.)); float ur = length(u), ua = atan(u.y, u.x);
+    lay(vec3(.01, .01, .03), .6 * aa((length((u - vec2(.04, .12)) * vec2(1., 1.15)) - .5) * R));
+    // 땅을 움켜쥔 발 여섯
+    float lx = (fract(ua * 6. / S + .25) - .5) * S / 6. * ur, ld = max(abs(lx) - .085 * (1.25 - ur), max(ur - .62, .3 - ur));
+    lay(vec3(.02, .03, .07), aa((ld - .03) * R)); lay(lx * cos(ua) < 0. ? vec3(.42, .50, .68) : vec3(.20, .25, .40), aa(ld * R));
+    // 둥근 껍데기: 왼쪽 위에서 빛
+    float sh = smoothstep(.34, -.36, u.x * .55 + u.y);
+    lay(vec3(.02, .03, .07), aa((ur - .455) * R)); lay(mix(vec3(.10, .13, .24), vec3(.46, .54, .72), sh), aa((ur - .42) * R));
+    vec2 b8 = vec2(ur - .365, (fract(ua * 8. / S) - .5) * S / 8. * ur); lay(mix(vec3(.05, .06, .12), vec3(.8, .88, 1.), step(b8.y, 0.)), aa((length(b8) - .026) * R));
+    lay(vec3(.04, .05, .11), aa((ur - .315) * R)); lay(mix(vec3(.26, .32, .48), vec3(.09, .12, .22), sh), aa((ur - .285) * R));
+    lay(B, aa((abs(ur - .225) - .028) * R) * step(.3, fract(ua * 3. / S + age * .12)));
+    // 가운데 신관: 1초에 한 번 밝아짐
+    lay(vec3(.02, .03, .06), aa((ur - .165) * R)); lay(mix(A * .55, W, p), aa((ur - .125) * R)); lay(vec3(1.), .85 * aa((length(u + vec2(.045, .05)) - .032) * R));
+    col += A * .35 * p * exp(-r * 5.);
   } else { // streak: 지나간 자리의 속도선
     vec2 p = line ? vec2(X, Y) : vec2(q.x * .5 + .5, q.y); float l = ns(vec2(p.y * 6. + seed * 17., p.x * 1.6 - t * 2.2)), e = (1. - p.y * p.y) * smoothstep(0., .25, p.x) * step(p.x, 1.) * step(0., p.x);
     float v = l * .75 + e * .55 - t * 1.05; lay(A, smoothstep(.42, .47, v) * .8 * step(.01, e)); lay(B, smoothstep(.62, .66, v) * step(.01, e)); lay(W, smoothstep(.80, .84, v) * step(.01, e));

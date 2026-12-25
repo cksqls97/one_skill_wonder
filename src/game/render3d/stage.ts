@@ -5,7 +5,10 @@ import * as T from 'three';
 import type { Hazard, SimEnemy, Telegraph } from '../sim/world';
 import { appearanceOf, enemyTypes } from '../sim/config';
 import type { Stage3dConfig } from '../scenes/visuals';
-import { actionWeights, intentOf, moveFor, type Action } from './attackMoves';
+import { COLLAPSE, COLLAPSES, collapseWeights } from './collapse';
+import { actionWeights, moveFor, MOVES, type Action } from './attackMoves';
+import { aimOf, beatsOf, flightOf } from './attackPlan';
+import { Shots } from './shots';
 import { DangerField, selfRing, Sparks, type DangerShape } from './fx';
 import { Crowd, Rig, Scarf, type Model } from './kit';
 import { MODELS, type ModelId } from './models';
@@ -50,6 +53,8 @@ export interface StageFrame {
   telegraphs: readonly Telegraph[];
   hazards: readonly Hazard[];
   phantoms: readonly PhantomFrame[];
+  /** 그로기로 쓰러져 있는 보스와 끝나는 전투 시각 */
+  groggy: { id: number; until: number } | null;
   /** 배속·자동 조종 중: 쓰러지는 연출을 줄임 */
   lite: boolean;
 }
@@ -61,11 +66,11 @@ const CUT = { min: 0.3, max: 0.55, chain: 0.6, fallback: 0.45 };
 /** 이어지는 공격(불길·전선)의 자세를 판정 뒤에도 유지하는 최대 시간, 다음 공격 동작으로 넘어가도 되는 때(판정 뒤 초) */
 const SUSTAIN_MAX = 1.1;
 const ACTION_CHAIN = 0.12;
-/** 몸이 공격 방향으로 돌아서는 공격 (나머지는 플레이어를 봄) */
-const FACING: ReadonlySet<string> = new Set(['shot', 'dash', 'fan']);
 /** 정신을 잃고 깨어나는 빠르기 (초당) */
 const DAZE = 7;
 const TURN = { hero: 15, enemy: 8, boss: 3.5 };
+/** 보스가 칠 곳으로 돌아서는 빠르기: 모으는 동안, 치기 직전(near초 안), 이어 쏘는 동안 */
+const AIM = { gather: 6, strike: 15, rapid: 22, near: 0.35 };
 const HERO_OUTLINE = '#05060f';
 const FLASH = { fade: 6, enemy: 0.42, boss: 0.2, hero: 0.45 };
 const SHADOW = { map: 1536, half: 460, sun: new T.Vector3(-230, 460, 170) };
@@ -73,6 +78,8 @@ const CAMERA_DISTANCE = 1100;
 const REFLECTION_SCALE = 32;
 /** 이펙트에서 튀는 입자가 시작하는 높이, 수명(초) */
 const BURST = { height: 10, life: 0.38, size: 2.1 };
+/** 쏘아 보낸 것의 불꽃과 꼬리 */
+const SHOT_SPARKS = { muzzle: 7, speed: 150, life: 0.24, size: 2 };
 /** 데이터 조각이 떠오르는 관절 순서 */
 const BIT_JOINTS = ['aL', 'hL', 'sR', 'wL', 'top'] as const;
 
@@ -91,8 +98,11 @@ interface Actor {
   act: Action | null;
   aim: number | null;
   hitAt: number;
-  nextHit: number;
+  /** 칠 곳을 향한 정도 0~1 (향하는 동안은 얼굴을 카메라 쪽으로 돌리지 않음) */
+  aimed: number;
   dazed: number;
+  /** 그로기로 쓰러짐: 시작 시각, 휘청임·쓰러진 정도 */
+  down: { at: number; s: number; k: number } | null;
 }
 interface Fallen {
   rig: Rig;
@@ -140,6 +150,7 @@ export class Stage3D {
   private readonly danger: DangerField;
   private readonly sparks: Sparks;
   private readonly vfx: Vfx;
+  private readonly shots: Shots;
   /** 이미 입자를 튀긴 이펙트 → 마지막으로 본 때 */
   private burst = new Map<string, number>();
   private frame = 0;
@@ -201,6 +212,7 @@ export class Stage3D {
     this.danger = new DangerField(S, arena.width, arena.height, this.stretch);
     this.sparks = new Sparks(S, cfg.quality.sparks);
     this.vfx = new Vfx(S, this.stretch, Math.cos(this.tilt));
+    this.shots = new Shots(S);
     this.me = selfRing(cfg.selfRing);
     this.me.scale.z *= this.stretch;
     S.add(this.me);
@@ -261,6 +273,7 @@ export class Stage3D {
     this.held = null;
     this.cut = null;
     this.sparks.clear();
+    this.shots.clear();
     this.burst.clear();
     this.beginFx();
   }
@@ -376,6 +389,7 @@ export class Stage3D {
     this.syncHero(f, dt);
     this.syncPhantoms(f, dt);
     this.syncEnemies(f, dt);
+    this.syncShots(f, dt);
     this.moveHeld(f.time, dt);
     this.moveFallen(dt);
     this.moveGhosts(dt);
@@ -484,22 +498,21 @@ export class Stage3D {
       l.outlineColor.set(cfg.outline.boss);
       l.outline = cfg.outline.bossWidth;
     }
-    const a: Actor = { rig, kind, boss, size: 1, yaw: this.facing(e), flash: 0, px: 0, py: 0, hitAngle: null, act: null, aim: null, hitAt: -Infinity, nextHit: 0, dazed: 0 };
+    const a: Actor = { rig, kind, boss, size: 1, yaw: this.facing(e), flash: 0, px: 0, py: 0, hitAngle: null, act: null, aim: null, hitAt: -Infinity, aimed: 0, dazed: 0, down: null };
     this.actors.set(e.id, a);
     return a;
   }
 
   private syncEnemies(f: StageFrame, dt: number): void {
     const { cfg } = this;
-    // 적마다 지금 예고 하나(여러 발이면 대표)와 그 공격의 첫 판정 시각
-    const warned = new Map<number, { t: Telegraph; first: number }>();
+    // 적마다 지금 주 공격의 예고들
+    const warned = new Map<number, Telegraph[]>();
     for (const t of f.telegraphs) {
       const w = warned.get(t.enemyId);
-      if (!w) warned.set(t.enemyId, { t, first: t.at });
-      else if (w.t.attack.id === t.attack.id) {
-        w.first = Math.min(w.first, t.at);
-        if (t.primary) w.t = t;
-      } else if (t.primary && !w.t.primary) warned.set(t.enemyId, { t, first: t.at });
+      if (!w) warned.set(t.enemyId, [t]);
+      else if (w[0]!.attack.id === t.attack.id) w.push(t);
+      // 곁들이는 공격보다 주 공격의 동작을 함
+      else if (t.primary) warned.set(t.enemyId, f.telegraphs.filter((x) => x.enemyId === t.enemyId && x.attack.id === t.attack.id));
     }
     const seen = new Set<number>();
     for (const e of f.enemies) {
@@ -521,20 +534,23 @@ export class Stage3D {
       const want = this.facing(e);
       const stunned = (e.stunnedUntil ?? 0) > f.time;
       const warn = warned.get(e.id);
-      this.act(a, warn, f.time, stunned);
+      this.act(a, e, warn, f, stunned);
       // 공격을 모으는 동안 잡몹은 겨눈 쪽에 머무르고, 보스는 쏘는 방향이나 플레이어 쪽으로 돌아섬
       const aiming = !!warn && !a.boss;
-      const to = a.boss && a.act && a.aim !== null ? this.yawOf(a.aim) : want;
+      const at = a.act && a.act.cut === null ? a.aim : null;
+      const to = at !== null ? this.yawOf(at) : want;
+      a.aimed += ((at === null ? 0 : 1) - a.aimed) * ease(AIM.strike, dt);
       // 옆을 볼 때는 카메라 쪽으로 조금 덜 돌아 얼굴이 보임 (정면·뒤는 그대로)
-      const face = to - (cfg.faceCamera[a.kind] ?? 0) * Math.sin(to);
-      if (!aiming && !stunned) a.yaw = turnTo(a.yaw, face, ease(a.boss ? TURN.boss : TURN.enemy, dt));
-      a.dazed += ((stunned ? 1 : 0) - a.dazed) * ease(DAZE, dt);
+      const face = to - (cfg.faceCamera[a.kind] ?? 0) * Math.sin(to) * (1 - a.aimed);
+      if ((!aiming || at !== null) && !stunned) a.yaw = turnTo(a.yaw, face, ease(at === null ? (a.boss ? TURN.boss : TURN.enemy) : this.aimSpeed(a.act!, f.time), dt));
+      this.collapse(a, f.groggy?.id === e.id ? f.groggy.until : null, f.time, dt);
+      a.dazed += ((stunned && !a.down ? 1 : 0) - a.dazed) * ease(DAZE, dt);
       const w = a.act ? actionWeights(a.act, f.time, f.time - a.hitAt) : null;
       if (a.act && !w) a.act = null;
       const back = Math.exp(-14 * dt);
       a.px *= back;
       a.py *= back;
-      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, x: e.x + a.px, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA(want - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}) });
+      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, x: e.x + a.px, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA((at === null ? want : to) - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}), ...this.downOf(a), kick: this.kickOf(a, f.time) });
       a.flash = Math.max(0, a.flash - dt * FLASH.fade);
       const l = a.rig.look;
       l.flash = a.flash * (a.boss ? FLASH.boss : FLASH.enemy);
@@ -553,34 +569,96 @@ export class Stage3D {
       }
   }
 
-  /** 공격 동작을 시작·이어 감·끊음 */
-  private act(a: Actor, warn: { t: Telegraph; first: number } | undefined, time: number, stunned: boolean): void {
-    const now = a.act;
-    if (warn && now?.id === warn.t.id) {
-      // 여러 발: 남은 발의 판정이 하나씩 지나갈 때마다 되받음
-      if (warn.first > a.nextHit) {
-        a.hitAt = time;
-        a.nextHit = warn.first;
-      }
-      now.last = warn.t.at + this.sustain(warn.t);
-      return;
-    }
-    if (!warn || stunned) {
-      // 판정 전에 예고가 사라졌으면(기절·단계 전환) 동작을 풀어 버림
-      if (now && now.cut === null && (stunned || time < now.first - ACTION_CHAIN)) now.cut = time;
-      return;
-    }
-    if (now && now.cut === null && time < now.first + ACTION_CHAIN) return;
-    const { t, first } = warn;
-    if (t.at <= time) return;
-    const move = moveFor(a.kind, t.attack, this.cfg.attackMoves);
+  /** 그로기로 무너졌다가 끝나기 직전에 일어섬. 도중에 끊기면(단계 전환 등) 빠르게 일어섬 */
+  private collapse(a: Actor, until: number | null, time: number, dt: number): void {
+    const move = COLLAPSES[a.kind];
     if (!move) return;
-    a.act = { id: t.id, move, from: time, first: Math.max(first, time), last: t.at + this.sustain(t), cut: null };
-    a.nextHit = first;
-    a.aim = FACING.has(intentOf(t.attack)) && t.attack.anchor === 'self' && (t.attack.spokes ?? 1) === 1 ? t.angle : null;
+    if (until !== null) {
+      a.down ??= { at: time, s: 0, k: 0 };
+      Object.assign(a.down, collapseWeights(move, time - a.down.at, until - time));
+    } else if (a.down) {
+      a.down.s = 0;
+      a.down.k -= dt / COLLAPSE.abort;
+      if (a.down.k <= 0) a.down = null;
+    }
   }
-  private sustain(t: Telegraph): number {
-    return Math.min(t.attack.persist ?? 0, SUSTAIN_MAX);
+  private downOf(a: Actor): Pick<Parameters<typeof animate>[2], 'down'> {
+    const move = COLLAPSES[a.kind];
+    return a.down && move ? { down: { move, s: a.down.s, k: a.down.k } } : {};
+  }
+  /** 마지막으로 친(쏜) 뒤 지난 시간 */
+  private kickOf(a: Actor, time: number): number {
+    return time >= a.hitAt ? time - a.hitAt : Infinity;
+  }
+  private aimSpeed(act: Action, time: number): number {
+    if ((act.beat?.strikes.length ?? 1) > 1 && time > act.first) return AIM.rapid;
+    return act.first - time < AIM.near ? AIM.strike : AIM.gather;
+  }
+
+  /** 휘두름을 시작·이어 감·끊음. 언제 어디를 치는지는 예고에서 정함 (attackPlan.ts) */
+  private act(a: Actor, e: SimEnemy, group: Telegraph[] | undefined, f: StageFrame, stunned: boolean): void {
+    const { time } = f;
+    const now = a.act;
+    const toPlayer = Math.atan2(f.hero.y - e.y, f.hero.x - e.x);
+    if (now?.beat) {
+      const { strikes } = now.beat;
+      const end = strikes.at(-1)!;
+      for (const s of strikes) if (s.time <= time && s.time > a.hitAt) a.hitAt = s.time;
+      // 판정 전에 예고가 사라졌으면(기절·단계 전환) 동작을 풀어 버림
+      if (now.cut === null && time < now.first - ACTION_CHAIN && (stunned || !f.telegraphs.includes(strikes[0]!.t))) now.cut = time;
+      if (now.cut === null && time <= end.time) a.aim = aimOf(now.beat, time, e, toPlayer);
+      // 도는 불길·빔을 뿜는 동안은 그 갈래를 따라 몸이 돎
+      else if (end.t.attack.rotateDeg && end.t.attack.anchor === 'self') a.aim = this.spinOf(e, end.t, f.hazards, a.yaw) ?? a.aim;
+      if (now.cut === null && time < end.time + ACTION_CHAIN) return;
+    }
+    if (!group || stunned) return;
+    const attack = group[0]!.attack;
+    const base = moveFor(a.kind, attack, this.cfg.attackMoves);
+    if (!base) return;
+    const beat = beatsOf(group, base).find((b) => b.strikes[0]!.time > time && b.strikes[0]!.time > a.hitAt);
+    if (!beat) return;
+    // 이미 지나간 휘두름의 예고는 사라졌으므로, 같은 공격을 잇는 중이면 순번을 이어 셈
+    const same = now?.cut === null && now.beat?.strikes[0]!.t.start === group[0]!.start && now.beat.strikes[0]!.t.attack.id === attack.id;
+    beat.index = same ? now.beat!.index + 1 : 0;
+    const end = beat.strikes.at(-1)!;
+    a.act = { move: moveFor(a.kind, attack, this.cfg.attackMoves, beat.index) ?? base, from: time, first: beat.strikes[0]!.time, last: end.time + this.sustain(end.t), cut: null, beat };
+    a.aim = aimOf(beat, time, e, toPlayer);
+  }
+  /** 친 뒤에도 자세를 이어 가는 시간: 도는 공격은 끝까지 */
+  private sustain({ attack: a }: Telegraph): number {
+    return a.rotateDeg ? (a.persist ?? 0) : Math.min(a.persist ?? 0, SUSTAIN_MAX);
+  }
+  /** 도는 갈래 가운데 지금 몸이 향한 쪽에 가장 가까운 것 */
+  private spinOf(e: SimEnemy, t: Telegraph, hazards: readonly Hazard[], yaw: number): number | null {
+    let best: number | null = null;
+    let near = Infinity;
+    for (const h of hazards) {
+      if (h.enemyId !== e.id || h.attack.id !== t.attack.id) continue;
+      const d = Math.abs(wrapA(this.yawOf(h.angle) - yaw));
+      if (d < near) [near, best] = [d, h.angle];
+    }
+    return best;
+  }
+
+  /** 떨어진 자리를 치는 공격: 몸에서 쏘아 보낸 것이 판정 순간에 그 자리에 닿음 */
+  private syncShots(f: StageFrame, dt: number): void {
+    this.shots.begin();
+    if (!f.lite)
+      for (const t of f.telegraphs) {
+        const a = this.actors.get(t.enemyId);
+        const move = a && moveFor(a.kind, t.attack, this.cfg.attackMoves);
+        const seconds = move ? flightOf(t.attack, move) : 0;
+        if (!a || !move?.launch || seconds <= 0 || f.time < t.at - seconds) continue;
+        const color = MOVES[a.kind]!.glow!;
+        const p = this.shots.add(t.id, a.rig, move.launch, 1 - (t.at - f.time) / seconds, t.x, t.y * this.stretch, color);
+        if (dt <= 0) continue;
+        // 나가는 순간 불꽃이 튀고, 날아가는 동안 꼬리를 남김
+        for (let i = 0; i < (p.fresh ? SHOT_SPARKS.muzzle : 1); i++) {
+          const v = p.fresh ? SHOT_SPARKS.speed : SHOT_SPARKS.speed * 0.12;
+          this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * v, vy: (Math.random() - 0.5) * v, vz: (Math.random() - 0.5) * v, gravity: 0, life: SHOT_SPARKS.life, size: SHOT_SPARKS.size, color });
+        }
+      }
+    this.shots.end();
   }
 
   private die(id: number, a: Actor, lite: boolean): void {
@@ -629,7 +707,7 @@ export class Stage3D {
     if (!h) return;
     const { actor: a, heat } = h;
     a.rig.look.flash = heat * heat * 0.6;
-    animate(a.rig, a.kind, { t: time, dt, x: h.x + Math.sin(performance.now() * 0.09) * 2.5 * heat, z: h.z, yaw: a.yaw, size: a.size, lean: this.cfg.lean, look: 0, dazed: smooth(heat * 1.4) });
+    animate(a.rig, a.kind, { t: time, dt, x: h.x + Math.sin(performance.now() * 0.09) * 2.5 * heat, z: h.z, yaw: a.yaw, size: a.size, lean: this.cfg.lean, look: 0, ...(a.down ? this.downOf(a) : { dazed: smooth(heat * 1.4) }) });
   }
 
   private moveGhosts(dt: number): void {

@@ -1,6 +1,6 @@
 // 보스 모델 (V3): 스웜부터 케르베로스까지. 저마다 윤곽만 봐도 누구인지 알 수 있게 하고, 몸에서 떨어져 떠 있는 부품은 스스로 움직임(movers)
 // 앞 = +z, 캐릭터의 왼쪽 = +x. 자세는 bossPoses.ts, 기준은 docs/V3_PLAN.md '모델 기준'
-import type * as T from 'three';
+import * as T from 'three';
 import { body, done, FORWARD, shard, skeleton, tail, type Skeleton } from './figure';
 import { Bone, sweep, torus, type Model, type Mover, type MoverInput, type Vec3 } from './kit';
 
@@ -17,6 +17,27 @@ function mover(r: Skeleton, parent: Bone, at: Vec3, run: Mover['run']): Bone {
   const bone = new Bone(parent, ...at);
   r.movers.push({ bone, run });
   return bone;
+}
+const up4 = new T.Matrix4();
+const toLocal = new T.Matrix4();
+const wantP = new T.Vector3();
+const wantQ = new T.Quaternion();
+const parentQ = new T.Quaternion();
+const wantE = new T.Euler();
+/**
+ * 몸이 쓰러질 때 떨어지는 부품: 제자리에서 땅 위의 자리 at(몸 기준)로 떨어져 rot으로 누움.
+ * late(0~1)만큼 늦게 떨어지기 시작해 부품들이 한꺼번에 떨어지지 않음
+ */
+function drop(o: T.Object3D, m: MoverInput, at: Vec3, rot: Vec3, late = 0): void {
+  const x = Math.max(0, Math.min(1, (m.down - late * 0.5) / (1 - late * 0.5)));
+  if (x <= 0) return;
+  toLocal.identity();
+  for (let b = o.parent; b && b !== m.rig.root; b = b.parent) toLocal.premultiply(up4.compose(b.position, b.quaternion, b.scale));
+  parentQ.setFromRotationMatrix(toLocal).invert();
+  wantP.set(...at).applyMatrix4(toLocal.invert());
+  wantQ.setFromEuler(wantE.set(...rot)).premultiply(parentQ);
+  o.position.lerp(wantP, x);
+  o.quaternion.slerp(wantQ, x);
 }
 /** 앞뒤(z)로 뻗은 통 */
 const barrel = (z0: number, z1: number, w0: number, w1: number, n = 8): T.BufferGeometry => sweep([[0, 0, z0], [0, 0, z1]], [[w0, w0], [w1, w1]], { n, smooth: 1, flat: true, front: UP });
@@ -68,6 +89,7 @@ export function swarm(): Model {
       const up = m.wind * (1 - m.strike);
       o.position.set(s * (21 + up * 7 - m.strike * 5), 36 + Math.sin(m.t * 1.9 + s) * 1.6 + up * 9 - m.strike * 6, -2 - up * 6 + m.strike * 15);
       o.rotation.set(0.12 + m.strike * 0.35 - up * 0.3, -s * 0.12, s * Math.sin(m.t * 1.3) * 0.08);
+      drop(o, m, [s * 34, 5.5, s > 0 ? 12 : -6], [0.35, s * 0.9, s * 0.7], s > 0 ? 0 : 0.4);
     });
     pod
       .put(sweep([[0, 0, -8], [0, 0.4, -3], [0, 0, 3], [0, 0, 6]], [[1, 1], [5.4, 5], [5.8, 5.4], [3.8, 3.6]], { n: 8, flat: true, front: UP }), coat)
@@ -91,6 +113,8 @@ export function swarm(): Model {
       const d = 27 + m.wind * 9 - m.strike * 12;
       o.position.set(Math.cos(a) * d, 8 + Math.sin(m.t * 1.7 + i * 1.6) * 4 + m.wind * 10, Math.sin(a) * d + m.strike * 16);
       o.rotation.set(0, -a, 0.2);
+      const lie = i * 1.7 + 0.5;
+      drop(o, m, [Math.cos(lie) * (38 + i * 5), 1.8, 14 + Math.sin(lie) * (24 + i * 4)], [0.1, i * 2.1, i % 2 ? 0.5 : -0.4], i * 0.28);
     });
     b.put(shard([[0, 0, -4.4], [0, 0.6, 0], [0, 0, 7]], 2.6, 1.3, { front: UP }), steel).put(barrel(-5.4, -3.4, 0.6, 1.2), cy, O, O, 2.2);
     for (const e of SIDES) b.put(shard([[e * 1.4, 0, 1], [e * 4.6, 1, -2.4], [e * 7, 2.4, -6.4]], 1.3, 0.5, { side: FORWARD, front: UP }), coat);
@@ -227,6 +251,17 @@ export function sniper(): Model {
     .put(barrel(8.6, 9.8, 1.1, 0.9), eye, [0, 5.4, 0], O, 2)
     .put(shard([[0, -1, 2], [0, -6, 0.6], [0, -10, -1]], 1, 1.6), dark);
   for (let i = 0; i < 5; i++) r.blade.put(torus(2.9 - i * 0.12, 0.7, 10), i % 2 ? steel : cy, [0, 0.9, 13 + i * 4.4], O, i % 2 ? 0 : 1.7);
+  // 총구: 모으는 동안 빛이 맺히고, 쏠 때마다 불꽃이 터짐
+  const muzzle = mover(r, r.blade, [0, 1.2, 57], (o, m) => {
+    const fire = Math.exp(-m.kick * 13);
+    o.scale.setScalar(Math.max(0.01, m.wind * (1 - m.strike) * 0.42 + fire * 1.5));
+    o.rotation.z = Math.floor(m.t * 9) * 1.1;
+  });
+  muzzle.put(sweep([[0, 0, -2], [0, 0, 3], [0, 0, 17]], [[1.2, 1.2], [3, 3], [0.2, 0.2]], { n: 6, smooth: 1, flat: true, front: UP }), '#e6fbff', O, O, 2.4);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TAU) / 5;
+    muzzle.put(shard([[Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0], [Math.cos(a) * 6, Math.sin(a) * 6, 3], [Math.cos(a) * 11, Math.sin(a) * 11, 8]], 2, 1.2), cy, O, O, 2.2);
+  }
   for (const f of [r.foreL, r.foreR]) f.put(sweep([[0, -2, 0.2], [0, -8, 0.4], [0, -14, 0]], [[2.4, 2.6], [2.8, 2.9], [1.8, 1.8]], { n: 6, flat: true }), steel);
   // 왼쪽 어깨를 덮는 망토와 뒤로 갈라진 외투
   r.tails = [tail(r.torso, [8, 27, -4], 56, 5.2, '#2a3856', cy, -0.5), tail(r.hips, [-3.2, 3, -3], 42, 4, coat, cy, 0.2), tail(r.hips, [3.2, 3, -3], 42, 4, coat, cy, -0.2), tail(r.hips, [-5.8, 3, 0], 36, 3.2, '#2a3856', null, 1.2)];
@@ -265,6 +300,7 @@ export function priest(): Model {
     // 손바닥 위의 플라즈마 불꽃
     const orb = mover(r, h, [0, -8, 6], (o, m) => {
       o.scale.setScalar(0.55 + Math.sin(m.t * 5 + s) * 0.05 + m.wind * 1 - m.strike * 0.75);
+      o.scale.multiplyScalar(1 - m.down * 0.8);
       o.rotation.set(m.t * 1.4 * s, m.t * 1.9, 0);
     });
     for (const [x, yy, z] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const) orb.put(sweep([[-x * 4, -yy * 4, -z * 4], [0, 0, 0], [x * 4, yy * 4, z * 4]], [[0.1, 0.1], [2, 2], [0.1, 0.1]], { n: 4, flat: true, smooth: 2, ...(z ? { front: UP } : x ? { side: UP } : {}) }), cy, O, O, 2.4);
@@ -274,8 +310,10 @@ export function priest(): Model {
   r.head.put(shard([[0, 3.6, 5.2], [0, 0.4, 5], [0, -4, 4]], 0.45, 0.5), cy, O, O, 2);
   // 후광: 시계판처럼 천천히 돌고, 공격을 모으면 커지며 빨라짐
   const halo = mover(r, r.torso, [0, 38, -8], (o, m) => {
+    o.position.set(0, 38, -8);
     o.rotation.set(-0.12, 0, m.t * 0.35 + m.wind * 0.9);
     o.scale.setScalar(1 + m.wind * 0.16 - m.strike * 0.1);
+    drop(o, m, [-16, 5, -34], [-1.42, 0, 0.6], 0.3);
   });
   halo.put(torus(17, 0.8, 36), gold, O, O, 1.1).put(torus(13.4, 0.4, 30), gold, O, O, 0.7);
   for (let i = 0; i < 12; i++) {
@@ -317,6 +355,10 @@ export function titan(): Model {
     const pod = mover(r, r.torso, [s * 21, 41, -2], (o, m) => {
       o.rotation.set(-0.12 - m.wind * 0.4 + m.strike * 0.22, s * 0.06, 0);
       o.position.z = -2 - m.strike * 5;
+      // 전원이 나가면 포드가 앞으로 고개를 떨굼
+      o.rotation.x += m.down * 0.55;
+      o.rotation.z = -s * m.down * 0.4;
+      o.position.y = 41 - m.down * 5;
     });
     pod
       .put(sweep([[0, 0, -13], [0, 1.4, -5], [0, 1, 9], [0, 0, 11]], [[5, 4], [9.4, 8], [9.8, 8.4], [8.6, 7.4]], { n: 6, flat: true, smooth: 1, front: UP }), plate)
@@ -336,7 +378,7 @@ export function titan(): Model {
   r.foreR.put(block([[0, 3, 0], [0, -2, 0], [0, -12, 0], [0, -16, 0]], [[4.6, 5], [6.8, 7.4], [6.6, 7.2], [5, 5.4]]), light).put(shard([[0, -2, 8], [0, -8, 8.6], [0, -15, 6.6]], 1.2, 0.8), am, O, O, 1.7);
   const gun = mover(r, r.handR, [0, 0, 0], (o, m) => {
     o.position.y = m.strike * 6;
-    o.rotation.y = m.t * 1.2 + m.wind * 7;
+    o.rotation.y = m.t * 1.2 * (1 - m.down) + m.wind * 7;
   });
   for (let i = 0; i < 4; i++) {
     const a = (i * TAU) / 4;
@@ -388,6 +430,7 @@ export function queen(): Model {
       const open = 1 + m.wind * 0.5 + m.strike * 0.2;
       o.position.set(i * 4.6 * open, 19.5 - Math.abs(i) * 2.4 + Math.sin(m.t * 1.6 + i) * 0.8 + m.wind * 3, -1 - Math.abs(i));
       o.rotation.set(0, m.t * 0.8 + i, -i * 0.17 * open);
+      drop(o, m, [-44 - Math.abs(i) * 7, 1.6, 14 + i * 11], [1.45, i * 1.3, i], (i + 2) * 0.18);
     });
     b.put(shard([[0, 0, 0], [0, h, 0]], 2.2, 2, { smooth: 1 }), i % 2 ? mg : cy, O, O, 1.3).put(shard([[0, 0.2, 0], [0, -h * 0.55, 0]], 2.2, 2, { smooth: 1 }), i % 2 ? cy : mg, O, O, 1.1);
   });
@@ -405,6 +448,8 @@ export function queen(): Model {
       const n = Math.floor(m.t * 1.4 + i * 0.37);
       const d = 17 + ((n * 7 + i * 5) % 5) * 1.6 + m.wind * 8;
       o.position.set(Math.cos(a) * d, -30 + ((n * 3 + i * 4) % 6) * 3 + m.wind * 8, Math.sin(a) * d - 4);
+      o.rotation.set(0, 0, 0);
+      drop(o, m, [Math.cos(a) * 34 + 14, 0.8, Math.sin(a) * 26], [0, a, 0], i * 0.12);
     });
     b.put(sweep([[-4 - (i % 3), 0, 0], [4 + (i % 2) * 2, 0, 0]], [[0.6, 0.6], [0.6, 0.6]], { n: 4, smooth: 1, side: UP }), i % 2 ? mg : cy, O, O, 1.6);
   }
@@ -476,7 +521,7 @@ export function bass(): Model {
     seat.rotation.set(rot[0], rot[1], rot[2]);
     seat.put(torus(size, size * 0.16, 20), or, O, O, 1.1).put(barrel(-size * 0.5, 0.1, size * 0.9, size * 0.96, 14), dark).put(torus(size * 1.2, size * 0.1, 20), steel, [0, 0, -size * 0.12]);
     const b = mover(r, seat, [0, 0, 0], (o, m) => {
-      const beat = Math.max(0, Math.sin(m.t * 6 + phase)) ** 3;
+      const beat = Math.max(0, Math.sin(m.t * 6 + phase)) ** 3 * (1 - m.down);
       o.position.z = size * (0.08 * beat - 0.22 * m.wind + 0.6 * m.strike);
     });
     b.put(barrel(-size * 0.2, size * 0.12, size * 0.34, size * 0.8, 14), '#2c2750').put(sweep([[0, 0, size * 0.05], [0, 0, size * 0.34]], [[size * 0.36, size * 0.36], [size * 0.12, size * 0.12]], { n: 10, smooth: 1, front: UP }), v, O, O, 1.6);
@@ -531,7 +576,9 @@ export function aegis(): Model {
   // 눈: 고리 둘, 홍채, 세로 동공. 공격을 모으면 커짐
   b.put(torus(8.6, 1.7, 24), light, [0, 8, 11.2]).put(torus(6.6, 0.6, 22), cy, [0, 8, 12.4], O, 1.8).put(barrel(8, 11.6, 6.4, 6, 16), '#05060d', [0, 8, 0]);
   const iris = mover(r, b, [0, 8, 11.6], (o, m) => {
+    // 쓰러지면 눈이 반쯤 감기고 흐릿하게 떨림
     o.scale.setScalar(1 + m.wind * 0.3 - m.strike * 0.1);
+    o.scale.y *= 1 - m.down * (0.72 + Math.sin(m.t * 2.6) * 0.1);
     o.position.set(Math.sin(m.t * 0.7) * 0.8, 8 + Math.sin(m.t * 0.9) * 0.4, 11.6);
   });
   iris.put(sweep([[0, 0, 0], [0, 0, 1.6], [0, 0, 2.8]], [[4.2, 4.2], [3.4, 3.4], [0.8, 0.8]], { n: 14, front: UP }), MAGENTA, O, O, 1.7).put(shard([[0, -3.2, 2.2], [0, 0, 3.6], [0, 3.2, 2.2]], 0.8, 0.6), '#fff0fa', O, O, 2);
@@ -546,6 +593,8 @@ export function aegis(): Model {
       // 앞으로 모일 때는 안쪽이 앞을 보게 기울어 포구처럼 됨
       o.rotation.set(0, 0, a - Math.PI / 2);
       if (lens) o.rotateX(-0.6 * m.wind + 0.25 * m.strike);
+      const lie = (i * TAU) / 4 + 0.6;
+      drop(o, m, [Math.cos(lie) * 46, 3.5, Math.sin(lie) * 40], [-1.45 + (i % 2) * 0.25, 0, lie * 1.7], i * 0.3);
     });
     plate
       .put(sweep([[-20, -8, -5], [-9, 1.6, 0.4], [0, 4.6, 1.6], [9, 1.6, 0.4], [20, -8, -5]], [[0.1, 0.2], [4.8, 1.8], [7, 2.4], [4.8, 1.8], [0.1, 0.2]], { n: 6, flat: true, side: UP }), hull)
@@ -554,9 +603,10 @@ export function aegis(): Model {
   }
   // 아래 끝의 부양 고리
   const ring = mover(r, b, [0, -27, 0], (o, m) => {
-    o.position.y = -27 + Math.sin(m.t * 1.8) * 1.6 - m.strike * 6;
+    o.position.set(0, -27 + Math.sin(m.t * 1.8) * 1.6 - m.strike * 6, 0);
     o.rotation.set(Math.PI / 2, 0, m.t * 0.8);
     o.scale.setScalar(1 + m.strike * 0.7);
+    drop(o, m, [22, 1.4, 26], [Math.PI / 2, 0, 0], 0.2);
   });
   ring.put(torus(8.6, 0.6, 22), cy, O, O, 1.8);
   return done(r, 'aegis');
@@ -592,7 +642,7 @@ export function cerberus(): Model {
         .put(shard(at([[s * 2, -2, 3.4], [s * 3.6, -7, 1.4], [s * 2.4, -13, 1.6]]), 0.6 * k, 0.7 * k), or, O, O, 1.9);
     });
     const jaw = mover(r, b, [0, 1.4 * k, 1 * k], (o, m) => {
-      o.rotation.x = 0.16 + Math.sin(m.t * 1.6 + phase) * 0.03 + m.wind * 0.18 + bite(m, phase) * 0.5;
+      o.rotation.x = 0.16 + Math.sin(m.t * 1.6 + phase) * 0.03 + m.wind * 0.18 + bite(m, phase) * 0.5 + m.down * 0.3;
     });
     jaw.put(sweep(at([[0, -0.4, 0], [0, -1.6, 6], [0, -1.2, 14]]), at([[3.6, 1.1, 1.9], [2.6, 0.7, 1.4], [1, 0.5, 0.8]]), { n: 6, flat: true, front: UP }), stone);
     for (const s of SIDES) jaw.put(shard(at([[s * 1.2, -0.8, 12.8], [s * 1.3, 1, 13], [s * 1.1, 3, 12.4]]), 0.5 * k, 0.5 * k), '#f0ead8');
@@ -618,11 +668,17 @@ export function cerberus(): Model {
       const howl = m.form === 2 ? 1 : 0;
       o.position.set(s * (22 + back * 2), 21 + Math.sin(m.t * 1.1 + s) * 0.9 + back * 4 * (1 - howl) + b * (howl ? 3 : -3), 1 - back * 7 * (1 - howl) + b * (howl ? -2 : 11));
       o.rotation.set(-0.28 - back * (howl ? -0.25 : 0.2) + b * (howl ? -0.5 : 0.3) + Math.sin(m.t * 0.9 + s * 2) * 0.04, s * (0.62 - b * (howl ? -0.12 : 0.36)) + Math.sin(m.t * 0.6 + s) * 0.08, 0);
+      // 왼쪽, 오른쪽 차례로 고개를 떨굼
+      const limp = Math.max(0, Math.min(1, m.down * 1.6 - (s > 0 ? 0 : 0.6)));
+      o.position.y -= limp * 13;
+      o.position.z += limp * 11;
+      o.rotation.x += limp * 0.34;
+      o.rotation.z = -s * limp * 0.55;
     });
     wolf(side, 1.12, s > 0 ? [cy, cy] : [hot, hot], 2 + s);
   }
   // 아래 끝의 불씨
-  const ember = mover(r, t, [0, -36, 0], (o, m) => o.scale.setScalar(1 + Math.sin(m.t * 2.2) * 0.08 + m.wind * 0.5));
+  const ember = mover(r, t, [0, -36, 0], (o, m) => o.scale.setScalar(1 + Math.sin(m.t * 2.2) * 0.08 + m.wind * 0.5 - m.down * 0.6));
   ember.put(sweep([[0, 7, 0], [0, 0, 0], [0, -8, 0]], [[2, 2], [4, 4], [0.2, 0.2]], { n: 6, flat: true, smooth: 2 }), hot, O, O, 2);
   // 돌조각 고리
   for (let i = 0; i < 8; i++) {
@@ -631,6 +687,8 @@ export function cerberus(): Model {
       const d = 46 + Math.sin(m.t * 1.2 + i * 1.9) * 2 - m.wind * 9 + m.strike * 20;
       o.position.set(Math.cos(a) * d, -4 + Math.sin(a * 2 + m.t * 0.3) * 5 + m.wind * 8, Math.sin(a) * d);
       o.rotation.set(0.2, -a, 0.25);
+      const lie = (i * TAU) / 8 + 0.3;
+      drop(o, m, [Math.cos(lie) * (44 + (i % 3) * 6), 2.2, Math.sin(lie) * (36 + (i % 2) * 8)], [0.1, i, (i % 3) * 0.3], (i % 4) * 0.25);
     });
     chip.put(sweep([[0, 0.4, -9 - (i % 3)], [0, 0, 0], [0, -0.4, 9 + (i % 2) * 2]], [[0.3, 0.3], [2.8, 3.6], [0.3, 0.3]], { n: 5, flat: true, smooth: 2, front: UP }), i % 2 ? stone : dark).put(shard([[2.4, 0, -6], [3.1, 1.2, 0], [2.4, 0, 6]], 0.6, 0.5, { side: UP, front: [1, 0, 0] }), or, O, O, 2);
   }

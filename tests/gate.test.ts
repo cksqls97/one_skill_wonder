@@ -905,3 +905,27 @@ describe('두 번째 바퀴 보스 (2026-12-23 플레이 피드백: 똑같은 �
     expect(world.hazards[0]!.y - y0).toBeGreaterThan(a.drift! * 0.9);
   });
 });
+
+describe('몸에서 뻗어 도는 공격 (2026-12-25 플레이 피드백: 화염 회전문의 불길이 보스와 어긋나는 구간)', () => {
+  const list = [...f.gate.bosses, ...f.gate.rematch!, ...f.gate.finals!.map((x) => x.boss)];
+  const spins = list.flatMap((b) => enemyTypes[b.sprite]!.attacks.filter((a) => a.rotateDeg && a.persist && a.anchor === 'self').map((a) => [b.sprite, a.id, b, a] as const));
+
+  it.each(spins)('%s %s: 도는 동안 보스가 그 자리에 섬', (_sprite, id, b, a) => {
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    world.player.x = 250;
+    world.player.y = 300;
+    const e = world.addEnemy({ ...b, name: 'b', hp: 1e12 }, 400, 300, { damageScale: 0.0001 });
+    world.forceAttack(e, a);
+    let worst = -1;
+    for (let t = 0; t < a.windup + a.persist! + 0.5; t += DT) {
+      e.nextAttackAt = Infinity;
+      // 플레이어가 멀어지면 보스가 따라붙으려 하는 상황
+      world.update(DT, { moveX: Math.cos(t), moveY: Math.sin(t) });
+      for (const h of world.hazards) if (h.attack.id === id) worst = Math.max(worst, Math.hypot(h.x - e.x, h.y - e.y));
+    }
+    expect(worst).toBeGreaterThanOrEqual(0);
+    expect(worst).toBeLessThan(e.radius / 4);
+  });
+});

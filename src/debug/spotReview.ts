@@ -48,6 +48,26 @@ export function showSpotReview(end: SpotEnd, title: string, go: (next: 'again' |
   document.body.appendChild(box);
 }
 
+/** 자동으로 이어 갈 때 보스마다 결과를 잠깐 보여 주고 스스로 넘어감. 누르면 멈추고 평가 창으로 */
+export function showRushResult(end: SpotEnd, title: string, seconds: number, go: () => void, stop: () => void): void {
+  showRushWait(title);
+  const box = document.getElementById('spot-review')!;
+  box.querySelector('form')!.insertAdjacentHTML(
+    'beforeend',
+    `<p><b>${RESULT_NAMES[end.result]}</b> · ${end.time.toFixed(0)}초 · 받은 피해 ${Math.round(end.taken)}${end.bossLeft === null ? '' : ` · 보스 체력 ${Math.round(end.bossLeft * 100)}% 남음`}</p><div class="row"><button type="button" data-go="stop">여기서 멈추고 평가</button></div>`,
+  );
+  const timer = setTimeout(() => {
+    box.remove();
+    go();
+  }, seconds * 1000);
+  box.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).dataset.go !== 'stop') return;
+    clearTimeout(timer);
+    box.remove();
+    stop();
+  });
+}
+
 /** 보스 일괄 테스트에서 다음 보스를 만드는 동안의 안내 */
 export function showRushWait(text: string): void {
   document.getElementById('spot-review')?.remove();

@@ -105,14 +105,17 @@ function tryPlay(p: Playing): void {
 function tick(): void {
   const want = silent() ? null : (preview ?? current);
   const step = TICK_MS / Math.max(TICK_MS, want && isBossTrack(want) ? musicConfig.bossFadeMs : musicConfig.fadeMs);
-  let busy = false;
+  // 낮춤: 빠르게 내렸다가 천천히 돌아옴
+  const low = performance.now() < ducked.until ? ducked.to : 1;
+  duck = low < duck ? Math.max(low, duck - TICK_MS / DUCK_MS.down) : Math.min(low, duck + TICK_MS / DUCK_MS.up);
+  let busy = duck !== 1 || low !== 1;
   for (const [id, p] of players) {
     const target = id === want ? 1 : 0;
     if (p.gain !== target) {
       p.gain = target > p.gain ? Math.min(1, p.gain + step) : Math.max(0, p.gain - step);
       busy = true;
     }
-    p.el.volume = Math.min(1, musicConfig.volume * (musicConfig.tracks[id]?.volume ?? 1) * p.gain * getMusicVolume());
+    p.el.volume = Math.min(1, musicConfig.volume * (musicConfig.tracks[id]?.volume ?? 1) * p.gain * duck * getMusicVolume());
     if (target === 1 && p.ready && p.el.paused && !blocked) tryPlay(p);
     if (target === 0 && p.gain === 0 && !p.el.paused) p.el.pause();
   }
@@ -124,6 +127,15 @@ function tick(): void {
 
 function start(): void {
   if (timer === null) timer = window.setInterval(tick, TICK_MS);
+}
+
+/** 중요한 소리가 들리게 음악을 잠깐 낮춤: 지금 배율, 목표와 끝나는 시각 */
+const DUCK_MS = { down: 120, up: 700 };
+let duck = 1;
+let ducked = { to: 1, until: 0 };
+export function duckMusic(o: { to: number; seconds: number }): void {
+  ducked = { to: o.to, until: performance.now() + o.seconds * 1000 };
+  start();
 }
 
 const isBossTrack = (id: string): boolean => Object.values(musicConfig.bosses).includes(id);

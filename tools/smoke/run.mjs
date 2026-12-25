@@ -910,7 +910,8 @@ const groups = {
       check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 100), `${spot} 시작`);
       await ev(`(() => { __osw.scene.world.player.invulnUntil = 1e9; ${boss}.invulnUntil = 1e9; window.__sfx.length = 0; })()`);
     };
-    const heard = (id) => `window.__sfx.some(([k]) => k === 'sfx_${id}')`;
+    // 공격 소리의 이름: sfx_<예고·타격>_<계열>__<공격 ID>
+    const heard = (id) => `window.__sfx.some(([k]) => k === 'sfx_${id}' || k.startsWith('sfx_${id}__'))`;
     const families = ['swarm', 'crusher', 'shadow', 'sniper', 'priest', 'titan', 'queen', 'shogun', 'volt', 'bass'];
     for (const [spot, family, phase, again] of [
       ...families.map((f, i) => [`gate_${(i + 1) * 5}`, f, 0]),
@@ -923,8 +924,8 @@ const groups = {
       await start(spot, phase);
       for (const kind of ['warn', 'hit']) check(await until(heard(`${kind}_${family}`), 15000, 50), `${spot} ${phase + 1}단계: ${kind}_${family} 재생`);
       const own = await ev(`[...new Set(window.__sfx.map(([k]) => k).filter((k) => /^sfx_(warn_|hit_|boss_impact)/.test(k)))].sort().join(' ')`);
-      check(own === `sfx_hit_${family} sfx_warn_${family}`, `${spot} ${phase + 1}단계: 자기 계열 소리만`, own);
-      if (again) check(await ev(`window.__sfx.filter(([k]) => /^sfx_(warn|hit)_/.test(k)).every(([, d]) => d <= -200)`), `${spot}: 강화 보스는 낮은 소리`);
+      check(own.split(' ').every((k) => k.startsWith(`sfx_warn_${family}__`) || k.startsWith(`sfx_hit_${family}__`)), `${spot} ${phase + 1}단계: 자기 계열의 공격마다 만든 소리만`, own);
+      if (again) check(await ev(`window.__sfx.filter(([k]) => /^sfx_(warn|hit)_/.test(k)).every(([, d]) => d <= -150)`), `${spot}: 강화 보스는 낮은 소리`);
       if (spot === 'gate_5') {
         await ev(`(() => { ${boss}.invulnUntil = 0; __osw.scene.world.pendingAttackResults.push({ enemyId: ${boss}.id, dodged: true }); })()`);
         check(await until(heard('groggy'), 3000, 50), '그로기 시작 소리');
@@ -1097,6 +1098,22 @@ const groups = {
     await shot('spot_rush_summary');
     await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
     check(await until(`!__osw.meta.trial && !__t.ex()`, 3000), '보스 일괄: 결과 창을 닫으면 로그아웃 화면');
+    // 자동으로 이어서: 자동 조종이 켜진 채 시작하고, 결과가 나면 스스로 다음 보스로. 싸우는 중에 V로 끄고 켤 수 있음
+    await ev(`document.querySelector('[data-rush=auto]').click()`);
+    check(await rushAt(5), '보스 자동: 깊이 5부터');
+    check(await ev('__osw.scene.autoMove'), '보스 자동: 자동 조종이 켜져 있음');
+    await sleep(1500);
+    check((await ev('__osw.scene.autoMove')) && (await ev('__osw.scene.world.player.x')) !== undefined, '보스 자동: 새 깊이에서도 꺼지지 않음');
+    await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
+    check(await until(`!!document.querySelector('#spot-review [data-go=stop]')`, 8000), '보스 자동: 결과를 잠깐 보여 줌');
+    await shot('spot_rush_auto');
+    check(await rushAt(10), '보스 자동: 스스로 다음 보스로');
+    await ev(`(() => { const w = __osw.scene.world; w.player.invulnUntil = 0; w.player.hp = 0.001; w.damagePlayer(5, 'test_hit'); })()`);
+    await until(`!!document.querySelector('#spot-review [data-go=stop]')`, 8000);
+    await ev(`document.querySelector('#spot-review [data-go=stop]').click()`);
+    check(await until(`!!document.querySelector('#spot-review [data-go=exit]')`, 2000), '보스 자동: 멈추면 평가 창');
+    await ev(`document.querySelector('#spot-review [data-go=exit]').click()`);
+    check(await until(`!__osw.meta.trial && !__t.ex() && !__osw.scene.autoMove`, 3000), '보스 자동: 끝내면 자동 조종도 꺼짐');
     // 장면 뒤 보통 다이브
     await dive();
     check((await ev('__osw.meta.trial')) === false && (await ev('__t.ex().state.depth')) === 1, '장면 뒤 보통 다이브는 깊이 1부터');

@@ -1,11 +1,12 @@
 import { logPlay, setLogContext, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
-import { audioConfig, bossSfx, castSfx, GROGGY_END_SFX, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
+import { audioConfig, castSfx, GROGGY_END_SFX, playBossAttack, playGroggy, playSfx, preloadAudio, prepareBossVoices, setSfxSuppressed } from '../audio';
 import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getBattleView, getFxOpacity, onSettingsChange } from '../settings';
 import type { PhantomFrame, Stage3D } from '../render3d/stage';
 import type { FxShape } from '../render3d/vfx';
-import { diveTrack, musicConfig, primeMusic, setMusic } from '../music';
+import { bossVoices } from '../bossVoice';
+import { diveTrack, duckMusic, musicConfig, primeMusic, setMusic } from '../music';
 import { evolutionColor, evolutionSheet } from '../evolutionTint';
 import { isLateSheet, LateSheets } from '../lateSheets';
 import { attackShape, contentBox, fitPlacement, shapeBox, shapeRect, visualShape, type ContentBox, type ThreatShape } from './fxFit';
@@ -112,6 +113,8 @@ interface SpotPlay {
   countUntil: number;
   /** 평가 창이 떠 있음 (전투 멈춤) */
   done: boolean;
+  /** 자동 조종을 쓸 수 있는 장면인지 (보스 전부 이어서) */
+  pilotOk: boolean;
   /** 이 장면에서 띄운 처음 한 번 배너 (실제 플레이의 '본 배너'와 따로) */
   seen: Set<string>;
 }
@@ -697,6 +700,7 @@ export class ExpeditionScene extends Phaser.Scene {
       telegraphs: world.telegraphs,
       hazards: world.hazards,
       phantoms: this.phantomFrames,
+      groggy: this.groggyBoss(),
       lite: this.fluxLite,
     });
     this.stageTime = now;
@@ -821,18 +825,19 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
-  /** 디버그 패널 '장면 바로가기': 실제 진행을 옆에 두고 그 장면의 상태로 다이브. phase는 보스의 그 체력 단계부터(0부터) */
-  playSpot(build: SpotBuild, phase: number, title: string, onEnd: (end: SpotEnd) => void): void {
+  /** 디버그 패널 '장면 바로가기': 실제 진행을 옆에 두고 그 장면의 상태로 다이브. phase는 보스의 그 체력 단계부터(0부터). pilot이 있으면 자동 조종을 쓸 수 있는 장면이고 그 값으로 시작함 (보스 전부 이어서) */
+  playSpot(build: SpotBuild, phase: number, title: string, onEnd: (end: SpotEnd) => void, pilot?: boolean): void {
     const meta = this.meta!;
     if (meta.expedition && !this.spot) throw new Error('진행 중인 다이브가 있음');
     this.closeSpot();
     closeMenu();
     meta.beginTrial(build.meta);
     setLogContext({ spot: build.def.id, spotPhase: phase });
-    this.spot = { build, title, onEnd, startedAt: 0, end: { result: 'quit', time: 0, taken: 0, bossLeft: null, attacks: {} }, endAt: null, countUntil: Infinity, done: false, seen: new Set() };
+    this.spot = { build, title, onEnd, pilotOk: pilot !== undefined, startedAt: 0, end: { result: 'quit', time: 0, taken: 0, bossLeft: null, attacks: {} }, endAt: null, countUntil: Infinity, done: false, seen: new Set() };
     this.scene.wake();
     this.scene.sleep('ReturnScene');
     this.startExpedition();
+    this.autoMove = pilot ?? false;
     const ex = this.expedition!;
     const { def } = build;
     if (def.kind !== 'start') {
@@ -866,6 +871,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.spot = null;
     this.breachAt = null;
     this.pilotFails = 0;
+    this.autoMove = false;
     setSfxSuppressed(false);
     const meta = this.meta!;
     meta.expedition = null;
@@ -1215,7 +1221,8 @@ export class ExpeditionScene extends Phaser.Scene {
         playSfx(this, 'boss_phase');
         this.notify('gate', ev.name.includes('단계') ? ev.name : `${ev.index + 1}단계 · ${ev.name}`);
       } else if (ev.type === 'groggy') {
-        playSfx(this, 'groggy');
+        playGroggy(this);
+        duckMusic(bossVoices.groggy.duck);
         this.notify('gateClear', '모두 회피 · 그로기');
       } else if (ev.type === 'gateClear') {
         if (!ev.auto) this.pilotFails = 0;
@@ -1754,7 +1761,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const why = this.spot || meta.challenge ? '직접 조작만' : best > 0 ? `깊이 ${best} 전에서만` : '기록이 생긴 뒤부터';
       const clicks = this.fluxClicks.splice(0);
       if (justDown(cfg.controls.autoMove) || clicks.some((k) => k.kind === 'auto')) {
-        if (fluxOk) this.autoMove = !this.autoMove;
+        if (fluxOk || this.spot?.pilotOk) this.autoMove = !this.autoMove;
         else this.notify('automation', `자동 조종 · ${why}`);
       }
       if (justDown(cfg.controls.fluxSpeed)) this.fluxIndex = (this.fluxIndex + 1) % fx.speeds.length;
@@ -1771,7 +1778,7 @@ export class ExpeditionScene extends Phaser.Scene {
         else this.fluxOn = !this.fluxOn;
       }
       // 기록 깊이에 닿음: 배속·자동 조종을 끄고 손을 기다림
-      if (!fluxOk && (this.fluxOn || this.autoMove)) {
+      if (!fluxOk && !this.spot?.pilotOk && (this.fluxOn || this.autoMove)) {
         this.fluxOn = false;
         this.autoMove = false;
         this.notify('record', '기록 구간 끝 · 직접 조종');
@@ -2049,14 +2056,13 @@ export class ExpeditionScene extends Phaser.Scene {
       this.logState.used[impact.attack.id] = (this.logState.used[impact.attack.id] ?? 0) + 1;
       if (this.fluxLite) continue;
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
-      if (impact.boss) this.playBossSfx('hit', this.world.enemies.find((e) => e.id === impact.enemyId));
+      if (impact.boss) this.playBossSfx('hit', this.world.enemies.find((e) => e.id === impact.enemyId), impact.attack.id);
     }
     this.playBossWarnings();
   }
 
-  private playBossSfx(kind: 'warn' | 'hit', boss: SimEnemy | undefined): void {
-    const sfx = boss && bossSfx(kind, appearanceOf(boss).type);
-    if (sfx) playSfx(this, sfx.id, 1, sfx.detune);
+  private playBossSfx(kind: 'warn' | 'hit', boss: SimEnemy | undefined, attackId: string): void {
+    if (boss) playBossAttack(this, kind, appearanceOf(boss).type, attackId);
   }
 
   /** 보스가 새 공격을 예고하면 한 번 (겹치는 패턴은 함께 시작하므로 소리도 한 번) */
@@ -2064,12 +2070,14 @@ export class ExpeditionScene extends Phaser.Scene {
   private playBossWarnings(): void {
     // 새 다이브·장면에서는 전투 시각이 처음부터 다시 흐름
     if (this.bossWarnedAt > this.world.time) this.bossWarnedAt = -Infinity;
+    const boss = this.fluxLite ? undefined : this.world.enemies.find((e) => e.alive && e.kind === 'boss');
+    if (boss) prepareBossVoices(this, appearanceOf(boss).type);
     for (const t of this.world.telegraphs) {
       if (t.start <= this.bossWarnedAt) continue;
       const e = this.world.enemies.find((x) => x.id === t.enemyId);
       if (e?.kind !== 'boss') continue;
       this.bossWarnedAt = t.start;
-      if (!this.fluxLite) this.playBossSfx('warn', e);
+      if (!this.fluxLite) this.playBossSfx('warn', e, t.attack.id);
     }
   }
 
@@ -2116,7 +2124,10 @@ export class ExpeditionScene extends Phaser.Scene {
     for (const { impact: t, start, spots } of this.attackImpacts) {
       const a = t.attack;
       const age = now - start;
-      const r = (a.radius ?? 0) * t.scale;
+      // 남은 위험 지대가 돌거나 커지거나 움직이면 판정 그림도 지금 자리를 따라감 (그림 = 맞는 범위)
+      const { x, y, angle } = t.hazard ?? t;
+      const r = t.hazard?.radius ?? (a.radius ?? 0) * t.scale;
+      const inner = t.hazard?.inner ?? (a.inner ?? 0) * t.scale;
       const len = (a.length ?? 0) * t.scale;
       const width = (a.width ?? 0) * t.scale;
       // 번쩍임: 판정 범위를 밝게 채웠다가 빠르게 사라짐
@@ -2127,12 +2138,12 @@ export class ExpeditionScene extends Phaser.Scene {
         const alpha = im.flashAlpha * (1 - age / im.flashSeconds) * (t.boss ? 1 : im.mobFlashScale) * areaK;
         const c = hex(im.flashColor);
         g.fillStyle(c, alpha);
-        if (this.stage && a.shape !== 'safe') this.fx3d({ key: IMPACT_FILL, t: age / im.flashSeconds, age, color: im.flashColor, alpha: 1, shape: 'circle', x: t.x, y: t.y, radius: r, angle: t.angle }, start, { alpha: alpha / im.flashAlpha, clip: attackShape(a, t.x, t.y, t.angle, t.scale, r, (a.inner ?? 0) * t.scale) });
-        else if (a.shape === 'circle') g.fillCircle(t.x, t.y, r);
-        else if (a.shape === 'ring') g.lineStyle(r - (a.inner ?? 0) * t.scale, c, alpha).strokeCircle(t.x, t.y, ((a.inner ?? 0) * t.scale + r) / 2);
+        if (this.stage && a.shape !== 'safe') this.fx3d({ key: IMPACT_FILL, t: age / im.flashSeconds, age, color: im.flashColor, alpha: 1, shape: 'circle', x, y, radius: r, angle }, start, { alpha: alpha / im.flashAlpha, clip: attackShape(a, x, y, angle, t.scale, r, inner) });
+        else if (a.shape === 'circle') g.fillCircle(x, y, r);
+        else if (a.shape === 'ring') g.lineStyle(r - inner, c, alpha).strokeCircle(x, y, (inner + r) / 2);
         else if (a.shape === 'cone') {
           const half = ((a.angleDeg ?? 0) * Math.PI) / 360;
-          g.slice(t.x, t.y, r, t.angle - half, t.angle + half).fillPath();
+          g.slice(x, y, r, angle - half, angle + half).fillPath();
         } else if (a.shape === 'safe') {
           // 위험한 곳 전체 번쩍임 (넓이로 옅게 하지 않음: 화면 전체 공격이라 맞는 순간이 보여야 함), 빈 원은 안전 색으로 다시
           const ar = this.world.config.arena;
@@ -2141,7 +2152,7 @@ export class ExpeditionScene extends Phaser.Scene {
           for (const h of t.holes ?? []) g.fillStyle(hex(V.threat.safeColor), 0.3 * k).fillCircle(h.x, h.y, h.r);
         } else {
           const from = a.centered ? -len / 2 : 0;
-          g.lineStyle(width, c, alpha).lineBetween(t.x + Math.cos(t.angle) * from, t.y + Math.sin(t.angle) * from, t.x + Math.cos(t.angle) * (from + len), t.y + Math.sin(t.angle) * (from + len));
+          g.lineStyle(width, c, alpha).lineBetween(x + Math.cos(angle) * from, y + Math.sin(angle) * from, x + Math.cos(angle) * (from + len), y + Math.sin(angle) * (from + len));
         }
       }
       // 안전지대형: 화면 안 위험한 곳(빈 원 밖)에 공격 그림을 흩뿌림
@@ -2165,14 +2176,14 @@ export class ExpeditionScene extends Phaser.Scene {
       const fx = key ? V.fx[key] : undefined;
       if (!fx) continue;
       if (this.stage) {
-        this.fx3d({ key: key!, t: age / im.duration, age, color: '#ffffff', alpha: 1, shape: 'circle', x: t.x, y: t.y, radius: r, angle: t.angle }, start + t.angle, { clip: attackShape(a, t.x, t.y, t.angle, t.scale, r, (a.inner ?? 0) * t.scale) });
+        this.fx3d({ key: key!, t: age / im.duration, age, color: '#ffffff', alpha: 1, shape: 'circle', x, y, radius: r, angle }, start + t.angle, { clip: attackShape(a, x, y, angle, t.scale, r, inner) });
         continue;
       }
       while (this.impactPool.length <= used) this.impactPool.push(this.add.sprite(0, 0, fx.sheet));
       const s = this.impactPool[used++]!;
       const base = { key, t: age / im.duration, color: '#ffffff', alpha: 1 };
       // 그림의 보이는 영역을 예고 범위에 정확히 맞춤 (fxFit.ts)
-      this.placeFx(s, { ...base, shape: 'circle', x: t.x, y: t.y, radius: Math.max(r, 1), angle: a.shape === 'cone' || a.shape === 'line' ? t.angle : 0 }, fx, this.threatShape(a, t.scale, r));
+      this.placeFx(s, { ...base, shape: 'circle', x, y, radius: Math.max(r, 1), angle: a.shape === 'cone' || a.shape === 'line' ? angle : 0 }, fx, this.threatShape(a, t.scale, r));
       const fade = base.t > FADE_FROM ? 1 - (base.t - FADE_FROM) / (1 - FADE_FROM) : 1;
       s.setAlpha(fx.alpha * fade);
     }
@@ -2305,6 +2316,13 @@ export class ExpeditionScene extends Phaser.Scene {
       this.addingDamageText = false;
     }
     this.invulnLabel.setText(e.sequence ? `${iv.label} ${e.sequence.index}/${e.sequence.steps.length}` : e.phaseWait ? iv.label : `${iv.label} ${left.toFixed(1)}`).setPosition(cx, e.y - body - 6).setAlpha(Math.min(1, left / 0.3)).setVisible(true);
+  }
+
+  /** 지금 그로기인 방화벽 보스와 끝나는 시각 */
+  private groggyBoss(): { id: number; until: number } | null {
+    const gate = this.meta?.expedition?.gate;
+    if (gate?.groggyUntil === undefined || this.world.time >= gate.groggyUntil) return null;
+    return { id: gate.bossId, until: gate.groggyUntil };
   }
 
   private groggyLabel: Phaser.GameObjects.Text | null = null;
@@ -3834,6 +3852,7 @@ export class ExpeditionScene extends Phaser.Scene {
         flux: {
           allowed: !this.spot && fluxAllowed(ex.state.depth, fluxDepth(meta.file, meta.state, ex.state.skillId), !!meta.challenge),
           on: this.fluxOn,
+          pilotOk: !!this.spot?.pilotOk,
           auto: this.autoMove,
           speeds: meta.file.flux.speeds,
           index: this.fluxIndex,

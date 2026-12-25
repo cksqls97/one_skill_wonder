@@ -233,6 +233,11 @@ export interface MoverInput {
   strike: number;
   /** 부품이 움직이는 모양 (AttackMove.form) */
   form: number;
+  /** 마지막 판정 뒤 지난 시간(초) */
+  kick: number;
+  /** 그로기로 쓰러진 정도 0~1 */
+  down: number;
+  rig: Rig;
 }
 export interface Mover {
   bone: Bone;

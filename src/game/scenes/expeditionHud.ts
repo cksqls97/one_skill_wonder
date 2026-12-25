@@ -91,6 +91,8 @@ export interface HudInput {
   flux: {
     /** 지금 쓸 수 있는지 (기록 구간, 도전 출정 아님) */
     allowed: boolean;
+    /** 오버클럭은 안 되지만 자동 조종은 되는 장면 (보스 전부 이어서) */
+    pilotOk: boolean;
     /** 배속 켜짐, 자동 조종 켜짐 */
     on: boolean;
     auto: boolean;
@@ -389,12 +391,13 @@ export class ExpeditionHud {
     const row2 = lay.row2;
     {
       const on = fx.auto || fx.on;
-      const col = !fx.allowed ? c.locked : on ? c.good : c.dim;
-      g.fillStyle(hex(col), on && fx.allowed ? 0.22 : 0.08).fillRoundedRect(x + L.pad, row2, F.pillW + 14, F.chipH, L.radius);
+      const can = fx.allowed || fx.pilotOk;
+      const col = !can ? c.locked : on ? c.good : c.dim;
+      g.fillStyle(hex(col), on && can ? 0.22 : 0.08).fillRoundedRect(x + L.pad, row2, F.pillW + 14, F.chipH, L.radius);
       g.lineStyle(1, hex(col), 0.9).strokeRoundedRect(x + L.pad + 0.5, row2 + 0.5, F.pillW + 13, F.chipH - 1, L.radius);
       this.fluxAuto.set(`[${fx.keys.auto}] 자동 조종 ${on ? '켜짐' : '꺼짐'}`, col).at(x + L.pad + (F.pillW + 14) / 2, row2 + F.chipH / 2);
     }
-    const hint = !fx.allowed ? '새 깊이는 손으로' : fx.on ? `지금 ×${fx.speedNow} · 칸을 누르거나 [${fx.keys.speed}]` : `칸을 누르거나 [${fx.keys.speed}]`;
+    const hint = fx.pilotOk ? '자동 조종만' : !fx.allowed ? '새 깊이는 손으로' : fx.on ? `지금 ×${fx.speedNow} · 칸을 누르거나 [${fx.keys.speed}]` : `칸을 누르거나 [${fx.keys.speed}]`;
     this.fluxHint.set(hint, fx.on && fx.allowed ? c.soul : c.dim).at(x + F.w - L.pad, row2 + F.chipH / 2);
   }
 

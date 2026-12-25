@@ -1,7 +1,10 @@
 // 3D 전투 화면 (V3): 화면 없이 확인할 수 있는 것. 데이터와 모델이 맞는지, 어떤 동작에서도 뼈대가 깨지지 않는지, 쓰러지면 정말 눕는지
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Rig } from '../src/game/render3d/kit';
-import { actionWeights, moveFor, MOVES } from '../src/game/render3d/attackMoves';
+import { Rig, type Model } from '../src/game/render3d/kit';
+import { actionWeights, moveFor, movesOf, MOVES, type AttackMove } from '../src/game/render3d/attackMoves';
+import { aimOf, beatsOf, flightOf, isPlaced } from '../src/game/render3d/attackPlan';
+import type { Telegraph } from '../src/game/sim/world';
 import { enemyTypes } from '../src/game/sim/config';
 import { MODELS, type ModelId } from '../src/game/render3d/models';
 import { animate, type MotionInput } from '../src/game/render3d/motion';
@@ -15,6 +18,30 @@ const stand = (x: number, more: Partial<MotionInput> = {}): MotionInput => ({ t:
 const finite = (rig: Rig) => {
   rig.root.updateMatrixWorld(true);
   return rig.bones.every((b) => b.matrixWorld.elements.every(Number.isFinite));
+};
+
+/** 1초 뒤에 치는 동작을 실제로 움직여, 판정 앞뒤 0.09초 동안 손·무기가 정면(yaw)에서 가장 덜 벗어난 각 */
+const aimError = (id: ModelId, model: Model, move: AttackMove): number => {
+  const rig = new Rig(model);
+  let best = Math.PI;
+  const act = { move, from: 0, first: 1, last: 1, cut: null };
+  for (let i = -5; i < 66; i++) {
+    const t = i * DT;
+    const w = t > 0 ? actionWeights(act, t, Math.max(0, t - 1)) : null;
+    animate(rig, id, { t, dt: DT, x: 0, z: 0, yaw: 0, size: 1, lean: 0.2, look: 0, ...(w ? { act: { move, w } } : {}) });
+    if (Math.abs(t - 1) > 0.09) continue;
+    rig.root.updateMatrixWorld(true);
+    const from = rig.joints.torso.getWorldPosition(new Vector3());
+    for (const o of [rig.joints.handR, rig.joints.handL]) {
+      const d = o.getWorldPosition(new Vector3()).sub(from);
+      if (Math.hypot(d.x, d.z) > 6) best = Math.min(best, Math.abs(Math.atan2(d.x, d.z)));
+    }
+    if (rig.blade) {
+      const d = new Vector3(0, 0, 1).transformDirection(rig.blade.matrixWorld);
+      if (Math.hypot(d.x, d.z) > 0.5) best = Math.min(best, Math.abs(Math.atan2(d.x, d.z)));
+    }
+  }
+  return best;
 };
 
 describe('3D 전투 화면', () => {
@@ -51,7 +78,9 @@ describe('3D 전투 화면', () => {
       const attacks = def.attacks ?? [];
       const used = attacks.map((a) => {
         const named = c.attackMoves[a.id];
-        if (named) expect(Object.keys(MOVES[kind]!.moves), `${type} ${a.id}`).toContain(named);
+        for (const name of movesOf(kind, a)) expect(Object.keys(MOVES[kind]!.moves), `${type} ${a.id}`).toContain(name);
+        // 정해 둔 동작도 그 공격의 갈래(직접 치기·쏘기·던지기 …)에 맞는 것이어야 함
+        if (named) expect(movesOf(kind, a), `${type} ${a.id}`).toContain(named);
         const move = moveFor(kind, a, c.attackMoves);
         expect(move, `${type} ${a.id}`).not.toBeNull();
         return move;
@@ -66,11 +95,57 @@ describe('3D 전투 화면', () => {
 
   it('공격 동작: 예고가 끝나는 순간에 치고, 치기 전에는 움직임이 멈춰 있지 않다', () => {
     const move = MOVES.crusher!.moves.slam!;
-    const a = { id: 1, move, from: 0, first: 1.5, last: 1.5, cut: null };
+    const a = { move, from: 0, first: 1.5, last: 1.5, cut: null };
     expect(actionWeights(a, 1.5, 9)!.r).toBeGreaterThan(0.6);
     expect(actionWeights(a, 1.2, 9)!.r).toBe(0);
     for (let t = 0; t < 1.2; t += 0.1) expect(actionWeights(a, t + 0.1, 9)!.g).toBeGreaterThan(actionWeights(a, t, 9)!.g);
     expect(actionWeights(a, 4, 9)).toBeNull();
+  });
+
+  it('떨어진 자리를 치는 공격은 모두 몸에서 쏘아 보내고, 판정 순간에 닿는다', () => {
+    const c = visualsConfig.stage3d;
+    for (const [type, def] of Object.entries(enemyTypes)) {
+      const kind = c.enemyModels[type] ?? c.fallbackModel;
+      for (const a of def.attacks ?? []) {
+        const move = moveFor(kind, a, c.attackMoves)!;
+        const flight = flightOf(a, move);
+        if (isPlaced(a)) expect(flight, `${type} ${a.id}`).toBeGreaterThan(0.05);
+        else expect(flight).toBe(0);
+        if (flight) expect(MOVES[kind]!.glow, kind).toBeDefined();
+        // 자리가 고정된 뒤에 쏨
+        if (a.track) expect(flight).toBeLessThanOrEqual(a.track);
+      }
+    }
+  });
+
+  it('벌어진 판정은 한 번씩 따로 치고, 촘촘한 판정은 이어 쏘며, 몸은 그 방향을 향한다', () => {
+    const attack = enemyTypes.twin_shadow_re!.attacks!.find((a) => a.id === 're_shadow_clock')!;
+    const tele = (at: number, angle: number): Telegraph => ({ id: at, enemyId: 1, attack, x: 0, y: 0, angle, scale: 1, start: 0, at, damage: 1, repeatsLeft: 0, primary: true });
+    const move = MOVES.shadow!.moves.spin!;
+    const slow = beatsOf([1, 1.35, 1.7].map((at, i) => tele(at, i)), move);
+    expect(slow.length).toBe(3);
+    slow.forEach((b, i) => expect(aimOf(b, 0, { x: 0, y: 0 }, 0)).toBe(i));
+    const fast = beatsOf([1, 1.1, 1.2].map((at, i) => tele(at, i)), move);
+    expect(fast.length).toBe(1);
+    expect(aimOf(fast[0]!, 1.15, { x: 0, y: 0 }, 0)).toBe(2);
+    // 한꺼번에 여러 방향이면 플레이어 쪽
+    expect(aimOf(beatsOf([tele(1, 0), tele(1, 1.5), tele(1, 3)], move)[0]!, 0, { x: 0, y: 0 }, 1.4)).toBe(1.5);
+  });
+
+  it('직접 치는·쏘는 동작은 판정 순간 앞뒤로 손이나 무기가 공격 방향을 지난다', () => {
+    const out: string[] = [];
+    for (const [id, set] of Object.entries(MOVES) as [ModelId, NonNullable<(typeof MOVES)[ModelId]>][]) {
+      if (id === 'aegis' || id === 'node' || id === 'cerberus') continue;
+      const model = MODELS[id]();
+      const names = new Set([...(set.by.fan ?? []), ...(set.by.shot ?? []), ...(set.by.dash ?? []), ...(set.by.field ?? []), ...(set.by.cut ?? [])]);
+      for (const name of names) {
+        // 어깨 포드에서 쏘거나 어깨로 들이받는 동작은 손이 앞을 향하지 않음
+        if (set.moves[name]!.launch?.from === 'torso' || name === 'charge') continue;
+        const off = aimError(id, model, set.moves[name]!);
+        if (off > 0.5) out.push(`${id}.${name} ${off.toFixed(2)}`);
+      }
+    }
+    expect(out.join(" ")).toBe("");
   });
 
   it.each(ids.filter((id) => id !== 'hero'))('%s: 쓰러지면 1.5초 안에 바닥에 눕고 땅 밑으로 꺼지지 않는다', (id) => {

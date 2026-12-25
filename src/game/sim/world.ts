@@ -124,6 +124,8 @@ export interface AttackImpact {
   boss: boolean;
   /** 안전지대형(safe) 공격의 빈 원 (그 밖이 맞는 곳) */
   holes?: { x: number; y: number; r: number }[];
+  /** 판정 뒤 남은 위험 지대. 돌거나 커지는 지대에서는 판정 그림도 이것을 따라감 */
+  hazard?: Hazard;
 }
 
 export interface Telegraph {
@@ -970,7 +972,8 @@ export class World {
   private resolveTelegraph(t: Telegraph, e: SimEnemy): void {
     const p = this.player;
     const a = t.attack;
-    this.pendingImpactsAttack.push({ enemyId: e.id, attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) });
+    const impact: AttackImpact = { enemyId: e.id, attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) };
+    this.pendingImpactsAttack.push(impact);
     const hit = this.telegraphCovers(t, p.x, p.y) && this.damagePlayer(t.damage, a.id, a.knockdown ?? 0);
     const w = this.attackWatch;
     if (w && w.enemyId === e.id && (w.attackId === null || w.attackId === a.id)) {
@@ -991,7 +994,7 @@ export class World {
       }
     }
     if (a.persist) {
-      this.hazards.push({
+      impact.hazard = {
         id: this.newId(),
         enemyId: e.id,
         attack: a,
@@ -1005,7 +1008,8 @@ export class World {
         inner: (a.inner ?? 0) * t.scale,
         damage: this.attackDamage(e, a.hazardDamage ?? 0),
         nextHitAt: this.time + (a.hazardInterval ?? 1) * 0.5,
-      });
+      };
+      this.hazards.push(impact.hazard);
     }
     if (!t.primary) return;
     if (a.lunge) {
@@ -1451,6 +1455,11 @@ export class World {
     }
   }
 
+  /** 제 몸에서 뻗어 도는 것(화염·전선·궤도)을 쓰는 중: 끝날 때까지 그 자리에 섬 (불길만 남기고 걸어가 몸과 불길이 어긋나던 문제, 2026-12-25) */
+  private channeling(e: SimEnemy): boolean {
+    return this.hazards.some((h) => h.enemyId === e.id && !!h.attack.rotateDeg && h.attack.anchor === 'self' && this.time < h.until);
+  }
+
   private moveEnemies(dt: number): void {
     if (this.time < this.freezeUntil) return;
     // 이번 프레임에 움직이기 전 보스 자리 (캐릭터와 겹쳤을 때 누가 들어왔는지 가림)
@@ -1466,7 +1475,7 @@ export class World {
     if (!this.enemyMovement) return;
     const e = this.config.enemy;
     for (const enemy of this.enemies) {
-      if (!enemy.alive || enemy.anchor || enemy.travel || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time) {
+      if (!enemy.alive || enemy.anchor || enemy.travel || (enemy.busyUntil ?? 0) > this.time || (enemy.stunnedUntil ?? 0) > this.time || this.channeling(enemy)) {
         // 예고·기절이 시작되면 옮기던 재배치는 그 자리에서 끝남 (예고 자리와 몸이 어긋나지 않게)
         delete enemy.leap;
         continue;

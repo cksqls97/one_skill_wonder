@@ -42,6 +42,8 @@ export class Walker {
     const { width, height } = world.config.arena;
     const reach = world.config.player.speed * STEP;
     if (!known.length && !world.hazards.length) return [];
+    // 보스 몸 안으로는 걸어 들어갈 수 없음 (고리 안쪽 = 보스 자리로 가는 길을 고르지 않게)
+    const bodies = world.enemies.filter((e) => e.alive && e.kind === 'boss').map((e) => ({ x: e.x, y: e.y, min: p.radius + e.radius }));
     // 걸음마다 그때 살아 있는 위험만 추림 (판정이 두 걸음 사이에 떨어지면 두 자리 모두 안전해야 함)
     type Zone = { weight: number; covers: (x: number, y: number) => boolean };
     const zonesAt = (k: number): Zone[] => {
@@ -92,6 +94,7 @@ export class Walker {
           const x = xs[k - 1]![i]! + (d < 0 ? 0 : DIRS[d]![0] * reach);
           const y = ys[k - 1]![i]! + (d < 0 ? 0 : DIRS[d]![1] * reach);
           if (x < p.radius || y < p.radius || x > width - p.radius || y > height - p.radius) continue;
+          if (d >= 0 && bodies.some((o) => Math.hypot(x - o.x, y - o.y) < Math.min(o.min, Math.hypot(xs[k - 1]![i]! - o.x, ys[k - 1]![i]! - o.y)))) continue;
           const j = cell(x, y);
           // 칸 안의 오차만큼 넉넉히: 둘레 네 점도 봄
           if (risk[j]! < 0) risk[j] = zones.length ? danger(x, y) + 0.1 * EDGE.reduce((m, [ex, ey]) => Math.max(m, danger(x + ex, y + ey)), 0) : 0;

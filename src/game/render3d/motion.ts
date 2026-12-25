@@ -4,6 +4,7 @@ import * as T from 'three';
 import type { Rig } from './kit';
 import type { ModelId } from './models';
 import type { ActionWeights, AttackMove } from './attackMoves';
+import type { Collapse } from './collapse';
 import { BOSS_GAIT, BOSS_IDLE, BOSS_MOVE } from './bossPoses';
 
 const PI = Math.PI;
@@ -18,10 +19,10 @@ export const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
 export const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
 /*
- * 자세 값(라디안): h 골반(x 기울기, y 비틀기), t 몸통, n 목, r 오른팔(y 휘두름, x 들기, z 벌림, e 팔꿈치), l 왼팔,
+ * 자세 값(라디안): h 골반(x 기울기, y 비틀기, z 옆으로 눕기), t 몸통, n 목, r 오른팔(y 휘두름, x 들기, z 벌림, e 팔꿈치), l 왼팔,
  * g 왼다리(x 앞이 음수, z 벌림, k 무릎), j 오른다리, b 손목(칼), p 골반 옮김(몸 기준 x 왼쪽, y 위, z 앞), gl·jl 발을 드는 높이
  */
-const POSE_KEYS = ['hx', 'hy', 'tx', 'ty', 'tz', 'nx', 'ny', 'rx', 'ry', 'rz', 're', 'lx', 'ly', 'lz', 'le', 'gx', 'gz', 'gk', 'jx', 'jz', 'jk', 'bx', 'by', 'bz', 'px', 'py', 'pz', 'gl', 'jl'] as const;
+const POSE_KEYS = ['hx', 'hy', 'hz', 'tx', 'ty', 'tz', 'nx', 'ny', 'rx', 'ry', 'rz', 're', 'lx', 'ly', 'lz', 'le', 'gx', 'gz', 'gk', 'jx', 'jz', 'jk', 'bx', 'by', 'bz', 'px', 'py', 'pz', 'gl', 'jl'] as const;
 type PoseKey = (typeof POSE_KEYS)[number];
 type Pose = Record<PoseKey, number>;
 export type PartialPose = Partial<Pose>;
@@ -111,6 +112,7 @@ const hipQ = new T.Quaternion();
 const q1 = new T.Quaternion();
 const q2 = new T.Quaternion();
 const q3 = new T.Quaternion();
+const q4 = new T.Quaternion();
 const basisM = new T.Matrix4();
 const hipP = V();
 const D = V();
@@ -218,7 +220,7 @@ function solveLeg(r: Rig, upper: T.Object3D, lower: T.Object3D, ankle: T.Object3
 }
 function applyUpper(r: Rig, p: Pose, lean: number, yaw: number): void {
   const j = r.joints;
-  setQ(j.hips.quaternion, p.hx, p.hy, 0);
+  setQ(j.hips.quaternion, p.hx, p.hy, p.hz);
   if (lean) j.hips.quaternion.premultiply(q1.setFromAxisAngle(X.set(Math.cos(yaw), 0, Math.sin(yaw)), -lean));
   hipQ.copy(j.hips.quaternion);
   j.torso.rotation.set(p.tx, p.ty, p.tz);
@@ -280,6 +282,10 @@ export interface MotionInput {
   act?: { move: AttackMove; w: ActionWeights };
   /** 정신을 잃은 정도 0~1 */
   dazed?: number;
+  /** 그로기로 쓰러짐: 보스마다의 자세와 휘청임 s, 쓰러진 정도 k (collapse.ts) */
+  down?: { move: Collapse; s: number; k: number };
+  /** 마지막 판정 뒤 지난 시간(초): 총구 불꽃·반동 */
+  kick?: number;
   /** 구르기 진행 0~1 */
   roll?: number;
   /** 쓰러져 누운 정도 0~1 */
@@ -380,6 +386,16 @@ export function animate(r: Rig, kind: ModelId, s: MotionInput): void {
     p.nx += Math.sin(s.t * 1.9 + 0.8) * 0.08 * s.dazed;
     if (G) st = mixStand(st, standOf(r, DAZED), s.dazed);
   }
+  const { down } = s;
+  if (down) {
+    overlay(p, down.move.stagger, down.s * (1 - down.k) * 0.8);
+    p = mix(p, down.move.down, down.k);
+    // 쓰러져서도 가쁘게 숨 쉬고 가끔 움찔함
+    const pant = Math.sin(s.t * 3.4) * down.k;
+    p.tx += pant * 0.035;
+    p.nx += Math.sin(s.t * 1.3) * 0.05 * down.k;
+    p.rz += Math.max(0, Math.sin(s.t * 2.3) - 0.9) * 0.8 * down.k;
+  }
   if (kind !== 'hero') {
     // 관절마다 늦게 따라와, 자세가 바뀌는 순간에도 튀지 않고 힘이 몸통에서 손끝으로 이어짐
     const striking = !!act && act.w.r > 0.02 && act.w.r < 1.02;
@@ -391,19 +407,60 @@ export function animate(r: Rig, kind: ModelId, s: MotionInput): void {
   p.ty -= g.leg * 0.8;
   // 떠 있는 몸은 자세의 고개 위에 시선만 더함
   if (!G) p.ny += g.look;
-  applyUpper(r, p, s.lean, yaw);
-  if (G) gaze(r, s.lean, yaw, g.look);
+  const fallen = down?.k ?? 0;
+  const back = s.lean * (1 - fallen);
+  applyUpper(r, p, back, yaw);
+  if (G && fallen < 1) {
+    const { head } = r.joints;
+    const limp = q4.copy(head.quaternion);
+    gaze(r, back, yaw, g.look);
+    head.quaternion.slerp(limp, fallen);
+  }
   const strike = act ? clamp(act.w.r, 0, 1.1) * act.w.k : 0;
-  for (const o of r.movers) o.run(o.o, { t: s.t, wind: act ? act.w.g * act.w.k : 0, strike, form: act?.move.form ?? 0 });
   cloth(r, g, Math.max(mv * Math.max(0.15, ahead) * (kind === 'hero' ? 1 : WALK_CLOTH), c > 0.15 && c < 0.6 ? 0.6 : 0), dt);
   if (!G) {
     // 떠 있는 몸: 다리는 각도 그대로
-    applyLegs(r, p, 0.6);
+    applyLegs(r, p, 0.6 + ((down?.move.toe ?? 0.6) - 0.6) * fallen);
     r.joints.hips.position.set(p.px, r.build.hip + 9 + Math.sin(s.t * 1.5) * 1.6 + p.py - (s.dazed ?? 0) * 7, p.pz);
-    return;
-  }
-  walk(r, g, G, s, { speed, mv, run, st, p, cutting: cutting || (!!act && act.w.k > 0.5) });
+  } else walk(r, g, G, s, { speed, mv, run, st, p, cutting: cutting || (!!act && act.w.k > 0.5) });
+  if (down && fallen > 0) layDown(r, g, p, down.move, fallen, !!G);
+  // 떨어진 부품은 몸의 자리를 알아야 하므로 마지막에
+  for (const o of r.movers) o.run(o.o, { t: s.t, wind: act ? act.w.g * act.w.k : 0, strike, form: act?.move.form ?? 0, kick: s.kick ?? Infinity, down: fallen, rig: r });
 }
+
+/** 땅에 닿는 관절과 그 두께 */
+const TOUCH: readonly [keyof Rig['joints'], number][] = [['handL', 2.5], ['handR', 2.5], ['foreL', 2.2], ['foreR', 2.2], ['shinL', 3], ['shinR', 3], ['footL', 2.4], ['footR', 2.4], ['head', 4]];
+const LEG_JOINTS = ['thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'] as const;
+const standing = LEG_JOINTS.map(() => new T.Quaternion());
+/** 쓰러진 몸: 다리를 자세 각도로 바꿔 가며, 가장 낮은 관절이 땅에 닿는 높이로 골반을 내림 */
+function layDown(r: Rig, g: MotionState, p: Pose, c: Collapse, k: number, walks: boolean): void {
+  const j = r.joints;
+  if (walks) {
+    LEG_JOINTS.forEach((n, i) => standing[i]!.copy(j[n].quaternion));
+    applyLegs(r, p, c.toe ?? 0.6);
+    LEG_JOINTS.forEach((n, i) => j[n].quaternion.slerp(standing[i]!, 1 - k));
+  }
+  const { hips } = j;
+  const from = hips.position.y;
+  let floor = c.hip ?? 0;
+  if (c.hip === undefined) {
+    hips.position.y = 0;
+    hips.updateMatrixWorld(true);
+    const { size, y } = groundOf(r);
+    const low = (o: T.Object3D, thick: number) => (o.getWorldPosition(D).y - y) / size - thick;
+    const bulk = c.bulk ?? 6;
+    let min = -bulk;
+    for (const [n, thick] of TOUCH) min = Math.min(min, low(j[n], thick));
+    // 가슴: 몸통 관절에서 목까지의 3/4
+    min = Math.min(min, (j.head.getWorldPosition(D).y - y) / size * 0.75 - bulk);
+    floor = -min;
+  }
+  hips.position.y = c.hip === undefined ? Math.max(from + (floor - from) * k, floor) : from + (floor - from) * k;
+  // 일어설 때 발은 새 자리에서 다시 디딤
+  if (k > 0.6) g.feet = null;
+  g.h = hips.position.y;
+}
+const groundOf = (r: Rig): { size: number; y: number } => ({ size: r.root.scale.y, y: r.root.position.y });
 
 /** 발: 디딘 발은 그 자리에 두고, 뗀 발은 다음 디딜 자리로 옮김. 허리는 두 발이 닿는 높이로 */
 function walk(r: Rig, g: MotionState, G: Gait, s: MotionInput, { speed, mv, run, st, p, cutting }: { speed: number; mv: number; run: number; st: Stand; p: Pose; cutting: boolean }): void {
