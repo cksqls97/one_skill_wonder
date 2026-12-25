@@ -3,7 +3,7 @@
 // 모델은 늘리지 않으므로 몸은 비스듬히 본 모습 그대로임. 이 파일에서 z라고 부르는 것은 늘린 뒤의 값
 import * as T from 'three';
 import type { Hazard, SimEnemy, Telegraph } from '../sim/world';
-import { enemyTypes } from '../sim/config';
+import { appearanceOf, enemyTypes } from '../sim/config';
 import type { Stage3dConfig } from '../scenes/visuals';
 import { actionWeights, intentOf, moveFor, type Action } from './attackMoves';
 import { DangerField, selfRing, Sparks, type DangerShape } from './fx';
@@ -466,9 +466,13 @@ export class Stage3D {
     return Math.PI / 2 - Math.atan2(this.target.z - e.y * this.stretch, this.target.x - e.x);
   }
 
+  private modelOf(e: SimEnemy): ModelId {
+    return this.cfg.enemyModels[appearanceOf(e).type] ?? this.cfg.fallbackModel;
+  }
+
   private spawn(e: SimEnemy): Actor | null {
     const { cfg } = this;
-    const kind = cfg.enemyModels[e.type] ?? cfg.fallbackModel;
+    const kind = this.modelOf(e);
     const rig = new Rig(this.models[kind]);
     if (!this.crowds[kind].add(rig)) return null;
     const boss = e.kind === 'boss';
@@ -499,7 +503,12 @@ export class Stage3D {
     }
     const seen = new Set<number>();
     for (const e of f.enemies) {
-      const known = this.actors.get(e.id);
+      let known = this.actors.get(e.id);
+      // 위장이 벗겨짐: 앞 모습은 껍데기처럼 무너지고 그 자리에 본모습이 섬
+      if (e.alive && known && known.kind !== this.modelOf(e)) {
+        this.die(e.id, known, f.lite);
+        known = undefined;
+      }
       if (!e.alive) {
         if (known) this.die(e.id, known, f.lite);
         continue;
@@ -530,7 +539,7 @@ export class Stage3D {
       const l = a.rig.look;
       l.flash = a.flash * (a.boss ? FLASH.boss : FLASH.enemy);
       const def = enemyTypes[e.type];
-      const tint = stunned ? cfg.stunTint : (def?.tint ?? null);
+      const tint = stunned ? cfg.stunTint : appearanceOf(e).tint;
       l.tintAmount = tint ? cfg.tintAmount : 0;
       if (tint) l.tint.set(tint);
       const cloak = def?.traits?.cloak;

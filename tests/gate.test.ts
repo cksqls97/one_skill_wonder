@@ -6,7 +6,7 @@ import { loadGameData } from '../src/core/data/gameData';
 import { rawGameData } from '../src/core/data/rawData';
 import { expeditionFile as f, laddersFile } from '../src/core/expedition/raw';
 import { gateAttackRate, gateBoss } from '../src/core/expedition/state';
-import { attackInPhase, enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
+import { appearanceOf, attackInPhase, enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
 import { SkillController } from '../src/game/sim/controller';
 import { Expedition, type ExpeditionEvent } from '../src/game/sim/expedition';
 import { dodgeThreatInput, holdAutoCast } from '../src/game/sim/movement';
@@ -185,9 +185,9 @@ describe('출정 관문 보스', () => {
         for (const id of [a.followUp, ...(a.followAny ?? [])]) if (id) expect(attacks.some((b) => b.id === id), a.id).toBe(true);
         if (a.summon) expect(enemyTypes[a.summon.type], a.id).toBeDefined();
       }
-      // 기믹: 아이기스는 감시 노드 전개, 커널 게이트는 모든 단계에 오래 남는 궤도(다음 패턴과 겹침)
+      // 기믹: 아이기스는 감시 노드 전개, 커널 게이트는 본모습(3·4단계)에서 오래 남는 회전 궤도
       if (!fg.unlock) expect(attacks.some((a) => a.summon)).toBe(true);
-      else for (let p = 0; p < stages; p++) expect(attacks.some((a) => attackInPhase(a, p) && (a.persist ?? 0) > a.cooldown), `${fg.name} ${p}단계 궤도`).toBe(true);
+      else for (let p = enemyTypes[fg.boss.sprite]!.disguise!.untilPhase; p < stages; p++) expect(attacks.some((a) => a.phases?.includes(p) && a.rotateDeg && (a.persist ?? 0) >= 3), `${fg.name} ${p}단계 궤도`).toBe(true);
     }
   });
 
@@ -719,6 +719,29 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
     expect(most('kernel_cerberus')).toBe(3);
   });
 
+  it('케르베로스 (2026-12-25 사용자 요청): 1·2단계는 아이기스 강화형(셋이 겹침, 아이기스의 모습), 3·4단계는 고유 패턴만', () => {
+    const type = enemyTypes.kernel_cerberus!;
+    const attacks = type.attacks;
+    const until = type.disguise!.untilPhase;
+    expect(until).toBe(2);
+    for (let p = 0; p < 4; p++) {
+      expect(appearanceOf({ type: 'kernel_cerberus', phase: p }).type).toBe(p < until ? 'root_aegis' : 'kernel_cerberus');
+      // 그 단계에서 나올 수 있는 모든 공격 (대표기·순번에서 곁들이고 이어지는 것까지)
+      const seen = new Set<string>();
+      const todo = attacks.filter((a) => a.opener === p || a.phases?.includes(p)).map((a) => a.id);
+      while (todo.length) {
+        const id = todo.pop()!;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const a = attacks.find((x) => x.id === id)!;
+        todo.push(...(a.also ?? []), ...(a.alsoAny?.from ?? []), ...(a.followAny ?? []), ...(a.followUp ? [a.followUp] : []));
+      }
+      for (const id of seen) expect(attacks.find((a) => a.id === id)!.name.startsWith('위조'), `${p + 1}단계 ${id}`).toBe(p < until);
+      // 위조 단계의 순번 공격은 셋이 겹침 (화면 전체가 위험한 안전지대형만 예외)
+      if (p < until) for (const a of attacks.filter((x) => x.phases?.includes(p) && x.shape !== 'safe')) expect(1 + (a.also?.length ?? 0) + (a.alsoAny?.count ?? 0), a.id).toBe(3);
+    }
+  });
+
   it('안전지대가 시간차로 바뀌는 격자 공격은 없음 (2026-12-23 플레이 피드백): checker는 거의 한꺼번에 깔리는 지뢰 배치에만', () => {
     for (const [type, t] of Object.entries(enemyTypes)) for (const a of t.attacks) if (a.volley?.pattern === 'checker') expect(a.hazardOnce && a.volley.interval <= 0.1, `${type}.${a.id}`).toBe(true);
   });
@@ -769,10 +792,10 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
   });
 
   it('also: 예고하는 순간 곁들이는 공격도 함께 예고됨', () => {
-    const world = boss('kernel_cerberus', 'kern_tri1');
+    const world = boss('kernel_cerberus', 'kern_a_quake');
     const ids = new Set(world.telegraphs.map((t) => t.attack.id));
-    const { count, from } = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_tri1')!.alsoAny!;
-    ids.delete('kern_tri1');
+    const { count, from } = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_a_quake')!.alsoAny!;
+    ids.delete('kern_a_quake');
     expect(ids.size).toBe(count);
     for (const id of ids) expect(from).toContain(id);
   });
@@ -780,7 +803,7 @@ describe('보스 패턴 재설계 (2026-12-16): 일반 보스는 한 번에 한 
   it('곁들이는 공격과 이어지는 공격은 매번 다르게 뽑힘 (2026-12-23 플레이 피드백: 예상되는 패턴만 반복)', () => {
     const also = new Set<string>();
     const next = new Set<string>();
-    const base = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_squad')!;
+    const base = enemyTypes.kernel_cerberus!.attacks.find((a) => a.id === 'kern_a_quake')!;
     for (let s = 1; s <= 30; s++) {
       const world = new World(sandboxConfig, 'single');
       world.reseed(s * 11);

@@ -18,7 +18,7 @@ import { spotsFile, type SpotBuild } from '../../core/expedition/spots';
 import { fluxAllowed } from '../../core/meta/flux';
 import { activeChallenge, automationActive, finishExpedition, fluxDepth, graduate, graduateBlock, legacyOf, newAutomation, skillProgress, toggleAutomation, unlockAutomation } from '../../core/meta/meta';
 import type { MetaStore } from '../metaStore';
-import { enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
+import { appearanceOf, enemyTypes, sandboxConfig, type EnemyAttackDef } from '../sim/config';
 import { Expedition, type ExpeditionEvent } from '../sim/expedition';
 import { ProgramRunner, type ProgramEvent } from '../sim/program';
 import { activeProgram, kernelAuto, kernelSoulMult } from '../../core/meta/kernel';
@@ -2416,7 +2416,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.attackAnimFor.set(t.id, t.enemyId);
         const e = this.world.enemies.find((x) => x.id === t.enemyId);
         const view = e && this.enemies.get(e.id);
-        const base = e && V.enemies.attackSheets[e.type];
+        const base = e && V.enemies.attackSheets[appearanceOf(e).type];
         if (e && view && base && !this.stage) {
           const p = this.world.player;
           const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[`${base}_${d}`]);
@@ -2562,8 +2562,8 @@ export class ExpeditionScene extends Phaser.Scene {
 
   /** 적 몸통 높이 (발에서 머리까지, 시트 프레임 중 실제 몸이 차지하는 부분) */
   private bodyHeight(e: SimEnemy): number {
-    if (this.stage) return this.stage.bodyHeight(e.type, e.sizeScale);
-    const key = enemySheet(V, e.type, 'down');
+    if (this.stage) return this.stage.bodyHeight(appearanceOf(e).type, e.sizeScale);
+    const key = enemySheet(V, appearanceOf(e).type, 'down');
     const meta = manifest[key]!;
     return (meta.frameHeight / densityOf(key)) * (meta.originY ?? 1) * LOCK_ON_BODY_RATIO;
   }
@@ -2617,7 +2617,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private enemyView(e: SimEnemy): EnemyView {
     let v = this.enemies.get(e.id);
     if (!v) {
-      const key = enemySheet(V, e.type, 'down');
+      const key = enemySheet(V, appearanceOf(e).type, 'down');
       const sprite = this.add.sprite(e.x, e.y, key).setOrigin(0.5, manifest[key]!.originY ?? 1).setScale(1 / densityOf(key));
       const barFrame = this.add.image(e.x, e.y, 'ui_enemy_bar_frame').setDepth(DEPTH.fx + 2);
       v = { sprite, barFrame, lastX: e.x, lastY: e.y };
@@ -2674,8 +2674,9 @@ export class ExpeditionScene extends Phaser.Scene {
       const moving = Math.hypot(e.x - v.lastX, e.y - v.lastY) > MOVE_EPSILON;
       v.lastX = e.x;
       v.lastY = e.y;
-      const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[enemySheet(V, e.type, d)]);
-      const key = enemySheet(V, e.type, dir);
+      const look = appearanceOf(e);
+      const { dir, flip } = directionOf(Math.atan2(p.y - e.y, p.x - e.x), (d) => !!manifest[enemySheet(V, look.type, d)]);
+      const key = enemySheet(V, look.type, dir);
       const scale = (1 / densityOf(key)) * (e.sizeScale ?? 1);
       // 타격감: 맞은 직후 공격 방향으로 밀렸다 돌아옴 (그림만)
       const hf = V.hitFeel;
@@ -2698,7 +2699,7 @@ export class ExpeditionScene extends Phaser.Scene {
                 ? gm.droneTint
                 : e.elite
                   ? V.run.eliteTint
-                  : (enemyTypes[e.type]?.tint ?? null);
+                  : look.tint;
       // 맞은 직후 잠깐 하얗게
       v.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
       if (tint) v.sprite.setTint(hex(tint));

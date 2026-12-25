@@ -850,7 +850,7 @@ const groups = {
       ['gate_35', 1, 'queen_shift', [900]],
       ['gate_35', 0, 'queen_ring', [800, 1900]],
       ['gate_15', 1, 'shadow_feint', [250, 500]],
-      ['cerberus', 0, 'kern_orbit0', [2000]],
+      ['cerberus', 0, 'kern_a_quake', [900]],
       // 두 번째 바퀴 보스 (색·이름·흘러가는 위험 지대)와 케르베로스의 새 공격
       ['gate_55', 0, 're_swarm_wall', [700, 1900]],
       ['gate_60', 1, 're_crusher_pair', [1700]],
@@ -860,7 +860,8 @@ const groups = {
       ['gate_80', 0, 're_titan_flip', [800]],
       ['gate_85', 1, 're_queen_spiral', [1900]],
       ['gate_90', 0, 're_shogun_grid', [700]],
-      ['cerberus', 2, 'kern_tri1', [900]],
+      ['cerberus', 2, 'kern_orbit', [2000]],
+      ['cerberus', 3, 'kern_orbit_howl', [1500]],
     ]) {
       await ev(`(() => { const s = document.querySelector('[data-spot-set=phase]'); s.value = '${phase}'; s.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('[data-spot="${spot}"]').click(); })()`);
       check(await until(`__osw.meta.trial && !!__t.ex()?.gate`, 60000, 200), `${spot} 시작`);

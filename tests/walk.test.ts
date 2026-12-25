@@ -6,7 +6,7 @@ import { Walker } from './walker';
 
 /**
  * 두 번째 바퀴 보스, 신규 보스, 최종 보스(아이기스 둘·케르베로스)의 모든 공격(무작위로 곁들이고 이어지는 것 포함)을 구르기 없이 걷기만으로 피할 수 있는지.
- * 길 찾기라 오래 걸려(약 17분) 평소에는 건너뜀. 보스 공격을 바꾼 뒤 환경 변수 WALK=1로 돌림 (WALK_ONLY=적 종류,... 로 일부만).
+ * 길 찾기라 오래 걸려(약 17분) 평소에는 건너뜀. 보스 공격을 바꾼 뒤 환경 변수 WALK=1로 돌림 (WALK_ONLY=적 종류,... , WALK_ATTACK=공격 ID,... 로 일부만).
  */
 const on = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.WALK;
 const DT = 1 / 60;
@@ -16,6 +16,7 @@ const MAX_HIT_RUNS = 2;
 
 describe.runIf(on)('걷기만으로 피할 수 있음 (실제 판정)', () => {
   const only = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.WALK_ONLY?.split(',');
+  const attacks = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.WALK_ATTACK?.split(',');
   // 첫 바퀴는 2026-12-24에 더한 두 종만 (나머지는 공식 검사 tests/gate.test.ts)
   const added = f.gate.bosses.filter((b) => ['volt_weaver', 'bass_dropper'].includes(b.sprite));
   const list = [...[...added, ...f.gate.rematch!].map((b) => ({ b, phases: f.gate.phases })), ...f.gate.finals!.map((x) => ({ b: x.boss, phases: x.phases! }))].filter((x) => !only || only.includes(x.b.sprite));
@@ -24,7 +25,7 @@ describe.runIf(on)('걷기만으로 피할 수 있음 (실제 판정)', () => {
     (_name, { b, phases }) => {
       const fails: string[] = [];
       for (const a of enemyTypes[b.sprite]!.attacks) {
-        if (a.followOnly) continue;
+        if (a.followOnly || (attacks && !attacks.includes(a.id))) continue;
         const phase = a.opener ?? a.phases![0]!;
         let hitRuns = 0;
         const by = new Set<string>();
