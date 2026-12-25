@@ -4,3 +4,5 @@ dist/
 tools/art/logs/
 # Local secrets written by `elevenlabs onboard`
 /.env
+# 고르기 전의 효과음 후보 (tools/audio/candidates.mjs가 다시 만듦)
+assets/raw/audio_candidates/

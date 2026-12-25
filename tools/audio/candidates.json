@@ -1,0 +1,215 @@
+{
+  "_comment": "고르기 전의 효과음 후보 (2026-12-25 사용자: 소리마다 후보 5개 이상, 선택 페이지에서 고른 것을 반영). node tools/audio/candidates.mjs가 assets/raw/audio_candidates/<소리>_<번호>.mp3로 만듦. 목록 하나 = [이름, 설명(선택 페이지), 생성 프롬프트]. now = 지금 게임에서 그 자리에 나는 소리(비교용)",
+  "prefix": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones.",
+  "influence": 0.6,
+  "groups": [
+    { "name": "그로기", "sounds": [
+      { "id": "groggy", "title": "그로기 시작", "now": "groggy", "duration": 1.6, "list": [
+        ["무릎 꿇는 거구", "무거운 몸이 주저앉고 전원이 꺼짐", "Huge armored robot collapses to its knees: deep heavy body thud, then a low power-down hum sinking to silence"],
+        ["전원 차단", "큰 차단기가 내려가고 기계가 멈춤", "Massive circuit breaker slams off, big machine turbine winds down fast into low rumble"],
+        ["금 간 장갑", "두꺼운 장갑이 깨지며 무너짐", "Thick armor cracks open with a dull crunch, heavy mech staggers and slumps, metal groan, low"],
+        ["숨 빠진 유압", "유압이 빠지며 몸이 가라앉음", "Hydraulic pressure failing: long low hiss release, heavy joints dropping, final deep thump on concrete"],
+        ["먹먹한 충격", "귀가 먹먹한 낮은 한 방 뒤 웅웅거림", "Stunning deep sub bass hit, muffled concussion, dazed low wobbling drone fading out"]
+      ] },
+      { "id": "groggy_end", "title": "그로기 끝 (다시 움직이기 직전)", "now": null, "duration": 0.9, "list": [
+        ["엔진 재점화", "낮은 엔진이 한 번에 걸림", "Heavy engine reignites with one low growl, short"],
+        ["장갑 다시 잠김", "장갑판이 철컥 맞물림", "Heavy armor plates clamp shut, two quick deep metal clunks, short"],
+        ["차오르는 전원", "낮은 울림이 짧게 차오름", "Low power surge swelling up quickly and stopping, short, dark"],
+        ["발 구르기", "무겁게 일어서는 한 걸음", "Giant robot stands up with one heavy stomp and servo strain, short"],
+        ["증기 분출", "짧고 굵은 증기", "Short thick burst of pressurized steam with low mechanical rumble"]
+      ] }
+    ] },
+    { "name": "스웜 오퍼레이터", "note": "편대 폭격 · 드론", "sounds": [
+      { "id": "warn_swarm", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["드론 편대 접근", "낮은 날개 소리가 몰려옴", "Swarm of heavy drones rushing closer, low rotor buzz growing quickly"],
+        ["떨어지는 폭탄", "폭탄이 바람을 가름", "Bombs falling through air, low airy whoosh descending, tension"],
+        ["투하문 열림", "폭탄창이 열리는 쇳소리", "Bomb bay doors opening, heavy latch clunk and low servo motor"],
+        ["저공 비행", "머리 위를 스치는 제트", "Low flying jet drone passing overhead, deep rushing air building up"],
+        ["벌떼 전류", "벌떼 같은 낮은 전류음", "Dark mechanical insect swarm, low electrical buzzing swelling"]
+      ] },
+      { "id": "hit_swarm", "title": "타격", "now": "boss_impact", "duration": 1.0, "list": [
+        ["집속탄", "작은 폭발이 연달아", "Cluster bomb explosions, several tight punchy blasts in quick succession"],
+        ["묵직한 폭탄", "짧고 굵은 한 발", "Single compact bomb explosion, tight deep punch, debris"],
+        ["콘크리트 폭발", "바닥이 부서지며 파편이 튐", "Small missile hits concrete ground, dry blast with rubble scatter"],
+        ["화염 폭발", "불길이 훅 번짐", "Short fuel explosion, fiery whoomp, low"],
+        ["드론 충돌", "기체가 부딪혀 터짐", "Drone crashes and detonates, metal crunch with short deep explosion"]
+      ] }
+    ] },
+    { "name": "헤비 크러셔", "note": "몸 중심 충격파", "sounds": [
+      { "id": "warn_crusher", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["유압 팔 들기", "거대한 팔이 천천히 올라감", "Giant hydraulic arm raising, heavy strained servo, low and slow"],
+        ["땅이 떨림", "공격 직전의 진동", "Ground trembling before an impact, low rumble growing, pebbles rattling"],
+        ["엔진 압축", "디젤 엔진이 눌리며 커짐", "Heavy diesel machine revving under load, low growl rising"],
+        ["쇠사슬 감기", "굵은 쇠사슬이 팽팽해짐", "Thick chains tightening on a winch, heavy metal creak building tension"],
+        ["끌어올린 해머", "무거운 해머가 공기를 끌어올림", "Huge hammer lifted, deep whoosh of air pulled upward, tension"]
+      ] },
+      { "id": "hit_crusher", "title": "타격", "now": "boss_impact", "duration": 1.2, "list": [
+        ["지면 강타", "바닥이 갈라지는 한 방", "Colossal ground slam, deep earth shaking boom, concrete cracking"],
+        ["해머 내려찍기", "쇳덩이가 콘크리트를 침", "Giant steel hammer smashing concrete, dense heavy thud with metal weight"],
+        ["충격파", "낮은 파동이 퍼져 나감", "Low shockwave burst spreading outward, thick sub bass whoomp"],
+        ["철거 쇠공", "벽이 무너지는 충격", "Wrecking ball impact, massive crunch, falling rubble"],
+        ["프레스", "거대한 프레스가 찍음", "Industrial hydraulic press slams down, brutal metallic crush, low"]
+      ] }
+    ] },
+    { "name": "그림자 쌍검", "note": "급습 · 표식", "sounds": [
+      { "id": "warn_shadow", "title": "예고", "now": null, "duration": 1.0, "list": [
+        ["쌍검 뽑기", "두 칼날이 칼집을 스침", "Two blades drawn slowly from sheaths, dark steel scrape, tension"],
+        ["그림자 이동", "어두운 바람이 뒤로 돌아감", "Dark shadow rushing around behind, low airy swoosh circling"],
+        ["숨죽인 접근", "공기가 빨려 들어감", "Air sucked inward into silence, dark inverted whoosh"],
+        ["망토 펄럭임", "빠른 천 소리와 낮은 울림", "Fast heavy cloak flutter with low ominous rumble"],
+        ["칼날 떨림", "칼날의 낮은 떨림", "Low vibrating blade hum building up, dark energy"]
+      ] },
+      { "id": "hit_shadow", "title": "타격", "now": "boss_impact", "duration": 0.9, "list": [
+        ["교차 베기", "빠른 두 번 베기", "Two fast crossing blade slashes, sharp deep cuts, tight"],
+        ["암살 일격", "짧고 깊은 한 번", "Single swift assassin slash, thick cutting air and low impact"],
+        ["그림자 폭발", "어둠이 터지는 낮은 소리", "Dark energy burst, muffled implosion with slicing air"],
+        ["살을 가르는 바람", "강한 칼바람", "Violent wind blade cut, powerful airy slice with body"],
+        ["플라즈마 단검", "지직거리는 짧은 칼날", "Plasma dagger strikes, crackling short slash, low sizzle"]
+      ] }
+    ] },
+    { "name": "레일건 스나이퍼", "note": "조준선 · 지뢰", "sounds": [
+      { "id": "warn_sniper", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["축전기 충전", "낮은 전류가 차오름", "Railgun capacitors charging, low electric hum rising in intensity"],
+        ["노리쇠 장전", "묵직한 장전", "Huge sniper rifle bolt racked and locked, heavy mechanical clunk"],
+        ["전자석 레일", "레일에 전기가 흐름", "Electromagnetic rails energizing, thick buzzing current with metal tension"],
+        ["숨 멈춤", "주변 소리가 빨려 들어감", "Ambient sound sucked away into focused low pressure, tension before a shot"],
+        ["포신 회전", "포신이 돌아 맞춰짐", "Big cannon barrel rotating and locking into place, low servo and clank"]
+      ] },
+      { "id": "hit_sniper", "title": "타격", "now": "boss_impact", "duration": 1.1, "list": [
+        ["레일건 발사", "공기를 찢는 굵은 한 발", "Railgun shot, supersonic crack with deep electric boom"],
+        ["대물 저격총", "큰 총성과 메아리", "Anti materiel sniper rifle shot, massive dry bang with city echo"],
+        ["전자기 포", "전기가 튀는 발사", "Electromagnetic cannon fires, thick zap and heavy recoil thump"],
+        ["관통탄", "벽을 뚫고 지나감", "Armor piercing round punching through steel, brutal short impact"],
+        ["플라즈마 빔", "짧고 굵은 광선", "Short heavy plasma beam blast, low roaring burst"]
+      ] }
+    ] },
+    { "name": "플라즈마 사제", "note": "남는 장판 · 안전지대", "sounds": [
+      { "id": "warn_priest", "title": "예고", "now": null, "duration": 1.2, "list": [
+        ["끓는 플라즈마", "끈적한 액체가 끓어오름", "Thick plasma bubbling and swelling, low liquid energy rising"],
+        ["어두운 의식", "낮은 울림이 공간을 채움", "Dark ritual energy gathering, deep resonant cavern drone swelling"],
+        ["가스 새어 나옴", "압력 가스가 번짐", "Toxic gas leaking under pressure, low hiss spreading"],
+        ["에너지 응축", "불안정한 힘이 뭉침", "Unstable energy condensing into a sphere, low throbbing pulse accelerating"],
+        ["불꽃 모으기", "불길이 안으로 빨려 듦", "Flames drawn inward, reversed fire roar, low"]
+      ] },
+      { "id": "hit_priest", "title": "타격", "now": "boss_impact", "duration": 1.2, "list": [
+        ["플라즈마 폭발", "끈적하게 터지고 지글거림", "Plasma orb bursts, wet heavy splash with sizzling burn"],
+        ["산성 웅덩이", "녹아내리는 소리", "Acid splash hitting the ground, corrosive sizzle, thick"],
+        ["불기둥", "불길이 솟구침", "Pillar of fire erupts, deep roaring whoosh"],
+        ["정화의 충격", "크고 어두운 파동", "Dark holy shockwave, deep resonant boom without bells"],
+        ["에너지 방전", "묵직한 전기 폭발", "Heavy energy discharge, crackling blast with low body"]
+      ] }
+    ] },
+    { "name": "타이탄 워커", "note": "화염 · 미사일 · 돌진", "sounds": [
+      { "id": "warn_titan", "title": "예고", "now": null, "duration": 1.2, "list": [
+        ["화염방사기 점화", "가스가 새고 불이 붙음", "Giant flamethrower igniting, gas hiss then low flame whoomp"],
+        ["미사일 덮개", "발사관이 차례로 열림", "Missile launcher hatches opening one after another, heavy mechanical clanks"],
+        ["거대한 발걸음", "두 걸음의 무거운 울림", "Colossal mech taking two heavy steps, ground shaking, servo"],
+        ["반응로 과열", "터빈이 달아오름", "Mech reactor overheating, turbine roar rising, low"],
+        ["증기 배출", "압력이 빠지고 몸을 낮춤", "Big mech vents steam and braces itself, metal strain, low"]
+      ] },
+      { "id": "hit_titan", "title": "타격", "now": "boss_impact", "duration": 1.3, "list": [
+        ["미사일 폭격", "큰 폭발", "Heavy missile explosion, huge fiery blast with deep tail"],
+        ["화염 방사", "굵은 불줄기", "Massive flamethrower burst, roaring jet of fire"],
+        ["포격", "대포 한 발", "Tank cannon shell impact, thunderous dense blast"],
+        ["짓밟기", "강철 발이 바닥을 부숨", "Giant steel foot stomps and crushes pavement, massive low thud"],
+        ["돌진 충돌", "거대한 쇳덩이가 들이받음", "Huge mech body collision, heavy metal crash and rumble"]
+      ] }
+    ] },
+    { "name": "글리치 퀸", "note": "끌어당김 · 조각 고리", "sounds": [
+      { "id": "warn_queen", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["거꾸로 감기", "소리가 뒤집혀 빨려 듦", "Reversed distorted digital sound sucking inward, dark glitch"],
+        ["공간 찢김", "공간이 낮게 갈라짐", "Space tearing apart, low distorted digital rip building"],
+        ["데이터 폭주", "거친 데이터가 빨라짐", "Corrupted data stream stuttering faster, dark low granular noise"],
+        ["유리 금 가기", "두꺼운 유리에 금이 번짐", "Thick glass slowly cracking under pressure, low crunching"],
+        ["자기장", "무겁게 끌어당기는 힘", "Magnetic field pulling objects, low warping hum growing"]
+      ] },
+      { "id": "hit_queen", "title": "타격", "now": "boss_impact", "duration": 1.1, "list": [
+        ["유리 폭발", "두꺼운 유리가 터짐", "Thick glass wall exploding into shards, deep low impact"],
+        ["글리치 폭발", "깨진 전자음의 폭발", "Distorted glitch explosion, broken digital crunch with sub bass"],
+        ["공간 붕괴", "안으로 꺼졌다 터짐", "Space implodes then bursts, warped low boom"],
+        ["조각 난사", "날카로운 조각들이 박힘", "Volley of heavy crystal shards stabbing into the ground, quick crunches"],
+        ["신호 절단", "신호가 뚝 끊기는 충격", "Signal cut with a violent static slam, short, low"]
+      ] }
+    ] },
+    { "name": "네온 쇼군", "note": "직선 검격", "sounds": [
+      { "id": "warn_shogun", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["칼집에서 반쯤", "칼이 천천히 뽑히다 멈춤", "Katana slowly half drawn from its scabbard, steel slide, tense stop"],
+        ["거합 자세", "바람이 잦아들고 낮은 울림", "Samurai iaido stance, wind dying down, low ominous rumble"],
+        ["검기 모으기", "칼날에 힘이 모임", "Energy gathering along a huge blade, low humming power rising"],
+        ["갑옷 울림", "무거운 갑옷이 맞부딪힘", "Heavy samurai armor shifting, thick plates rattling, one step"],
+        ["북 한 번", "큰 북을 낮게 한 번", "One deep giant war drum strike with long tension"]
+      ] },
+      { "id": "hit_shogun", "title": "타격", "now": "boss_impact", "duration": 1.0, "list": [
+        ["대태도 베기", "크고 무거운 한 번 베기", "Enormous greatsword slash, heavy cutting air with deep impact"],
+        ["거합 일섬", "번개처럼 빠른 한 줄", "Lightning fast iaido cut, crisp thick slice then low boom"],
+        ["칼날 폭풍", "연달아 휩쓰는 베기", "Rapid flurry of heavy blade slashes, violent wind"],
+        ["대지 가르기", "바닥까지 갈라짐", "Giant blade splitting the ground, slash followed by stone cracking"],
+        ["전기 칼날", "지직거리는 굵은 베기", "Electrified blade slash, thick crackling cut, low"]
+      ] }
+    ] },
+    { "name": "볼트 위버", "note": "남는 전선", "sounds": [
+      { "id": "warn_volt", "title": "예고", "now": null, "duration": 1.1, "list": [
+        ["전선 당기기", "굵은 전선이 팽팽해짐", "Thick steel cables pulled tight, low twang tension and electric crackle"],
+        ["고압 전류", "변압기가 웅웅거림", "High voltage transformer hum surging louder, low buzzing"],
+        ["불꽃 튐", "전선이 지직거리기 시작함", "Loose power cable sparking, dry crackles getting faster"],
+        ["코일 충전", "코일에 전기가 감김", "Large tesla coil charging, thick arcing electricity building"],
+        ["먹구름", "낮은 천둥이 다가옴", "Distant thunder rolling closer, low dark rumble with static"]
+      ] },
+      { "id": "hit_volt", "title": "타격", "now": "boss_impact", "duration": 1.0, "list": [
+        ["벼락", "가까이 떨어진 벼락", "Close lightning strike, violent crack with deep thunder body"],
+        ["감전", "굵은 전기 충격", "Massive electric shock, thick buzzing zap, low"],
+        ["전선 채찍", "전기 채찍이 바닥을 침", "Electrified steel cable whips the ground, snap and crackle"],
+        ["변압기 폭발", "불꽃과 함께 터짐", "Power transformer explodes, deep electrical blast with sparks"],
+        ["전기 그물", "넓게 퍼지는 방전", "Wide electric net discharge, spreading crackle with bass"]
+      ] }
+    ] },
+    { "name": "베이스 드로퍼", "note": "박자 음파", "sounds": [
+      { "id": "warn_bass", "title": "예고", "now": null, "duration": 1.0, "list": [
+        ["스피커 예열", "큰 스피커가 웅 하고 켜짐", "Gigantic loudspeaker powering up, deep cone hum swelling"],
+        ["드롭 직전", "낮은 소리가 빨려 올라감", "Low filtered noise sweep pulling inward before a drop, dark"],
+        ["우퍼 떨림", "우퍼가 점점 빠르게 떨림", "Subwoofer cone fluttering faster and faster, thick air pulses"],
+        ["판 뒤로 감기", "턴테이블을 뒤로 감음", "Heavy vinyl record rewind scratch, low pitched, short"],
+        ["공기 압축", "공기가 눌리는 압력", "Air pressure compressing in a large room, low tense push"]
+      ] },
+      { "id": "hit_bass", "title": "타격", "now": "boss_impact", "duration": 1.0, "list": [
+        ["베이스 드롭", "가슴을 치는 저음", "Single massive sub bass drop hit, chest punching"],
+        ["음파 포", "공기를 미는 파동", "Sonic cannon blast, thick air pressure wave"],
+        ["찌그러진 우퍼", "거칠게 찢어지는 저음", "Overdriven subwoofer distortion hit, gritty low blast"],
+        ["큰 북", "단단한 킥 한 번", "One gigantic industrial kick drum impact, tight and heavy"],
+        ["스피커 파열", "스피커가 터짐", "Loudspeaker stack blowing out, crunching low explosion"]
+      ] }
+    ] },
+    { "name": "아이기스", "note": "외곽 · 루트 방화벽 (케르베로스 1·2단계도 같이 씀)", "sounds": [
+      { "id": "warn_aegis", "title": "예고", "now": null, "duration": 1.2, "list": [
+        ["방패 정렬", "거대한 방패가 차례로 맞물림", "Huge shield plates rotating and locking together, deep heavy clanks"],
+        ["방벽 충전", "두꺼운 에너지 벽이 차오름", "Thick energy barrier powering up, low resonant hum swelling"],
+        ["성문 움직임", "거대한 문이 움직임", "Colossal vault door moving, low grinding metal"],
+        ["서버실 기동", "거대한 기계실이 깨어남", "Giant server machinery spinning up, deep turbine rumble"],
+        ["감시 스캔", "낮게 훑고 지나감", "Large scanning beam sweeping past, low pulsing energy whoosh"]
+      ] },
+      { "id": "hit_aegis", "title": "타격", "now": "boss_impact", "duration": 1.2, "list": [
+        ["방벽 강타", "에너지 벽이 내리꽂힘", "Massive energy wall slams down, deep solid boom with electric edge"],
+        ["방패 충돌", "두꺼운 방패끼리 부딪힘", "Two colossal shields collide, dense heavy metal impact, low"],
+        ["차단 파동", "묵직한 파동이 밀어냄", "Repelling force pulse, thick low shockwave push"],
+        ["금고 닫힘", "거대한 금고문이 닫힘", "Huge vault door slamming shut, brutal low metal thud"],
+        ["광선 포격", "굵은 광선이 바닥을 태움", "Heavy orbital laser hitting the ground, roaring burst"]
+      ] }
+    ] },
+    { "name": "케르베로스", "note": "3단계부터의 본모습", "sounds": [
+      { "id": "warn_cerberus", "title": "예고", "now": null, "duration": 1.2, "list": [
+        ["세 머리의 으르렁", "낮은 짐승 소리가 겹침", "Three monstrous mechanical beasts growling low together, rising menace"],
+        ["깊은 들숨", "거대한 짐승이 숨을 들이쉼", "Enormous beast inhaling deeply, dark rushing air"],
+        ["균열이 벌어짐", "돌이 갈라지며 불길이 샘", "Stone cracking open with fire roaring inside, low"],
+        ["지옥문", "땅속에서 울리는 진동", "Deep underground rumble rising, hellish drone, ominous"],
+        ["사슬 끊기", "굵은 사슬이 뜯겨 나감", "Giant beast straining against thick chains, metal links snapping, growl"]
+      ] },
+      { "id": "hit_cerberus", "title": "타격", "now": "boss_impact", "duration": 1.3, "list": [
+        ["세 겹 물기", "거대한 턱이 연달아 닫힘", "Three giant jaws snapping shut in quick succession, crushing bites, deep"],
+        ["포효 폭발", "포효가 충격파로 터짐", "Monstrous roar exploding into a shockwave, distorted, deep"],
+        ["지옥불", "불길이 바닥에서 터짐", "Hellfire eruption, huge low fiery blast"],
+        ["발톱 내려치기", "발톱이 돌바닥을 찢음", "Giant claws slam and rip through stone, brutal"],
+        ["붕괴", "공간이 무너지는 저음", "Gravity collapse, massive low implosion with crumbling rock"]
+      ] }
+    ] }
+  ]
+}

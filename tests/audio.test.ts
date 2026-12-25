@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expeditionFile } from '../src/core/expedition/raw';
-import { audioConfig, castSfx, SFX_EVENTS } from '../src/game/audio';
+import { audioConfig, bossSfx, castSfx, GROGGY_END_SFX, SFX_EVENTS } from '../src/game/audio';
 import { diveTrack, musicConfig } from '../src/game/music';
 
 const musicFiles = import.meta.glob('/public/assets/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -15,7 +15,8 @@ describe('효과음 데이터', () => {
   });
 
   it('정의된 소리는 쓰이는 것뿐이고 값이 범위 안 (생성 길이 0.5~30초, 음량·영향 0~1)', () => {
-    const used = new Set<string>([...SFX_EVENTS, ...[...expeditionFile.mainSkills, expeditionFile.fillerSkill].map(castSfx)]);
+    const families = Object.values(audioConfig.bosses.families);
+    const used = new Set<string>([...SFX_EVENTS, GROGGY_END_SFX, ...families.flatMap((x) => [`warn_${x}`, `hit_${x}`]), ...[...expeditionFile.mainSkills, expeditionFile.fillerSkill].map(castSfx)]);
     expect(audioConfig.master).toBeGreaterThan(0);
     expect(audioConfig.master).toBeLessThanOrEqual(1);
     for (const [id, s] of Object.entries(audioConfig.sounds)) {
@@ -29,6 +30,17 @@ describe('효과음 데이터', () => {
       }
       expect(s.minGapMs, id).toBeGreaterThanOrEqual(0);
       expect(s.detune, id).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('모든 방화벽 보스에 공격 소리 계열이 있고, 강화 보스는 같은 계열을 더 낮게', () => {
+    const g = expeditionFile.gate;
+    for (const b of [...g.bosses, ...(g.finals ?? []).map((x) => x.boss)]) expect(audioConfig.bosses.families[b.sprite], b.sprite).toBeDefined();
+    for (const b of g.rematch!) {
+      expect(audioConfig.bosses.families[b.sprite.replace(/_re$/, '')], b.sprite).toBeDefined();
+      const [first, again] = [bossSfx('hit', b.sprite.replace(/_re$/, ''))!, bossSfx('hit', b.sprite)!];
+      expect(again.id).toBe(first.id);
+      if (first.id !== 'boss_impact') expect(again.detune).toBeLessThan(first.detune);
     }
   });
 

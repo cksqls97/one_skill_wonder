@@ -57,6 +57,25 @@
       "cerberus": { "name": "케르베로스", "volume": 0.94, "start": 1 }
     }
   },
+  "_bossesComment": "보스 공격 소리 (2026-12-25 사용자: 보스마다 고유의 공격 소리). families = 보스 → 계열. 소리는 sounds의 warn_<계열>(예고)과 hit_<계열>(타격)이고, 아직 고르지 않아 없으면 예고는 조용하고 타격은 boss_impact. 강화 보스(_re)는 rematchDetune 센트만큼 낮고 무겁게. 위장한 케르베로스(1·2단계)는 아이기스 소리",
+  "bosses": {
+    "rematchDetune": -300,
+    "families": {
+      "swarm_operator": "swarm",
+      "heavy_crusher": "crusher",
+      "twin_shadow": "shadow",
+      "railgun_sniper": "sniper",
+      "plasma_priest": "priest",
+      "titan_walker": "titan",
+      "glitch_queen": "queen",
+      "neon_shogun": "shogun",
+      "volt_weaver": "volt",
+      "bass_dropper": "bass",
+      "aegis_outer": "aegis",
+      "root_aegis": "aegis",
+      "kernel_cerberus": "cerberus"
+    }
+  },
   "sounds": {
     "cast_skill_basic_attack": {
       "prompt": "Cyberpunk action game sword skill sound effect, no voice, no music. One quick katana slash arc: a sharp steel blade swish with a faint bright ring on the edge, fast and clean. Crisp and satisfying, no beep, no blip, no pew, no cartoon laser, no melody, no long tail, not harsh, comfortable when repeated many times in a row, short and dry.",

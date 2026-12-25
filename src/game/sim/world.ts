@@ -115,6 +115,7 @@ export interface KillEvent {
 /** 적 공격 예고 (바닥에 그림). 예고 시작 때 자리와 방향이 정해지고 at에 판정 */
 /** 적 공격 판정 순간 (화면이 예고 자리에 실제 공격 그림을 그림) */
 export interface AttackImpact {
+  enemyId: number;
   attack: EnemyAttackDef;
   x: number;
   y: number;
@@ -969,7 +970,7 @@ export class World {
   private resolveTelegraph(t: Telegraph, e: SimEnemy): void {
     const p = this.player;
     const a = t.attack;
-    this.pendingImpactsAttack.push({ attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) });
+    this.pendingImpactsAttack.push({ enemyId: e.id, attack: a, x: t.x, y: t.y, angle: t.angle, scale: t.scale, boss: e.kind === 'boss', ...(t.holes ? { holes: t.holes } : {}) });
     const hit = this.telegraphCovers(t, p.x, p.y) && this.damagePlayer(t.damage, a.id, a.knockdown ?? 0);
     const w = this.attackWatch;
     if (w && w.enemyId === e.id && (w.attackId === null || w.attackId === a.id)) {

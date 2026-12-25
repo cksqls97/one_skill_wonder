@@ -1,6 +1,6 @@
 import { logPlay, setLogContext, short } from '../playLog';
 import { applyAppearance, loadAppearance } from '../appearance';
-import { castSfx, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
+import { audioConfig, bossSfx, castSfx, GROGGY_END_SFX, playSfx, preloadAudio, setSfxSuppressed } from '../audio';
 import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type MenuControls, type MenuRow } from '../menu';
 import { fmt, getBattleView, getFxOpacity, onSettingsChange } from '../settings';
 import type { PhantomFrame, Stage3D } from '../render3d/stage';
@@ -2049,8 +2049,37 @@ export class ExpeditionScene extends Phaser.Scene {
       this.logState.used[impact.attack.id] = (this.logState.used[impact.attack.id] ?? 0) + 1;
       if (this.fluxLite) continue;
       this.attackImpacts.push({ impact, start: this.world.time, ...(impact.attack.shape === 'safe' ? { spots: this.safeImpactSpots(impact) } : {}) });
-      if (impact.boss) playSfx(this, 'boss_impact');
+      if (impact.boss) this.playBossSfx('hit', this.world.enemies.find((e) => e.id === impact.enemyId));
     }
+    this.playBossWarnings();
+  }
+
+  private playBossSfx(kind: 'warn' | 'hit', boss: SimEnemy | undefined): void {
+    const sfx = boss && bossSfx(kind, appearanceOf(boss).type);
+    if (sfx) playSfx(this, sfx.id, 1, sfx.detune);
+  }
+
+  /** 보스가 새 공격을 예고하면 한 번 (겹치는 패턴은 함께 시작하므로 소리도 한 번) */
+  private bossWarnedAt = -Infinity;
+  private playBossWarnings(): void {
+    // 새 다이브·장면에서는 전투 시각이 처음부터 다시 흐름
+    if (this.bossWarnedAt > this.world.time) this.bossWarnedAt = -Infinity;
+    for (const t of this.world.telegraphs) {
+      if (t.start <= this.bossWarnedAt) continue;
+      const e = this.world.enemies.find((x) => x.id === t.enemyId);
+      if (e?.kind !== 'boss') continue;
+      this.bossWarnedAt = t.start;
+      if (!this.fluxLite) this.playBossSfx('warn', e);
+    }
+  }
+
+  /** 그로기가 끝나기 직전 한 번: 소리가 끝날 때 다시 움직임 */
+  private groggyEndFor: number | null = null;
+  private playGroggyEnd(until: number): void {
+    const lead = audioConfig.sounds[GROGGY_END_SFX]?.duration ?? 0;
+    if (this.groggyEndFor === until || until - this.world.time > lead) return;
+    this.groggyEndFor = until;
+    playSfx(this, GROGGY_END_SFX);
   }
 
   /** 안전지대형 공격이 떨어지는 자리: 화면 안에서 빈 원 밖 (판정과 무관한 그림 자리, 떨어질 때 한 번 정함) */
@@ -2294,6 +2323,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.groggyLabel = this.add.text(0, 0, '', { ...this.textStyle(V.expedition.invuln.labelSize, V.run.gimmick.groggyColor), stroke: '#05060c', strokeThickness: 3, fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(DEPTH.text + 2);
       this.addingDamageText = false;
     }
+    this.playGroggyEnd(gate.groggyUntil!);
     const bonus = Math.round(((e.damageTaken ?? 1) - 1) * 100);
     this.groggyLabel.setText(`${V.bossBar.groggyLabel} ${(gate.groggyUntil! - now).toFixed(1)} · 피해 +${bonus}%`).setPosition(e.x, e.y - this.bodyHeight(e) - 6).setVisible(true);
   }

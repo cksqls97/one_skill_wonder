@@ -73,7 +73,7 @@ assets/raw/           생성된 픽셀 아트 원본 (크로마키 배경, docs/
 public/assets/sprites/ 게임용 스프라이트 시트 + manifest.json (tools/art/process.mjs가 생성, 직접 고치지 않음)
 tools/art/            에셋 생성(generate.mjs, Codex CLI)과 후처리(process.mjs, 설정 sprites.json)
 public/assets/music/  배경 음악 mp3 (곡 배치는 data/audio.json music, 재생은 src/game/music.ts)
-tools/audio/          효과음 생성(generate.mjs, ElevenLabs CLI → public/assets/audio, 정의 data/audio.json)
+tools/audio/          효과음 생성(generate.mjs, ElevenLabs CLI → public/assets/audio, 정의 data/audio.json), 고르기 전 후보(candidates.json·candidates.mjs → assets/raw/audio_candidates, 선택 페이지용으로 다듬기 candidate_page.py)
 tools/smoke/          화면 점검 (npm run smoke: 헤드리스 크롬으로 실제 게임을 돌려 화면 값과 전투 값 대조, 개발 서버 필요)
 tools/bots/           봇 측정 (npm run bots). 장면은 data/spots.json, 봇 실수 정도는 data/bots.json, 봇은 src/game/sim/bot.ts
 tools/playlog/        내려받은 플레이 로그 분석
@@ -278,7 +278,7 @@ tests/                vitest
 - 3D 화면의 거리는 2D와 1:1입니다(카메라가 기운 만큼 땅을 세로로 늘림, 2026-12-24). 좁아 보이게 하는 변경을 하지 않습니다. 3D와 예전 화면(옵션) 양쪽에서 확인합니다.
 - 3D 이펙트는 data/visuals.json stage3d.fx, 보스 공격 동작은 stage3d.attackMoves에서 정합니다. 새 이펙트 이름은 fx와 stage3d.fx 양쪽에 넣습니다.
 - 캐릭터 그림에 궤적·빛 이펙트를 넣지 않습니다. 아바타는 의상 통째 교체 + 염색 방식입니다. 새 캐릭터 그림 교체는 검무희·기상기까지 다 만들어질 때까지 보류.
-- 효과음에 삑·뿅 같은 음정 있는 소리를 쓰지 않습니다. 오버클럭 중에는 효과음 없이 전용 곡만 나옵니다.
+- 효과음에 삑·뿅 같은 음정 있는 소리를 쓰지 않습니다. 새 소리는 하나마다 후보를 5개 이상 만들어 선택 페이지(비공개 아티팩트)에서 사용자가 고른 것만 넣습니다(2026-12-25). 오버클럭 중에는 효과음 없이 전용 곡만 나옵니다.
 - 자주 쓰지 않는 토글에는 단축키를 만들지 않고 Esc 메뉴의 옵션에 둡니다.
 
 **진행 방식**

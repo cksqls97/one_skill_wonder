@@ -23,6 +23,8 @@ export interface AudioFile {
   master: number;
   model: string;
   format: string;
+  /** 보스 공격 소리: 보스 종류 → 계열, 강화 보스의 높낮이(센트) */
+  bosses: { rematchDetune: number; families: Record<string, string> };
   sounds: Record<string, SoundDef>;
 }
 
@@ -52,6 +54,20 @@ export type SfxEvent = (typeof SFX_EVENTS)[number];
 
 /** 스킬 시전 소리 id */
 export const castSfx = (skillId: string): string => `cast_${skillId}`;
+
+/** 그로기가 끝나기 직전의 소리 (정의가 없으면 나지 않음) */
+export const GROGGY_END_SFX = 'groggy_end';
+
+const REMATCH_SUFFIX = '_re';
+
+/** 보스 공격 소리: warn = 예고, hit = 타격. 그 계열의 소리가 없으면 타격은 공통 소리, 예고는 없음 */
+export function bossSfx(kind: 'warn' | 'hit', type: string): { id: string; detune: number } | null {
+  const again = type.endsWith(REMATCH_SUFFIX);
+  const { families, rematchDetune } = audioConfig.bosses;
+  const id = `${kind}_${families[again ? type.slice(0, -REMATCH_SUFFIX.length) : type]}`;
+  if (audioConfig.sounds[id]) return { id, detune: again ? rematchDetune : 0 };
+  return kind === 'hit' ? { id: 'boss_impact', detune: 0 } : null;
+}
 
 const KEY_PREFIX = 'sfx_';
 const AUDIO_DIR = 'assets/audio';
@@ -96,9 +112,9 @@ export function preloadAudio(scene: Phaser.Scene): void {
 
 /**
  * 효과음 재생. 정의가 없거나 아직 불러오지 못한 소리, 음소거, 최소 간격 안의 되풀이는 조용히 건너뜀.
- * scale: 이번 재생의 음량 배율
+ * scale: 이번 재생의 음량 배율, detune: 더할 높낮이(센트)
  */
-export function playSfx(scene: Phaser.Scene, id: SfxEvent | string, scale = 1): void {
+export function playSfx(scene: Phaser.Scene, id: SfxEvent | string, scale = 1, detune = 0): void {
   const def = audioConfig.sounds[id];
   if (!def || suppressed || isMuted() || getSfxVolume() <= 0) return;
   const key = KEY_PREFIX + id;
@@ -108,6 +124,6 @@ export function playSfx(scene: Phaser.Scene, id: SfxEvent | string, scale = 1): 
   lastPlayed.set(id, now);
   scene.sound.play(key, {
     volume: Math.min(1, audioConfig.master * def.volume * scale * getSfxVolume()),
-    detune: def.detune > 0 ? (Math.random() * 2 - 1) * def.detune : 0,
+    detune: detune + (def.detune > 0 ? (Math.random() * 2 - 1) * def.detune : 0),
   });
 }
