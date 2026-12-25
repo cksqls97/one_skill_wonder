@@ -3,6 +3,25 @@
   "prefix": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones.",
   "influence": 0.6,
   "groups": [
+    { "name": "글리치 퀸 다시 고르기", "note": "깊이 35·85 퀸의 공격 소리입니다. 지금 소리의 지직거리는 잡음을 빼고, 퀸의 수정 조각·끌어당김·밀어내기에 맞춘 소리로 다시 만들었습니다.", "sounds": [
+        {"id": "queen_warn", "heard": true, "title": "퀸 예고 (다시 고르기)", "now": "warn_queen", "duration": 1.2, "list": [
+          ["수정이 모임", "유리 조각들이 허공에서 모여듦", "Many crystal shards gathering in the air, soft glassy rustle swelling with a warm low hum underneath, elegant and dangerous, clean"],
+          ["중력 끌어당김", "공기가 깊게 빨려 들어감", "Gravity well opening: deep clean air suction swelling smoothly, weighty, wide, no distortion"],
+          ["공간이 휨", "낮은 울림이 휘어지며 커짐", "Space bending: thick smooth low warble rising in power, fluid, cinematic, clean"],
+          ["여왕의 손짓", "비단 같은 바람과 묵직한 기운", "Elegant sweeping silk whoosh followed by heavy energy presence building up, smooth, dark royal magic"],
+          ["유리 긴장", "두꺼운 유리가 휘며 버팀", "Thick glass bending under pressure, creaking tension, low resonant body, about to break"],
+          ["검은 물결", "무거운 물이 뒤로 물러나는 느낌", "Heavy dark liquid wave pulling back before it strikes, deep rushing swell, clean"],
+          ["수정 회전", "큰 수정 고리가 점점 빨리 돎", "Large crystal ring spinning up, airy rotating whoosh getting faster, solid midrange body"]
+        ] },
+        {"id": "queen_hit", "heard": true, "title": "퀸 타격 (다시 고르기)", "now": "hit_queen", "duration": 1.0, "list": [
+          ["수정 폭발", "커다란 수정이 묵직하게 터짐", "Huge crystal explodes: heavy punchy impact with thick glass shattering, satisfying, clean, full midrange"],
+          ["중력 붕괴", "한 점으로 모였다가 쿵 터짐", "Gravity implosion then a deep solid boom, tight and clean, punchy"],
+          ["유리 창", "유리 창들이 바닥에 꽂힘", "Several heavy glass spears stab into stone floor in quick succession, solid thunks with short glass ring"],
+          ["밀어내는 파동", "두꺼운 파동이 사방으로 밀려남", "Powerful force push: thick air blast wave bursting outward, deep whoomp with body, clean"],
+          ["거울 깨짐", "큰 거울을 주먹으로 부숨", "Giant mirror smashed by one massive blow, dense crack then falling thick glass pieces"],
+          ["결정 가시", "바닥에서 결정이 솟구침", "Crystal spikes erupt from the ground, crunchy mineral growth burst with low impact"],
+          ["왕관의 심판", "묵직한 마력 한 방과 짧은 울림", "Dark royal magic strike: heavy low impact with short warm crystalline resonance, elegant, powerful"]
+        ] } ] },
     { "name": "그로기 다시 고르기", "note": "보스의 단계 전환 공격을 모두 피해 무력화한 순간의 소리입니다. 이번에는 작은 스피커에서도 들리는 소리로만 만들었습니다.", "sounds": [
         {"id": "groggy_start", "heard": true, "title": "그로기 시작 (다시 고르기)", "now": "groggy", "duration": 1.4, "list": [
           ["장갑 파쇄", "두꺼운 장갑이 한 번에 쪼개지고 파편이 흩어짐", "Guard break: thick metal armor shatters in one powerful crack, solid impact, metal shards scattering on concrete, punchy midrange, dry"],

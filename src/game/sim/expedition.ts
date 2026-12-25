@@ -498,7 +498,11 @@ export class Expedition {
         world.clearHazards(boss.id);
         // 단계 전환: 그 단계의 대표기로 시작해 여러 패턴이 이어짐 (보스마다 단계마다 다름), 정해 두지 않은 적이면 공통 폭주 일격
         const steps = transitionAttacks(boss.type, this.gate.phase);
-        world.startSequence(boss, steps.length ? steps : [world.config.threat.specialAttacks[lock.attack]!]);
+        // 위장을 벗는 단계면 본모습을 드러내는 연출이 끝난 뒤에
+        const mask = enemyTypes[boss.type]?.disguise;
+        const reveal = mask?.untilPhase === this.gate.phase ? mask.reveal : null;
+        if (reveal) boss.reveal = { start: world.time, breakAt: world.time + reveal.breakAt, until: world.time + reveal.seconds, masked: true };
+        world.startSequence(boss, steps.length ? steps : [world.config.threat.specialAttacks[lock.attack]!], reveal?.seconds ?? 0);
         // 재구성하면 앞 단계의 그로기는 끝남
         this.endGroggy(boss);
         // 단계 회복 (최종 보스 데이터 phaseHeal): 잃은 체력의 일부를 돌려줌

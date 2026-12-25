@@ -215,6 +215,31 @@ export function shadow(): Model {
   return done(r, 'shadow');
 }
 
+/** 레일건: 갈라진 두 레일 사이로 전기가 흐르고 코일이 감김 (스나이퍼의 총, 소환한 총 분신) */
+export function railgunParts(r: Skeleton, b: Bone): void {
+  const dark = '#131b2c', cy = '#2fe3ff', white = '#dbe4f4', steel = '#8d9bb8', eye = '#ffb03a';
+  b
+    .put(sweep([[0, -2.6, -19], [0, -0.4, -10], [0, 0.6, 0], [0, 0.8, 12]], [[0.9, 3.6], [1.2, 2.2], [1.8, 2.7], [1.8, 2.5]], { n: 6, flat: true, front: UP }), dark)
+    .put(sweep([[0, 3, 8], [0, 2.7, 30], [0, 2.2, 56]], [[1.1, 1.1], [1, 0.9], [0.8, 0.6]], { n: 5, flat: true, front: UP }), white)
+    .put(sweep([[0, -1.2, 8], [0, -0.9, 30], [0, -0.4, 53]], [[1.1, 1.1], [1, 0.9], [0.8, 0.6]], { n: 5, flat: true, front: UP }), steel)
+    .put(sweep([[0, 0.9, 10], [0, 0.9, 52]], [[0.45, 0.6], [0.3, 0.45]], { n: 4, smooth: 1, front: UP }), cy, O, O, 2.4)
+    .put(barrel(-5, 9, 1.2, 1.5), dark, [0, 5.4, 0])
+    .put(barrel(8.6, 9.8, 1.1, 0.9), eye, [0, 5.4, 0], O, 2)
+    .put(shard([[0, -1, 2], [0, -6, 0.6], [0, -10, -1]], 1, 1.6), dark);
+  for (let i = 0; i < 5; i++) b.put(torus(2.9 - i * 0.12, 0.7, 10), i % 2 ? steel : cy, [0, 0.9, 13 + i * 4.4], O, i % 2 ? 0 : 1.7);
+  // 총구: 모으는 동안 빛이 맺히고, 쏠 때마다 불꽃이 터짐
+  const muzzle = mover(r, b, [0, 1.2, 57], (o, m) => {
+    const fire = Math.exp(-m.kick * 13);
+    o.scale.setScalar(Math.max(0.01, m.wind * (1 - m.strike) * 0.42 + fire * 1.5));
+    o.rotation.z = Math.floor(m.t * 9) * 1.1;
+  });
+  muzzle.put(sweep([[0, 0, -2], [0, 0, 3], [0, 0, 17]], [[1.2, 1.2], [3, 3], [0.2, 0.2]], { n: 6, smooth: 1, flat: true, front: UP }), '#e6fbff', O, O, 2.4);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TAU) / 5;
+    muzzle.put(shard([[Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0], [Math.cos(a) * 6, Math.sin(a) * 6, 3], [Math.cos(a) * 11, Math.sin(a) * 11, 8]], 2, 1.2), cy, O, O, 2.2);
+  }
+}
+
 /** 레일건 스나이퍼: 한쪽 망토와 외눈, 몸보다 긴 레일건 */
 export function sniper(): Model {
   const coat = '#3a4c6e', dark = '#131b2c', cy = '#2fe3ff', white = '#dbe4f4', steel = '#8d9bb8', eye = '#ffb03a';
@@ -240,28 +265,8 @@ export function sniper(): Model {
     .put(barrel(4, 8.6, 2, 1.7), dark, [-1.6, 5.8, 0])
     .put(barrel(8, 9.2, 1.3, 1), eye, [-1.6, 5.8, 0], O, 2.6)
     .put(shard([[0.6, 5.8, 6.4], [3, 6.2, 5], [4.8, 7.4, 1.8]], 0.6, 0.5, { side: UP }), cy, O, O, 1.8);
-  // 레일건: 갈라진 두 레일 사이로 전기가 흐르고 코일이 감김
   r.blade = new Bone(r.handR, 0, -2, 0.6);
-  r.blade
-    .put(sweep([[0, -2.6, -19], [0, -0.4, -10], [0, 0.6, 0], [0, 0.8, 12]], [[0.9, 3.6], [1.2, 2.2], [1.8, 2.7], [1.8, 2.5]], { n: 6, flat: true, front: UP }), dark)
-    .put(sweep([[0, 3, 8], [0, 2.7, 30], [0, 2.2, 56]], [[1.1, 1.1], [1, 0.9], [0.8, 0.6]], { n: 5, flat: true, front: UP }), white)
-    .put(sweep([[0, -1.2, 8], [0, -0.9, 30], [0, -0.4, 53]], [[1.1, 1.1], [1, 0.9], [0.8, 0.6]], { n: 5, flat: true, front: UP }), steel)
-    .put(sweep([[0, 0.9, 10], [0, 0.9, 52]], [[0.45, 0.6], [0.3, 0.45]], { n: 4, smooth: 1, front: UP }), cy, O, O, 2.4)
-    .put(barrel(-5, 9, 1.2, 1.5), dark, [0, 5.4, 0])
-    .put(barrel(8.6, 9.8, 1.1, 0.9), eye, [0, 5.4, 0], O, 2)
-    .put(shard([[0, -1, 2], [0, -6, 0.6], [0, -10, -1]], 1, 1.6), dark);
-  for (let i = 0; i < 5; i++) r.blade.put(torus(2.9 - i * 0.12, 0.7, 10), i % 2 ? steel : cy, [0, 0.9, 13 + i * 4.4], O, i % 2 ? 0 : 1.7);
-  // 총구: 모으는 동안 빛이 맺히고, 쏠 때마다 불꽃이 터짐
-  const muzzle = mover(r, r.blade, [0, 1.2, 57], (o, m) => {
-    const fire = Math.exp(-m.kick * 13);
-    o.scale.setScalar(Math.max(0.01, m.wind * (1 - m.strike) * 0.42 + fire * 1.5));
-    o.rotation.z = Math.floor(m.t * 9) * 1.1;
-  });
-  muzzle.put(sweep([[0, 0, -2], [0, 0, 3], [0, 0, 17]], [[1.2, 1.2], [3, 3], [0.2, 0.2]], { n: 6, smooth: 1, flat: true, front: UP }), '#e6fbff', O, O, 2.4);
-  for (let i = 0; i < 5; i++) {
-    const a = (i * TAU) / 5;
-    muzzle.put(shard([[Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0], [Math.cos(a) * 6, Math.sin(a) * 6, 3], [Math.cos(a) * 11, Math.sin(a) * 11, 8]], 2, 1.2), cy, O, O, 2.2);
-  }
+  railgunParts(r, r.blade);
   for (const f of [r.foreL, r.foreR]) f.put(sweep([[0, -2, 0.2], [0, -8, 0.4], [0, -14, 0]], [[2.4, 2.6], [2.8, 2.9], [1.8, 1.8]], { n: 6, flat: true }), steel);
   // 왼쪽 어깨를 덮는 망토와 뒤로 갈라진 외투
   r.tails = [tail(r.torso, [8, 27, -4], 56, 5.2, '#2a3856', cy, -0.5), tail(r.hips, [-3.2, 3, -3], 42, 4, coat, cy, 0.2), tail(r.hips, [3.2, 3, -3], 42, 4, coat, cy, -0.2), tail(r.hips, [-5.8, 3, 0], 36, 3.2, '#2a3856', null, 1.2)];
@@ -367,6 +372,10 @@ export function titan(): Model {
       .put(block([[0, -13, 0], [0, -6, 0]], [[3.6, 3.6], [4, 4]]), dark);
     for (const [a, b] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) pod.put(barrel(10, 11.8, 2.7, 2.7), dark, [a * 3.5, b * 3.1 + 0.4, 0]).put(barrel(10.6, 13.4, 1.9, 0.5), am, [a * 3.5, b * 3.1 + 0.4, 0], O, 1.6);
   }
+  // 가슴과 등의 화염 분사구 (갈래가 둘보다 많을 때 팔과 함께 뿜음)
+  r.torso
+    .put(barrel(9, 15.6, 3.2, 4.4), dark, [0, 9, 0]).put(barrel(14.6, 16.2, 3, 2.4), am, [0, 9, 0], O, 1.6)
+    .put(barrel(9, 16.6, 3.6, 5), dark, [0, 20, 0], [0, Math.PI, 0]).put(barrel(15.6, 17.2, 3.4, 2.6), am, [0, 20, 0], [0, Math.PI, 0], 1.6);
   // 조종석 유리 (머리 관절에 붙어 플레이어를 따라 돎)
   r.head
     .put(sweep([[0, -13, 9], [0, -7, 12.4], [0, 0, 11], [0, 5, 6]], [[4, 2.6], [6.8, 4], [6.4, 4], [3, 2.4]], { n: 7, flat: true }), dark)
@@ -456,6 +465,16 @@ export function queen(): Model {
   return done(r, 'queen');
 }
 
+/** 대태도: 넓은 날과 금빛 날 끝 (쇼군의 칼, 소환한 칼 분신) */
+export function odachiParts(b: Bone): void {
+  const gold = '#ffc62e';
+  b
+    .put(sweep([[0, 0, -11], [0, 0, 5]], [[0.9, 1.3], [1, 1.4]], { n: 6, smooth: 1, front: UP }), '#5a2f7a')
+    .put(shard([[0, -5, 5], [0, 0, 6.6], [0, 6, 5]], 1.8, 1.4, { front: FORWARD }), gold, O, O, 0.5)
+    .put(sweep([[0, 0.6, 6], [0, 0.8, 26], [0, 2.2, 48], [0, 8, 68]], [[0.9, 2.6], [0.9, 3.4], [0.8, 3.6], [0.1, 0.1]], { n: 4, flat: true, front: UP }), '#fff1c4', O, O, 0.35)
+    .put(sweep([[0, -1.8, 6.4], [0, -2.6, 26], [0, -1.4, 48], [0, 7.6, 69]], [[1.05, 1], [1.05, 1.2], [0.95, 1.2], [0.1, 0.1]], { n: 4, flat: true, front: UP }), gold, O, O, 1.6);
+}
+
 /** 네온 쇼군: 금빛 뿔 투구와 면갑, 겹판 갑옷, 몸만 한 대태도 */
 export function shogun(): Model {
   const plate = '#333c68', dark = '#141832', mg = '#ff4fa8', gold = '#ffc62e', steel = '#97a3cc', cy = '#35ecf0';
@@ -498,13 +517,8 @@ export function shogun(): Model {
     for (const i of [0, 1, 2]) r.head.put(shard([[s * 3, 7 - i * 2.4, -5], [s * (7.4 + i), 5 - i * 3, -4 - i], [s * (11.6 + i * 1.6), 3 - i * 3.4, 0 - i * 3]], 2.4, 0.8, { side: UP, front: [s * 0.6, 0, -0.8] }), i % 2 ? '#29305a' : plate);
   }
   for (const l of [r.foreL, r.foreR]) l.put(sweep([[0, 1, 0], [0, -6, 0.6], [0, -14.6, 0]], [[3.2, 3.4], [4, 4.2], [2.6, 2.6]], { n: 6, flat: true }), plate).put(shard([[0, -1, 4], [0, -7, 5], [0, -14, 3]], 1, 0.7), gold, O, O, 0.6);
-  // 대태도: 넓은 날과 금빛 날 끝
   r.blade = new Bone(r.handR, 0, -2, 0.6);
-  r.blade
-    .put(sweep([[0, 0, -11], [0, 0, 5]], [[0.9, 1.3], [1, 1.4]], { n: 6, smooth: 1, front: UP }), '#5a2f7a')
-    .put(shard([[0, -5, 5], [0, 0, 6.6], [0, 6, 5]], 1.8, 1.4, { front: FORWARD }), gold, O, O, 0.5)
-    .put(sweep([[0, 0.6, 6], [0, 0.8, 26], [0, 2.2, 48], [0, 8, 68]], [[0.9, 2.6], [0.9, 3.4], [0.8, 3.6], [0.1, 0.1]], { n: 4, flat: true, front: UP }), '#fff1c4', O, O, 0.35)
-    .put(sweep([[0, -1.8, 6.4], [0, -2.6, 26], [0, -1.4, 48], [0, 7.6, 69]], [[1.05, 1], [1.05, 1.2], [0.95, 1.2], [0.1, 0.1]], { n: 4, flat: true, front: UP }), gold, O, O, 1.6);
+  odachiParts(r.blade);
   r.tails = [tail(r.torso, [4.4, 29, -7], 58, 5, '#7a2468', mg, -0.18), tail(r.torso, [-4.4, 29, -7], 58, 5, '#7a2468', mg, 0.18)];
   return done(r, 'shogun');
 }

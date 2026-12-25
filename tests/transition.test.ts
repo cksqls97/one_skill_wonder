@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expeditionFile as f } from '../src/core/expedition/raw';
-import { sandboxConfig, transitionAttacks } from '../src/game/sim/config';
+import { appearanceOf, enemyTypes, sandboxConfig, transitionAttacks } from '../src/game/sim/config';
 import { World } from '../src/game/sim/world';
 
 /** 사용자 요청 (2026-12-25): 단계 전환은 5초 이상, 패턴 5개 이상의 조합 */
@@ -45,6 +45,29 @@ describe('단계 전환 패턴', () => {
       expect(seconds, `${phase}단계 시간`).toBeLessThan(18);
       all.push(seconds);
     }
+  });
+
+  it('케르베로스의 변신: 아이기스로 나왔다가, 연출 동안은 무적이고 공격하지 않으며, 껍데기가 깨진 뒤에 케르베로스가 됨', () => {
+    const { reveal, title, untilPhase } = enemyTypes.kernel_cerberus!.disguise!;
+    const world = new World(sandboxConfig, 'single');
+    world.threats = true;
+    for (const e of world.enemies) e.alive = false;
+    const e = world.addEnemy({ name: 'b', hp: 1e12, radius: 30, stopDistance: 60, sprite: 'kernel_cerberus' }, 500, 300, { damageScale: 0 });
+    expect(appearanceOf(e)).toMatchObject({ type: 'root_aegis', title });
+    e.phase = untilPhase;
+    e.reveal = { start: world.time, breakAt: world.time + reveal.breakAt, until: world.time + reveal.seconds, masked: true };
+    world.startSequence(e, transitionAttacks('kernel_cerberus', untilPhase), reveal.seconds);
+    const from = world.time;
+    while (world.time < from + reveal.seconds - 2 * DT) {
+      expect(world.invulnerable(e)).toBe(true);
+      expect(world.telegraphs.length).toBe(0);
+      const t = world.time - from;
+      if (t < reveal.breakAt - 2 * DT) expect(appearanceOf(e).title).toBe(title);
+      if (t > reveal.breakAt + 2 * DT) expect(appearanceOf(e)).toEqual({ type: 'kernel_cerberus', tint: null });
+      world.update(DT, { moveX: 0, moveY: 0 });
+    }
+    for (let i = 0; i < 6; i++) world.update(DT, { moveX: 0, moveY: 0 });
+    expect(world.telegraphs.length).toBeGreaterThan(0);
   });
 
   it('페이싱이 쓰는 평균 전환 시간이 실제와 맞음', () => {

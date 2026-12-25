@@ -44,13 +44,29 @@ export interface AttackMove {
   launch?: Launch;
   /** 한 공격이 여러 번 휘두를 때 다음 휘두름의 동작 이름 */
   next?: string;
+  /** 불길을 뿜는 자리: 관절과 그 관절에서의 자리, 몸 정면에서 벌어진 각(라디안, 오른손 쪽 +). 갈래마다 가장 가까운 자리가 뿜음 */
+  nozzles?: readonly Nozzle[];
+  /** 여러 갈래를 함께 뿜을 때, 갈래 하나에서 이만큼 돌아선 쪽이 몸의 정면 (라디안) */
+  turn?: number;
 }
+export interface Nozzle {
+  from: keyof Joints;
+  off: readonly [number, number, number];
+  at: number;
+}
+/**
+ * 예고선마다 세우는 것 (summons.ts, 그림만): gun = 선마다 레일건 분신이 떠서 쏨, blade = 선마다 분신이나 칼이 직접 벰,
+ * stake = 전선을 잇는 말뚝이 박힘
+ */
+export type SummonKind = 'gun' | 'blade' | 'stake';
 export interface MoveSet {
   moves: Record<string, AttackMove>;
   /** 공격의 갈래마다 쓸 수 있는 동작 (첫째가 기본). 지정한 동작도 이 안에서만 고름 */
   by: Partial<Record<MoveKey, readonly string[]>>;
   /** 쏘아 보내는 것의 색 */
   glow?: string;
+  /** 직선 예고마다 세우는 것 */
+  summon?: SummonKind;
 }
 
 export function intentOf(a: Pick<EnemyAttackDef, 'shape' | 'anchor' | 'lunge' | 'summon' | 'pull' | 'rotateDeg' | 'persist' | 'spokes'>): Intent {
@@ -78,7 +94,11 @@ const LEGS = {
   stamp: { gx: -0.35, gz: 0.32, gk: 0.86, jx: -0.55, jz: -0.32, jk: 0.95, jl: 0, px: -1, py: -3 },
 } satisfies Record<string, PartialPose>;
 
-const move = (tempo: AttackMove['tempo'], wind: PartialPose, hit: PartialPose, more: Pick<AttackMove, 'sustain' | 'form' | 'launch' | 'next'> = {}): AttackMove => ({ tempo, wind, hit, ...more });
+const move = (tempo: AttackMove['tempo'], wind: PartialPose, hit: PartialPose, more: Omit<AttackMove, 'tempo' | 'wind' | 'hit'> = {}): AttackMove => ({ tempo, wind, hit, ...more });
+
+/** 타이탄의 분사구: 양손, 등 */
+const SIDE_NOZZLES: readonly Nozzle[] = [{ from: 'handR', off: [0, -18, 0], at: Math.PI / 2 }, { from: 'handL', off: [0, -16, 4], at: -Math.PI / 2 }];
+const BACK_NOZZLE: Nozzle = { from: 'torso', off: [0, 20, -17], at: Math.PI };
 
 /** 모델마다의 동작 (첫 동작이 기본) */
 export const MOVES: Partial<Record<ModelId, MoveSet>> = {
@@ -98,20 +118,23 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     by: { shot: ['fire'], burst: ['fire'], field: ['fire'], call: ['fire'] },
     glow: '#ffd27a',
   },
-  // 볼트 위버: 떠 있는 전기 술사. 손끝으로 전선을 긋고, 당기고, 엮음
+  // 볼트 위버: 떠 있는 전기 술사. 전선은 날려 보내지 않고, 박아 둔 말뚝 사이에 설치함 (summon stake). 몸은 그 전선을 켜는 손짓
   weaver: {
     moves: {
-      // 한 손을 뒤로 뺐다가 앞으로 던짐
-      cast: move('light', { ty: -0.55, ny: 0.45, tz: 0.06, rx: 0.5, ry: -0.3, rz: -0.75, re: -1.5, lx: -1.2, lz: 0.25, le: -0.4, pz: -5 }, { tx: 0.22, ty: 0.5, ny: -0.4, rx: -1.55, ry: 0.15, rz: -0.1, re: -0.05, lx: 0.45, lz: 0.75, le: -0.7, pz: 6 }, { launch: { kind: 'bolt', from: 'handR', seconds: 0.2, arc: 0 } }),
+      // 한 손을 뒤로 뺐다가 앞으로 뻗어 전선을 켬
+      cast: move('light', { ty: -0.55, ny: 0.45, tz: 0.06, rx: 0.5, ry: -0.3, rz: -0.75, re: -1.5, lx: -1.2, lz: 0.25, le: -0.4, pz: -5 }, { tx: 0.22, ty: 0.5, ny: -0.4, rx: -1.55, ry: 0.15, rz: -0.1, re: -0.05, lx: 0.45, lz: 0.75, le: -0.7, pz: 6 }),
+      // 같은 몸짓으로 구슬을 던짐 (바닥 원을 치는 공격)
+      hurl: move('light', { ty: -0.55, ny: 0.45, tz: 0.06, rx: 0.5, ry: -0.3, rz: -0.75, re: -1.5, lx: -1.2, lz: 0.25, le: -0.4, pz: -5 }, { tx: 0.22, ty: 0.5, ny: -0.4, rx: -1.55, ry: 0.15, rz: -0.1, re: -0.05, lx: 0.45, lz: 0.75, le: -0.7, pz: 6 }, { launch: { kind: 'orb', from: 'handR', seconds: 0.3, arc: 0 } }),
       // 두 손을 모았다가 양옆으로 실을 잡아 늘임
-      stretch: move('mid', { tx: 0.24, nx: -0.15, rx: -1.15, ry: 0.65, rz: 0, re: -0.95, lx: -1.15, ly: -0.65, lz: 0, le: -0.95, py: -3 }, { tx: -0.12, nx: 0.05, rx: -1.0, ry: -1.0, rz: -0.35, re: -0.1, lx: -1.0, ly: 1.0, lz: 0.35, le: -0.1, py: 3 }, { sustain: true, launch: { kind: 'bolt', from: 'handL', seconds: 0.2, arc: 0 } }),
+      stretch: move('mid', { tx: 0.24, nx: -0.15, rx: -1.15, ry: 0.65, rz: 0, re: -0.95, lx: -1.15, ly: -0.65, lz: 0, le: -0.95, py: -3 }, { tx: -0.12, nx: 0.05, rx: -1.0, ry: -1.0, rz: -0.35, re: -0.1, lx: -1.0, ly: 1.0, lz: 0.35, le: -0.1, py: 3 }, { sustain: true }),
       // 위아래로 어긋난 두 손을 비틀어 엮음
-      weave: move('mid', { ty: 0.35, tz: 0.12, rx: -2.1, ry: 0.2, rz: -0.3, re: -0.8, lx: -0.4, ly: -0.3, lz: 0.35, le: -1.3 }, { ty: -0.35, tz: -0.12, rx: -0.5, ry: 0.3, rz: -0.35, re: -1.2, lx: -2.1, ly: -0.2, lz: 0.3, le: -0.7 }, { sustain: true, launch: { kind: 'bolt', from: 'handR', seconds: 0.2, arc: 0 } }),
+      weave: move('mid', { ty: 0.35, tz: 0.12, rx: -2.1, ry: 0.2, rz: -0.3, re: -0.8, lx: -0.4, ly: -0.3, lz: 0.35, le: -1.3 }, { ty: -0.35, tz: -0.12, rx: -0.5, ry: 0.3, rz: -0.35, re: -1.2, lx: -2.1, ly: -0.2, lz: 0.3, le: -0.7 }, { sustain: true }),
       // 몸을 웅크렸다가 활짝 폄
       burst: move('mid', { tx: 0.55, nx: 0.15, rx: -0.9, ry: 0.7, rz: 0.1, re: -1.9, lx: -0.9, ly: -0.7, lz: -0.1, le: -1.9, gk: 1.1, jk: 1.2, py: -5 }, { tx: -0.3, nx: 0.3, rx: -0.2, ry: 0, rz: -1.3, re: -0.2, lx: -0.2, ly: 0, lz: 1.3, le: -0.2, gk: 0.2, jk: 0.3, py: 5 }),
     },
-    by: { shot: ['cast'], cut: ['stretch', 'weave', 'cast'], radial: ['burst'], channel: ['weave', 'stretch'], burst: ['burst'], field: ['cast'], dash: ['cast'] },
+    by: { shot: ['cast'], cut: ['stretch', 'weave', 'cast'], radial: ['burst'], channel: ['weave', 'stretch'], burst: ['burst'], field: ['hurl'], dash: ['cast'] },
     glow: '#8fe9ff',
+    summon: 'stake',
   },
 
   // 스웜 오퍼레이터: 직접 치지 않고 지휘함. 큰 몸짓 대신 손짓
@@ -164,16 +187,17 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     glow: '#c58bff',
   },
 
-  // 레일건 스나이퍼: 모든 공격이 사격 자세. 한 발은 견착·무릎쏴, 연발은 허리 사격, 지뢰는 총구를 들어 쏘아 올림
+  // 레일건 스나이퍼: 모든 공격이 사격 자세. 한 발은 견착·무릎쏴, 연발은 허리 사격, 지뢰는 총구를 들어 쏘아 올림.
+  // 여러 발이 함께 나가는 공격은 총 분신이 선마다 하나씩 떠서 쏨 (summon gun)
   sniper: {
     moves: {
       shoulder: move('mid', { hy: -0.5, tx: 0.2, ny: 0.45, rx: -1.0, ry: 0.35, re: -0.6, lx: -1.35, ly: -0.5, le: -0.4, bx: 1.6, by: 0.12, ...LEGS.rearL, pz: 1 }, { hy: -0.5, tx: -0.12, ny: 0.45, rx: -1.2, ry: 0.35, re: -0.9, lx: -1.5, ly: -0.5, le: -0.55, bx: 1.9, by: 0.12, ...LEGS.rearL, pz: -7 }),
       // 무릎쏴
-      kneel: move('mid', { hy: -0.45, tx: 0.26, ny: 0.4, rx: -1.05, ry: 0.35, re: -0.6, lx: -1.4, ly: -0.5, le: -0.5, bx: 1.6, by: 0.12, ...LEGS.kneel }, { hy: -0.45, tx: -0.02, ny: 0.4, rx: -1.25, ry: 0.35, re: -0.9, lx: -1.55, ly: -0.5, le: -0.6, bx: 1.88, by: 0.12, ...LEGS.kneel, pz: -4 }, { launch: { kind: 'bolt', from: 'blade', seconds: 0.1, arc: 0, off: [0, 1.2, 60] } }),
+      kneel: move('mid', { hy: -0.45, tx: 0.26, ny: 0.4, rx: -1.05, ry: 0.35, re: -0.6, lx: -1.4, ly: -0.5, le: -0.5, bx: 1.6, by: 0.12, ...LEGS.kneel }, { hy: -0.45, tx: -0.02, ny: 0.4, rx: -1.25, ry: 0.35, re: -0.9, lx: -1.55, ly: -0.5, le: -0.6, bx: 1.88, by: 0.12, ...LEGS.kneel, pz: -4 }),
       // 허리에 붙여 연달아 쏨: 넓게 버티고 한 발마다 밀림
-      hip: move('light', { hy: -0.35, tx: 0.16, ny: 0.3, rx: -0.4, ry: 0.25, rz: -0.12, re: -1.2, lx: -0.95, ly: -0.5, le: -0.85, bx: 1.46, by: 0.08, ...LEGS.wide }, { hy: -0.5, tx: -0.12, ny: 0.4, rx: -0.15, ry: 0.25, rz: -0.14, re: -1.45, lx: -0.85, ly: -0.5, le: -1.05, bx: 1.62, by: 0.08, ...LEGS.wide, pz: -5 }, { sustain: true, launch: { kind: 'bolt', from: 'blade', seconds: 0.1, arc: 0, off: [0, 1.2, 60] } }),
+      hip: move('light', { hy: -0.35, tx: 0.16, ny: 0.3, rx: -0.4, ry: 0.25, rz: -0.12, re: -1.2, lx: -0.95, ly: -0.5, le: -0.85, bx: 1.46, by: 0.08, ...LEGS.wide }, { hy: -0.5, tx: -0.12, ny: 0.4, rx: -0.15, ry: 0.25, rz: -0.14, re: -1.45, lx: -0.85, ly: -0.5, le: -1.05, bx: 1.62, by: 0.08, ...LEGS.wide, pz: -5 }, { sustain: true }),
       // 앞발을 깊이 내딛고 받쳐 쏨: 과녁 둘레로 갈라지는 사선
-      brace: move('mid', { hy: -0.5, tx: 0.34, nx: -0.1, ny: 0.45, rx: -0.85, ry: 0.35, re: -0.8, lx: -1.3, ly: -0.5, le: -0.45, bx: 1.36, by: 0.12, ...LEGS.lungeL }, { hy: -0.5, tx: 0.02, nx: 0, ny: 0.45, rx: -1.05, ry: 0.35, re: -1.1, lx: -1.45, ly: -0.5, le: -0.7, bx: 1.95, by: 0.12, ...LEGS.lungeL, pz: -3 }, { launch: { kind: 'bolt', from: 'blade', seconds: 0.1, arc: 0, off: [0, 1.2, 60] } }),
+      brace: move('mid', { hy: -0.5, tx: 0.34, nx: -0.1, ny: 0.45, rx: -0.85, ry: 0.35, re: -0.8, lx: -1.3, ly: -0.5, le: -0.45, bx: 1.36, by: 0.12, ...LEGS.lungeL }, { hy: -0.5, tx: 0.02, nx: 0, ny: 0.45, rx: -1.05, ry: 0.35, re: -1.1, lx: -1.45, ly: -0.5, le: -0.7, bx: 1.95, by: 0.12, ...LEGS.lungeL, pz: -3 }),
       // 총구를 들어 유탄처럼 쏘아 올림 (지뢰)
       lob: move('mid', { hy: -0.45, tx: 0.04, nx: -0.25, ny: 0.4, rx: -1.05, ry: 0.35, re: -0.85, lx: -1.55, ly: -0.5, le: -0.45, bx: 1.1, by: 0.12, ...LEGS.rearL }, { hy: -0.25, tx: -0.22, nx: -0.15, ny: 0.25, rx: -1.1, ry: 0.45, re: -1.0, lx: -1.65, ly: -0.5, le: -0.7, bx: 1.42, by: 0.12, ...LEGS.crouch, pz: -5 }, { launch: { kind: 'shell', from: 'blade', seconds: 0.45, arc: 80, off: [0, 1.2, 60] } }),
       // 뒤로 뛰며 제자리에 쏘아 떨침 (연막·후퇴)
@@ -181,6 +205,7 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     },
     by: { shot: ['shoulder', 'kneel', 'hip'], cut: ['brace', 'kneel', 'hip'], radial: ['hip', 'brace', 'kneel'], field: ['lob'], burst: ['hop'] },
     glow: '#9fe8ff',
+    summon: 'gun',
   },
 
   // 플라즈마 사제: 떠서 빛을 다룸. 밀어 보내기, 들어 올리기, 펼치기
@@ -203,12 +228,15 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     moves: {
       cannon: move('mid', { ty: 0.15, rx: -1.0, rz: -0.12, re: -0.6, lx: 0.1, lz: 0.35, le: -1.0, ...LEGS.wide }, { tx: -0.08, ty: 0.2, rx: -1.05, ry: 0.2, rz: -0.05, re: -0.7, lx: 0.1, lz: 0.4, le: -1.0, ...LEGS.rearL, pz: -5 }, { launch: { kind: 'orb', from: 'handR', seconds: 0.32, arc: 20 } }),
       salvo: move('heavy', { hx: 0.12, tx: 0.2, nx: -0.25, rx: -0.2, rz: -0.45, re: -0.9, lx: -0.2, lz: 0.45, le: -0.9, ...LEGS.crouch, py: -2 }, { hx: -0.04, tx: -0.12, nx: 0, rx: 0.05, rz: -0.5, re: -0.9, lx: 0.05, lz: 0.5, le: -0.9, ...LEGS.wide, pz: -5, py: -4 }, { sustain: true, launch: { kind: 'shell', from: 'torso', seconds: 0.5, arc: 120, off: [17, 34, -2], sides: true } }),
-      // 두 팔을 앞으로 뻗어 불길을 뿜음
-      flame: move('mid', { tx: -0.06, ty: -0.2, rx: -0.4, rz: -0.35, re: -1.5, lx: -0.4, lz: 0.35, le: -1.5, ...LEGS.rearL }, { hx: 0.08, tx: 0.16, ty: 0.12, nx: -0.15, rx: -1.35, rz: -0.12, re: -0.2, lx: -1.35, lz: 0.12, le: -0.2, ...LEGS.wide, pz: 3 }, { sustain: true }),
+      // 불길을 뿜음: 갈래 수마다 팔이 향하는 곳이 다름 (한 갈래 = 두 팔을 앞으로, 둘 = 양옆으로, 셋 = 두 팔과 등, 넷 = 두 팔과 가슴·등). 뿜는 동안 반동으로 몸이 떨림
+      flame: move('mid', { tx: -0.06, ty: -0.2, rx: -0.4, rz: -0.35, re: -1.5, lx: -0.4, lz: 0.35, le: -1.5, ...LEGS.rearL }, { hx: 0.08, tx: 0.2, ty: 0, nx: -0.15, rx: -1.35, rz: -0.12, re: -0.12, lx: -1.35, lz: 0.12, le: -0.12, ...LEGS.wide, pz: -4 }, { sustain: true, nozzles: [{ from: 'handR', off: [0, -18, 0], at: 0 }, { from: 'handL', off: [0, -16, 4], at: 0 }] }),
+      flame_two: move('mid', { tx: 0.24, nx: -0.2, rx: -1.0, ry: 0.5, rz: 0, re: -1.7, lx: -1.0, ly: -0.5, lz: 0, le: -1.7, ...LEGS.crouch }, { hx: 0.04, tx: 0.1, nx: -0.12, rx: -1.45, ry: -1.5, rz: 0, re: -0.08, lx: -1.45, ly: 1.5, lz: 0, le: -0.08, ...LEGS.wide, py: -4 }, { sustain: true, turn: Math.PI / 2, nozzles: SIDE_NOZZLES }),
+      flame_three: move('mid', { tx: 0.34, nx: -0.3, rx: -0.5, ry: 0.2, rz: -0.3, re: -1.8, lx: -0.5, ly: -0.2, lz: 0.3, le: -1.8, ...LEGS.crouch }, { hx: 0.14, tx: 0.3, nx: -0.32, rx: -1.45, ry: -1.0, rz: 0, re: -0.08, lx: -1.45, ly: 1.0, lz: 0, le: -0.08, ...LEGS.wide, py: -5 }, { sustain: true, turn: Math.PI, nozzles: [{ from: 'handR', off: [0, -18, 0], at: Math.PI / 3 }, { from: 'handL', off: [0, -16, 4], at: -Math.PI / 3 }, BACK_NOZZLE] }),
+      flame_four: move('mid', { tx: 0.4, nx: -0.35, rx: -0.9, ry: 0.8, rz: 0, re: -1.6, lx: -0.9, ly: -0.8, lz: 0, le: -1.6, ...LEGS.crouch }, { hx: -0.04, tx: -0.08, nx: -0.05, rx: -1.45, ry: -1.5, rz: 0, re: -0.08, lx: -1.45, ly: 1.5, lz: 0, le: -0.08, ...LEGS.wide, py: -6 }, { sustain: true, nozzles: [...SIDE_NOZZLES, { from: 'torso', off: [0, 9, 16], at: 0 }, BACK_NOZZLE] }),
       // 몸을 낮추고 어깨로 들이받음
       charge: move('mid', { hx: 0.2, tx: 0.34, ty: 0.2, nx: -0.45, rx: 0.3, rz: -0.3, re: -1.4, lx: 0.3, lz: 0.3, le: -1.4, ...LEGS.crouch, pz: -6 }, { hx: 0.34, tx: 0.42, ty: 0.35, nx: -0.6, rx: 0.5, rz: -0.35, re: -1.2, lx: 0.5, lz: 0.35, le: -1.2, ...LEGS.lungeL }),
     },
-    by: { field: ['salvo', 'cannon'], channel: ['flame'], dash: ['charge'], wall: ['salvo'] },
+    by: { field: ['salvo', 'cannon'], channel: ['flame', 'flame_two', 'flame_three', 'flame_four'], dash: ['charge'], wall: ['salvo'] },
     glow: '#ffb45c',
   },
 
@@ -227,21 +255,23 @@ export const MOVES: Partial<Record<ModelId, MoveSet>> = {
     glow: '#ff8be0',
   },
 
-  // 네온 쇼군: 대태도 한 자루로 다섯 가지 검로. 머리 위에서 내려 베는 것은 대지 가르기뿐
+  // 네온 쇼군: 대태도 한 자루로 다섯 가지 검로. 머리 위에서 내려 베는 것은 대지 가르기뿐.
+  // 검객이라 쏘아 보내는 것이 없음: 예고선마다 분신이 달려 나가며 베거나 칼 분신이 내려침 (summon blade)
   shogun: {
     moves: {
       cleave: move('mid', { hy: -0.2, tx: -0.14, ty: -0.2, nx: 0.05, rx: -2.7, ry: 0.1, rz: -0.1, re: -0.8, lx: -2.5, ly: -0.3, lz: 0, le: -0.9, bx: -0.2, by: 0, ...LEGS.rearL }, { hx: 0.24, hy: 0.1, tx: 0.56, ty: 0.15, nx: -0.6, rx: -1.0, ry: 0.2, rz: 0.05, re: -0.05, lx: -1.05, ly: -0.5, lz: 0, le: -0.3, bx: 1.15, by: 0, ...LEGS.lungeR, py: -4 }),
       // 왼 허리에 칼을 모았다가 오른쪽으로 뽑아 벰
-      draw: move('light', { hx: 0.18, hy: 0.5, tx: 0.42, ty: 0.65, nx: -0.35, ny: -0.95, rx: -0.75, ry: 1.15, rz: 0, re: -1.15, lx: -0.55, ly: -0.45, lz: 0.2, le: -1.35, bx: 2.9, by: -0.5, ...LEGS.crouch, pz: -4 }, { hx: 0.14, hy: -0.45, tx: 0.2, ty: -0.75, nx: -0.2, ny: 0.95, rx: -1.35, ry: -1.2, rz: -0.1, re: -0.05, lx: 0.25, ly: 0, lz: 0.55, le: -0.9, bx: 1.5, by: -0.5, ...LEGS.lungeR }, { launch: { kind: 'wave', from: 'handR', seconds: 0.2, arc: 0 } }),
+      draw: move('light', { hx: 0.18, hy: 0.5, tx: 0.42, ty: 0.65, nx: -0.35, ny: -0.95, rx: -0.75, ry: 1.15, rz: 0, re: -1.15, lx: -0.55, ly: -0.45, lz: 0.2, le: -1.35, bx: 2.9, by: -0.5, ...LEGS.crouch, pz: -4 }, { hx: 0.14, hy: -0.45, tx: 0.2, ty: -0.75, nx: -0.2, ny: 0.95, rx: -1.35, ry: -1.2, rz: -0.1, re: -0.05, lx: 0.25, ly: 0, lz: 0.55, le: -0.9, bx: 1.5, by: -0.5, ...LEGS.lungeR }),
       // 오른쪽 뒤로 감았다가 크게 휩쓸어 벰
-      sweep: move('mid', { hy: -0.4, tx: 0.24, ty: -0.85, ny: 0.95, rx: -0.95, ry: -1.4, rz: -0.1, re: -0.55, lx: -1.15, ly: -0.55, le: -0.9, bx: 1.3, by: -0.5, ...LEGS.rearL }, { hx: 0.2, hy: 0.4, tx: 0.36, ty: 0.75, nx: -0.4, ny: -0.9, rx: -1.25, ry: 0.85, rz: 0, re: -0.05, lx: 0.6, lz: 0.8, le: -0.5, bx: 1.5, by: 0.4, ...LEGS.lungeL }, { launch: { kind: 'wave', from: 'handR', seconds: 0.2, arc: 0 } }),
+      sweep: move('mid', { hy: -0.4, tx: 0.24, ty: -0.85, ny: 0.95, rx: -0.95, ry: -1.4, rz: -0.1, re: -0.55, lx: -1.15, ly: -0.55, le: -0.9, bx: 1.3, by: -0.5, ...LEGS.rearL }, { hx: 0.2, hy: 0.4, tx: 0.36, ty: 0.75, nx: -0.4, ny: -0.9, rx: -1.25, ry: 0.85, rz: 0, re: -0.05, lx: 0.6, lz: 0.8, le: -0.5, bx: 1.5, by: 0.4, ...LEGS.lungeL }),
       // 칼을 어깨 옆에 눕혀 겨눴다가 찌르며 내달림
       thrust: move('light', { hx: 0.12, hy: -0.55, tx: 0.2, ty: -0.5, ny: 0.95, nx: -0.2, rx: -0.6, ry: -0.9, rz: -0.4, re: -1.95, lx: -1.4, ly: -0.35, lz: 0, le: -0.35, bx: 2.5, by: 0.25, ...LEGS.crouch, pz: -5 }, { hx: 0.3, hy: 0.3, tx: 0.3, ty: 0.6, ny: -0.8, nx: -0.45, rx: -1.5, ry: 0.1, rz: 0, re: -0.05, lx: 0.7, lz: 0.6, le: -0.6, bx: 1.55, by: 0, ...LEGS.lungeR, pz: 8 }),
       // 칼을 얼굴 앞에 세웠다가 한 번에 털어 냄 (떨어진 자리에 검로가 그어짐)
-      focus: move('mid', { hx: 0.02, hy: -0.15, tx: 0.04, nx: 0.05, rx: -1.15, ry: 0.4, rz: 0, re: -1.2, lx: -1.15, ly: -0.55, lz: 0, le: -1.25, bx: 0.55, by: 0, ...LEGS.tall }, { hx: 0.12, hy: -0.35, tx: 0.2, ty: -0.45, ny: 0.7, nx: -0.15, rx: -0.45, ry: -0.7, rz: -0.55, re: -0.1, lx: -1.0, ly: -0.5, lz: 0.1, le: -1.5, bx: 1.6, by: -0.3, ...LEGS.wide, py: -2 }, { launch: { kind: 'wave', from: 'handR', seconds: 0.2, arc: 0 } }),
+      focus: move('mid', { hx: 0.02, hy: -0.15, tx: 0.04, nx: 0.05, rx: -1.15, ry: 0.4, rz: 0, re: -1.2, lx: -1.15, ly: -0.55, lz: 0, le: -1.25, bx: 0.55, by: 0, ...LEGS.tall }, { hx: 0.12, hy: -0.35, tx: 0.2, ty: -0.45, ny: 0.7, nx: -0.15, rx: -0.45, ry: -0.7, rz: -0.55, re: -0.1, lx: -1.0, ly: -0.5, lz: 0.1, le: -1.5, bx: 1.6, by: -0.3, ...LEGS.wide, py: -2 }),
     },
     by: { shot: ['draw', 'cleave'], dash: ['thrust'], cut: ['focus', 'sweep', 'draw'], radial: ['sweep', 'focus'] },
     glow: '#7fe9ff',
+    summon: 'blade',
   },
 
   // 베이스 드로퍼: 박자를 몸으로 침. 잽, 양 주먹, 발구르기, 손뼉, 턴테이블

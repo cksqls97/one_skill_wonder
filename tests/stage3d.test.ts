@@ -5,10 +5,11 @@ import { Rig, type Model } from '../src/game/render3d/kit';
 import { actionWeights, moveFor, movesOf, MOVES, type AttackMove } from '../src/game/render3d/attackMoves';
 import { aimOf, beatsOf, flightOf, isPlaced } from '../src/game/render3d/attackPlan';
 import type { Telegraph } from '../src/game/sim/world';
-import { enemyTypes } from '../src/game/sim/config';
+import { enemyTypes, type EnemyAttackDef } from '../src/game/sim/config';
 import { MODELS, type ModelId } from '../src/game/render3d/models';
 import { animate, type MotionInput } from '../src/game/render3d/motion';
 import { Ragdoll } from '../src/game/render3d/ragdoll';
+import { summonFor } from '../src/game/render3d/summons';
 import { fx3dDef } from '../src/game/render3d/vfx';
 import { visualsConfig } from '../src/game/scenes/visuals';
 
@@ -102,6 +103,10 @@ describe('3D 전투 화면', () => {
     expect(actionWeights(a, 4, 9)).toBeNull();
   });
 
+  const warning = (a: EnemyAttackDef): Telegraph => ({ id: 1, enemyId: 1, attack: a, x: 90, y: 0, angle: 0, scale: 1, start: 0, at: 1, damage: 1, repeatsLeft: 0, primary: true });
+  /** 투사체를 쓰지 않기로 한 보스 (2026-12-25 사용자): 쇼군은 검객, 볼트 위버는 설치형 */
+  const direct = new Set<ModelId>(['shogun', 'weaver']);
+
   it('떨어진 자리를 치는 공격은 모두 몸에서 쏘아 보내고, 판정 순간에 닿는다', () => {
     const c = visualsConfig.stage3d;
     for (const [type, def] of Object.entries(enemyTypes)) {
@@ -109,13 +114,38 @@ describe('3D 전투 화면', () => {
       for (const a of def.attacks ?? []) {
         const move = moveFor(kind, a, c.attackMoves)!;
         const flight = flightOf(a, move);
-        if (isPlaced(a)) expect(flight, `${type} ${a.id}`).toBeGreaterThan(0.05);
-        else expect(flight).toBe(0);
+        // 선마다 분신·말뚝을 세우는 보스의 직선 공격은 그것이 그 자리에서 침 (summons.ts)
+        const summoned = summonFor(kind, warning(a), { x: 0, y: 0 }) !== null;
+        if (isPlaced(a) && !summoned && !direct.has(kind)) expect(flight, `${type} ${a.id}`).toBeGreaterThan(0.05);
+        if (!isPlaced(a)) expect(flight).toBe(0);
         if (flight) expect(MOVES[kind]!.glow, kind).toBeDefined();
         // 자리가 고정된 뒤에 쏨
         if (a.track) expect(flight).toBeLessThanOrEqual(a.track);
       }
     }
+  });
+
+  it('쇼군은 아무것도 쏘지 않고, 여러 줄을 한꺼번에 치면 줄마다 분신·칼·총이 하나씩 선다', () => {
+    for (const m of Object.values(MOVES.shogun!.moves)) expect(m.launch).toBeUndefined();
+    const c = visualsConfig.stage3d;
+    for (const [type, def] of Object.entries(enemyTypes)) {
+      const kind = c.enemyModels[type] ?? c.fallbackModel;
+      if (!MOVES[kind]?.summon) continue;
+      for (const a of def.attacks ?? []) {
+        if (a.shape !== 'line' || a.lunge) continue;
+        const many = (a.spokes ?? 1) > 1 || !!a.volley || isPlaced(a);
+        if (many) expect(summonFor(kind, warning(a), { x: 0, y: 0 }), `${type} ${a.id}`).toBe(MOVES[kind]!.summon);
+      }
+    }
+  });
+
+  it('타이탄의 도는 화염은 갈래마다 뿜는 분사구가 있다', () => {
+    const c = visualsConfig.stage3d;
+    for (const type of ['titan_walker', 'titan_walker_re'])
+      for (const a of enemyTypes[type]!.attacks.filter((x) => x.shape === 'cone' && x.rotateDeg)) {
+        const at = new Set((moveFor('titan', a, c.attackMoves)!.nozzles ?? []).map((n) => n.at));
+        expect(at.size, a.id).toBe(a.spokes ?? 1);
+      }
   });
 
   it('벌어진 판정은 한 번씩 따로 치고, 촘촘한 판정은 이어 쏘며, 몸은 그 방향을 향한다', () => {
@@ -187,7 +217,7 @@ describe('3D 이펙트', () => {
   it('땅에 남는 공격의 이펙트는 멈춰 있어도 계속 보이는 모양이다', () => {
     const { fx } = visualsConfig.stage3d;
     // 시간이 지나도 사라지지 않는 모양 (나머지는 hold로 바꿔 줘야 함)
-    const lasting = ['flame', 'vortex', 'sonic', 'mine', 'bolt', 'beam'];
+    const lasting = ['flame', 'jet', 'vortex', 'sonic', 'mine', 'bolt', 'beam'];
     for (const key of new Set(Object.values(visualsConfig.threat.hazardFx))) {
       const d = fx3dDef(fx, key)!;
       expect(!!d.hold || lasting.includes(d.p), key).toBe(true);

@@ -56,8 +56,8 @@ export function beatsOf(group: readonly Telegraph[], move: AttackMove): Beat[] {
 }
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-/** 몸이 향할 방향(전투 좌표 라디안). 제 둘레를 치는 공격처럼 방향이 없으면 null (플레이어를 봄) */
-export function aimOf(beat: Beat, time: number, from: { x: number; y: number }, toPlayer: number): number | null {
+/** 몸이 향할 방향(전투 좌표 라디안). 제 둘레를 치는 공격처럼 방향이 없으면 null (플레이어를 봄). turn = 갈래에서 돌아선 정면 (AttackMove.turn) */
+export function aimOf(beat: Beat, time: number, from: { x: number; y: number }, toPlayer: number, turn = 0): number | null {
   const next = beat.strikes.find((s) => s.time >= time) ?? beat.strikes.at(-1)!;
   const { t } = next;
   const a = t.attack;
@@ -72,6 +72,6 @@ export function aimOf(beat: Beat, time: number, from: { x: number; y: number }, 
   if (a.shape === 'safe' || a.pull || a.summon) return null;
   if (a.shape !== 'cone' && a.shape !== 'line' && a.volley?.pattern !== 'wall') return null;
   // 한꺼번에 여러 방향이면 플레이어 쪽에 가장 가까운 것
-  const same = beat.strikes.filter((s) => Math.abs(s.time - next.time) < 0.001).map((s) => s.t.angle);
+  const same = beat.strikes.filter((s) => Math.abs(s.time - next.time) < 0.001).map((s) => s.t.angle + turn);
   return same.reduce((best, x) => (Math.abs(wrap(x - toPlayer)) < Math.abs(wrap(best - toPlayer)) ? x : best));
 }

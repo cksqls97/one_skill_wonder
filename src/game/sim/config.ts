@@ -150,8 +150,11 @@ export interface EnemyTypeDef {
   /** 그림에 곱하는 색 (다시 만나는 보스가 한눈에 다르게) */
   tint?: string;
   traits?: EnemyTraits;
-  /** 단계 untilPhase 전까지 다른 적(as)의 모습으로 나옴 (그림만, tint = 곱하는 색) */
-  disguise?: { as: string; untilPhase: number; tint: string };
+  /**
+   * 단계 untilPhase 전까지 다른 적(as)의 모습과 이름(title)으로 나옴 (그림·글자만, tint = 곱하는 색).
+   * reveal = 본모습을 드러내는 연출(초): 그 단계의 첫 공격을 seconds만큼 미루고(무적, 제한 시간 멈춤), breakAt에 껍데기가 깨짐
+   */
+  disguise?: { as: string; untilPhase: number; tint: string; title: string; reveal: { seconds: number; breakAt: number } };
   /** 단계 전환: 새로 들어가는 단계(1부터)마다 차례로 이어지는 공격들 (data/enemies.json _transitionsComment) */
   transitions?: Record<string, TransitionStep[]>;
   attacks: EnemyAttackDef[];
@@ -172,10 +175,10 @@ export function transitionAttacks(type: string, phase: number): EnemyAttackDef[]
 
 export const enemyTypes = (enemiesRaw as unknown as { enemies: Record<string, EnemyTypeDef> }).enemies;
 /** 지금 그릴 모습: 위장 중이면(disguise) 그 적의 종류와 색, 아니면 자기 것 */
-export function appearanceOf(e: { type: string; phase?: number }): { type: string; tint: string | null } {
+export function appearanceOf(e: { type: string; phase?: number; reveal?: { masked: boolean } }): { type: string; tint: string | null; title?: string } {
   const def = enemyTypes[e.type];
   const d = def?.disguise;
-  return d && (e.phase ?? 0) < d.untilPhase ? { type: d.as, tint: d.tint } : { type: e.type, tint: def?.tint ?? null };
+  return d && ((e.phase ?? 0) < d.untilPhase || e.reveal?.masked) ? { type: d.as, tint: d.tint, title: d.title } : { type: e.type, tint: def?.tint ?? null };
 }
 /** 보스 단계 phase에서 순번에 들어오는 공격인지 (phases가 있으면 그 단계만, 없으면 minPhase 이상) */
 export function attackInPhase(a: EnemyAttackDef, phase: number): boolean {
@@ -436,7 +439,7 @@ export function validateSandboxConfig(c: SandboxConfig): string[] {
     }
   }
   for (const [type, def] of Object.entries(enemyTypes)) {
-    if (def.disguise && !(enemyTypes[def.disguise.as] && def.disguise.untilPhase >= 1 && /^#[0-9a-fA-F]{6}$/.test(def.disguise.tint))) errors.push(`enemies.${type}.disguise: 있는 적 종류(as), untilPhase 1 이상, tint 색`);
+    if (def.disguise && !(enemyTypes[def.disguise.as] && def.disguise.untilPhase >= 1 && /^#[0-9a-fA-F]{6}$/.test(def.disguise.tint) && def.disguise.title && def.disguise.reveal.breakAt > 0 && def.disguise.reveal.seconds > def.disguise.reveal.breakAt)) errors.push(`enemies.${type}.disguise: 있는 적 종류(as), untilPhase 1 이상, tint 색, title, reveal(0 < breakAt < seconds)`);
     for (const [phase, steps] of Object.entries(def.transitions ?? {})) {
       const at = `enemies.${type}.transitions.${phase}`;
       const list = steps.map((s) => def.attacks.find((a) => a.id === (typeof s === 'string' ? s : s.attack)));

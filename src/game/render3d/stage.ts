@@ -8,7 +8,9 @@ import type { Stage3dConfig } from '../scenes/visuals';
 import { COLLAPSE, COLLAPSES, collapseWeights } from './collapse';
 import { actionWeights, moveFor, MOVES, type Action } from './attackMoves';
 import { aimOf, beatsOf, flightOf } from './attackPlan';
+import { Jets } from './jets';
 import { Shots } from './shots';
+import { Summons } from './summons';
 import { DangerField, selfRing, Sparks, type DangerShape } from './fx';
 import { Crowd, Rig, Scarf, type Model } from './kit';
 import { MODELS, type ModelId } from './models';
@@ -80,6 +82,14 @@ const REFLECTION_SCALE = 32;
 const BURST = { height: 10, life: 0.38, size: 2.1 };
 /** 쏘아 보낸 것의 불꽃과 꼬리 */
 const SHOT_SPARKS = { muzzle: 7, speed: 150, life: 0.24, size: 2 };
+/** 불길을 뿜는 동안 몸이 떨리는 빠르기와 폭 */
+const RATTLE = { speed: 68, amount: 0.9 };
+/**
+ * 위장을 벗는 연출 (SimEnemy.reveal). 깨지기 전: 몸이 점점 크게 떨리고 달아오르며 조각이 샘(leak = 초당 개수).
+ * 깨지는 순간: 껍데기가 날아가고(power) 조각과 고리가 퍼짐. 그 뒤: 본모습이 appear초에 걸쳐 모이며 포효(roar).
+ * 그동안 내 이펙트는 mine배로 옅게 (몸이 보이게)
+ */
+const REVEAL = { color: '#e2ccff', tint: 0.85, flash: 0.3, shake: 3.2, speed: 47, swell: 0.1, leak: 70, power: 2.6, cubes: 90, burst: 330, up: 210, ring: { key: 'enemy_wave', radius: 270, seconds: 0.6, alpha: 0.8 }, appear: 0.55, roar: 'howl', gather: 0.5, settle: 0.5, mine: 0.18 };
 /** 데이터 조각이 떠오르는 관절 순서 */
 const BIT_JOINTS = ['aL', 'hL', 'sR', 'wL', 'top'] as const;
 
@@ -101,6 +111,9 @@ interface Actor {
   /** 칠 곳을 향한 정도 0~1 (향하는 동안은 얼굴을 카메라 쪽으로 돌리지 않음) */
   aimed: number;
   dazed: number;
+  /** 전투 좌표의 자리 */
+  x: number;
+  y: number;
   /** 그로기로 쓰러짐: 시작 시각, 휘청임·쓰러진 정도 */
   down: { at: number; s: number; k: number } | null;
 }
@@ -151,6 +164,8 @@ export class Stage3D {
   private readonly sparks: Sparks;
   private readonly vfx: Vfx;
   private readonly shots: Shots;
+  private readonly summons: Summons;
+  private readonly jets: Jets;
   /** 이미 입자를 튀긴 이펙트 → 마지막으로 본 때 */
   private burst = new Map<string, number>();
   private frame = 0;
@@ -222,6 +237,21 @@ export class Stage3D {
     this.hero = new Rig(this.models.hero);
     this.hero.root.scale.setScalar(cfg.modelScale.hero);
     this.crowds.hero.add(this.hero);
+    this.jets = new Jets(S, this.stretch);
+    this.summons = new Summons(S, {
+      stretch: this.stretch,
+      view: this.view,
+      arena,
+      owner: (id) => this.actors.get(id) ?? null,
+      borrow: (kind) => {
+        const rig = new Rig(this.models[kind]);
+        return this.crowds[kind].add(rig) ? rig : null;
+      },
+      giveBack: (kind, rig) => this.crowds[kind].remove(rig),
+      spark: (x, y, z, n, color) => {
+        for (let i = 0; i < n; i++) this.sparks.add({ x, y, z, vx: (Math.random() - 0.5) * SHOT_SPARKS.speed, vy: Math.random() * SHOT_SPARKS.speed, vz: (Math.random() - 0.5) * SHOT_SPARKS.speed, gravity: 120, life: SHOT_SPARKS.life, size: SHOT_SPARKS.size, color });
+      },
+    });
     this.scarves = cfg.scarf.map((s) => new Scarf(S, s.color, s.segments, s.width));
   }
 
@@ -274,6 +304,7 @@ export class Stage3D {
     this.cut = null;
     this.sparks.clear();
     this.shots.clear();
+    this.summons.clear();
     this.burst.clear();
     this.beginFx();
   }
@@ -390,11 +421,13 @@ export class Stage3D {
     this.syncPhantoms(f, dt);
     this.syncEnemies(f, dt);
     this.syncShots(f, dt);
+    this.summons.update({ time: f.time, dt, lean: this.cfg.lean, telegraphs: f.telegraphs, hazards: f.hazards }, f.lite);
+    this.syncJets(f);
     this.moveHeld(f.time, dt);
     this.moveFallen(dt);
     this.moveGhosts(dt);
     this.syncDanger(f);
-    this.vfx.end(this.view.halfW * this.view.halfH * 4, this.cfg.fx.comfort);
+    this.vfx.end(this.view.halfW * this.view.halfH * 4, this.cfg.fx.comfort, f.enemies.some((e) => e.reveal && f.time < e.reveal.until) ? REVEAL.mine : 1);
     this.sparks.update(dt);
     this.castLight.intensity *= Math.exp(-this.cfg.castLight.fade * dt);
     this.street.update(dt, this.view.x, this.view.y * this.stretch);
@@ -498,7 +531,7 @@ export class Stage3D {
       l.outlineColor.set(cfg.outline.boss);
       l.outline = cfg.outline.bossWidth;
     }
-    const a: Actor = { rig, kind, boss, size: 1, yaw: this.facing(e), flash: 0, px: 0, py: 0, hitAngle: null, act: null, aim: null, hitAt: -Infinity, aimed: 0, dazed: 0, down: null };
+    const a: Actor = { rig, kind, boss, size: 1, yaw: this.facing(e), flash: 0, px: 0, py: 0, hitAngle: null, act: null, aim: null, hitAt: -Infinity, aimed: 0, dazed: 0, x: e.x, y: e.y, down: null };
     this.actors.set(e.id, a);
     return a;
   }
@@ -519,7 +552,8 @@ export class Stage3D {
       let known = this.actors.get(e.id);
       // 위장이 벗겨짐: 앞 모습은 껍데기처럼 무너지고 그 자리에 본모습이 섬
       if (e.alive && known && known.kind !== this.modelOf(e)) {
-        this.die(e.id, known, f.lite);
+        if (e.reveal && !f.lite) this.shatter(e, known);
+        else this.die(e.id, known, f.lite);
         known = undefined;
       }
       if (!e.alive) {
@@ -529,7 +563,13 @@ export class Stage3D {
       seen.add(e.id);
       const a = known ?? this.spawn(e);
       if (!a) continue;
-      a.size = cfg.modelScale[a.kind] * (e.sizeScale ?? 1);
+      const show = e.reveal && !f.lite && f.time < e.reveal.until ? e.reveal : null;
+      /** 껍데기가 깨지기까지 0~1 (위장한 동안만) */
+      const strain = show?.masked ? clamp((f.time - show.start) / (show.breakAt - show.start), 0, 1) : 0;
+      if (show && !show.masked && !known) this.roar(a, f.time, show.until);
+      a.size = cfg.modelScale[a.kind] * (e.sizeScale ?? 1) * (1 + REVEAL.swell * strain * strain);
+      a.x = e.x;
+      a.y = e.y;
       a.rig.root.scale.setScalar(a.size);
       const want = this.facing(e);
       const stunned = (e.stunnedUntil ?? 0) > f.time;
@@ -550,7 +590,9 @@ export class Stage3D {
       const back = Math.exp(-14 * dt);
       a.px *= back;
       a.py *= back;
-      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, x: e.x + a.px, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA((at === null ? want : to) - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}), ...this.downOf(a), kick: this.kickOf(a, f.time) });
+      // 불길을 뿜는 동안은 반동으로 몸이 떨림
+      const rattle = a.act?.move.nozzles && f.time >= a.act.first && f.time <= a.act.last ? Math.sin(f.time * RATTLE.speed) * RATTLE.amount : Math.sin(f.time * REVEAL.speed) * REVEAL.shake * strain * strain;
+      animate(a.rig, a.kind, { t: f.time + (e.id % 17) * 0.7, dt, x: e.x + a.px + rattle, z: (e.y + a.py) * this.stretch, yaw: a.yaw, size: a.size, lean: cfg.lean, look: aiming || stunned ? 0 : wrapA((at === null ? want : to) - a.yaw), ...(a.act && w ? { act: { move: a.act.move, w } } : {}), ...(a.dazed > 0.01 ? { dazed: a.dazed } : {}), ...this.downOf(a), kick: this.kickOf(a, f.time) });
       a.flash = Math.max(0, a.flash - dt * FLASH.fade);
       const l = a.rig.look;
       l.flash = a.flash * (a.boss ? FLASH.boss : FLASH.enemy);
@@ -558,6 +600,8 @@ export class Stage3D {
       const tint = stunned ? cfg.stunTint : appearanceOf(e).tint;
       l.tintAmount = tint ? cfg.tintAmount : 0;
       if (tint) l.tint.set(tint);
+      l.dissolve = 0;
+      if (show) this.unmask(e, a, show, strain, f.time, dt);
       const cloak = def?.traits?.cloak;
       l.alpha = cloak && Math.hypot(f.hero.x - e.x, f.hero.y - e.y) > cloak.distance ? cfg.cloakAlpha : 1;
     }
@@ -567,6 +611,45 @@ export class Stage3D {
         this.crowds[a.kind].remove(a.rig);
         this.actors.delete(id);
       }
+  }
+
+  /** 위장을 벗는 동안의 겉모습: 깨지기 전에는 달아오르며 조각이 새고, 깨진 뒤에는 고리가 퍼지며 본모습이 모임 */
+  private unmask(e: SimEnemy, a: Actor, r: NonNullable<SimEnemy['reveal']>, strain: number, time: number, dt: number): void {
+    const l = a.rig.look;
+    if (r.masked) {
+      const k = strain * strain;
+      l.tint.lerp(new T.Color(REVEAL.color), k);
+      l.tintAmount += (REVEAL.tint - l.tintAmount) * k;
+      l.flash = Math.max(l.flash, REVEAL.flash * k);
+      if (Math.random() < REVEAL.leak * k * dt) this.scatter(e, a, 1, REVEAL.burst * 0.35);
+      return;
+    }
+    const since = time - r.breakAt;
+    l.dissolve = 1 - smooth(since / REVEAL.appear);
+    const { key, radius, seconds, alpha } = REVEAL.ring;
+    if (since < seconds) this.fx(key, { shape: { kind: 'circle', x: e.x, y: e.y, angle: 0, radius, inner: 0, half: Math.PI, from: 0, length: 0, width: 0 }, t: since / seconds, age: since, seed: 0.5, alpha, clip: true, hold: false }, { skillId: '', evolution: null });
+  }
+  /** 껍데기가 깨짐 */
+  private shatter(e: SimEnemy, a: Actor): void {
+    this.actors.delete(e.id);
+    this.scatter(e, a, REVEAL.cubes, REVEAL.burst);
+    this.drop(a, REVEAL.power);
+  }
+  /** 몸에서 데이터 조각이 튐 */
+  private scatter(e: SimEnemy, a: Actor, n: number, speed: number): void {
+    const p = new T.Vector3();
+    const joints = Object.values(a.rig.joints);
+    for (let i = 0; i < n; i++) {
+      joints[Math.floor(Math.random() * joints.length)]!.getWorldPosition(p);
+      const at = Math.random() * Math.PI * 2;
+      const v = speed * (0.35 + Math.random() * 0.8);
+      this.sparks.add({ x: p.x, y: p.y, z: p.z, vx: Math.cos(at) * v, vz: Math.sin(at) * v * this.stretch, vy: REVEAL.up * (0.2 + Math.random()), life: BURST.life * (1.2 + Math.random() * 1.2), size: BURST.size * 1.4, cube: true, color: i % 2 ? REVEAL.color : (MOVES[this.modelOf(e)]?.glow ?? REVEAL.color) });
+    }
+  }
+  /** 본모습으로 서며 포효 */
+  private roar(a: Actor, time: number, until: number): void {
+    const move = MOVES[a.kind]?.moves[REVEAL.roar];
+    if (move) a.act = { move, from: time, first: time + REVEAL.gather, last: until - REVEAL.settle, cut: null };
   }
 
   /** 그로기로 무너졌다가 끝나기 직전에 일어섬. 도중에 끊기면(단계 전환 등) 빠르게 일어섬 */
@@ -606,9 +689,9 @@ export class Stage3D {
       for (const s of strikes) if (s.time <= time && s.time > a.hitAt) a.hitAt = s.time;
       // 판정 전에 예고가 사라졌으면(기절·단계 전환) 동작을 풀어 버림
       if (now.cut === null && time < now.first - ACTION_CHAIN && (stunned || !f.telegraphs.includes(strikes[0]!.t))) now.cut = time;
-      if (now.cut === null && time <= end.time) a.aim = aimOf(now.beat, time, e, toPlayer);
+      if (now.cut === null && time <= end.time) a.aim = aimOf(now.beat, time, e, toPlayer, now.move.turn);
       // 도는 불길·빔을 뿜는 동안은 그 갈래를 따라 몸이 돎
-      else if (end.t.attack.rotateDeg && end.t.attack.anchor === 'self') a.aim = this.spinOf(e, end.t, f.hazards, a.yaw) ?? a.aim;
+      else if (end.t.attack.rotateDeg && end.t.attack.anchor === 'self') a.aim = this.spinOf(e, end.t, f.hazards, a.yaw, now.move.turn) ?? a.aim;
       if (now.cut === null && time < end.time + ACTION_CHAIN) return;
     }
     if (!group || stunned) return;
@@ -622,20 +705,20 @@ export class Stage3D {
     beat.index = same ? now.beat!.index + 1 : 0;
     const end = beat.strikes.at(-1)!;
     a.act = { move: moveFor(a.kind, attack, this.cfg.attackMoves, beat.index) ?? base, from: time, first: beat.strikes[0]!.time, last: end.time + this.sustain(end.t), cut: null, beat };
-    a.aim = aimOf(beat, time, e, toPlayer);
+    a.aim = aimOf(beat, time, e, toPlayer, a.act.move.turn);
   }
   /** 친 뒤에도 자세를 이어 가는 시간: 도는 공격은 끝까지 */
   private sustain({ attack: a }: Telegraph): number {
     return a.rotateDeg ? (a.persist ?? 0) : Math.min(a.persist ?? 0, SUSTAIN_MAX);
   }
   /** 도는 갈래 가운데 지금 몸이 향한 쪽에 가장 가까운 것 */
-  private spinOf(e: SimEnemy, t: Telegraph, hazards: readonly Hazard[], yaw: number): number | null {
+  private spinOf(e: SimEnemy, t: Telegraph, hazards: readonly Hazard[], yaw: number, turn = 0): number | null {
     let best: number | null = null;
     let near = Infinity;
     for (const h of hazards) {
       if (h.enemyId !== e.id || h.attack.id !== t.attack.id) continue;
-      const d = Math.abs(wrapA(this.yawOf(h.angle) - yaw));
-      if (d < near) [near, best] = [d, h.angle];
+      const d = Math.abs(wrapA(this.yawOf(h.angle + turn) - yaw));
+      if (d < near) [near, best] = [d, h.angle + turn];
     }
     return best;
   }
@@ -659,6 +742,32 @@ export class Stage3D {
         }
       }
     this.shots.end();
+  }
+
+  /** 불길: 분사구마다 제 갈래로 뿜음. 예고 동안에는 불씨만 */
+  private syncJets(f: StageFrame): void {
+    this.jets.begin();
+    if (!f.lite) {
+      const from = new T.Vector3();
+      const each = (enemyId: number, attack: Telegraph['attack'], angle: number, use: (at: T.Vector3, share: number) => void): void => {
+        const a = this.actors.get(enemyId);
+        const nozzles = a && attack.shape === 'cone' ? moveFor(a.kind, attack, this.cfg.attackMoves)?.nozzles : undefined;
+        if (!a || !nozzles) return;
+        // 몸이 향한 쪽(전투 좌표)에서 잰 각이 가장 가까운 분사구. 같은 쪽을 보는 것이 여럿이면 나눠 뿜음
+        const front = Math.atan2(Math.cos(a.yaw) / this.stretch, Math.sin(a.yaw));
+        const off = nozzles.map((n) => Math.abs(wrapA(angle - front - n.at)));
+        const near = Math.min(...off);
+        const mine = nozzles.filter((_, i) => off[i]! < near + 0.1);
+        for (const n of mine) {
+          const joint = a.rig.joints[n.from];
+          joint.updateWorldMatrix(true, false);
+          use(joint.localToWorld(from.set(...n.off)), 1 / mine.length);
+        }
+      };
+      for (const h of f.hazards) each(h.enemyId, h.attack, h.angle, (at, share) => this.jets.fire(at, h.x, h.y, h.angle, ((h.attack.angleDeg ?? 0) * Math.PI) / 360, h.radius, f.time, f.time - h.start, h.until - f.time, share));
+      for (const t of f.telegraphs) each(t.enemyId, t.attack, t.angle, (at) => this.jets.pilot(at, t.angle, clamp((f.time - t.start) / Math.max(0.05, t.at - t.start), 0, 1), f.time));
+    }
+    this.jets.end();
   }
 
   private die(id: number, a: Actor, lite: boolean): void {
@@ -802,6 +911,7 @@ export class Stage3D {
   render(): void {
     this.renderer.info.reset();
     for (const c of Object.values(this.crowds)) c.upload();
+    this.summons.upload();
     this.placeCamera();
     this.drawMirror();
     this.pipeline.render(this.scene, this.cam, this.gray);

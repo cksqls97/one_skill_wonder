@@ -63,7 +63,7 @@
     "voices": {
       "soften": {"center": 2600, "maxSemi": 5, "shelfHz": 4500, "shelfDb": -7},
       "raise": {"center": 180, "maxSemi": 3},
-      "gain": {"warn": 0.75, "hit": 0.75},
+      "gain": {"warn": 1.4, "hit": 1.55},
       "repeat": {"ms": 900, "scale": 0.62, "cents": [0, -140, 90, -60, 130]},
       "pitches": [0, -2.5, 2, -4.5, 3.5],
       "lapSemi": -0.7,
@@ -278,7 +278,7 @@
       "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Giant mech armor plates bursting open: heavy metal clank, hydraulic pressure release, steam blast, low rumble",
       "duration": 2,
       "influence": 0.6,
-      "volume": 0.9,
+      "volume": 1,
       "minGapMs": 500,
       "detune": 0
     },
@@ -286,7 +286,7 @@
       "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Hydraulic line bursts with a loud thick pop and strong steam blast, heavy metal joints buckle with a groan, midrange",
       "duration": 1.4,
       "influence": 0.6,
-      "volume": 0.8,
+      "volume": 1,
       "minGapMs": 500,
       "detune": 0
     },
@@ -294,7 +294,7 @@
       "prompt": "Video game sound effect, high quality, cinematic, cyberpunk. No voice, no music, no melody, no beeps, no high pitched tones. Low power surge swelling up quickly and stopping, short, dark",
       "duration": 0.8,
       "influence": 0.6,
-      "volume": 0.7,
+      "volume": 1,
       "minGapMs": 500,
       "detune": 0
     },

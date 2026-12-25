@@ -3,7 +3,7 @@
 // 자리는 전투 좌표 그대로 화면과 1:1로 맞음 (stage.ts의 땅 늘림과 같은 계산)
 import * as T from 'three';
 
-export const PATTERNS = ['slash', 'crescent', 'vortex', 'burst', 'ring', 'beam', 'cut', 'bolt', 'flame', 'blast', 'aura', 'pillar', 'blade', 'mark', 'crack', 'gather', 'sonic', 'rain', 'chain', 'shards', 'fill', 'glyph', 'mine', 'streak'] as const;
+export const PATTERNS = ['slash', 'crescent', 'vortex', 'burst', 'ring', 'beam', 'cut', 'bolt', 'flame', 'blast', 'aura', 'pillar', 'blade', 'mark', 'crack', 'gather', 'sonic', 'rain', 'chain', 'shards', 'fill', 'glyph', 'mine', 'streak', 'jet'] as const;
 export type Pattern = (typeof PATTERNS)[number];
 
 /** 이펙트 하나의 정의 (data/visuals.json stage3d.fx.keys) */
@@ -90,7 +90,7 @@ const HEIGHT = { ground: 1.7, air: 40 };
 const SPILL: Partial<Record<Pattern, number>> = { crescent: 2.5, blade: 2.8, beam: 2.6, bolt: 1.6, slash: 1.12, pillar: 1.6, mark: 1.5, burst: 1.1 };
 const CLIP_FLAG = 100;
 const LAUNCH = { from: 0.3, speed: 4 };
-const CONE_FILLING: ReadonlySet<Pattern> = new Set(['slash', 'flame', 'shards', 'fill', 'sonic', 'ring', 'crack', 'vortex']);
+const CONE_FILLING: ReadonlySet<Pattern> = new Set(['slash', 'flame', 'jet', 'shards', 'fill', 'sonic', 'ring', 'crack', 'vortex']);
 const KIND = { circle: 0, cone: 1, line: 2 } as const;
 
 const FRAGMENT = `
@@ -302,9 +302,15 @@ void main(){
     // 가운데 신관: 1초에 한 번 밝아짐
     lay(vec3(.02, .03, .06), aa((ur - .165) * R)); lay(mix(A * .55, W, p), aa((ur - .125) * R)); lay(vec3(1.), .85 * aa((length(u + vec2(.045, .05)) - .032) * R));
     col += A * .35 * p * exp(-r * 5.);
-  } else { // streak: 지나간 자리의 속도선
+  } else if (id < 23.5) { // streak: 지나간 자리의 속도선
     vec2 p = line ? vec2(X, Y) : vec2(q.x * .5 + .5, q.y); float l = ns(vec2(p.y * 6. + seed * 17., p.x * 1.6 - t * 2.2)), e = (1. - p.y * p.y) * smoothstep(0., .25, p.x) * step(p.x, 1.) * step(0., p.x);
     float v = l * .75 + e * .55 - t * 1.05; lay(A, smoothstep(.42, .47, v) * .8 * step(.01, e)); lay(B, smoothstep(.62, .66, v) * step(.01, e)); lay(W, smoothstep(.80, .84, v) * step(.01, e));
+  } else { // jet: 꼭짓점에서 뿜어져 나가는 불길. 맞는 범위는 옅은 바탕과 테두리로 보임
+    float w = an / max(vB.x, .05), far = r * R;
+    float v = fb(vec2(an * 6. + seed * 9., far * .02 - age * 3.4)) * .8 + ns(vec2(an * 15., far * .05 - age * 7.)) * .3;
+    v += .34 * (1. - r) - .34 * w * w * smoothstep(0., .25, r) - .14 * smoothstep(.75, 1., r);
+    lay(A * .38, .4 * aa(sd)); lay(A, .8 * aa(max(sd, -sd - 2.2)));
+    lay(A * .6, smoothstep(.40, .50, v) * .6); lay(A, smoothstep(.56, .60, v) * .85); lay(B, smoothstep(.72, .76, v) * .9); lay(W, smoothstep(.92, .96, v));
   }
   float cl = clip || (id > 14.5 && id < 16.5) || (id > 18.5 && id < 19.5) ? aa(sd) : 1.;
   float k = vM.a * (clip ? 1. : uK) * cl;
@@ -435,10 +441,11 @@ export class Vfx {
     (def.ground ? this.ground : this.air).add(use, { ...d, shape, t, alpha }, this.color(d.colors[0]), this.color(d.colors[1]));
   }
   /** 내 이펙트가 화면을 많이 덮거나 너무 많이 겹치면 옅게 (눈 피로) */
-  end(viewArea: number, comfort: Fx3dConfig['comfort']): void {
+  /** mine: 내 이펙트를 더 옅게 하는 배율 */
+  end(viewArea: number, comfort: Fx3dConfig['comfort'], mine = 1): void {
     const cover = (this.ground.cover + this.air.cover) / Math.max(1, viewArea);
     const count = this.ground.own + this.air.own;
-    const k = Math.max(comfort.min, Math.min(1, Math.sqrt(comfort.cover / Math.max(cover, 1e-6)), Math.sqrt(comfort.count / Math.max(count, 1))));
+    const k = mine * Math.max(comfort.min, Math.min(1, Math.sqrt(comfort.cover / Math.max(cover, 1e-6)), Math.sqrt(comfort.count / Math.max(count, 1))));
     this.ground.end(k);
     this.air.end(k);
   }

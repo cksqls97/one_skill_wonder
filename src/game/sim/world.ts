@@ -87,7 +87,9 @@ export interface SimEnemy {
   /** 관문 단계 전환을 기다리는 중: 하던 패턴만 마저 하고 새 공격을 시작하지 않음, 피해는 막힘(궁극기 포함) */
   phaseWait?: boolean;
   /** 차례로 이어 쓰는 공격 (관문 단계 전환): index는 다음에 쓸 것. 다 쓸 때까지 평소 공격을 하지 않음 */
-  sequence?: { steps: EnemyAttackDef[]; index: number };
+  sequence?: { steps: EnemyAttackDef[]; index: number; from: number };
+  /** 본모습을 드러내는 연출 (EnemyTypeDef.disguise.reveal): 시작·껍데기가 깨지는 때·끝, 아직 위장한 모습인지 */
+  reveal?: { start: number; breakAt: number; until: number; masked: boolean };
   /** 이 시각까지 무적 (시각이 정해진 무적. 관문 단계 전환은 sequence·phaseWait, 판정은 World.invulnerable) */
   invulnUntil?: number;
   /** 던전 기믹: 받는 피해 배율 (그로기, 없으면 1) */
@@ -767,10 +769,11 @@ export class World {
     this.startTelegraph(e, a, Math.max(0, (a.repeat ?? 1) - 1));
   }
 
-  /** 공격들을 차례로 이어 씀 (관문 단계 전환). 하나가 끝나면 바로 다음을 예고하고, 다 끝나면 한 번도 맞지 않았는지를 알려 줌 (drainAttackResults) */
-  startSequence(e: SimEnemy, steps: EnemyAttackDef[]): void {
+  /** 공격들을 차례로 이어 씀 (관문 단계 전환). 하나가 끝나면 바로 다음을 예고하고, 다 끝나면 한 번도 맞지 않았는지를 알려 줌 (drainAttackResults). delay초 뒤에 시작하고, 그동안 보스는 그 자리에 섬 */
+  startSequence(e: SimEnemy, steps: EnemyAttackDef[], delay = 0): void {
     this.cancelTelegraphs(e.id);
-    e.sequence = { steps, index: 0 };
+    e.sequence = { steps, index: 0, from: this.time + delay };
+    if (delay > 0) e.busyUntil = this.time + delay;
     this.attackWatch = { enemyId: e.id, attackId: null, hit: false };
     this.sequenceStep(e);
   }
@@ -778,6 +781,7 @@ export class World {
   /** 이어 쓰는 공격의 다음 것을 예고 (앞 공격의 예고·이동이 끝났을 때만) */
   private sequenceStep(e: SimEnemy): void {
     const q = e.sequence!;
+    if (this.time < q.from) return;
     if (e.travel || this.telegraphs.some((t) => t.enemyId === e.id)) return;
     const a = q.steps[q.index++];
     if (!a) {
@@ -1139,6 +1143,7 @@ export class World {
     }
     const th = this.config.threat;
     const p = this.player;
+    for (const e of this.enemies) if (e.reveal?.masked && this.time >= e.reveal.breakAt) e.reveal.masked = false;
     this.updateTraits();
     // 추적 조준: 고정되기 전까지 플레이어를 따라감
     for (const t of this.telegraphs) {

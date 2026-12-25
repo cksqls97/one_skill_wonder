@@ -5,7 +5,7 @@ import { closeMenu, menuOpen, openMenu, type MenuAction, type MenuConfirm, type 
 import { fmt, getBattleView, getFxOpacity, onSettingsChange } from '../settings';
 import type { PhantomFrame, Stage3D } from '../render3d/stage';
 import type { FxShape } from '../render3d/vfx';
-import { bossVoices } from '../bossVoice';
+import { bossVoices, familyOf } from '../bossVoice';
 import { diveTrack, duckMusic, musicConfig, primeMusic, setMusic } from '../music';
 import { evolutionColor, evolutionSheet } from '../evolutionTint';
 import { isLateSheet, LateSheets } from '../lateSheets';
@@ -1220,7 +1220,8 @@ export class ExpeditionScene extends Phaser.Scene {
         const handKey = this.keyLabel(sandboxConfig.controls.skillKeys[ex.state.skillId] ?? '');
         if (handType === 'charge') this.once(`hand:${ex.state.skillId}`, () => this.notify('form', `[${handKey}] 꾹 눌러 차징`));
         if (handType === 'finisher') this.once(`hand:${ex.state.skillId}`, () => this.notify('form', `마지막 타격에 [${handKey}] 결정타`));
-        this.notify('gate', ev.final ? ev.boss.name : `방화벽 ${ev.depth} · ${ev.boss.name}`);
+        const shown = this.world.enemies.find((e) => e.id === this.gateBossId);
+        this.notify('gate', ev.final ? ((shown && appearanceOf(shown).title) ?? ev.boss.name) : `방화벽 ${ev.depth} · ${ev.boss.name}`);
         if (ev.affix) this.notify('elite', `변조 · ${ev.affix.name}`);
         if (ev.escorts) this.notify('elite', `정예 호위 ${ev.escorts}`);
       } else if (ev.type === 'gatePhase') {
@@ -2032,11 +2033,16 @@ export class ExpeditionScene extends Phaser.Scene {
       .setAlpha(alpha);
   }
 
+  /** 위장을 벗는 연출 중인 적 */
+  private revealing(e: SimEnemy): boolean {
+    return !!e.reveal && this.world.time < e.reveal.until;
+  }
+
   /** 적이 맞음: 순간 정지·번쩍임·밀림 시작, 같은 적에는 fxEveryMs마다 타격 이펙트 (크기는 피해 ÷ 전투력) */
   private onEnemyHit(enemyId: number, amount: number, x: number, y: number, source: string, castId: number | undefined): void {
     const e = this.world.enemies.find((x2) => x2.id === enemyId);
     const v = e && this.enemies.get(enemyId);
-    if (!e || !v) return;
+    if (!e || !v || this.revealing(e)) return;
     const p = this.world.player;
     const hf = V.hitFeel;
     const now = this.time.now;
@@ -2070,6 +2076,20 @@ export class ExpeditionScene extends Phaser.Scene {
       if (impact.boss) this.playBossSfx('hit', this.world.enemies.find((e) => e.id === impact.enemyId), impact.attack.id);
     }
     this.playBossWarnings();
+    this.announceReveal();
+  }
+
+  /** 위장을 벗은 보스: 껍데기가 깨지는 순간 진짜 이름과 소리 한 번 */
+  private revealed: SimEnemy['reveal'] | null = null;
+  private announceReveal(): void {
+    const ex = this.expedition;
+    const boss = ex?.gate && this.world.enemies.find((e) => e.id === ex.gate!.bossId);
+    if (!boss || !boss.reveal || boss.reveal.masked || boss.reveal === this.revealed) return;
+    this.revealed = boss.reveal;
+    this.notify('gate', gateBoss(ex.file, ex.gate!.depth, !!ex.gate!.final).name);
+    if (this.fluxLite) return;
+    playSfx(this, `hit_${familyOf(boss.type)}`, bossVoices.gain.hit);
+    playSfx(this, `warn_${familyOf(boss.type)}`, bossVoices.gain.warn);
   }
 
   private playBossSfx(kind: 'warn' | 'hit', boss: SimEnemy | undefined, attackId: string): void {
@@ -2301,7 +2321,8 @@ export class ExpeditionScene extends Phaser.Scene {
     const iv = V.expedition.invuln;
     const now = this.world.time;
     const e = enemies.find((x) => this.world.invulnerable(x));
-    if (!e) {
+    // 본모습을 드러내는 동안은 몸이 보이게 방벽을 그리지 않음
+    if (!e || this.revealing(e)) {
       this.invulnLabel?.setVisible(false);
       return;
     }
@@ -2807,7 +2828,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.bossLines.setVisible(showBoss);
     // 이름: 출정 관문이면 관문 보스, 훈련장이면 배치의 이름
     const ex = this.expedition;
-    if (boss) this.bossName.setText(ex?.gate ? gateBoss(ex.file, ex.gate.depth, !!ex.gate.final).name : (this.world.mode.groups.find((gr) => gr.sprite === boss!.type)?.name ?? ''));
+    if (boss) this.bossName.setText(ex?.gate ? appearanceOf(boss).title ?? gateBoss(ex.file, ex.gate.depth, !!ex.gate.final).name : (this.world.mode.groups.find((gr) => gr.sprite === boss!.type)?.name ?? ''));
     else this.bossTrailHp = null;
   }
 
